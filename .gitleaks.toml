@@ -1,0 +1,7 @@
+# Dùng bộ luật mặc định của gitleaks, bỏ qua các giá trị giả chỉ dùng ở local.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Giá trị dev công khai trong .env.example và cấu hình local"
+regexes = ['''dev-only-secret-change-me-dev-only-secret''', '''htx-minio-dev''']

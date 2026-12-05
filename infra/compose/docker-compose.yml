@@ -1,0 +1,45 @@
+# Hạ tầng local cho dev: `pnpm infra:up` ở gốc repo.
+# App (api, web, worker, mobile) chạy ngoài Docker bằng `pnpm dev` để hot reload.
+name: htx
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: htx
+      POSTGRES_PASSWORD: htx
+      POSTGRES_DB: htx
+    ports: ['5432:5432']
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U htx -d htx']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: htx
+      MINIO_ROOT_PASSWORD: htx-minio-dev
+    ports: ['9000:9000', '9001:9001']
+    volumes:
+      - minio-data:/data
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ['1025:1025', '8025:8025']
+
+volumes:
+  postgres-data:
+  minio-data:

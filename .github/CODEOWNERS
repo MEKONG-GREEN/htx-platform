@@ -1,0 +1,12 @@
+# Mỗi thư mục có team chịu trách nhiệm duyệt. Đổi tên team cho khớp organization trên GitHub.
+*                       @mekonggreen/leads
+/apps/api/              @mekonggreen/backend
+/apps/worker/           @mekonggreen/backend
+/packages/db/           @mekonggreen/backend @mekonggreen/leads
+/apps/mobile/           @mekonggreen/mobile
+/apps/web/              @mekonggreen/web
+/packages/shared/       @mekonggreen/leads
+/packages/ui-tokens/    @mekonggreen/mobile @mekonggreen/web
+/.github/               @mekonggreen/leads
+/CLAUDE.md              @mekonggreen/leads
+/.claude/               @mekonggreen/leads

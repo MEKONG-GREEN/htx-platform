@@ -1,0 +1,1 @@
+{ "extends": "@htx/config/tsconfig.lib.json" }

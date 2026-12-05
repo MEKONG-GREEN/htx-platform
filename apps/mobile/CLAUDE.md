@@ -1,0 +1,11 @@
+# apps/mobile
+
+Expo SDK 58 + Expo Router. Expo đổi API mỗi SDK: tra https://docs.expo.dev/versions/v58.0.0/ trước khi dùng API Expo/EAS.
+
+- Thêm thư viện native bằng `npx expo install <pkg>` để lấy đúng phiên bản theo SDK.
+- Route trong src/app (mỗi file là một màn); component, hook, lib để ngoài src/app.
+- Màn hình chỉ hiển thị; logic trong src/hooks; gọi API qua @htx/api-client (đã cấu hình ở src/app/_layout.tsx).
+- Ghi dữ liệu: `enqueue()` trong src/lib/outbox.ts, không gọi API ghi trực tiếp.
+- Token lưu trong SecureStore (src/lib/session.ts).
+- Màu, cỡ chữ, bo góc từ @htx/ui-tokens; vùng chạm tối thiểu `size.touchTarget` (44px), chữ tối thiểu 14px.
+- Kiểm tra: `pnpm --filter @htx/mobile typecheck` và `pnpm --filter @htx/mobile export:check` (bundle Metro).

@@ -1,0 +1,9 @@
+{
+  "extends": "@htx/config/tsconfig.lib.json",
+  "compilerOptions": {
+    // Client chỉ dùng trong web (Next.js) và mobile (Metro), đều là bundler.
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM"]
+  }
+}

@@ -1,0 +1,381 @@
+{
+  "name": "Mekong Green",
+  "version": 1,
+  "meta": {
+    "source": "Google Drive · 06. Website Mekong Green / 00. Brainstorming / art-material / Mekong Green - Art Material Sampling.html (v1.0) + 260822-mekonggreen-logo"
+  },
+  "color": {
+    "themes": [
+      {
+        "id": "light",
+        "name": "Light"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "brand",
+        "value": "#22b81a",
+        "usage": "Brand Green — màu nhận diện chính. Nền nút primary, dải CTA, số liệu lớn, chữ nhấn trong tiêu đề trên nền tối. ⚠ Chữ trắng trên brand chỉ đạt 2.65:1 (dưới AA) — cặp gốc của nguồn, giữ nguyên; với chữ nhỏ trên nền xanh ưu tiên brand-deep."
+      },
+      {
+        "name": "brand-dark",
+        "value": "#1ca015",
+        "usage": "Trạng thái hover của nút primary (chữ trắng 3.45:1 — chỉ đạt mức chữ lớn)."
+      },
+      {
+        "name": "brand-deep",
+        "value": "#178011",
+        "usage": "Xanh đậm cho chữ nhấn trên nền sáng (5.08:1 trên surface, 4.58:1 trên paper): tab đang chọn, số thứ tự mục, link danh mục, nét icon. Nền khối nhấn, form trên nền xanh đậm, chữ của nút trắng."
+      },
+      {
+        "name": "ink",
+        "value": "#111827",
+        "usage": "Màu chữ chính trên surface (17.7:1). Nền footer và thẻ founder."
+      },
+      {
+        "name": "teal",
+        "value": "#0faada",
+        "usage": "Teal — màu phụ lấy từ dòng sông trong logo. Chỉ dùng làm mảng màu/minh họa; chữ trắng trên teal chỉ 2.7:1."
+      },
+      {
+        "name": "teal-dark",
+        "value": "#0b82ad",
+        "usage": "Teal Dark — nút phụ (secondary), chip và link tuyển dụng. ⚠ Chữ trắng 4.37:1 / chữ teal-dark trên trắng 4.37:1, sát ngưỡng AA (cặp gốc của nguồn)."
+      },
+      {
+        "name": "green-tint",
+        "value": "rgba(34,184,26,0.12)",
+        "usage": "Nền badge xanh; chữ đi kèm là brand-deep."
+      },
+      {
+        "name": "teal-tint",
+        "value": "rgba(15,170,218,0.1)",
+        "usage": "Nền chip teal (tuyển dụng); chữ đi kèm là teal-dark."
+      },
+      {
+        "name": "paper",
+        "value": "#eaf6ee",
+        "usage": "Paper — nền xen kẽ giữa các section, ô icon, khối 'Nên'. Chữ trên paper: ink hoặc brand-deep."
+      },
+      {
+        "name": "surface",
+        "value": "#ffffff",
+        "usage": "Nền trang và nền thẻ mặc định."
+      },
+      {
+        "name": "surface-2",
+        "value": "#fafbfc",
+        "usage": "Nền section xen kẽ (section chẵn)."
+      },
+      {
+        "name": "muted",
+        "value": "#5b6b72",
+        "usage": "Chữ phụ: lede, mô tả thẻ, nhãn (5.54:1 trên surface)."
+      },
+      {
+        "name": "muted-2",
+        "value": "#93a0a6",
+        "usage": "Meta (ngày, tác giả) và chữ nút vô hiệu. ⚠ 2.69:1 trên surface — chỉ cho thông tin không thiết yếu, như nguồn đang dùng."
+      },
+      {
+        "name": "border",
+        "value": "#dceee8",
+        "usage": "Viền 1px của thẻ, đường phân cách, nền nút vô hiệu."
+      },
+      {
+        "name": "forest-a",
+        "value": "#0e4430",
+        "usage": "Rừng đậm A — sắc sáng nhất của dải nền tối."
+      },
+      {
+        "name": "forest-b",
+        "value": "#0a3324",
+        "usage": "Rừng đậm B — nền trang bìa / hero tối, khối thẻ tối. Chữ trắng 13.9:1, brand 5.25:1."
+      },
+      {
+        "name": "forest-c",
+        "value": "#07281c",
+        "usage": "Rừng đậm C — sắc tối nhất của dải nền tối."
+      },
+      {
+        "name": "on-dark-muted",
+        "value": "#b9c7ba",
+        "usage": "Chữ phụ trên ink/forest (footer, mô tả founder) — 10.1:1 trên ink."
+      },
+      {
+        "name": "danger-bg",
+        "value": "#fdf2f2",
+        "usage": "Nền khối 'Không nên' trong hướng dẫn."
+      },
+      {
+        "name": "danger-border",
+        "value": "#f3c9c9",
+        "usage": "Viền khối 'Không nên'."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "sans": "\"Be Vietnam Pro\", -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+      "mono": "Consolas, monospace"
+    },
+    "groups": [
+      {
+        "name": "Display",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "hero-h1",
+            "fontSize": "56px",
+            "lineHeight": 1.1,
+            "fontWeight": 800,
+            "letterSpacing": "-0.03em",
+            "sample": "Hệ sinh thái số cho Nông nghiệp tuần hoàn",
+            "usage": "Tiêu đề hero, co giãn clamp(34px, 5vw, 56px). Có thể tô một cụm từ bằng brand."
+          },
+          {
+            "name": "page-h1",
+            "fontSize": "48px",
+            "lineHeight": 1.15,
+            "fontWeight": 800,
+            "letterSpacing": "-0.025em",
+            "sample": "Liên hệ với đội ngũ Mekong Green.",
+            "usage": "H1 trang con, clamp(30px, 4vw, 48px)."
+          },
+          {
+            "name": "section-h2",
+            "fontSize": "36px",
+            "lineHeight": 1.2,
+            "fontWeight": 800,
+            "letterSpacing": "-0.02em",
+            "sample": "Giá trị cho đối tác",
+            "usage": "Tiêu đề section, clamp(26px, 3vw, 36px)."
+          },
+          {
+            "name": "stat",
+            "fontSize": "56px",
+            "lineHeight": 1,
+            "fontWeight": 800,
+            "letterSpacing": "-0.04em",
+            "sample": "14 triệu tấn",
+            "usage": "Số liệu nổi bật, màu brand."
+          }
+        ]
+      },
+      {
+        "name": "Text",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "card-h3",
+            "fontSize": "24px",
+            "lineHeight": 1.2,
+            "fontWeight": 800,
+            "letterSpacing": "-0.02em",
+            "sample": "Số hóa nguồn cung",
+            "usage": "Tiêu đề khối lớn, tên founder."
+          },
+          {
+            "name": "card-title",
+            "fontSize": "18px",
+            "lineHeight": 1.2,
+            "fontWeight": 800,
+            "letterSpacing": "-0.02em",
+            "sample": "An ninh nguyên liệu",
+            "usage": "Tiêu đề thẻ (h4)."
+          },
+          {
+            "name": "list-title",
+            "fontSize": "16px",
+            "lineHeight": 1.4,
+            "fontWeight": 700,
+            "sample": "Vỏ trấu, phần vỏ cứng ẩn sau mỗi hạt gạo",
+            "usage": "Tiêu đề tin trong danh sách (h5)."
+          },
+          {
+            "name": "lede",
+            "fontSize": "18px",
+            "lineHeight": 1.7,
+            "fontWeight": 400,
+            "sample": "Kết nối nguồn nguyên liệu tái tạo từ nông nghiệp với nhu cầu công nghiệp xanh toàn cầu.",
+            "usage": "Đoạn dẫn dưới tiêu đề, màu muted, tối đa 640px."
+          },
+          {
+            "name": "article",
+            "fontSize": "18px",
+            "lineHeight": 1.8,
+            "fontWeight": 400,
+            "sample": "Mỗi vụ gặt lúa, phần thân và lá cây còn lại trên đồng, rơm rạ, chiếm khối lượng gần tương đương với chính hạt lúa thu được.",
+            "usage": "Thân bài viết tin tức, tối đa 640px."
+          },
+          {
+            "name": "body",
+            "fontSize": "16px",
+            "lineHeight": 1.6,
+            "fontWeight": 400,
+            "sample": "Mekong Green ra đời từ bài toán thực tế của các tập đoàn công nghiệp quốc tế trong việc tìm kiếm nguồn nguyên liệu sinh khối đạt chuẩn ESG tại Việt Nam.",
+            "usage": "Chữ thân mặc định."
+          },
+          {
+            "name": "card-body",
+            "fontSize": "15px",
+            "lineHeight": 1.6,
+            "fontWeight": 400,
+            "sample": "Biến phụ phẩm sau thu hoạch thành nguồn thu nhập bền vững.",
+            "usage": "Mô tả trong thẻ, màu muted."
+          },
+          {
+            "name": "meta",
+            "fontSize": "13px",
+            "lineHeight": 1.5,
+            "fontWeight": 400,
+            "sample": "26/08/2026 · Đội ngũ Mekong Green",
+            "usage": "Ngày, tác giả (muted-2). Bản 14px dùng ở khối số liệu."
+          }
+        ]
+      },
+      {
+        "name": "UI",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "button",
+            "fontSize": "15px",
+            "lineHeight": 1,
+            "fontWeight": 700,
+            "sample": "Nhận tư vấn ngay →",
+            "usage": "Nhãn nút 48px; nút nhỏ 40px dùng 14px."
+          },
+          {
+            "name": "nav",
+            "fontSize": "15px",
+            "lineHeight": 1.4,
+            "fontWeight": 600,
+            "sample": "Giải pháp",
+            "usage": "Menu header; 14px ở thanh tài liệu."
+          },
+          {
+            "name": "label",
+            "fontSize": "14px",
+            "lineHeight": 1.4,
+            "fontWeight": 600,
+            "sample": "Email công việc *",
+            "usage": "Nhãn trường form."
+          },
+          {
+            "name": "tab",
+            "fontSize": "13px",
+            "lineHeight": 1.4,
+            "fontWeight": 700,
+            "letterSpacing": "0.08em",
+            "sample": "GÓC NHÌN CHUYÊN MÔN",
+            "usage": "Tab danh mục, IN HOA."
+          },
+          {
+            "name": "eyebrow",
+            "fontSize": "12px",
+            "lineHeight": 1.4,
+            "fontWeight": 700,
+            "letterSpacing": "0.14em",
+            "sample": "NỀN TẢNG AGRIGREEN",
+            "usage": "Badge, pill, nhãn nhóm — IN HOA; badge dùng 0.1em."
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "note": "Nhịp 8px.",
+    "tokens": [
+      {
+        "name": "space-1",
+        "value": "8px",
+        "usage": "Khoảng trong nhỏ nhất; gap icon–chữ trong nút."
+      },
+      {
+        "name": "space-2",
+        "value": "16px",
+        "usage": "Padding chip/badge; gap nhỏ giữa phần tử."
+      },
+      {
+        "name": "space-3",
+        "value": "24px",
+        "usage": "Gap lưới thẻ; padding container trên mobile."
+      },
+      {
+        "name": "space-4",
+        "value": "32px",
+        "usage": "Padding thẻ; padding container desktop."
+      },
+      {
+        "name": "space-5",
+        "value": "48px",
+        "usage": "Padding form và khối lớn; khoảng giữa tiêu đề mục và nội dung."
+      },
+      {
+        "name": "space-6",
+        "value": "64px",
+        "usage": "Gap cột hero; padding section trên mobile."
+      },
+      {
+        "name": "space-7",
+        "value": "96px",
+        "usage": "Padding dọc mỗi section."
+      }
+    ]
+  },
+  "radius": {
+    "note": "Một thang duy nhất.",
+    "tokens": [
+      {
+        "name": "radius-sm",
+        "value": "10px",
+        "usage": "Ảnh trong tin tức."
+      },
+      {
+        "name": "radius-md",
+        "value": "16px",
+        "usage": "Thẻ, ô màu, ảnh có chú thích."
+      },
+      {
+        "name": "radius-lg",
+        "value": "24px",
+        "usage": "Khối lớn: form, hero band, khung logo."
+      },
+      {
+        "name": "radius-pill",
+        "value": "999px",
+        "usage": "Nút, badge, chip, bộ chọn ngôn ngữ."
+      }
+    ]
+  },
+  "shadow": {
+    "tokens": [
+      {
+        "name": "shadow-hover",
+        "value": "0 12px 32px rgba(15,51,35,0.12)",
+        "usage": "Chỉ khi hover thẻ (kèm translateY(-4px)); mặc định thẻ chỉ có viền."
+      }
+    ]
+  },
+  "layout": {
+    "tokens": [
+      {
+        "name": "container-max",
+        "value": "1200px",
+        "usage": "Chiều rộng tối đa của nội dung."
+      },
+      {
+        "name": "section-gap",
+        "value": "96px",
+        "usage": "Khoảng cách dọc giữa các section."
+      },
+      {
+        "name": "header-height",
+        "value": "64px",
+        "usage": "Chiều cao thanh điều hướng sticky."
+      }
+    ]
+  }
+}

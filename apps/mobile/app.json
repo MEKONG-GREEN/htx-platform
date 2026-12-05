@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "HTX Số",
+    "slug": "htx-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "vn.mekonggreen.htx"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#EAF6EE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "vn.mekonggreen.htx"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "htx",
+    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store", "expo-font"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

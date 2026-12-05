@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Expo, React Native và React đi theo SDK Expo: nâng bằng `npx expo install --fix`.
+      - dependency-name: expo*
+      - dependency-name: react-native*
+      - dependency-name: react
+      - dependency-name: react-dom
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
