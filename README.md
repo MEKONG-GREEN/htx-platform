@@ -17,7 +17,7 @@ Kiến trúc và lý do chọn: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Qu
 Cần: Git, Node 22 (qua nvm hoặc fnm, xem `.nvmrc`), Docker Desktop. Dev mobile thêm app Expo Go hoặc Android Studio.
 
 ```bash
-git clone git@github.com:mekonggreen/htx-platform.git && cd htx-platform
+git clone git@github.com:MEKONG-GREEN/htx-platform.git && cd htx-platform
 corepack enable && pnpm install
 cp .env.example .env
 pnpm infra:up                     # Postgres+PostGIS, Redis, MinIO, Mailpit
