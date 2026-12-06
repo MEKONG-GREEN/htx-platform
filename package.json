@@ -20,6 +20,7 @@
     "db:migrate": "pnpm --filter @htx/db migrate",
     "db:deploy": "pnpm --filter @htx/db migrate:deploy",
     "db:seed": "pnpm --filter @htx/db seed",
+    "db:bootstrap-admin": "pnpm --filter @htx/db bootstrap-admin",
     "db:reset": "pnpm --filter @htx/db reset",
     "api:gen": "pnpm --filter @htx/api openapi:export && pnpm --filter @htx/api-client generate",
     "prepare": "husky"

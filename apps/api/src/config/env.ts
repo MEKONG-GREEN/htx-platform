@@ -16,6 +16,8 @@ const EnvSchema = z
     API_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().default(30),
     API_CORS_ORIGINS: z.string().default('http://localhost:3000'),
     API_LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    /** Bật Swagger /docs. Mặc định: bật khi không phải production. */
+    API_ENABLE_DOCS: z.enum(['true', 'false']).optional(),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.API_JWT_SECRET !== DEV_JWT_SECRET, {
     message: 'Production phải đặt API_JWT_SECRET riêng',

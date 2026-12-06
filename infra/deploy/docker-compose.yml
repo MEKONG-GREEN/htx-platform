@@ -1,0 +1,103 @@
+# Chạy trên server staging (thư mục /opt/htx). Workflow deploy-staging tự chép file này lên
+# và ghi .env bên cạnh (DOMAIN, IMAGE_TAG, POSTGRES_PASSWORD, API_JWT_SECRET, ...).
+# Chỉ Caddy mở cổng ra ngoài (80/443); Postgres, Redis, API, web chỉ nằm trong mạng nội bộ.
+name: htx
+
+x-app: &app
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+services:
+  postgres:
+    <<: *app
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: htx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: htx
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U htx -d htx']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    <<: *app
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    <<: *app
+    image: ghcr.io/mekong-green/htx-api:${IMAGE_TAG:-dev}
+    environment:
+      API_DATABASE_URL: postgresql://htx:${POSTGRES_PASSWORD}@postgres:5432/htx
+      API_JWT_SECRET: ${API_JWT_SECRET:?}
+      API_CORS_ORIGINS: https://${DOMAIN:?}
+      API_ENABLE_DOCS: ${API_ENABLE_DOCS:-true}
+      API_LOG_LEVEL: info
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    image: ghcr.io/mekong-green/htx-worker:${IMAGE_TAG:-dev}
+    environment:
+      WORKER_REDIS_URL: redis://redis:6379
+      WORKER_SMS_PROVIDER: fake
+    depends_on:
+      redis: { condition: service_healthy }
+
+  web:
+    <<: *app
+    image: ghcr.io/mekong-green/htx-web:${IMAGE_TAG:-dev}
+    environment:
+      WEB_API_URL: http://api:4000
+    depends_on:
+      - api
+
+  # Chạy theo lệnh, không chạy thường trực:
+  #   docker compose run --rm tools pnpm --filter @htx/db migrate:deploy
+  tools:
+    image: ghcr.io/mekong-green/htx-tools:${IMAGE_TAG:-dev}
+    profiles: ['tools']
+    environment:
+      API_DATABASE_URL: postgresql://htx:${POSTGRES_PASSWORD}@postgres:5432/htx
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+      BOOTSTRAP_ADMIN_PHONE: ${BOOTSTRAP_ADMIN_PHONE:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  caddy:
+    <<: *app
+    image: caddy:2-alpine
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:

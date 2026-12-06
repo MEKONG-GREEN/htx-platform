@@ -39,10 +39,10 @@ SĐT + mật khẩu (Argon2id). Access token JWT 15 phút; refresh token ngẫu 
 
 ## Môi trường
 
-| Môi trường | Ở đâu                                           | Triển khai                                                                |
-| ---------- | ----------------------------------------------- | ------------------------------------------------------------------------- |
-| Local      | Docker Compose (`infra/compose`) + `pnpm dev`   | Dev tự chạy                                                               |
-| Staging    | Máy chủ cloud VN, Docker Compose + Caddy        | Mỗi lần merge vào `dev` (workflow deploy-staging, làm ở Sprint 0 bước 10) |
-| Production | Máy chủ cloud VN, Postgres có sao lưu hằng ngày | Merge `dev` vào `main`, tạo tag `v*`, duyệt tay                           |
+| Môi trường | Ở đâu                                           | Triển khai                                                                         |
+| ---------- | ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Local      | Docker Compose (`infra/compose`) + `pnpm dev`   | Dev tự chạy                                                                        |
+| Staging    | Máy chủ cloud VN, Docker Compose + Caddy        | Mỗi lần merge vào `dev` (workflow deploy-staging), https://demo-htx.mekonggreen.vn |
+| Production | Máy chủ cloud VN, Postgres có sao lưu hằng ngày | Merge `dev` vào `main`, tạo tag `v*`, duyệt tay                                    |
 
-Image Docker: `infra/docker/*.Dockerfile`. Migration chạy bằng `pnpm db:deploy` trong bước deploy, trước khi bật image mới.
+Image Docker: `infra/docker/*.Dockerfile`. Migration chạy bằng image `tools` trong bước deploy, trước khi bật image mới. Cách cài server và secrets: [deploy-staging.md](deploy-staging.md).
