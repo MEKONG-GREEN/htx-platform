@@ -1,0 +1,156 @@
+# Máy demo/staging: toàn bộ HTX Platform trên một máy, sau reverse proxy có sẵn của máy (nginx giữ TLS).
+# Hướng dẫn: infra/deploy/demo/README.md. Chạy từ gốc repo:
+#   docker compose -f infra/deploy/demo/docker-compose.yml up -d --build --wait
+# Biến lấy từ infra/deploy/demo/.env (sinh bằng infra/deploy/demo/gen-secrets.sh, không commit).
+# Chỉ Caddy mở cổng, và chỉ trên 127.0.0.1; Postgres, Redis, API, web không mở cổng ra máy.
+name: htx-platform-demo
+
+x-db-url: &db-url postgresql://htx:${POSTGRES_PASSWORD:?chạy infra/deploy/demo/gen-secrets.sh}@postgres:5432/htx
+
+# Stage build của api.Dockerfile có đủ Prisma CLI, tsx, argon2 để chạy migration và seed (image runtime không có).
+x-tools-build: &tools-build
+  context: ../../..
+  dockerfile: infra/docker/api.Dockerfile
+  target: build
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: htx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: htx
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U htx -d htx']
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Chạy `prisma migrate deploy` mỗi lần `up`, xong thì dừng; api chỉ bật khi migration thành công.
+  migrate:
+    image: htx-platform/tools:demo
+    build: *tools-build
+    working_dir: /repo/packages/db
+    command: ['./node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment:
+      API_DATABASE_URL: *db-url
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: 'no'
+
+  # Dữ liệu mẫu, chạy tay: docker compose -f infra/deploy/demo/docker-compose.yml run --rm seed
+  # Chạy lại an toàn nhưng đặt lại mật khẩu tài khoản mẫu về SEED_PASSWORD.
+  seed:
+    profiles: ['tools']
+    image: htx-platform/tools:demo
+    build: *tools-build
+    working_dir: /repo/packages/db
+    command: ['./node_modules/.bin/tsx', 'prisma/seed.ts']
+    environment:
+      API_DATABASE_URL: *db-url
+      # Bắt buộc: mật khẩu mặc định của seed được ghi công khai trong README.
+      SEED_PASSWORD: ${SEED_PASSWORD:?chạy infra/deploy/demo/gen-secrets.sh}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: 'no'
+
+  api:
+    image: htx-platform/api:demo
+    build:
+      context: ../../..
+      dockerfile: infra/docker/api.Dockerfile
+    environment:
+      NODE_ENV: production
+      API_PORT: '4000'
+      API_DATABASE_URL: *db-url
+      API_JWT_SECRET: ${API_JWT_SECRET:?chạy infra/deploy/demo/gen-secrets.sh}
+      API_CORS_ORIGINS: ${PUBLIC_URL:?đặt PUBLIC_URL trong infra/deploy/demo/.env}
+      API_LOG_LEVEL: ${API_LOG_LEVEL:-info}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      # /health trả 200 cả khi mất DB ("degraded"), nên kiểm nội dung.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/health').then(r=>r.json()).then(b=>process.exit(b.status==='ok'?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+    restart: unless-stopped
+
+  worker:
+    image: htx-platform/worker:demo
+    build:
+      context: ../../..
+      dockerfile: infra/docker/worker.Dockerfile
+    environment:
+      NODE_ENV: production
+      WORKER_REDIS_URL: redis://redis:6379
+      # fake: chỉ ghi log, không gửi SMS thật.
+      WORKER_SMS_PROVIDER: fake
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    image: htx-platform/web:demo
+    build:
+      context: ../../..
+      dockerfile: infra/docker/web.Dockerfile
+    environment:
+      # Web gọi API từ phía server Next.js, đi thẳng trong mạng compose.
+      WEB_API_URL: http://api:4000
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/admin/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+    restart: unless-stopped
+
+  # Cổng vào duy nhất: /v1/* và /health sang api, còn lại sang web. Reverse proxy của máy trỏ vào cổng này.
+  caddy:
+    image: caddy:2.10-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - '127.0.0.1:${HTTP_PORT:-9086}:80'
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    cap_drop: ['ALL']
+    cap_add: ['NET_BIND_SERVICE']
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:
