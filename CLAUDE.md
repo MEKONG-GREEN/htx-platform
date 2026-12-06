@@ -43,6 +43,7 @@ Mỗi app có CLAUDE.md riêng cho quy ước của app đó.
 ## Cách làm việc
 
 - Trước khi sửa: đọc code xung quanh và ADR liên quan; làm theo mẫu đã có (module households là mẫu chuẩn cho API).
+- Nhánh mới tạo từ `dev`, PR vào `dev`; chỉ `dev` (bản phát hành) và `hotfix/*` mới vào `main`. Xem CONTRIBUTING.md.
 - PR nhỏ, một mục đích. Commit theo Conventional Commits, scope là tên module: `feat(kho): ...`.
 - Viết test cùng lúc với code; sửa lỗi phải kèm test tái hiện lỗi.
 - Không tắt luật ESLint, không dùng any hay @ts-ignore để qua lỗi.
