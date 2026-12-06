@@ -1,6 +1,8 @@
-# Deploy staging (demo-htx.mekonggreen.vn)
+# Deploy staging qua GitHub Actions
 
-Mỗi lần code vào nhánh `dev`, workflow [deploy-staging.yml](../.github/workflows/deploy-staging.yml) tự:
+> **Hiện chưa dùng cho demo-htx.mekonggreen.vn.** Máy đó dùng chung nginx (giữ 80/443) với dự án khác nên triển khai bằng tay theo [infra/deploy/demo/README.md](../infra/deploy/demo/README.md). Bước deploy của workflow chỉ chạy bằng tay (**Run workflow**); push vào `dev` chỉ build và đẩy image lên GHCR. Tài liệu dưới đây dành cho một VPS riêng, nơi Caddy được chiếm 80/443.
+
+Khi chạy workflow [deploy-staging.yml](../.github/workflows/deploy-staging.yml) bằng tay, nó:
 
 1. Build 4 image Docker (`api`, `web`, `worker`, `tools`) và đẩy lên `ghcr.io/mekong-green/htx-*`, tag theo commit và `dev`.
 2. SSH vào server, chép `infra/deploy/*` và file `.env` (tạo từ GitHub secrets) vào `/opt/htx`.
@@ -94,7 +96,6 @@ Lưu ý:
 
 ## 4. Deploy
 
-- Tự động: merge PR vào `dev`.
 - Bằng tay: **Actions → Deploy staging → Run workflow** (chọn nhánh `dev`). Tick **seed** nếu muốn nạp dữ liệu mẫu (2 HTX, 4 tài khoản trong `packages/db/prisma/seed.ts`). Chỉ seed trên staging, không seed production.
 
 Image trên GHCR thuộc tổ chức MEKONG-GREEN, workflow dùng `GITHUB_TOKEN` của chính lần chạy để server tải image, không cần tạo token riêng.

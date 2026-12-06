@@ -7,11 +7,10 @@ name: htx-platform-demo
 
 x-db-url: &db-url postgresql://htx:${POSTGRES_PASSWORD:?chạy infra/deploy/demo/gen-secrets.sh}@postgres:5432/htx
 
-# Stage build của api.Dockerfile có đủ Prisma CLI, tsx, argon2 để chạy migration và seed (image runtime không có).
+# Image tools (tools.Dockerfile) có Prisma CLI, tsx, argon2: chạy migration, seed, tạo admin đầu tiên.
 x-tools-build: &tools-build
   context: ../../..
-  dockerfile: infra/docker/api.Dockerfile
-  target: build
+  dockerfile: infra/docker/tools.Dockerfile
 
 services:
   postgres:
@@ -43,8 +42,7 @@ services:
   migrate:
     image: htx-platform/tools:demo
     build: *tools-build
-    working_dir: /repo/packages/db
-    command: ['./node_modules/.bin/prisma', 'migrate', 'deploy']
+    command: ['pnpm', '--filter', '@htx/db', 'migrate:deploy']
     environment:
       API_DATABASE_URL: *db-url
     depends_on:
@@ -57,12 +55,26 @@ services:
     profiles: ['tools']
     image: htx-platform/tools:demo
     build: *tools-build
-    working_dir: /repo/packages/db
-    command: ['./node_modules/.bin/tsx', 'prisma/seed.ts']
+    command: ['pnpm', '--filter', '@htx/db', 'seed']
     environment:
       API_DATABASE_URL: *db-url
       # Bắt buộc: mật khẩu mặc định của seed được ghi công khai trong README.
       SEED_PASSWORD: ${SEED_PASSWORD:?chạy infra/deploy/demo/gen-secrets.sh}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: 'no'
+
+  # Admin nền tảng đầu tiên, chạy tay: docker compose -f infra/deploy/demo/docker-compose.yml run --rm bootstrap-admin
+  # Số điện thoại đã có thì không đổi gì (không ghi đè mật khẩu); thiếu biến thì bỏ qua.
+  bootstrap-admin:
+    profiles: ['tools']
+    image: htx-platform/tools:demo
+    build: *tools-build
+    command: ['pnpm', '--filter', '@htx/db', 'bootstrap-admin']
+    environment:
+      API_DATABASE_URL: *db-url
+      BOOTSTRAP_ADMIN_PHONE: ${BOOTSTRAP_ADMIN_PHONE:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: 'no'
@@ -79,6 +91,8 @@ services:
       API_JWT_SECRET: ${API_JWT_SECRET:?chạy infra/deploy/demo/gen-secrets.sh}
       API_CORS_ORIGINS: ${PUBLIC_URL:?đặt PUBLIC_URL trong infra/deploy/demo/.env}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-info}
+      # Swagger /docs: mặc định tắt trên máy demo.
+      API_ENABLE_DOCS: ${API_ENABLE_DOCS:-false}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -134,7 +148,7 @@ services:
       retries: 6
     restart: unless-stopped
 
-  # Cổng vào duy nhất: /v1/* và /health sang api, còn lại sang web. Reverse proxy của máy trỏ vào cổng này.
+  # Cổng vào duy nhất: /v1/*, /health, /docs sang api, còn lại sang web. Reverse proxy của máy trỏ vào cổng này.
   caddy:
     image: caddy:2.10-alpine
     volumes:
