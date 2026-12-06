@@ -16,7 +16,7 @@ Nhánh tính năng sống ngắn (vài ngày), luôn tạo từ `dev`.
    `feat(kho): thêm phiếu nhập nhiều dòng`, `fix(auth): khóa tạm sau 5 lần sai`. Hook `commit-msg` kiểm tra; hook `pre-commit` tự lint và format phần file đã sửa.
 3. Đổi DB: sửa `packages/db/prisma/schema.prisma` → `pnpm db:migrate --name <ten>` → commit cả thư mục migration. Không sửa migration đã merge.
 4. Đổi API: sửa schema trong `packages/shared` → controller → `pnpm api:gen` → commit `packages/api-client`.
-5. Mở pull request **vào `dev`** theo template. Cần CI xanh và 1 người duyệt (CODEOWNERS); merge kiểu **squash**, nhánh tự xóa.
+5. Mở pull request **vào `dev`** theo template. Cần CI xanh và 1 người duyệt; merge kiểu **squash**, nhánh tự xóa.
 
 ## Phát hành (dev → main)
 
@@ -38,7 +38,7 @@ Quy ước chi tiết (đặt tên, backend, mobile, web, test, review): [docs/c
 Bảo vệ nhánh cho repo private cần org dùng gói GitHub Team trở lên.
 
 - Settings → Branches, rule cho `main`:
-  - Require a pull request before merging: 1 approval, dismiss stale approvals, require review from Code Owners.
+  - Require a pull request before merging: 1 approval, dismiss stale approvals. Không bật "Require review from Code Owners" (repo chưa có file CODEOWNERS).
   - Require status checks: `Lint, typecheck, test, build` và `Secret scan`, bật "Require branches to be up to date".
   - Require conversation resolution.
   - Không bật "Require linear history" (PR phát hành `dev` → `main` dùng merge commit).
@@ -46,4 +46,4 @@ Bảo vệ nhánh cho repo private cần org dùng gói GitHub Team trở lên.
 - Rule cho `dev`: giống `main`, có thể bỏ "Require branches to be up to date" cho nhanh.
 - Settings → General: bật Squash merge và Merge commit, tắt Rebase merge; bật "Automatically delete head branches".
 - Settings → Code security: bật Dependabot alerts, secret scanning, push protection.
-- Tạo các team `backend`, `mobile`, `web`, `leads` trong organization (CODEOWNERS dùng các team này).
+- Muốn GitHub tự gợi ý người duyệt theo thư mục: tạo team trong organization (có quyền Write vào repo), rồi thêm lại `.github/CODEOWNERS` trỏ tới các team đó.
