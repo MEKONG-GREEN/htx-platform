@@ -70,9 +70,12 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
+  # Chỉ chạy bằng tay. Bộ infra/deploy cho Caddy chiếm 80/443 và tự lấy chứng chỉ, nên chỉ hợp với VPS riêng.
+  # Máy demo-htx.mekonggreen.vn hiện dùng chung nginx với dự án khác: triển khai bằng infra/deploy/demo
+  # (xem infra/deploy/demo/README.md). Push vào dev vẫn build và đẩy image lên GHCR.
   deploy:
     name: Deploy lên staging
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
