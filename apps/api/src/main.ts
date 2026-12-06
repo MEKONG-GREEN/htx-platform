@@ -6,7 +6,10 @@ import { loadEnv } from './config/env.js';
 async function bootstrap() {
   const env = loadEnv();
   const app = await createApp();
-  if (env.NODE_ENV !== 'production') {
+  const docsEnabled = env.API_ENABLE_DOCS
+    ? env.API_ENABLE_DOCS === 'true'
+    : env.NODE_ENV !== 'production';
+  if (docsEnabled) {
     SwaggerModule.setup('docs', app, buildOpenApiDocument(app));
   }
   await app.listen(env.API_PORT);
