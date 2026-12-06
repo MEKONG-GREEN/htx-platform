@@ -3,12 +3,13 @@ import { pino } from 'pino';
 import { loadEnv } from './env.js';
 import { fakeSmsSender, renderSms } from './jobs/sms.js';
 import { QUEUES, SmsJobSchema } from './queues.js';
+import { createRedisConnection } from './redis.js';
 
 const env = loadEnv();
 const log = pino({ level: env.WORKER_LOG_LEVEL });
 const sms = fakeSmsSender(log); // TODO: thêm nhà cung cấp SMS thật khi WORKER_SMS_PROVIDER=esms
 
-const connection = { url: env.WORKER_REDIS_URL };
+const connection = createRedisConnection(env.WORKER_REDIS_URL);
 
 const notifyWorker = new Worker(
   QUEUES.notify,
@@ -25,6 +26,7 @@ log.info({ queues: Object.values(QUEUES) }, 'Worker đã chạy');
 
 const shutdown = async () => {
   await notifyWorker.close();
+  connection.disconnect();
   process.exit(0);
 };
 process.on('SIGTERM', () => void shutdown());
