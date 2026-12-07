@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/mail"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Môi trường chạy.
@@ -22,6 +24,11 @@ const (
 const (
 	devCORSOrigins = "http://localhost:3000"
 	defaultPort    = 4000
+	// Access token ngắn để thu hồi quyền nhanh; refresh token dài để mobile offline không phải đăng nhập lại.
+	defaultAccessTTL  = 15 * time.Minute
+	defaultRefreshTTL = 30 * 24 * time.Hour
+	// minJWTSecretLen: HS256 cần khóa ít nhất 256 bit.
+	minJWTSecretLen = 32
 )
 
 // Base là cấu hình mọi lệnh đều cần (api, migrate, worker).
@@ -36,6 +43,30 @@ type API struct {
 	Base
 	Port        int
 	CORSOrigins []string
+	Auth        Auth
+	Mail        Mail
+}
+
+// Mail là cấu hình gửi email qua SMTP. Host trống nghĩa là tắt gửi email (kênh ngoài thiếu cấu hình thì tắt,
+// không báo đã gửi giả).
+type Mail struct {
+	Host     string
+	Port     int
+	From     string
+	Username string
+	// Password không ghi log, không đưa vào thông báo lỗi.
+	Password string
+}
+
+// Enabled cho biết đã cấu hình SMTP.
+func (m Mail) Enabled() bool { return m.Host != "" }
+
+// Auth là cấu hình token đăng nhập.
+type Auth struct {
+	// JWTSecret ký access token (HS256). Không ghi log, không đưa vào thông báo lỗi.
+	JWTSecret  []byte
+	AccessTTL  time.Duration
+	RefreshTTL time.Duration
 }
 
 // Getenv đọc một biến môi trường; truyền os.Getenv, test truyền map.
@@ -69,7 +100,8 @@ func LoadBase(getenv Getenv) (Base, error) {
 	return b, errors.Join(errs...)
 }
 
-// LoadAPI đọc cấu hình của API: Base cộng API_PORT, API_CORS_ORIGINS.
+// LoadAPI đọc cấu hình của API: Base cộng API_PORT, API_CORS_ORIGINS, API_JWT_SECRET (bắt buộc),
+// API_ACCESS_TOKEN_TTL_SECONDS, API_REFRESH_TOKEN_TTL_DAYS.
 func LoadAPI(getenv Getenv) (API, error) {
 	base, err := LoadBase(getenv)
 	errs := []error{err}
@@ -102,7 +134,77 @@ func LoadAPI(getenv Getenv) (API, error) {
 		}
 		c.CORSOrigins = append(c.CORSOrigins, o)
 	}
+
+	auth, err := loadAuth(getenv)
+	errs = append(errs, err)
+	c.Auth = auth
+
+	mail, err := loadMail(getenv)
+	errs = append(errs, err)
+	c.Mail = mail
 	return c, errors.Join(errs...)
+}
+
+// loadMail đọc SMTP_HOST, SMTP_PORT (mặc định 587), SMTP_FROM, SMTP_USERNAME, SMTP_PASSWORD. Máy dev dùng Mailpit
+// của `pnpm infra:up` (localhost:1025).
+func loadMail(getenv Getenv) (Mail, error) {
+	m := Mail{
+		Host:     strings.TrimSpace(getenv("SMTP_HOST")),
+		Port:     587,
+		From:     strings.TrimSpace(getenv("SMTP_FROM")),
+		Username: strings.TrimSpace(getenv("SMTP_USERNAME")),
+		Password: getenv("SMTP_PASSWORD"),
+	}
+	if m.Host == "" {
+		return Mail{}, nil
+	}
+	var errs []error
+	if v := strings.TrimSpace(getenv("SMTP_PORT")); v != "" {
+		p, err := strconv.Atoi(v)
+		if err != nil || p < 1 || p > 65535 {
+			errs = append(errs, fmt.Errorf("SMTP_PORT=%q: phải là số cổng 1–65535", v))
+		} else {
+			m.Port = p
+		}
+	}
+	if a, err := mail.ParseAddress(m.From); err != nil || a.Name != "" && a.Address == "" {
+		errs = append(errs, errors.New("SMTP_FROM: bắt buộc khi có SMTP_HOST, dạng \"Tên <dia-chi@ten-mien>\" hoặc dia-chi@ten-mien"))
+	}
+	if (m.Username == "") != (m.Password == "") {
+		errs = append(errs, errors.New("SMTP_USERNAME và SMTP_PASSWORD: phải có cả hai hoặc bỏ trống cả hai"))
+	}
+	return m, errors.Join(errs...)
+}
+
+func loadAuth(getenv Getenv) (Auth, error) {
+	var errs []error
+	a := Auth{AccessTTL: defaultAccessTTL, RefreshTTL: defaultRefreshTTL}
+
+	// Không có mặc định ở môi trường nào: máy dev lấy từ .env ở gốc repo.
+	secret := strings.TrimSpace(getenv("API_JWT_SECRET"))
+	if len(secret) < minJWTSecretLen {
+		errs = append(errs, fmt.Errorf("API_JWT_SECRET: bắt buộc, ít nhất %d ký tự (máy dev: nạp .env ở gốc repo)", minJWTSecretLen))
+	} else {
+		a.JWTSecret = []byte(secret)
+	}
+
+	if v := strings.TrimSpace(getenv("API_ACCESS_TOKEN_TTL_SECONDS")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 60 || n > 3600 {
+			errs = append(errs, fmt.Errorf("API_ACCESS_TOKEN_TTL_SECONDS=%q: phải là số giây 60–3600", v))
+		} else {
+			a.AccessTTL = time.Duration(n) * time.Second
+		}
+	}
+	if v := strings.TrimSpace(getenv("API_REFRESH_TOKEN_TTL_DAYS")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 365 {
+			errs = append(errs, fmt.Errorf("API_REFRESH_TOKEN_TTL_DAYS=%q: phải là số ngày 1–365", v))
+		} else {
+			a.RefreshTTL = time.Duration(n) * 24 * time.Hour
+		}
+	}
+	return a, errors.Join(errs...)
 }
 
 // parseLevel nhận tên mức log của slog và tên quen dùng khác (trace, fatal) cho biến API_LOG_LEVEL.

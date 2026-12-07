@@ -42,8 +42,14 @@ services:
       API_DATABASE_URL: postgresql://htx:${POSTGRES_PASSWORD}@postgres:5432/htx
       API_CORS_ORIGINS: https://${DOMAIN:?}
       API_LOG_LEVEL: info
-      # Chưa dùng: dành cho module đăng nhập.
+      # Khóa ký token đăng nhập, ít nhất 32 ký tự.
       API_JWT_SECRET: ${API_JWT_SECRET:?}
+      # Gửi OTP quên mật khẩu qua email; SMTP_HOST trống thì tắt (quên mật khẩu trả EMAIL_UNAVAILABLE).
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
 

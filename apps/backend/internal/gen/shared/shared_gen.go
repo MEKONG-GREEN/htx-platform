@@ -17,6 +17,10 @@ const (
 	CodeNotFound               ErrorCode = "NOT_FOUND"
 	CodeConflict               ErrorCode = "CONFLICT"
 	CodeIdempotencyKeyRequired ErrorCode = "IDEMPOTENCY_KEY_REQUIRED"
+	CodePasswordChangeRequired ErrorCode = "PASSWORD_CHANGE_REQUIRED"
+	CodeOtpInvalid             ErrorCode = "OTP_INVALID"
+	CodeOtpDisabled            ErrorCode = "OTP_DISABLED"
+	CodeEmailUnavailable       ErrorCode = "EMAIL_UNAVAILABLE"
 	CodeAreaExceedsHtxLand     ErrorCode = "AREA_EXCEEDS_HTX_LAND"
 	CodeInternalError          ErrorCode = "INTERNAL_ERROR"
 )
@@ -31,6 +35,10 @@ var errorStatus = map[ErrorCode]int{
 	CodeNotFound:               404,
 	CodeConflict:               409,
 	CodeIdempotencyKeyRequired: 400,
+	CodePasswordChangeRequired: 403,
+	CodeOtpInvalid:             400,
+	CodeOtpDisabled:            403,
+	CodeEmailUnavailable:       503,
 	CodeAreaExceedsHtxLand:     422,
 	CodeInternalError:          500,
 }
@@ -45,13 +53,17 @@ var errorMessage = map[ErrorCode]string{
 	CodeNotFound:               "Không tìm thấy dữ liệu",
 	CodeConflict:               "Dữ liệu đã thay đổi, vui lòng tải lại",
 	CodeIdempotencyKeyRequired: "Thiếu mã chống gửi trùng (Idempotency-Key)",
+	CodePasswordChangeRequired: "Bạn cần đặt mật khẩu mới trước khi tiếp tục",
+	CodeOtpInvalid:             "Mã xác nhận không đúng hoặc đã hết hạn",
+	CodeOtpDisabled:            "Liên hệ quản trị viên để đặt lại mật khẩu",
+	CodeEmailUnavailable:       "Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu",
 	CodeAreaExceedsHtxLand:     "Diện tích vượt quá diện tích đất của HTX",
 	CodeInternalError:          "Có lỗi xảy ra, vui lòng thử lại",
 }
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodeAreaExceedsHtxLand, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.

@@ -1,0 +1,53 @@
+package access
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+)
+
+type repository struct {
+	pool *pgxpool.Pool
+}
+
+// loadFacts đọc mọi dữ liệu phân quyền trong một truy vấn. Trạng thái tài khoản đọc từ DB (không tin token)
+// để khóa tài khoản, khóa HTX, tắt module, bỏ quyền có hiệu lực ngay.
+func (r *repository) loadFacts(ctx context.Context, htxID, userID uuid.UUID, module shared.ModuleKey) (Facts, error) {
+	const q = `
+SELECT h.status = 'active',
+       COALESCE(hm.enabled, false),
+       m.role::text,
+       p.level::text,
+       EXISTS (SELECT 1 FROM "user" a WHERE a.id = $2 AND a.status = 'active' AND a.is_platform_admin)
+FROM htx h
+LEFT JOIN htx_module hm ON hm.htx_id = h.id AND hm.module = $3::module_key
+LEFT JOIN (membership m JOIN "user" u ON u.id = m.user_id AND u.status = 'active')
+       ON m.htx_id = h.id AND m.user_id = $2 AND m.status = 'active'
+LEFT JOIN user_permission p ON p.membership_id = m.id AND p.module = $3::module_key
+WHERE h.id = $1`
+	var (
+		f       Facts
+		role    *string
+		granted *string
+	)
+	err := r.pool.QueryRow(ctx, q, htxID, userID, string(module)).Scan(&f.HtxActive, &f.ModuleEnabled, &role, &granted, &f.PlatformAdmin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Facts{}, nil
+	}
+	if err != nil {
+		return Facts{}, fmt.Errorf("access: đọc quyền: %w", err)
+	}
+	if role != nil {
+		f.Member = &Member{Role: shared.Role(*role)}
+		if granted != nil {
+			f.Member.Granted = shared.PermissionLevel(*granted)
+		}
+	}
+	return f, nil
+}

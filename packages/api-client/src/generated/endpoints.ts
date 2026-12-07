@@ -6,15 +6,22 @@
  * OpenAPI spec version: 1
  */
 import type {
+  AuthSettings,
+  ChangePasswordRequest,
   CreateStaffProfile,
+  ForgotPasswordRequest,
   HealthStatus,
   LoginRequest,
   LoginResponse,
   Membership,
   RefreshRequest,
+  ResetPasswordRequest,
+  SetOtpEnabledRequest,
   StaffListParams,
   StaffProfile,
-  StaffProfileList
+  StaffProfileList,
+  VerifyOtpRequest,
+  VerifyOtpResponse
 } from './model';
 
 import { htxFetch } from '../fetcher';
@@ -92,7 +99,7 @@ export const getAuthLoginUrl = () => {
 }
 
 /**
- * Đăng nhập bằng số điện thoại. Sai mật khẩu 5 lần liên tiếp thì khóa 15 phút.
+ * Đăng nhập bằng số điện thoại (FN-09). Sai mật khẩu 5 lần liên tiếp thì khóa 15 phút; sai thì details.remainingAttempts là số lần thử còn lại. Tài khoản đang dùng mật khẩu tạm có user.mustChangePassword = true: access token chỉ gọi được /v1/auth/password/change và /v1/auth/logout, endpoint khác trả PASSWORD_CHANGE_REQUIRED.
  */
 export const authLogin = async (loginRequest: LoginRequest, options?: Parameters<typeof htxFetch>[1]): Promise<authLoginResponse> => {
 
@@ -171,6 +178,222 @@ export const authLogout = async (refreshRequest: RefreshRequest, options?: Param
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(refreshRequest)
+  }
+);}
+
+
+
+export type authSettingsResponse200 = {
+  data: AuthSettings
+  status: 200
+}
+
+export type authSettingsResponseSuccess = (authSettingsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type authSettingsResponse = (authSettingsResponseSuccess)
+
+export const getAuthSettingsUrl = () => {
+
+
+
+
+  return `/v1/auth/settings`
+}
+
+/**
+ * Cấu hình màn đăng nhập, không cần đăng nhập. otpEnabled = false thì ẩn "Quên mật khẩu?" và hiện "Liên hệ quản trị viên để đặt lại mật khẩu" (FN-08 AC-03).
+ */
+export const authSettings = async ( options?: Parameters<typeof htxFetch>[1]): Promise<authSettingsResponse> => {
+
+  return htxFetch<authSettingsResponse>(getAuthSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type authChangePasswordResponse200 = {
+  data: LoginResponse
+  status: 200
+}
+
+export type authChangePasswordResponseSuccess = (authChangePasswordResponse200) & {
+  headers: Headers;
+};
+;
+
+export type authChangePasswordResponse = (authChangePasswordResponseSuccess)
+
+export const getAuthChangePasswordUrl = () => {
+
+
+
+
+  return `/v1/auth/password/change`
+}
+
+/**
+ * Đặt mật khẩu mới khi đã đăng nhập, gồm lần đầu dùng mật khẩu tạm (FN-09 B3, FN-10). Mật khẩu ít nhất 8 ký tự, có chữ và số, khác mật khẩu hiện tại. Thu hồi mọi phiên của tài khoản (máy khác phải đăng nhập lại) và trả cặp token mới cho máy này. Sai mật khẩu hiện tại tính vào số lần sai như đăng nhập.
+ */
+export const authChangePassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof htxFetch>[1]): Promise<authChangePasswordResponse> => {
+
+  return htxFetch<authChangePasswordResponse>(getAuthChangePasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changePasswordRequest)
+  }
+);}
+
+
+
+export type authForgotPasswordResponse202 = {
+  data: void
+  status: 202
+}
+
+export type authForgotPasswordResponseSuccess = (authForgotPasswordResponse202) & {
+  headers: Headers;
+};
+;
+
+export type authForgotPasswordResponse = (authForgotPasswordResponseSuccess)
+
+export const getAuthForgotPasswordUrl = () => {
+
+
+
+
+  return `/v1/auth/password/forgot`
+}
+
+/**
+ * Quên mật khẩu (FN-10): gửi OTP 6 số, hiệu lực 5 phút, tới email của tài khoản. Luôn trả 202 dù tài khoản có tồn tại hay không, có email hay không (không tiết lộ tài khoản); gọi lại trong 60 giây thì không gửi mã mới, tối đa 5 mã mỗi giờ. Công tắc OTP đang Tắt thì trả OTP_DISABLED; máy chủ chưa cấu hình gửi email thì trả EMAIL_UNAVAILABLE.
+ */
+export const authForgotPassword = async (forgotPasswordRequest: ForgotPasswordRequest, options?: Parameters<typeof htxFetch>[1]): Promise<authForgotPasswordResponse> => {
+
+  return htxFetch<authForgotPasswordResponse>(getAuthForgotPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(forgotPasswordRequest)
+  }
+);}
+
+
+
+export type authVerifyOtpResponse200 = {
+  data: VerifyOtpResponse
+  status: 200
+}
+
+export type authVerifyOtpResponseSuccess = (authVerifyOtpResponse200) & {
+  headers: Headers;
+};
+;
+
+export type authVerifyOtpResponse = (authVerifyOtpResponseSuccess)
+
+export const getAuthVerifyOtpUrl = () => {
+
+
+
+
+  return `/v1/auth/password/verify-otp`
+}
+
+/**
+ * Kiểm OTP của lần quên mật khẩu mới nhất. Đúng thì trả mã đặt lại mật khẩu dùng một lần, hiệu lực 10 phút. Sai, hết hạn, đã dùng hoặc sai quá 5 lần thì trả OTP_INVALID.
+ */
+export const authVerifyOtp = async (verifyOtpRequest: VerifyOtpRequest, options?: Parameters<typeof htxFetch>[1]): Promise<authVerifyOtpResponse> => {
+
+  return htxFetch<authVerifyOtpResponse>(getAuthVerifyOtpUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(verifyOtpRequest)
+  }
+);}
+
+
+
+export type authResetPasswordResponse204 = {
+  data: void
+  status: 204
+}
+
+export type authResetPasswordResponseSuccess = (authResetPasswordResponse204) & {
+  headers: Headers;
+};
+;
+
+export type authResetPasswordResponse = (authResetPasswordResponseSuccess)
+
+export const getAuthResetPasswordUrl = () => {
+
+
+
+
+  return `/v1/auth/password/reset`
+}
+
+/**
+ * Đặt mật khẩu mới bằng mã đặt lại. Mở khóa đăng nhập và thu hồi mọi phiên của tài khoản (FN-10 BR-03); người dùng đăng nhập lại bằng mật khẩu mới. Mã sai, đã dùng hoặc hết hạn thì trả OTP_INVALID.
+ */
+export const authResetPassword = async (resetPasswordRequest: ResetPasswordRequest, options?: Parameters<typeof htxFetch>[1]): Promise<authResetPasswordResponse> => {
+
+  return htxFetch<authResetPasswordResponse>(getAuthResetPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(resetPasswordRequest)
+  }
+);}
+
+
+
+export type adminSetOtpEnabledResponse200 = {
+  data: AuthSettings
+  status: 200
+}
+
+export type adminSetOtpEnabledResponseSuccess = (adminSetOtpEnabledResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminSetOtpEnabledResponse = (adminSetOtpEnabledResponseSuccess)
+
+export const getAdminSetOtpEnabledUrl = () => {
+
+
+
+
+  return `/v1/admin/settings/otp`
+}
+
+/**
+ * Công tắc "Gửi OTP và email kích hoạt" toàn hệ thống (FN-08 BR-04). Chỉ Admin (isPlatformAdmin); ghi audit_log kèm người đổi, thời điểm, lý do.
+ */
+export const adminSetOtpEnabled = async (setOtpEnabledRequest: SetOtpEnabledRequest, options?: Parameters<typeof htxFetch>[1]): Promise<adminSetOtpEnabledResponse> => {
+
+  return htxFetch<adminSetOtpEnabledResponse>(getAdminSetOtpEnabledUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setOtpEnabledRequest)
   }
 );}
 

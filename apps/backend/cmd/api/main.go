@@ -19,11 +19,14 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	authmodule "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/health"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/db"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpserver"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/logging"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/mail"
 )
 
 // shutdownTimeout là thời gian chờ request đang chạy xong khi nhận SIGTERM.
@@ -70,6 +73,26 @@ func run() error {
 
 	router := httpserver.NewRouter(httpserver.Options{Logger: logger, CORSOrigins: cfg.CORSOrigins})
 	health.New(pool).Register(router)
+
+	tokens, err := auth.NewTokens(cfg.Auth.JWTSecret, cfg.Auth.AccessTTL, cfg.Auth.RefreshTTL)
+	if err != nil {
+		return err
+	}
+	mailer, err := mail.NewSMTP(cfg.Mail)
+	if err != nil {
+		return err
+	}
+	if !mailer.Enabled() {
+		logger.Warn("chưa cấu hình SMTP_HOST: tắt gửi email, quên mật khẩu trả EMAIL_UNAVAILABLE")
+	}
+	authHandler, err := authmodule.New(authmodule.Deps{
+		Pool: pool, Tokens: tokens, Mailer: mailer, Logger: logger, Secret: cfg.Auth.JWTSecret,
+	})
+	if err != nil {
+		return err
+	}
+	authHandler.Register(router)
+	// Module nghiệp vụ đăng ký route sau auth.RequireUser(tokens) và access.NewGuard(pool).Require(module, mức).
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
 	errc := make(chan error, 1)

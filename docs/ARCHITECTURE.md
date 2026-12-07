@@ -23,13 +23,21 @@ Mỗi request nghiệp vụ gửi header `X-Htx-Id`. Middleware phân quyền ki
 
 1. Người dùng có membership đang hoạt động ở HTX đó.
 2. HTX đã bật module của endpoint (`htx_module.enabled`). Tắt module thì mọi người dùng HTX mất quyền ngay.
-3. Quyền của người dùng trên module đủ mức (`view` hoặc `edit`; `edit` bao gồm `view`).
+3. Quyền của người dùng trên module đủ mức (`view` hoặc `edit`; `edit` bao gồm `view`). Quản lý HTX (`manager`) có `edit` mọi module đã bật; Cán bộ HTX theo `user_permission`; Admin nền tảng chỉ có `view` ở mọi HTX (ADR 0008).
+
+Trạng thái tài khoản, HTX, module và quyền đọc từ DB ở mỗi request (không tin token), nên khóa tài khoản hay bỏ quyền có hiệu lực ngay.
 
 Sau guard, repository lọc mọi truy vấn theo `htx_id`. Mỗi endpoint có test e2e thử đọc/ghi chéo HTX. Giai đoạn sau bật Row-Level Security của PostgreSQL làm lớp phòng thủ thứ hai.
 
 ## Đăng nhập
 
-SĐT + mật khẩu (Argon2id). Access token JWT 15 phút; refresh token ngẫu nhiên, DB chỉ lưu hash, xoay vòng theo máy. Dùng lại refresh token cũ thì thu hồi mọi phiên của máy đó. Sai mật khẩu 5 lần thì khóa 15 phút. Web giữ token trong cookie httpOnly và gọi API từ phía server Next.js.
+SĐT + mật khẩu (Argon2id, FN-09). Access token JWT 15 phút; refresh token ngẫu nhiên, DB chỉ lưu hash, xoay vòng theo máy. Dùng lại refresh token cũ thì thu hồi mọi phiên của máy đó. Sai mật khẩu 5 lần thì khóa 15 phút. Web giữ token trong cookie httpOnly và gọi API từ phía server Next.js.
+
+- Mật khẩu tạm (`user.must_change_password`): access token mang cờ `pwc`, chỉ gọi được đổi mật khẩu và đăng xuất; endpoint khác trả `PASSWORD_CHANGE_REQUIRED`.
+- Quên mật khẩu (FN-10): OTP 6 số gửi email, hiệu lực 5 phút, gửi lại sau 60 giây, tối đa 5 mã mỗi giờ, sai 5 lần thì mã hết dùng; DB chỉ lưu HMAC của OTP. OTP đúng đổi được mã đặt lại mật khẩu dùng một lần (10 phút). Không trả lời khác nhau theo việc tài khoản có tồn tại hay không.
+- Đổi hoặc đặt lại mật khẩu thu hồi mọi refresh token của tài khoản (máy khác phải đăng nhập lại) và ghi `audit_log`.
+- Công tắc "Gửi OTP và email kích hoạt" (`system_setting.otp_enabled`, FN-08) chỉ Admin đổi, ghi `audit_log` kèm lý do; Tắt thì quên mật khẩu trả `OTP_DISABLED`.
+- Email gửi bằng SMTP sau khi transaction commit. Khi có worker outbox (ADR 0007 bước 4) thì chuyển sang job email.
 
 ## Dữ liệu
 

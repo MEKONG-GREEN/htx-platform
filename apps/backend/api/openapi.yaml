@@ -12,6 +12,7 @@ info:
 tags:
   - name: health
   - name: auth
+  - name: admin
   - name: staff
 paths:
   /health:
@@ -29,7 +30,10 @@ paths:
     post:
       operationId: Auth_login
       tags: [auth]
-      description: Đăng nhập bằng số điện thoại. Sai mật khẩu 5 lần liên tiếp thì khóa 15 phút.
+      description: >-
+        Đăng nhập bằng số điện thoại (FN-09). Sai mật khẩu 5 lần liên tiếp thì khóa 15 phút; sai thì details.remainingAttempts
+        là số lần thử còn lại. Tài khoản đang dùng mật khẩu tạm có user.mustChangePassword = true: access token chỉ gọi được
+        /v1/auth/password/change và /v1/auth/logout, endpoint khác trả PASSWORD_CHANGE_REQUIRED.
       requestBody:
         required: true
         content:
@@ -76,6 +80,116 @@ paths:
       responses:
         '204':
           description: Đã thu hồi refresh token
+  /v1/auth/settings:
+    get:
+      operationId: Auth_settings
+      tags: [auth]
+      description: Cấu hình màn đăng nhập, không cần đăng nhập. otpEnabled = false thì ẩn "Quên mật khẩu?" và hiện "Liên hệ quản trị viên để đặt lại mật khẩu" (FN-08 AC-03).
+      responses:
+        '200':
+          description: Cấu hình
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSettings'
+  /v1/auth/password/change:
+    post:
+      operationId: Auth_changePassword
+      tags: [auth]
+      description: >-
+        Đặt mật khẩu mới khi đã đăng nhập, gồm lần đầu dùng mật khẩu tạm (FN-09 B3, FN-10). Mật khẩu ít nhất 8 ký tự, có chữ
+        và số, khác mật khẩu hiện tại. Thu hồi mọi phiên của tài khoản (máy khác phải đăng nhập lại) và trả cặp token mới
+        cho máy này. Sai mật khẩu hiện tại tính vào số lần sai như đăng nhập.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Cặp token mới
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+  /v1/auth/password/forgot:
+    post:
+      operationId: Auth_forgotPassword
+      tags: [auth]
+      description: >-
+        Quên mật khẩu (FN-10): gửi OTP 6 số, hiệu lực 5 phút, tới email của tài khoản. Luôn trả 202 dù tài khoản có tồn tại
+        hay không, có email hay không (không tiết lộ tài khoản); gọi lại trong 60 giây thì không gửi mã mới, tối đa 5 mã mỗi giờ.
+        Công tắc OTP đang Tắt thì trả OTP_DISABLED; máy chủ chưa cấu hình gửi email thì trả EMAIL_UNAVAILABLE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '202':
+          description: Đã nhận yêu cầu
+  /v1/auth/password/verify-otp:
+    post:
+      operationId: Auth_verifyOtp
+      tags: [auth]
+      description: >-
+        Kiểm OTP của lần quên mật khẩu mới nhất. Đúng thì trả mã đặt lại mật khẩu dùng một lần, hiệu lực 10 phút.
+        Sai, hết hạn, đã dùng hoặc sai quá 5 lần thì trả OTP_INVALID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpRequest'
+      responses:
+        '200':
+          description: Mã đặt lại mật khẩu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyOtpResponse'
+  /v1/auth/password/reset:
+    post:
+      operationId: Auth_resetPassword
+      tags: [auth]
+      description: >-
+        Đặt mật khẩu mới bằng mã đặt lại. Mở khóa đăng nhập và thu hồi mọi phiên của tài khoản (FN-10 BR-03); người dùng
+        đăng nhập lại bằng mật khẩu mới. Mã sai, đã dùng hoặc hết hạn thì trả OTP_INVALID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '204':
+          description: Đã đổi mật khẩu
+  /v1/admin/settings/otp:
+    put:
+      operationId: Admin_setOtpEnabled
+      tags: [admin]
+      description: >-
+        Công tắc "Gửi OTP và email kích hoạt" toàn hệ thống (FN-08 BR-04). Chỉ Admin (isPlatformAdmin); ghi audit_log
+        kèm người đổi, thời điểm, lý do.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetOtpEnabledRequest'
+      responses:
+        '200':
+          description: Cấu hình sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSettings'
   /v1/auth/memberships:
     get:
       operationId: Auth_memberships
@@ -212,6 +326,10 @@ components:
         - NOT_FOUND
         - CONFLICT
         - IDEMPOTENCY_KEY_REQUIRED
+        - PASSWORD_CHANGE_REQUIRED
+        - OTP_INVALID
+        - OTP_DISABLED
+        - EMAIL_UNAVAILABLE
         - AREA_EXCEEDS_HTX_LAND
         - INTERNAL_ERROR
     ApiError:
@@ -325,6 +443,84 @@ components:
           description: Quyền thực tế theo module (đã bỏ module HTX tắt); module không có quyền thì không có khóa
           additionalProperties:
             $ref: '#/components/schemas/PermissionLevel'
+    NewPassword:
+      type: string
+      minLength: 8
+      maxLength: 128
+      description: Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          description: Mật khẩu đang dùng (mật khẩu tạm ở lần đăng nhập đầu)
+        newPassword:
+          $ref: '#/components/schemas/NewPassword'
+        deviceId:
+          type: string
+          minLength: 1
+          maxLength: 100
+    ForgotPasswordRequest:
+      type: object
+      required: [login]
+      properties:
+        login:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: Số điện thoại hoặc email đã đăng ký
+    VerifyOtpRequest:
+      type: object
+      required: [login, otp]
+      properties:
+        login:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: Giống login đã gửi ở bước quên mật khẩu
+        otp:
+          type: string
+          pattern: ^\d{6}$
+    VerifyOtpResponse:
+      type: object
+      required: [resetToken, expiresIn]
+      additionalProperties: false
+      properties:
+        resetToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Số giây mã đặt lại còn hiệu lực
+    ResetPasswordRequest:
+      type: object
+      required: [resetToken, newPassword]
+      properties:
+        resetToken:
+          type: string
+          minLength: 1
+        newPassword:
+          $ref: '#/components/schemas/NewPassword'
+    AuthSettings:
+      type: object
+      required: [otpEnabled]
+      additionalProperties: false
+      properties:
+        otpEnabled:
+          type: boolean
+          description: Công tắc "Gửi OTP và email kích hoạt"
+    SetOtpEnabledRequest:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Lý do đổi, ghi vào audit_log
     LoginResponse:
       type: object
       required: [accessToken, refreshToken, expiresIn, user, memberships]

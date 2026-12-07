@@ -27,6 +27,10 @@ export const ERROR_CODES = [
   'NOT_FOUND',
   'CONFLICT',
   'IDEMPOTENCY_KEY_REQUIRED',
+  'PASSWORD_CHANGE_REQUIRED',
+  'OTP_INVALID',
+  'OTP_DISABLED',
+  'EMAIL_UNAVAILABLE',
   'AREA_EXCEEDS_HTX_LAND',
   'INTERNAL_ERROR',
 ] as const;
@@ -41,6 +45,10 @@ export const ERROR_STATUS = {
   NOT_FOUND: 404,
   CONFLICT: 409,
   IDEMPOTENCY_KEY_REQUIRED: 400,
+  PASSWORD_CHANGE_REQUIRED: 403,
+  OTP_INVALID: 400,
+  OTP_DISABLED: 403,
+  EMAIL_UNAVAILABLE: 503,
   AREA_EXCEEDS_HTX_LAND: 422,
   INTERNAL_ERROR: 500,
 } as const;
@@ -55,6 +63,10 @@ export const ERROR_MESSAGES_VI = {
   NOT_FOUND: 'Không tìm thấy dữ liệu',
   CONFLICT: 'Dữ liệu đã thay đổi, vui lòng tải lại',
   IDEMPOTENCY_KEY_REQUIRED: 'Thiếu mã chống gửi trùng (Idempotency-Key)',
+  PASSWORD_CHANGE_REQUIRED: 'Bạn cần đặt mật khẩu mới trước khi tiếp tục',
+  OTP_INVALID: 'Mã xác nhận không đúng hoặc đã hết hạn',
+  OTP_DISABLED: 'Liên hệ quản trị viên để đặt lại mật khẩu',
+  EMAIL_UNAVAILABLE: 'Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu',
   AREA_EXCEEDS_HTX_LAND: 'Diện tích vượt quá diện tích đất của HTX',
   INTERNAL_ERROR: 'Có lỗi xảy ra, vui lòng thử lại',
 } as const;

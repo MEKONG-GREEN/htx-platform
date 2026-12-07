@@ -9,6 +9,63 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ErrorCode.
+const (
+	ErrorCodeACCOUNTLOCKED          ErrorCode = "ACCOUNT_LOCKED"
+	ErrorCodeAREAEXCEEDSHTXLAND     ErrorCode = "AREA_EXCEEDS_HTX_LAND"
+	ErrorCodeCONFLICT               ErrorCode = "CONFLICT"
+	ErrorCodeEMAILUNAVAILABLE       ErrorCode = "EMAIL_UNAVAILABLE"
+	ErrorCodeFORBIDDEN              ErrorCode = "FORBIDDEN"
+	ErrorCodeIDEMPOTENCYKEYREQUIRED ErrorCode = "IDEMPOTENCY_KEY_REQUIRED"
+	ErrorCodeINTERNALERROR          ErrorCode = "INTERNAL_ERROR"
+	ErrorCodeINVALIDCREDENTIALS     ErrorCode = "INVALID_CREDENTIALS"
+	ErrorCodeMODULEDISABLED         ErrorCode = "MODULE_DISABLED"
+	ErrorCodeNOTFOUND               ErrorCode = "NOT_FOUND"
+	ErrorCodeOTPDISABLED            ErrorCode = "OTP_DISABLED"
+	ErrorCodeOTPINVALID             ErrorCode = "OTP_INVALID"
+	ErrorCodePASSWORDCHANGEREQUIRED ErrorCode = "PASSWORD_CHANGE_REQUIRED"
+	ErrorCodeUNAUTHENTICATED        ErrorCode = "UNAUTHENTICATED"
+	ErrorCodeVALIDATIONFAILED       ErrorCode = "VALIDATION_FAILED"
+)
+
+// Valid indicates whether the value is a known member of the ErrorCode enum.
+func (e ErrorCode) Valid() bool {
+	switch e {
+	case ErrorCodeACCOUNTLOCKED:
+		return true
+	case ErrorCodeAREAEXCEEDSHTXLAND:
+		return true
+	case ErrorCodeCONFLICT:
+		return true
+	case ErrorCodeEMAILUNAVAILABLE:
+		return true
+	case ErrorCodeFORBIDDEN:
+		return true
+	case ErrorCodeIDEMPOTENCYKEYREQUIRED:
+		return true
+	case ErrorCodeINTERNALERROR:
+		return true
+	case ErrorCodeINVALIDCREDENTIALS:
+		return true
+	case ErrorCodeMODULEDISABLED:
+		return true
+	case ErrorCodeNOTFOUND:
+		return true
+	case ErrorCodeOTPDISABLED:
+		return true
+	case ErrorCodeOTPINVALID:
+		return true
+	case ErrorCodePASSWORDCHANGEREQUIRED:
+		return true
+	case ErrorCodeUNAUTHENTICATED:
+		return true
+	case ErrorCodeVALIDATIONFAILED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatusStatus.
 const (
 	HealthStatusStatusDegraded HealthStatusStatus = "degraded"
@@ -21,6 +78,48 @@ func (e HealthStatusStatus) Valid() bool {
 	case HealthStatusStatusDegraded:
 		return true
 	case HealthStatusStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleKey.
+const (
+	ModuleKeyDiary     ModuleKey = "diary"
+	ModuleKeyInventory ModuleKey = "inventory"
+	ModuleKeyLinking   ModuleKey = "linking"
+	ModuleKeyPlan      ModuleKey = "plan"
+	ModuleKeyQr        ModuleKey = "qr"
+	ModuleKeyReport    ModuleKey = "report"
+	ModuleKeySales     ModuleKey = "sales"
+	ModuleKeyService   ModuleKey = "service"
+	ModuleKeyStaff     ModuleKey = "staff"
+	ModuleKeyTask      ModuleKey = "task"
+)
+
+// Valid indicates whether the value is a known member of the ModuleKey enum.
+func (e ModuleKey) Valid() bool {
+	switch e {
+	case ModuleKeyDiary:
+		return true
+	case ModuleKeyInventory:
+		return true
+	case ModuleKeyLinking:
+		return true
+	case ModuleKeyPlan:
+		return true
+	case ModuleKeyQr:
+		return true
+	case ModuleKeyReport:
+		return true
+	case ModuleKeySales:
+		return true
+	case ModuleKeyService:
+		return true
+	case ModuleKeyStaff:
+		return true
+	case ModuleKeyTask:
 		return true
 	default:
 		return false
@@ -129,6 +228,21 @@ func (e StaffListParamsStatus) Valid() bool {
 	}
 }
 
+// ApiError defines model for ApiError.
+type ApiError struct {
+	Code ErrorCode `json:"code"`
+
+	// Details Chi tiết tùy lỗi; VALIDATION_FAILED trả mảng FieldError
+	Details any    `json:"details,omitempty"`
+	Message string `json:"message"`
+}
+
+// AuthSettings defines model for AuthSettings.
+type AuthSettings struct {
+	// OtpEnabled Công tắc "Gửi OTP và email kích hoạt"
+	OtpEnabled bool `json:"otpEnabled"`
+}
+
 // AuthUser defines model for AuthUser.
 type AuthUser struct {
 	// Email Nhận mật khẩu tạm, OTP (ADR 0008)
@@ -140,6 +254,16 @@ type AuthUser struct {
 	// MustChangePassword Đăng nhập lần đầu bằng mật khẩu tạm thì phải đổi mật khẩu trước khi vào app
 	MustChangePassword bool   `json:"mustChangePassword"`
 	Phone              string `json:"phone"`
+}
+
+// ChangePasswordRequest defines model for ChangePasswordRequest.
+type ChangePasswordRequest struct {
+	// CurrentPassword Mật khẩu đang dùng (mật khẩu tạm ở lần đăng nhập đầu)
+	CurrentPassword string  `json:"currentPassword"`
+	DeviceId        *string `json:"deviceId,omitempty"`
+
+	// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
+	NewPassword NewPassword `json:"newPassword"`
 }
 
 // CreateStaffProfile defines model for CreateStaffProfile.
@@ -167,6 +291,23 @@ type CreateStaffProfile struct {
 
 // DecimalHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
 type DecimalHa = string
+
+// ErrorCode defines model for ErrorCode.
+type ErrorCode string
+
+// FieldError defines model for FieldError.
+type FieldError struct {
+	Message string `json:"message"`
+
+	// Path Tên trường, ví dụ phone
+	Path string `json:"path"`
+}
+
+// ForgotPasswordRequest defines model for ForgotPasswordRequest.
+type ForgotPasswordRequest struct {
+	// Login Số điện thoại hoặc email đã đăng ký
+	Login string `json:"login"`
+}
 
 // HealthStatus defines model for HealthStatus.
 type HealthStatus struct {
@@ -215,19 +356,53 @@ type Membership struct {
 	Role Role `json:"role"`
 }
 
+// ModuleKey defines model for ModuleKey.
+type ModuleKey string
+
+// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
+type NewPassword = string
+
 // PermissionLevel defines model for PermissionLevel.
 type PermissionLevel string
 
 // Position Chức vụ của Cán bộ HTX, chỉ dùng để gợi ý quyền mặc định
 type Position string
 
+// PublicLot Dữ liệu công khai của lô hàng cho trang QR /t/[code] (chưa có endpoint)
+type PublicLot struct {
+	Code        string     `json:"code"`
+	HarvestedAt *time.Time `json:"harvestedAt"`
+	HtxName     string     `json:"htxName"`
+	ProductName string     `json:"productName"`
+	QuantityKg  string     `json:"quantityKg"`
+	Steps       []struct {
+		DoneAt time.Time `json:"doneAt"`
+		Name   string    `json:"name"`
+	} `json:"steps"`
+}
+
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+// ResetPasswordRequest defines model for ResetPasswordRequest.
+type ResetPasswordRequest struct {
+	// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
+	NewPassword NewPassword `json:"newPassword"`
+	ResetToken  string      `json:"resetToken"`
+}
+
 // Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
 type Role string
+
+// SetOtpEnabledRequest defines model for SetOtpEnabledRequest.
+type SetOtpEnabledRequest struct {
+	Enabled bool `json:"enabled"`
+
+	// Reason Lý do đổi, ghi vào audit_log
+	Reason string `json:"reason"`
+}
 
 // StaffProfile Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
 type StaffProfile struct {
@@ -262,6 +437,20 @@ type StaffProfileList struct {
 	Page     int            `json:"page"`
 	PageSize int            `json:"pageSize"`
 	Total    int            `json:"total"`
+}
+
+// VerifyOtpRequest defines model for VerifyOtpRequest.
+type VerifyOtpRequest struct {
+	// Login Giống login đã gửi ở bước quên mật khẩu
+	Login string `json:"login"`
+	Otp   string `json:"otp"`
+}
+
+// VerifyOtpResponse defines model for VerifyOtpResponse.
+type VerifyOtpResponse struct {
+	// ExpiresIn Số giây mã đặt lại còn hiệu lực
+	ExpiresIn  int    `json:"expiresIn"`
+	ResetToken string `json:"resetToken"`
 }
 
 // HtxId defines model for HtxId.
@@ -302,11 +491,26 @@ type StaffGetParams struct {
 	XHtxId HtxId `json:"X-Htx-Id"`
 }
 
+// AdminSetOtpEnabledJSONRequestBody defines body for AdminSetOtpEnabled for application/json ContentType.
+type AdminSetOtpEnabledJSONRequestBody = SetOtpEnabledRequest
+
 // AuthLoginJSONRequestBody defines body for AuthLogin for application/json ContentType.
 type AuthLoginJSONRequestBody = LoginRequest
 
 // AuthLogoutJSONRequestBody defines body for AuthLogout for application/json ContentType.
 type AuthLogoutJSONRequestBody = RefreshRequest
+
+// AuthChangePasswordJSONRequestBody defines body for AuthChangePassword for application/json ContentType.
+type AuthChangePasswordJSONRequestBody = ChangePasswordRequest
+
+// AuthForgotPasswordJSONRequestBody defines body for AuthForgotPassword for application/json ContentType.
+type AuthForgotPasswordJSONRequestBody = ForgotPasswordRequest
+
+// AuthResetPasswordJSONRequestBody defines body for AuthResetPassword for application/json ContentType.
+type AuthResetPasswordJSONRequestBody = ResetPasswordRequest
+
+// AuthVerifyOtpJSONRequestBody defines body for AuthVerifyOtp for application/json ContentType.
+type AuthVerifyOtpJSONRequestBody = VerifyOtpRequest
 
 // AuthRefreshJSONRequestBody defines body for AuthRefresh for application/json ContentType.
 type AuthRefreshJSONRequestBody = RefreshRequest

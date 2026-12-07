@@ -44,7 +44,7 @@ Cấu trúc `apps/backend`:
 api/openapi.yaml            hợp đồng API, nguồn duy nhất của request/response
 cmd/api, cmd/worker         điểm chạy; cmd/migrate, cmd/seed, cmd/bootstrap-admin chạy một lần (hiện có api, migrate)
 internal/modules/<module>/  module.go (dựng module), handler.go → service.go → repository.go, cùng test
-internal/platform/          config, logging, db, httpserver, apperr, pgtest; sau này auth, access (phân quyền 3 lớp), idempotency, audit, outbox
+internal/platform/          config, logging, db, httpserver, apperr, pgtest, auth (mật khẩu, token, RequireUser), access (phân quyền 3 lớp), mail; sau này idempotency, audit, outbox
 internal/gen/               code sinh (api: từ OpenAPI; shared: từ shared.json): không sửa tay
 migrations/                 SQL golang-migrate, chỉ tiến, nhúng vào binary
 tools/                      lệnh sinh code (genshared)

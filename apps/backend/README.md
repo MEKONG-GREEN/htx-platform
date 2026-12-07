@@ -2,7 +2,16 @@
 
 API (và sau này worker) của HTX Platform; backend của repo chỉ dùng Go ([ADR 0007](../../docs/adr/0007-backend-go.md)). Quy ước: [docs/conventions.md](../../docs/conventions.md#backend-go-api-worker).
 
-Trạng thái: khung. Đã có cấu hình, log, kết nối DB, migration đầu tiên, `GET /health`, xử lý lỗi chung, CORS. Endpoint đăng nhập, Cán bộ HTX đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
+Trạng thái: đã có cấu hình, log, kết nối DB, migration, `GET /health`, xử lý lỗi chung, CORS, đăng nhập (`/v1/auth/...`: đăng nhập, refresh, đăng xuất, đổi mật khẩu, quên mật khẩu bằng OTP email, công tắc OTP) và phân quyền 3 lớp (`internal/platform/access`). Endpoint Cán bộ HTX đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
+
+Route nghiệp vụ đăng ký sau đăng nhập và guard phân quyền, ví dụ:
+
+```go
+v1 := router.Group("/v1", auth.RequireUser(tokens))
+v1.GET("/staff", guard.Require(shared.ModuleStaff, shared.LevelView), h.list)
+v1.POST("/staff", guard.Require(shared.ModuleStaff, shared.LevelEdit), h.create)
+// handler: htxID, _ := access.HtxID(c), repository lọc theo htxID
+```
 
 ## Cấu trúc
 
@@ -41,13 +50,20 @@ API nghe cổng `API_PORT` (mặc định 4000). Kiểm tra: `curl -s localhost:
 
 ## Biến môi trường
 
-| Biến               | Bắt buộc              | Ý nghĩa                                                                         |
-| ------------------ | --------------------- | ------------------------------------------------------------------------------- |
-| `APP_ENV`          | không (`development`) | `development` (log dạng chữ), `test`, `production` (log JSON, bắt buộc đủ biến) |
-| `API_DATABASE_URL` | có                    | `postgresql://user:pass@host:port/db`                                           |
-| `API_PORT`         | không (4000)          | Cổng HTTP                                                                       |
-| `API_CORS_ORIGINS` | có khi production     | Origin được gọi API từ trình duyệt, cách nhau dấu phẩy; không nhận `*`          |
-| `API_LOG_LEVEL`    | không (`info`)        | `trace`/`debug`, `info`, `warn`, `error`/`fatal`                                |
+| Biến                             | Bắt buộc              | Ý nghĩa                                                                               |
+| -------------------------------- | --------------------- | ------------------------------------------------------------------------------------- |
+| `APP_ENV`                        | không (`development`) | `development` (log dạng chữ), `test`, `production` (log JSON, bắt buộc đủ biến)       |
+| `API_DATABASE_URL`               | có                    | `postgresql://user:pass@host:port/db`                                                 |
+| `API_PORT`                       | không (4000)          | Cổng HTTP                                                                             |
+| `API_CORS_ORIGINS`               | có khi production     | Origin được gọi API từ trình duyệt, cách nhau dấu phẩy; không nhận `*`                |
+| `API_LOG_LEVEL`                  | không (`info`)        | `trace`/`debug`, `info`, `warn`, `error`/`fatal`                                      |
+| `API_JWT_SECRET`                 | có                    | Khóa ký access token (HS256), ít nhất 32 ký tự; cũng dùng để dẫn khóa băm OTP         |
+| `API_ACCESS_TOKEN_TTL_SECONDS`   | không (900)           | Hạn access token, 60–3600 giây                                                        |
+| `API_REFRESH_TOKEN_TTL_DAYS`     | không (30)            | Hạn refresh token, 1–365 ngày                                                         |
+| `SMTP_HOST`                      | không                 | Máy chủ SMTP gửi OTP; trống thì tắt gửi email (quên mật khẩu trả `EMAIL_UNAVAILABLE`) |
+| `SMTP_PORT`                      | không (587)           | Cổng SMTP; dùng STARTTLS khi máy chủ hỗ trợ                                           |
+| `SMTP_FROM`                      | có khi có `SMTP_HOST` | Người gửi, ví dụ `App HTX <no-reply@ten-mien>`                                        |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | không                 | Đăng nhập SMTP; phải có cả hai hoặc bỏ trống cả hai                                   |
 
 Sai hoặc thiếu biến thì lệnh dừng ngay và in tên biến (không in giá trị). DB không kết nối được lúc khởi động thì `api` dừng.
 

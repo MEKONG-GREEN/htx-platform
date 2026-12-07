@@ -87,6 +87,26 @@
       "message": "Thiếu mã chống gửi trùng (Idempotency-Key)"
     },
     {
+      "code": "PASSWORD_CHANGE_REQUIRED",
+      "status": 403,
+      "message": "Bạn cần đặt mật khẩu mới trước khi tiếp tục"
+    },
+    {
+      "code": "OTP_INVALID",
+      "status": 400,
+      "message": "Mã xác nhận không đúng hoặc đã hết hạn"
+    },
+    {
+      "code": "OTP_DISABLED",
+      "status": 403,
+      "message": "Liên hệ quản trị viên để đặt lại mật khẩu"
+    },
+    {
+      "code": "EMAIL_UNAVAILABLE",
+      "status": 503,
+      "message": "Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu"
+    },
+    {
       "code": "AREA_EXCEEDS_HTX_LAND",
       "status": 422,
       "message": "Diện tích vượt quá diện tích đất của HTX"

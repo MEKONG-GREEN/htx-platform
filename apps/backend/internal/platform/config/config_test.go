@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 )
@@ -13,15 +14,24 @@ func env(m map[string]string) config.Getenv {
 	return func(k string) string { return m[k] }
 }
 
-const devDB = "postgresql://htx:htx@localhost:5432/htx"
+const (
+	devDB     = "postgresql://htx:htx@localhost:5432/htx"
+	jwtSecret = "khoa-ky-token-cho-test-du-32-ky-tu"
+)
 
 func TestLoadAPIDefaultsForDevelopment(t *testing.T) {
-	c, err := config.LoadAPI(env(map[string]string{"API_DATABASE_URL": devDB}))
+	c, err := config.LoadAPI(env(map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.Env != config.EnvDevelopment || c.Port != 4000 || c.LogLevel != slog.LevelInfo {
 		t.Errorf("mặc định sai: %+v", c)
+	}
+	if c.Auth.AccessTTL != 15*time.Minute || c.Auth.RefreshTTL != 30*24*time.Hour || string(c.Auth.JWTSecret) != jwtSecret {
+		t.Errorf("Auth mặc định sai: TTL %v / %v", c.Auth.AccessTTL, c.Auth.RefreshTTL)
+	}
+	if c.Mail.Enabled() {
+		t.Error("không có SMTP_HOST thì phải tắt gửi email")
 	}
 	if !slices.Equal(c.CORSOrigins, []string{"http://localhost:3000"}) {
 		t.Errorf("CORSOrigins = %v", c.CORSOrigins)
@@ -35,12 +45,25 @@ func TestLoadAPIReadsValues(t *testing.T) {
 		"API_PORT":         "8080",
 		"API_CORS_ORIGINS": "https://a.example.vn, https://b.example.vn",
 		"API_LOG_LEVEL":    "warn",
+		"API_JWT_SECRET":   jwtSecret,
+
+		"API_ACCESS_TOKEN_TTL_SECONDS": "600",
+		"API_REFRESH_TOKEN_TTL_DAYS":   "7",
+		"SMTP_HOST":                    "localhost",
+		"SMTP_PORT":                    "1025",
+		"SMTP_FROM":                    "HTX <no-reply@example.vn>",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.Port != 8080 || c.LogLevel != slog.LevelWarn || len(c.CORSOrigins) != 2 {
 		t.Errorf("đọc sai: %+v", c)
+	}
+	if !c.Mail.Enabled() || c.Mail.Port != 1025 || c.Mail.From != "HTX <no-reply@example.vn>" {
+		t.Errorf("Mail sai: host %q port %d from %q", c.Mail.Host, c.Mail.Port, c.Mail.From)
+	}
+	if c.Auth.AccessTTL != 10*time.Minute || c.Auth.RefreshTTL != 7*24*time.Hour {
+		t.Errorf("TTL sai: %v / %v", c.Auth.AccessTTL, c.Auth.RefreshTTL)
 	}
 }
 
@@ -81,6 +104,32 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 			want: []string{"API_LOG_LEVEL"},
 		},
 		{
+			name: "thiếu khóa ký token",
+			env:  map[string]string{"API_DATABASE_URL": devDB},
+			want: []string{"API_JWT_SECRET"},
+		},
+		{
+			name: "khóa ký token quá ngắn",
+			env:  map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": "ngan-qua"},
+			want: []string{"API_JWT_SECRET"},
+		},
+		{
+			name: "TTL ngoài khoảng",
+			env: map[string]string{
+				"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+				"API_ACCESS_TOKEN_TTL_SECONDS": "86400", "API_REFRESH_TOKEN_TTL_DAYS": "0",
+			},
+			want: []string{"API_ACCESS_TOKEN_TTL_SECONDS", "API_REFRESH_TOKEN_TTL_DAYS"},
+		},
+		{
+			name: "SMTP thiếu người gửi, thiếu mật khẩu",
+			env: map[string]string{
+				"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+				"SMTP_HOST": "smtp.example.vn", "SMTP_USERNAME": "htx",
+			},
+			want: []string{"SMTP_FROM", "SMTP_PASSWORD"},
+		},
+		{
 			name: "URL DB sai scheme",
 			env:  map[string]string{"API_DATABASE_URL": "mysql://u:matkhau-db@h/db"},
 			want: []string{"API_DATABASE_URL"},
@@ -97,7 +146,7 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 					t.Errorf("lỗi %q thiếu %s", err, w)
 				}
 			}
-			if strings.Contains(err.Error(), "matkhau-db") {
+			if strings.Contains(err.Error(), "matkhau-db") || strings.Contains(err.Error(), "ngan-qua") {
 				t.Errorf("lỗi lộ mật khẩu DB: %q", err)
 			}
 		})

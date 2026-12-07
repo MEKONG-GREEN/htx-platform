@@ -7,11 +7,14 @@
  */
 
 export * from './apiError';
+export * from './authSettings';
 export * from './authUser';
+export * from './changePasswordRequest';
 export * from './createStaffProfile';
 export * from './decimalHa';
 export * from './errorCode';
 export * from './fieldError';
+export * from './forgotPasswordRequest';
 export * from './healthStatus';
 export * from './healthStatusStatus';
 export * from './htxIdParameter';
@@ -21,14 +24,19 @@ export * from './loginResponse';
 export * from './membership';
 export * from './membershipPermissions';
 export * from './moduleKey';
+export * from './newPassword';
 export * from './permissionLevel';
 export * from './position';
 export * from './publicLot';
 export * from './publicLotStepsItem';
 export * from './refreshRequest';
+export * from './resetPasswordRequest';
 export * from './role';
+export * from './setOtpEnabledRequest';
 export * from './staffListParams';
 export * from './staffListStatus';
 export * from './staffProfile';
 export * from './staffProfileList';
 export * from './staffProfileStatus';
+export * from './verifyOtpRequest';
+export * from './verifyOtpResponse';
