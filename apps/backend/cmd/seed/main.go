@@ -3,6 +3,7 @@
 //
 //	BOOTSTRAP_ADMIN_PHONE, BOOTSTRAP_ADMIN_PASSWORD (≥ 10 ký tự), BOOTSTRAP_ADMIN_NAME, BOOTSTRAP_ADMIN_EMAIL: admin
 //	đầu tiên; thiếu SĐT thì bỏ qua.
+//	Luôn nạp danh mục đơn vị hành chính 2025 kèm theo (internal/admunit), chỉ thêm hoặc cập nhật.
 //	SEED_DEMO=true: thêm 2 HTX, 4 tài khoản, 4 hồ sơ Cán bộ HTX mẫu; SEED_PASSWORD là mật khẩu chung của tài khoản mẫu
 //	(máy dev mặc định Htx@2026, production bắt buộc đặt).
 package main
@@ -16,7 +17,9 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/admunit"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/db"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/logging"
@@ -88,6 +91,16 @@ func run() error {
 			logger.Info("tài khoản admin đã có, không thay đổi")
 		}
 	}
+
+	units, err := admunit.Parse(strings.NewReader(admunit.Default))
+	if err != nil {
+		return err
+	}
+	adm, err := admunit.Import(ctx, pool, units, time.Now())
+	if err != nil {
+		return err
+	}
+	logger.Info("đã nạp ĐVHC", "tinh", adm.Provinces, "xa", adm.Communes, "them_moi", adm.Inserted, "cap_nhat", adm.Updated)
 
 	if !demo {
 		logger.Info("bỏ qua dữ liệu mẫu: SEED_DEMO khác true")

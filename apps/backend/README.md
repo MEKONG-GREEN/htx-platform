@@ -19,7 +19,9 @@ v1.POST("/staff", guard.Require(shared.ModuleStaff, shared.LevelEdit), h.create)
 api/openapi.yaml            hợp đồng API, nguồn sinh code Go và packages/api-client
 cmd/api                     HTTP API (lệnh con `api healthcheck` cho Docker)
 cmd/migrate                 áp migration rồi thoát
-cmd/seed                    tạo admin đầu tiên và dữ liệu mẫu (dữ liệu giả) rồi thoát; chạy lại an toàn
+cmd/seed                    tạo admin đầu tiên, nạp ĐVHC 2025 và dữ liệu mẫu (dữ liệu giả) rồi thoát; chạy lại an toàn
+cmd/import-adm              nạp hoặc cập nhật danh mục đơn vị hành chính (tỉnh, xã) rồi thoát
+internal/admunit/           đọc và nạp danh mục ĐVHC; tệp gốc data/dvhc-2025.csv nhúng vào binary
 internal/platform/          hạ tầng dùng chung: config, logging, db, httpserver, apperr, pgtest
 internal/modules/<module>/  nghiệp vụ: handler → service → repository (mẫu: health)
 internal/gen/               code sinh, không sửa tay
@@ -52,6 +54,8 @@ go run ./cmd/api
 ```
 
 `seed` đọc `BOOTSTRAP_ADMIN_PHONE`, `BOOTSTRAP_ADMIN_PASSWORD` (≥ 10 ký tự), `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL` để tạo admin đầu tiên (không ghi đè tài khoản đã có), và `SEED_DEMO=true` để thêm dữ liệu mẫu với mật khẩu `SEED_PASSWORD` (máy dev mặc định `Htx@2026`, production bắt buộc đặt). Tài khoản mẫu: 0900000001 Admin, 0939117871 Quản lý HTX Tân Phú, 0907555123 Quản lý HTX Cây Trôm, 0916404515 Cán bộ HTX Cây Trôm (tổ kỹ thuật).
+
+`seed` luôn nạp danh mục ĐVHC 2025 (34 tỉnh, 3.321 xã, hiệu lực 01/07/2025) từ `internal/admunit/data/dvhc-2025.csv`. Khi Nhà nước đổi ĐVHC, cập nhật bằng `go run ./cmd/import-adm -file <tệp.csv>`: tệp CSV UTF-8 (Excel: Lưu thành "CSV UTF-8") cùng cột với tệp gốc `Mã ĐVHC, Tên, Cấp (TINH/XA), Loại, Mã cấp trên, Ngày hiệu lực (dd/mm/yyyy), Hết hiệu lực, Mã mới`. Lệnh chỉ thêm hoặc sửa, không xóa; đơn vị bị gộp thì điền "Hết hiệu lực" và "Mã mới", tỉnh hết hiệu lực không còn chọn được ở bảng giá phụ phẩm. Lệnh kiểm cả tệp trước khi ghi, có dòng sai thì dừng và báo số dòng.
 
 API nghe cổng `API_PORT` (mặc định 4000). Kiểm tra: `curl -s localhost:4000/health` trả `{"db":true,"status":"ok"}`.
 

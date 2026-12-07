@@ -316,7 +316,7 @@ Test G1:
 
 Ước lượng thời gian: chưa đưa ra, vì chưa chốt Q-01..Q-06.
 
-Trạng thái (07/12): G1.0–G1.6 đã làm trong PR G1; G1.7 (seed danh mục mẫu) chưa làm, Admin tự nhập qua màn hình. Lệnh nhập ĐVHC chờ tệp (Q-04, Q-32). Các điểm đang theo đề xuất: OPEN_QUESTIONS mục E.
+Trạng thái (07/12): G1.0–G1.6 đã làm trong PR G1; G1.7 (seed danh mục mẫu) chưa làm, Admin tự nhập qua màn hình. Danh mục ĐVHC 2025 đã nạp (`cmd/import-adm`, `cmd/seed`; Q-04, Q-32). Các điểm đang theo đề xuất: OPEN_QUESTIONS mục E.
 
 ## 8. Thiết kế khác BRD (ngoài danh sách BRD IX.2)
 

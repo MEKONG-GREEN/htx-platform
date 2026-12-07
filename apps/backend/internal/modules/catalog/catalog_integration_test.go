@@ -79,7 +79,10 @@ func setup(t *testing.T) *env {
 	user(staffID, "0900000102", "Cán bộ A", false, "active")
 	exec(`INSERT INTO membership (id, user_id, htx_id, role) VALUES ($1, $2, $3, 'manager'), ($4, $5, $3, 'staff')`,
 		uuid.Must(uuid.NewV7()), managerID, htxA, uuid.Must(uuid.NewV7()), staffID)
-	exec(`INSERT INTO adm_unit (code, name, level, parent_code) VALUES ('92', 'Tỉnh Thử', 'province', NULL), ('92001', 'Xã Thử', 'commune', '92')`)
+	exec(`INSERT INTO adm_unit (code, name, level, parent_code, effective_from, updated_at) VALUES
+	  ('92', 'Tỉnh Thử', 'province', NULL, '2025-07-01', now()), ('92001', 'Xã Thử', 'commune', '92', '2025-07-01', now()),
+	  ('93', 'Tỉnh Đã Gộp', 'province', NULL, '2020-01-01', now())`)
+	exec(`UPDATE adm_unit SET expired_on = '2025-07-01', replaced_by = '92' WHERE code = '93'`)
 
 	tokens, err := auth.NewTokens([]byte("khoa-ky-token-cho-test-du-32-ky-tu!!"), 15*time.Minute, 24*time.Hour)
 	if err != nil {
@@ -435,10 +438,17 @@ func TestByproductParamsAndPrices(t *testing.T) {
 	if e.invalid(http.MethodPost, "/v1/admin/catalog/byproduct-prices", price)["effectiveOn"] == "" {
 		t.Error("trùng ngày áp dụng không báo lỗi")
 	}
-	price.ProvinceCode = "92001"
 	price.EffectiveOn = date(2026, 12, 1)
-	if e.invalid(http.MethodPost, "/v1/admin/catalog/byproduct-prices", price)["provinceCode"] == "" {
-		t.Error("mã xã được dùng làm tỉnh")
+	for _, code := range []string{"92001", "93"} {
+		price.ProvinceCode = code
+		if e.invalid(http.MethodPost, "/v1/admin/catalog/byproduct-prices", price)["provinceCode"] == "" {
+			t.Errorf("mã %s (xã hoặc tỉnh hết hiệu lực) được dùng làm tỉnh", code)
+		}
+	}
+	var provinces api.AdmUnitList
+	e.ok(http.MethodGet, "/v1/admin/catalog/provinces", http.StatusOK, nil, &provinces)
+	if len(provinces.Items) != 1 || provinces.Items[0].Code != "92" {
+		t.Errorf("tỉnh còn hiệu lực: %+v", provinces.Items)
 	}
 	var prices api.ByproductPriceList
 	e.ok(http.MethodGet, "/v1/admin/catalog/byproduct-prices?provinceCode=92", http.StatusOK, nil, &prices)

@@ -8,6 +8,10 @@ CREATE TABLE "adm_unit" (
     "name" TEXT NOT NULL,
     "level" TEXT NOT NULL,
     "parent_code" TEXT,
+    "effective_from" DATE NOT NULL,
+    "expired_on" DATE,
+    "replaced_by" TEXT,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
 
     CONSTRAINT "adm_unit_pkey" PRIMARY KEY ("code"),
     CONSTRAINT "adm_unit_level_check" CHECK ("level" IN ('province', 'commune')),

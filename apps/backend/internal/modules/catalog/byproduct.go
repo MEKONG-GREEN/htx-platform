@@ -135,7 +135,7 @@ func (s *service) CreateByproductPrice(ctx context.Context, actor uuid.UUID, in 
 	case lo != nil && hi != nil && *hi < *lo:
 		fe.add("marketMax", "Giá “đến” phải từ giá “từ” trở lên")
 	}
-	exists, isProvince, err := s.repo.priceRefs(ctx, in.ByproductId, in.ProvinceCode)
+	exists, isProvince, err := s.repo.priceRefs(ctx, in.ByproductId, in.ProvinceCode, today(s.now()))
 	if err != nil {
 		return api.ByproductPrice{}, err
 	}
@@ -157,7 +157,7 @@ func (s *service) CreateByproductPrice(ctx context.Context, actor uuid.UUID, in 
 }
 
 func (s *service) ListProvinces(ctx context.Context) (api.AdmUnitList, error) {
-	items, err := s.repo.listProvinces(ctx)
+	items, err := s.repo.listProvinces(ctx, today(s.now()))
 	if err != nil {
 		return api.AdmUnitList{}, err
 	}
@@ -317,10 +317,11 @@ RETURNING `+paramCols, id, byproductID, in.UnitWeightMinKg, in.UnitWeightMaxKg, 
 	return out, err
 }
 
-func (r *repository) priceRefs(ctx context.Context, byproductID uuid.UUID, provinceCode string) (exists, isProvince bool, err error) {
+// priceRefs kiểm phụ phẩm có, mã tỉnh là tỉnh còn hiệu lực ngày day.
+func (r *repository) priceRefs(ctx context.Context, byproductID uuid.UUID, provinceCode string, day time.Time) (exists, isProvince bool, err error) {
 	err = r.pool.QueryRow(ctx, `
 SELECT EXISTS (SELECT 1 FROM byproduct WHERE id = $1),
-       EXISTS (SELECT 1 FROM adm_unit WHERE code = $2 AND level = 'province')`, byproductID, provinceCode).Scan(&exists, &isProvince)
+       EXISTS (SELECT 1 FROM adm_unit WHERE code = $2 AND level = 'province' AND (expired_on IS NULL OR expired_on > $3))`, byproductID, provinceCode, day).Scan(&exists, &isProvince)
 	if err != nil {
 		return false, false, fmt.Errorf("catalog: kiểm phụ phẩm, tỉnh: %w", err)
 	}
@@ -383,8 +384,9 @@ ORDER BY p.effective_on DESC, b.name, a.name, p.delivery_point`, byproductID, pr
 	return out, nil
 }
 
-func (r *repository) listProvinces(ctx context.Context) ([]api.AdmUnit, error) {
-	rows, err := r.pool.Query(ctx, `SELECT code, name FROM adm_unit WHERE level = 'province' ORDER BY name`)
+// listProvinces trả tỉnh còn hiệu lực ngày day (tỉnh đã gộp có ngày hết hiệu lực).
+func (r *repository) listProvinces(ctx context.Context, day time.Time) ([]api.AdmUnit, error) {
+	rows, err := r.pool.Query(ctx, `SELECT code, name FROM adm_unit WHERE level = 'province' AND (expired_on IS NULL OR expired_on > $1) ORDER BY name`, day)
 	if err != nil {
 		return nil, fmt.Errorf("catalog: đọc tỉnh: %w", err)
 	}
