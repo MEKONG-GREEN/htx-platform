@@ -1,6 +1,6 @@
 # 0001. Modular monolith TypeScript
 
-- Trạng thái: Chấp nhận
+- Trạng thái: Bị thay một phần bởi [0007](0007-backend-go.md) (ngôn ngữ backend, hàng đợi)
 - Ngày: 05/12/2026
 
 ## Bối cảnh
