@@ -50,7 +50,7 @@ migrations/                 SQL golang-migrate, chỉ tiến, nhúng vào binary
 tools/                      lệnh sinh code (genshared)
 ```
 
-- Mỗi module 3 lớp: handler (mỏng: đọc request, gọi service, trả response) → service (nghiệp vụ) → repository (SQL, tham số sau `ctx` luôn là `htxID`). Mẫu nhỏ nhất: `internal/modules/health`; mẫu đầy đủ: module staff (Cán bộ HTX, ticket đầu tiên).
+- Mỗi module 3 lớp: handler (mỏng: đọc request, gọi service, trả response) → service (nghiệp vụ) → repository (SQL, tham số sau `ctx` luôn là `htxID`; ngoại lệ duy nhất là module `catalog`, xem ADR 0010). Mẫu nhỏ nhất: `internal/modules/health`; mẫu đầy đủ: module staff (Cán bộ HTX, ticket đầu tiên).
 - Handler báo lỗi bằng `_ = c.Error(err)` rồi `return`; middleware của `httpserver` viết `{ code, message, details }` và ghi log lỗi hệ thống.
 - Kiểu repository không export; module khác gọi qua interface `Service` được export, không truy vấn bảng của module khác.
 - Route nghiệp vụ đăng ký kèm module và mức quyền; route ghi dùng `edit`. Middleware phân quyền kiểm membership, module đã bật, quyền người dùng.

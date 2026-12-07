@@ -41,7 +41,7 @@ SĐT + mật khẩu (Argon2id, FN-09). Access token JWT 15 phút; refresh token 
 
 ## Dữ liệu
 
-- Mọi bảng nghiệp vụ có `htx_id`. Số tổng (tồn kho, tiến độ, lãi lỗ) tính từ chứng từ gốc, không lưu tay.
+- Mọi bảng nghiệp vụ có `htx_id`. Ngoại lệ: danh mục dùng chung (mùa vụ, cây trồng, giống, vật tư, loại máy, phụ phẩm, quy trình) không thuộc HTX nào, chỉ Admin hệ thống sửa (ADR 0010). Số tổng (tồn kho, tiến độ, lãi lỗ) tính từ chứng từ gốc, không lưu tay.
 - Tiền: số nguyên đồng (`int64`), truyền qua API dạng chuỗi. Diện tích, khối lượng: `decimal.Decimal`, truyền qua API dạng chuỗi.
 - Không xóa cứng dữ liệu nghiệp vụ; chứng từ hủy bằng chứng từ đảo. `audit_log` ghi ai sửa gì, vì sao.
 - Quyết định nghiệp vụ: [docs/adr](adr/).
