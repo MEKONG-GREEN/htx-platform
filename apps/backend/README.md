@@ -1,23 +1,33 @@
 # Backend Go
 
-API (và sau này worker) của HTX Platform, viết lại từ bản NestJS theo [ADR 0007](../../docs/adr/0007-backend-go.md). Quy ước: [docs/conventions.md](../../docs/conventions.md#backend-go-api-worker).
+API (và sau này worker) của HTX Platform; backend của repo chỉ dùng Go ([ADR 0007](../../docs/adr/0007-backend-go.md)). Quy ước: [docs/conventions.md](../../docs/conventions.md#backend-go-api-worker).
 
-Trạng thái: bước 1 (khung). Đã có cấu hình, log, kết nối DB, migration (bản chụp schema của bản NestJS), `GET /health`, xử lý lỗi chung, CORS. Web, mobile và máy demo vẫn dùng bản NestJS tới bước 5.
+Trạng thái: khung. Đã có cấu hình, log, kết nối DB, migration đầu tiên, `GET /health`, xử lý lỗi chung, CORS. Endpoint đăng nhập, nông hộ đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
+
+## Cấu trúc
+
+```text
+api/openapi.yaml            hợp đồng API, nguồn sinh code Go và packages/api-client
+cmd/api                     HTTP API (lệnh con `api healthcheck` cho Docker)
+cmd/migrate                 áp migration rồi thoát
+internal/platform/          hạ tầng dùng chung: config, logging, db, httpserver, apperr, pgtest
+internal/modules/<module>/  nghiệp vụ: handler → service → repository (mẫu: health)
+internal/gen/               code sinh, không sửa tay
+migrations/                 SQL forward-only, nhúng vào binary
+tools/genshared             sinh enum/mã lỗi Go + TS từ packages/shared/data/shared.json
+```
+
+Thêm module: tạo `internal/modules/<module>`, gọi `Register(router)` của module trong `cmd/api/main.go` (như `health`), khai request/response trong `api/openapi.yaml` trước.
 
 ## Cần
 
 - Go theo dòng `toolchain` trong `go.mod` (hiện 1.26.10). Có Go 1.21 trở lên thì `go` tự tải đúng bản.
-- Postgres của `pnpm infra:up` (gốc repo) và `.env` ở gốc repo (`cp .env.example .env`).
+- Postgres của `pnpm infra:up` (gốc repo) và `.env` ở gốc repo (`cp .env.example .env`). Lệnh Go tự đọc `.env` này; biến đã có trong shell, CI, container được ưu tiên.
 - golangci-lint v2.14 trở lên, build bằng Go 1.26: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0`.
-- Tạo migration: CLI golang-migrate, `go install -tags postgres github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1`.
 
 ## Chạy
 
-Các lệnh chạy trong `apps/backend`, sau khi nạp biến môi trường:
-
-```bash
-set -a; . ../../.env; set +a
-```
+Các lệnh chạy trong `apps/backend` (ở gốc repo: `pnpm backend:migrate`, `pnpm backend:dev`):
 
 ```bash
 go run ./cmd/migrate
@@ -27,7 +37,7 @@ go run ./cmd/migrate
 go run ./cmd/api
 ```
 
-API nghe cổng `API_PORT` (mặc định 4000; đừng chạy cùng lúc với `apps/api`). Kiểm tra: `curl -s localhost:4000/health` trả `{"db":true,"status":"ok"}`.
+API nghe cổng `API_PORT` (mặc định 4000). Kiểm tra: `curl -s localhost:4000/health` trả `{"db":true,"status":"ok"}`.
 
 ## Biến môi trường
 
@@ -56,10 +66,10 @@ golangci-lint run ./...
 ```
 
 ```bash
-TEST_DATABASE_URL=postgresql://htx:htx@localhost:5432/htx_test go test -race -tags=integration ./...
+go test -race -tags=integration ./...
 ```
 
-Test có tag `integration` tạo database riêng cho mỗi test (cần quyền `CREATE DATABASE`) rồi xóa. Thiếu `TEST_DATABASE_URL` thì test báo lỗi. CI chạy đúng các lệnh trên trong job `Backend Go`.
+Test có tag `integration` đọc `TEST_DATABASE_URL` (có trong `.env.example`), tạo database riêng cho mỗi test (cần quyền `CREATE DATABASE`) rồi xóa. Thiếu biến thì test báo lỗi, không SKIP. CI chạy đúng các lệnh trên trong job `Backend Go`.
 
 ## Sinh code
 
@@ -75,7 +85,6 @@ Commit cả code sinh; CI chạy lại `go generate` và báo lỗi nếu khác.
 ## Migration
 
 - Tệp trong `migrations/`, nhúng vào binary; `cmd/migrate` áp các tệp chưa chạy (bảng sổ `schema_migrations`).
-- Tạo mới: `migrate create -ext sql -dir migrations -tz UTC <ten_ngan>`, chỉ viết tệp `.up.sql`, để trống tệp `.down.sql`.
+- Tạo mới: `pnpm backend:migration:new <ten_ngan>` ở gốc repo (chạy CLI golang-migrate qua `go run`, không cần cài), chỉ viết tệp `.up.sql`, để trống tệp `.down.sql`.
 - Không sửa tệp đã merge (CI chặn). Đổi tên, xóa cột làm 2 bước qua 2 bản phát hành.
-- `20261205045242_init` là bản chụp schema của bản NestJS (Prisma). Test `TestSnapshotMatchesPrismaSchema` so hai schema cho tới khi xóa `packages/db`.
-- DB đã tạo bằng Prisma (máy demo) chưa có bảng `schema_migrations`: khi chuyển sang Go ở bước 5 phải đánh dấu đã áp bản chụp trước khi chạy `cmd/migrate`, không chạy lại `init`.
+- `20261205045242_init` tạo schema đầu tiên: htx, htx_module, user, membership, user_permission, refresh_session, household, idempotency_record, audit_log. Thêm bảng, cột bằng migration mới.

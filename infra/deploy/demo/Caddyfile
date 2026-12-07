@@ -13,7 +13,7 @@
 :80 {
 	encode zstd gzip
 
-	@api path /v1/* /health /docs /docs/* /docs-json
+	@api path /v1/* /health
 	handle @api {
 		reverse_proxy api:4000
 	}

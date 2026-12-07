@@ -2,7 +2,7 @@
 
 // Package pgtest tạo database PostgreSQL riêng cho mỗi test, xóa khi test xong.
 //
-// Cần TEST_DATABASE_URL trỏ tới Postgres có quyền CREATE DATABASE (CI: service postgis/postgis:17-3.5).
+// Cần TEST_DATABASE_URL (biến môi trường hoặc .env ở gốc repo) trỏ tới Postgres có quyền CREATE DATABASE (CI: service postgis/postgis:17-3.5).
 // Thiếu biến thì test báo lỗi, không SKIP âm thầm.
 package pgtest
 
@@ -16,11 +16,16 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 )
 
 // NewDatabase tạo database rỗng tên ngẫu nhiên và trả URL của nó; t.Cleanup xóa database.
 func NewDatabase(t *testing.T) string {
 	t.Helper()
+	if _, err := config.LoadDotEnv(); err != nil {
+		t.Fatalf("đọc .env: %v", err)
+	}
 	adminURL := os.Getenv("TEST_DATABASE_URL")
 	if adminURL == "" {
 		t.Fatal("thiếu TEST_DATABASE_URL (ví dụ postgresql://htx:htx@localhost:5432/htx_test): test DB không được bỏ qua")

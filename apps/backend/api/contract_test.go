@@ -33,9 +33,10 @@ func strs[T ~string](vs []T) []string {
 	return out
 }
 
-// walk gọi fn với mọi enum trong schema, kèm đường dẫn dạng Schema/properties/field.
+// walk gọi fn với mọi enum khai báo tại chỗ trong schema, kèm đường dẫn dạng Schema/properties/field.
+// Schema con dùng $ref thuộc về schema được trỏ tới nên bỏ qua.
 func walk(path string, ref *openapi3.SchemaRef, fn func(path string, enum []string)) {
-	if ref == nil || ref.Value == nil {
+	if ref == nil || ref.Value == nil || (ref.Ref != "" && strings.Contains(path, "/")) {
 		return
 	}
 	s := ref.Value
@@ -58,26 +59,35 @@ func walk(path string, ref *openapi3.SchemaRef, fn func(path string, enum []stri
 func TestEnumsMatchSharedData(t *testing.T) {
 	doc := load(t)
 	want := map[string][]string{
-		"/properties/code":                             strs(shared.ErrorCodes()),
-		"/properties/position":                         strs(shared.Positions()),
-		"/properties/module":                           strs(shared.Modules()),
-		"/properties/permissions/additionalProperties": strs(shared.PermissionLevels()),
+		"ErrorCode":       strs(shared.ErrorCodes()),
+		"Position":        strs(shared.Positions()),
+		"ModuleKey":       strs(shared.Modules()),
+		"PermissionLevel": strs(shared.PermissionLevels()),
 	}
-	checked := 0
-	for name, ref := range doc.Components.Schemas {
+	for name, w := range want {
+		ref := doc.Components.Schemas[name]
+		if ref == nil {
+			t.Errorf("thiếu schema %s", name)
+			continue
+		}
 		walk(name, ref, func(path string, enum []string) {
-			for suffix, w := range want {
-				if strings.HasSuffix(path, suffix) {
-					checked++
-					if !slices.Equal(enum, w) {
-						t.Errorf("%s = %v; phải khớp shared.json: %v", path, enum, w)
-					}
-				}
+			if path == name && !slices.Equal(enum, w) {
+				t.Errorf("%s = %v; phải khớp shared.json: %v", name, enum, w)
 			}
 		})
 	}
-	if checked == 0 {
-		t.Fatal("không tìm thấy enum nào để kiểm; đường dẫn schema đã đổi?")
+	// Không khai báo lại các enum trên ở chỗ khác: phải dùng $ref.
+	for name, ref := range doc.Components.Schemas {
+		if _, isShared := want[name]; isShared {
+			continue
+		}
+		walk(name, ref, func(path string, enum []string) {
+			for shName, w := range want {
+				if slices.Equal(enum, w) {
+					t.Errorf("%s khai báo lại enum %s; dùng $ref: '#/components/schemas/%s'", path, shName, shName)
+				}
+			}
+		})
 	}
 }
 

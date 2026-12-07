@@ -21,13 +21,6 @@ const uiRules = {
   ],
 };
 
-const apiModuleImports = [
-  {
-    group: ['../*/*.repository.js'],
-    message: 'Không import repository của module khác; gọi qua service mà module đó export.',
-  },
-];
-
 export default tseslint.config(
   {
     ignores: [
@@ -62,35 +55,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/scripts/**', '**/prisma/seed.ts', 'apps/api/src/openapi-export.ts'],
+    files: ['**/scripts/**'],
     rules: { 'no-console': 'off' },
-  },
-  {
-    // NestJS: DI đọc kiểu của tham số constructor lúc chạy, nên service phải import dạng giá trị.
-    files: ['apps/api/**/*.ts'],
-    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
-  },
-  {
-    files: ['apps/api/src/modules/**/*.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: apiModuleImports }] },
-  },
-  {
-    files: ['apps/api/src/**/*.controller.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [{ name: '@htx/db', message: 'Controller không truy cập DB; gọi service.' }],
-          patterns: [
-            ...apiModuleImports,
-            {
-              group: ['**/prisma/**', '**/*.repository.js'],
-              message: 'Controller không gọi Prisma hay repository; đi qua service.',
-            },
-          ],
-        },
-      ],
-    },
   },
   {
     files: ['apps/web/**/*.{ts,tsx}', 'apps/mobile/**/*.{ts,tsx}'],

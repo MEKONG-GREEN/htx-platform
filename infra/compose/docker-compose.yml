@@ -1,5 +1,5 @@
 # Hạ tầng local cho dev: `pnpm infra:up` ở gốc repo.
-# App (api, web, worker, mobile) chạy ngoài Docker bằng `pnpm dev` để hot reload.
+# Backend Go chạy ngoài Docker: `pnpm backend:migrate` rồi `pnpm backend:dev`; web, mobile: `pnpm dev`.
 name: htx
 
 services:
@@ -15,14 +15,6 @@ services:
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U htx -d htx']
-      interval: 5s
-      retries: 10
-
-  redis:
-    image: redis:7-alpine
-    ports: ['6379:6379']
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       retries: 10
 

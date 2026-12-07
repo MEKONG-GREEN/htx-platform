@@ -1,12 +1,23 @@
 # Hợp đồng API của backend Go: nguồn duy nhất của request/response (docs/adr/0007-backend-go.md).
-# Sửa tệp này trước, rồi chạy `go generate ./...` trong apps/backend.
-# Bản đầu chép từ packages/api-client/openapi.json (bản NestJS), thêm schema HealthStatus.
-openapi: 3.0.0
+# Sửa tệp này trước, rồi chạy `go generate ./...` trong apps/backend và `pnpm api:gen` ở gốc repo.
+# Enum ErrorCode, Position, PermissionLevel, ModuleKey phải khớp packages/shared/data/shared.json (api/contract_test.go kiểm).
+openapi: 3.0.3
+info:
+  title: HTX Platform API
+  description: >-
+    API cho app HTX (mobile), web Admin và trang truy xuất QR.
+    Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị;
+    packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
+  version: '1'
+tags:
+  - name: health
+  - name: auth
+  - name: households
 paths:
   /health:
     get:
       operationId: Health_check
-      parameters: []
+      tags: [health]
       responses:
         '200':
           description: Trạng thái API và kết nối DB. Luôn 200; mất DB thì status là degraded.
@@ -14,12 +25,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthStatus'
-      tags:
-        - health
   /v1/auth/login:
     post:
       operationId: Auth_login
-      parameters: []
+      tags: [auth]
+      description: Đăng nhập bằng số điện thoại. Sai mật khẩu 5 lần liên tiếp thì khóa 15 phút.
       requestBody:
         required: true
         content:
@@ -28,17 +38,16 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
-          description: ''
+          description: Token và quyền thực tế theo từng HTX
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
-      tags:
-        - auth
   /v1/auth/refresh:
     post:
       operationId: Auth_refresh
-      parameters: []
+      tags: [auth]
+      description: Đổi refresh token lấy cặp token mới (xoay vòng). Dùng lại token cũ thì thu hồi mọi phiên của máy đó.
       requestBody:
         required: true
         content:
@@ -47,17 +56,17 @@ paths:
               $ref: '#/components/schemas/RefreshRequest'
       responses:
         '200':
-          description: ''
+          description: Cặp token mới
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
-      tags:
-        - auth
   /v1/auth/logout:
     post:
       operationId: Auth_logout
-      parameters: []
+      tags: [auth]
+      security:
+        - bearer: []
       requestBody:
         required: true
         content:
@@ -66,83 +75,65 @@ paths:
               $ref: '#/components/schemas/RefreshRequest'
       responses:
         '204':
-          description: ''
-      security:
-        - bearer: []
-      tags:
-        - auth
+          description: Đã thu hồi refresh token
   /v1/auth/memberships:
     get:
       operationId: Auth_memberships
-      parameters: []
+      tags: [auth]
+      security:
+        - bearer: []
       responses:
         '200':
-          description: ''
+          description: HTX người dùng đang thuộc, kèm quyền thực tế
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/Membership'
-      security:
-        - bearer: []
-      tags:
-        - auth
   /v1/households:
     get:
       operationId: Households_list
+      tags: [households]
+      description: 'Quyền: module household, mức view.'
+      security:
+        - bearer: []
       parameters:
+        - $ref: '#/components/parameters/HtxId'
         - name: q
-          required: false
           in: query
           description: Tìm theo tên chủ hộ
-          schema: {}
-        - name: pageSize
-          required: false
-          in: query
           schema:
-            type: integer
-            maximum: 100
-            default: 20
+            type: string
         - name: page
-          required: false
           in: query
           schema:
             type: integer
             minimum: 1
             default: 1
-        - name: X-Htx-Id
-          in: header
-          description: Id HTX đang làm việc
-          required: true
+        - name: pageSize
+          in: query
           schema:
-            type: string
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
       responses:
         '200':
-          description: ''
+          description: Một trang nông hộ, sắp theo mã hộ
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HouseholdList'
-      security:
-        - bearer: []
-      tags:
-        - households
     post:
       operationId: Households_create
+      tags: [households]
+      description: 'Quyền: module household, mức edit. Gửi lại cùng Idempotency-Key thì nhận lại đúng response cũ.'
+      security:
+        - bearer: []
       parameters:
-        - name: Idempotency-Key
-          in: header
-          description: UUID tạo trên máy
-          required: true
-          schema:
-            type: string
-        - name: X-Htx-Id
-          in: header
-          description: Id HTX đang làm việc
-          required: true
-          schema:
-            type: string
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -151,60 +142,118 @@ paths:
               $ref: '#/components/schemas/CreateHousehold'
       responses:
         '201':
-          description: ''
+          description: Nông hộ vừa tạo
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Household'
-      security:
-        - bearer: []
-      tags:
-        - households
   /v1/households/{id}:
     get:
       operationId: Households_get
+      tags: [households]
+      description: 'Quyền: module household, mức view. Nông hộ của HTX khác trả 404.'
+      security:
+        - bearer: []
       parameters:
+        - $ref: '#/components/parameters/HtxId'
         - name: id
-          required: true
           in: path
-          schema:
-            type: string
-        - name: X-Htx-Id
-          in: header
-          description: Id HTX đang làm việc
           required: true
           schema:
             type: string
+            format: uuid
       responses:
         '200':
-          description: ''
+          description: Nông hộ
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Household'
-      security:
-        - bearer: []
-      tags:
-        - households
-info:
-  title: HTX Platform API
-  description: API cho app HTX (mobile), web Admin và trang truy xuất QR
-  version: '1'
-  contact: {}
-tags: []
-servers: []
 components:
   securitySchemes:
     bearer:
+      type: http
       scheme: bearer
       bearerFormat: JWT
-      type: http
+  parameters:
+    HtxId:
+      name: X-Htx-Id
+      in: header
+      required: true
+      description: Id HTX đang làm việc
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 100
   schemas:
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_FAILED
+        - UNAUTHENTICATED
+        - INVALID_CREDENTIALS
+        - ACCOUNT_LOCKED
+        - FORBIDDEN
+        - MODULE_DISABLED
+        - NOT_FOUND
+        - CONFLICT
+        - IDEMPOTENCY_KEY_REQUIRED
+        - AREA_EXCEEDS_LAND
+        - INTERNAL_ERROR
+    ApiError:
+      type: object
+      required: [code, message]
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+        details:
+          description: Chi tiết tùy lỗi; VALIDATION_FAILED trả mảng FieldError
+    FieldError:
+      type: object
+      required: [path, message]
+      properties:
+        path:
+          type: string
+          description: Tên trường, ví dụ phone
+        message:
+          type: string
+    ModuleKey:
+      type: string
+      enum: [plan, diary, household, inventory, service, sales, qr, task, linking, report]
+    PermissionLevel:
+      type: string
+      enum: [none, view, edit]
+    Position:
+      type: string
+      enum: [director, technician, accountant, storekeeper, member]
+    HealthStatus:
+      type: object
+      required: [status, db]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        db:
+          type: boolean
     LoginRequest:
       type: object
+      required: [phone, password]
       properties:
         phone:
           type: string
+          description: 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
         password:
           type: string
           minLength: 1
@@ -212,24 +261,71 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-      required:
-        - phone
-        - password
+          description: Mỗi máy một id để thu hồi phiên theo máy
     RefreshRequest:
       type: object
+      required: [refreshToken]
       properties:
         refreshToken:
           type: string
           minLength: 1
-      required:
-        - refreshToken
-    CreateHousehold:
+    AuthUser:
       type: object
+      required: [id, fullName, phone, isPlatformAdmin]
+      additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
-          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        fullName:
+          type: string
+        phone:
+          type: string
+        isPlatformAdmin:
+          type: boolean
+    Membership:
+      type: object
+      required: [htxId, htxName, position, permissions]
+      additionalProperties: false
+      properties:
+        htxId:
+          type: string
+          format: uuid
+        htxName:
+          type: string
+        position:
+          $ref: '#/components/schemas/Position'
+        permissions:
+          type: object
+          description: Quyền thực tế theo module (đã bỏ module HTX tắt); module không có quyền thì không có khóa
+          additionalProperties:
+            $ref: '#/components/schemas/PermissionLevel'
+    LoginResponse:
+      type: object
+      required: [accessToken, refreshToken, expiresIn, user, memberships]
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Số giây access token còn hiệu lực
+        user:
+          $ref: '#/components/schemas/AuthUser'
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
+    CreateHousehold:
+      type: object
+      required: [id, code, headName, landAreaHa]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID tạo trên máy (offline-first)
         code:
           type: string
           minLength: 1
@@ -246,237 +342,54 @@ components:
         landAreaHa:
           type: string
           pattern: ^\d+(\.\d{1,4})?$
-      required:
-        - id
-        - code
-        - headName
-        - landAreaHa
-    ApiError:
-      type: object
-      properties:
-        code:
-          type: string
-          enum:
-            - VALIDATION_FAILED
-            - UNAUTHENTICATED
-            - INVALID_CREDENTIALS
-            - ACCOUNT_LOCKED
-            - FORBIDDEN
-            - MODULE_DISABLED
-            - NOT_FOUND
-            - CONFLICT
-            - IDEMPOTENCY_KEY_REQUIRED
-            - AREA_EXCEEDS_LAND
-            - INTERNAL_ERROR
-        message:
-          type: string
-        details: {}
-      required:
-        - code
-        - message
-      additionalProperties: false
-    LoginResponse:
-      type: object
-      properties:
-        accessToken:
-          type: string
-        refreshToken:
-          type: string
-        expiresIn:
-          type: integer
-          minimum: -9007199254740991
-          maximum: 9007199254740991
-        user:
-          type: object
-          properties:
-            id:
-              type: string
-              format: uuid
-              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-            fullName:
-              type: string
-            phone:
-              type: string
-            isPlatformAdmin:
-              type: boolean
-          required:
-            - id
-            - fullName
-            - phone
-            - isPlatformAdmin
-          additionalProperties: false
-        memberships:
-          type: array
-          items:
-            type: object
-            properties:
-              htxId:
-                type: string
-                format: uuid
-                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-              htxName:
-                type: string
-              position:
-                type: string
-                enum:
-                  - director
-                  - technician
-                  - accountant
-                  - storekeeper
-                  - member
-              permissions:
-                type: object
-                additionalProperties:
-                  type: string
-                  enum:
-                    - none
-                    - view
-                    - edit
-            required:
-              - htxId
-              - htxName
-              - position
-              - permissions
-            additionalProperties: false
-      required:
-        - accessToken
-        - refreshToken
-        - expiresIn
-        - user
-        - memberships
-      additionalProperties: false
-    Membership:
-      type: object
-      properties:
-        htxId:
-          type: string
-          format: uuid
-          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-        htxName:
-          type: string
-        position:
-          type: string
-          enum:
-            - director
-            - technician
-            - accountant
-            - storekeeper
-            - member
-        permissions:
-          type: object
-          additionalProperties:
-            type: string
-            enum:
-              - none
-              - view
-              - edit
-      required:
-        - htxId
-        - htxName
-        - position
-        - permissions
-      additionalProperties: false
+          description: Diện tích đất (ha), chuỗi thập phân tối đa 4 chữ số lẻ
     Household:
       type: object
+      required: [id, htxId, code, headName, phone, address, landAreaHa, createdAt]
+      additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
-          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
         htxId:
           type: string
           format: uuid
-          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
         code:
           type: string
         headName:
           type: string
         phone:
-          nullable: true
           type: string
+          nullable: true
         address:
-          nullable: true
           type: string
+          nullable: true
         landAreaHa:
           type: string
           pattern: ^\d+(\.\d{1,4})?$
         createdAt:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-      required:
-        - id
-        - htxId
-        - code
-        - headName
-        - phone
-        - address
-        - landAreaHa
-        - createdAt
-      additionalProperties: false
     HouseholdList:
       type: object
+      required: [items, total, page, pageSize]
+      additionalProperties: false
       properties:
         items:
           type: array
           items:
-            type: object
-            properties:
-              id:
-                type: string
-                format: uuid
-                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-              htxId:
-                type: string
-                format: uuid
-                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-              code:
-                type: string
-              headName:
-                type: string
-              phone:
-                nullable: true
-                type: string
-              address:
-                nullable: true
-                type: string
-              landAreaHa:
-                type: string
-                pattern: ^\d+(\.\d{1,4})?$
-              createdAt:
-                type: string
-                format: date-time
-                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-            required:
-              - id
-              - htxId
-              - code
-              - headName
-              - phone
-              - address
-              - landAreaHa
-              - createdAt
-            additionalProperties: false
+            $ref: '#/components/schemas/Household'
         total:
           type: integer
-          minimum: -9007199254740991
-          maximum: 9007199254740991
         page:
           type: integer
-          minimum: -9007199254740991
-          maximum: 9007199254740991
         pageSize:
           type: integer
-          minimum: -9007199254740991
-          maximum: 9007199254740991
-      required:
-        - items
-        - total
-        - page
-        - pageSize
-      additionalProperties: false
     PublicLot:
       type: object
+      description: Dữ liệu công khai của lô hàng cho trang QR /t/[code] (chưa có endpoint)
+      required: [code, productName, htxName, harvestedAt, quantityKg, steps]
+      additionalProperties: false
       properties:
         code:
           type: string
@@ -485,46 +398,20 @@ components:
         htxName:
           type: string
         harvestedAt:
-          nullable: true
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+          nullable: true
         quantityKg:
           type: string
         steps:
           type: array
           items:
             type: object
+            required: [name, doneAt]
+            additionalProperties: false
             properties:
               name:
                 type: string
               doneAt:
                 type: string
                 format: date-time
-                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-            required:
-              - name
-              - doneAt
-            additionalProperties: false
-      required:
-        - code
-        - productName
-        - htxName
-        - harvestedAt
-        - quantityKg
-        - steps
-      additionalProperties: false
-    HealthStatus:
-      type: object
-      properties:
-        status:
-          type: string
-          enum:
-            - ok
-            - degraded
-        db:
-          type: boolean
-      required:
-        - status
-        - db
-      additionalProperties: false

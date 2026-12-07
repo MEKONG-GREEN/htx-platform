@@ -105,7 +105,7 @@ func LoadAPI(getenv Getenv) (API, error) {
 	return c, errors.Join(errs...)
 }
 
-// parseLevel nhận tên mức log của slog và của pino (bản NestJS) để dùng chung biến API_LOG_LEVEL.
+// parseLevel nhận tên mức log của slog và tên quen dùng khác (trace, fatal) cho biến API_LOG_LEVEL.
 func parseLevel(v string) (slog.Level, error) {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "", "info":

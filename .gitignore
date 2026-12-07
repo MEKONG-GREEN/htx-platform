@@ -10,7 +10,6 @@ coverage/
 *.tsbuildinfo
 
 # generated code (sinh lại bằng pnpm db:generate / pnpm api:gen)
-packages/db/src/generated/
 
 # env và bí mật: chỉ commit .env.example
 .env

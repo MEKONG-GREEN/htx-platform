@@ -12,12 +12,8 @@ on:
       - .github/workflows/deploy-staging.yml
       - pnpm-lock.yaml
       - '**/package.json'
+      - apps/backend/go.mod
   workflow_dispatch:
-    inputs:
-      seed:
-        description: Nạp dữ liệu mẫu (2 HTX, 4 tài khoản) sau khi migrate
-        type: boolean
-        default: false
 
 concurrency:
   group: deploy-staging-${{ github.ref }}
@@ -42,7 +38,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        image: [api, web, worker, tools]
+        image: [backend, web]
     steps:
       - uses: actions/checkout@v7
 
@@ -132,9 +128,6 @@ jobs:
         env:
           POSTGRES_PASSWORD: ${{ secrets.STAGING_POSTGRES_PASSWORD }}
           API_JWT_SECRET: ${{ secrets.STAGING_JWT_SECRET }}
-          ADMIN_PHONE: ${{ secrets.STAGING_ADMIN_PHONE }}
-          ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
-          SEED_PASSWORD: ${{ secrets.STAGING_SEED_PASSWORD }}
         run: |
           umask 077
           mkdir -p bundle
@@ -146,10 +139,6 @@ jobs:
             q IMAGE_TAG "$GITHUB_SHA"
             q POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
             q API_JWT_SECRET "$API_JWT_SECRET"
-            q API_ENABLE_DOCS true
-            q BOOTSTRAP_ADMIN_PHONE "$ADMIN_PHONE"
-            q BOOTSTRAP_ADMIN_PASSWORD "$ADMIN_PASSWORD"
-            q SEED_PASSWORD "$SEED_PASSWORD"
           } > bundle/.env
 
       - name: Chép file lên server
@@ -163,7 +152,6 @@ jobs:
         env:
           SSH_USER: ${{ secrets.STAGING_SSH_USER }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_SEED: ${{ inputs.seed && '1' || '0' }}
         run: |
           # Token đọc GHCR chỉ sống trong job này; script gửi qua stdin nên không lộ trên dòng lệnh server.
           {
@@ -171,14 +159,9 @@ jobs:
             echo "cd '$DEPLOY_DIR'"
             echo "printf '%s' '$GHCR_TOKEN' | docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin >/dev/null"
             echo 'trap "docker logout ghcr.io >/dev/null" EXIT'
-            echo 'docker compose --profile tools pull --quiet'
-            echo 'docker compose up -d --wait postgres redis'
-            echo 'docker compose run --rm tools pnpm --filter @htx/db migrate:deploy'
-            if [ "$RUN_SEED" = 1 ]; then
-              echo 'docker compose run --rm tools pnpm --filter @htx/db seed'
-            fi
-            echo 'docker compose run --rm tools pnpm --filter @htx/db bootstrap-admin'
-            echo 'docker compose up -d --remove-orphans'
+            echo 'docker compose pull --quiet'
+            # Dịch vụ migrate chạy migration rồi dừng; api chỉ bật khi migration thành công.
+            echo 'docker compose up -d --wait --remove-orphans'
             echo 'docker image prune -f >/dev/null'
             echo 'docker compose ps'
           } | ssh -l "$SSH_USER" staging 'bash -s'

@@ -4,17 +4,21 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/health"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/db"
@@ -26,6 +30,10 @@ import (
 const shutdownTimeout = 15 * time.Second
 
 func main() {
+	// `api healthcheck`: lệnh kiểm sống cho Docker HEALTHCHECK (image distroless không có curl, shell).
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck())
+	}
 	if err := run(); err != nil {
 		slog.Error("api dừng", "err", err)
 		os.Exit(1)
@@ -33,12 +41,20 @@ func main() {
 }
 
 func run() error {
+	// Máy dev: nạp .env ở gốc repo (biến có sẵn được ưu tiên). Container không có .env thì bỏ qua.
+	envFile, err := config.LoadDotEnv()
+	if err != nil {
+		return fmt.Errorf("đọc .env: %w", err)
+	}
 	cfg, err := config.LoadAPI(os.Getenv)
 	if err != nil {
 		return fmt.Errorf("cấu hình: %w", err)
 	}
 	logger := logging.New(os.Stdout, cfg.LogLevel, cfg.Env)
 	slog.SetDefault(logger)
+	if envFile != "" {
+		logger.Info("đã nạp biến môi trường", "file", envFile)
+	}
 	if cfg.Env != config.EnvDevelopment {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -74,4 +90,38 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// healthcheck gọi /health của chính tiến trình api trong container; trả 0 khi status là ok (DB sống).
+// URL cố định, cổng API_PORT chỉ dùng để quay số tới 127.0.0.1: lệnh không gọi được máy khác.
+func healthcheck() int {
+	port := "4000"
+	if v := os.Getenv("API_PORT"); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 16); err != nil || n == 0 {
+			return 1
+		}
+		port = v
+	}
+	var dialer net.Dialer
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return dialer.DialContext(ctx, network, net.JoinHostPort("127.0.0.1", port))
+		},
+	}}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://api/health", nil)
+	if err != nil {
+		return 1
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return 1
+	}
+	defer func() { _ = res.Body.Close() }()
+	var body api.HealthStatus
+	if res.StatusCode != http.StatusOK || json.NewDecoder(res.Body).Decode(&body) != nil || body.Status != api.HealthStatusStatusOk {
+		return 1
+	}
+	return 0
 }

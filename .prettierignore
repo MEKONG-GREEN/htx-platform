@@ -4,5 +4,4 @@ pnpm-lock.yaml
 **/.expo
 **/coverage
 **/generated
-packages/api-client/openapi.json
-packages/db/prisma/migrations/**/*.sql
+**/next-env.d.ts

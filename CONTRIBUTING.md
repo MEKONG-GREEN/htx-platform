@@ -14,7 +14,7 @@ Nhánh tính năng sống ngắn (vài ngày), luôn tạo từ `dev`.
 1. `git switch dev && git pull`, rồi tạo nhánh theo việc: `feat/kho-phieu-nhap`, `fix/otp-het-han`, `chore/nang-cap-expo`.
 2. Commit theo [Conventional Commits](https://www.conventionalcommits.org/), scope là tên module:
    `feat(kho): thêm phiếu nhập nhiều dòng`, `fix(auth): khóa tạm sau 5 lần sai`. Hook `commit-msg` kiểm tra; hook `pre-commit` tự lint và format phần file đã sửa.
-3. Đổi DB: trong `apps/backend` chạy `migrate create -ext sql -dir migrations -tz UTC <ten>`, viết tệp `.up.sql` → commit. Không sửa migration đã merge, không thêm migration Prisma (bản NestJS đóng băng, [ADR 0007](docs/adr/0007-backend-go.md)).
+3. Đổi DB: ở gốc repo chạy `pnpm backend:migration:new <ten>`, viết tệp `.up.sql` → `pnpm backend:migrate` → commit. Không sửa migration đã merge (CI chặn).
 4. Đổi API: sửa `apps/backend/api/openapi.yaml` → `go generate ./...` trong `apps/backend` → viết handler/service → `pnpm api:gen` → commit cả code sinh và `packages/api-client`.
 5. Mở pull request **vào `dev`** theo template. Cần CI xanh và 1 người duyệt; merge kiểu **squash**, nhánh tự xóa.
 

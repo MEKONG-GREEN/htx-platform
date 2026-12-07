@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tạo infra/deploy/demo/.env từ .env.example và sinh ngẫu nhiên các bí mật còn trống.
-# Chạy lại an toàn: không đổi giá trị đã có. Không in bí mật (trừ khi hỏi SEED_PASSWORD ở cuối).
+# Chạy lại an toàn: không đổi giá trị đã có. Không in bí mật.
 set -eu
 
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -32,7 +32,5 @@ fill() {
 
 fill POSTGRES_PASSWORD "$(rand_hex 24)"
 fill API_JWT_SECRET "$(rand_hex 32)"
-# Mật khẩu người gõ tay: 16 ký tự hex, thêm chữ hoa và ký tự đặc biệt cho dễ qua chính sách mật khẩu sau này.
-fill SEED_PASSWORD "Htx-$(rand_hex 8)!"
 
-echo "Xong. Xem mật khẩu tài khoản mẫu: grep '^SEED_PASSWORD=' $env_file"
+echo "Xong."
