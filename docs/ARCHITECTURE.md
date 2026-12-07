@@ -6,19 +6,20 @@ Bản đầy đủ (sơ đồ, lộ trình, câu hỏi cần chốt) nằm trong
 
 ```
 App mobile (Expo) ─┐
-Web Admin (Next.js) ┼─ HTTPS/REST ─► API (NestJS) ─► PostgreSQL + PostGIS
-Trang QR /t/[code] ─┘                   │  │
-                                        │  └─► S3/MinIO (ảnh, file; link ký sẵn)
-                                        └─► Redis ─► Worker (BullMQ): SMS, push, báo cáo
+Web Admin (Next.js) ┼─ HTTPS/REST ─► API (Go) ─► PostgreSQL + PostGIS
+Trang QR /t/[code] ─┘                  │            │ bảng outbox
+                                       │            └─► Worker (Go): SMS, push, báo cáo
+                                       └─► S3/MinIO (ảnh, file; link ký sẵn)
 ```
 
 - **Modular monolith** ([ADR 0001](adr/0001-modular-monolith.md)): một API, chia module theo nghiệp vụ (auth, households, plan, diary, inventory…). Tách service khi có lý do đo được.
+- **Backend Go** ([ADR 0007](adr/0007-backend-go.md)): API và worker trong `apps/backend` (gin, pgx, golang-migrate). Bản NestJS (`apps/api`, `apps/worker`) đóng băng trong lúc viết lại; job nền đi qua bảng outbox trong Postgres thay cho Redis/BullMQ.
 - **Offline-first trên mobile**: dữ liệu đọc cache trong SQLite; thao tác ghi xếp vào outbox, gửi lại khi có mạng với `Idempotency-Key` để không tạo trùng.
-- **Một nguồn cho schema**: Zod schema trong `packages/shared` dùng cho kiểm tra input ở API, OpenAPI, và kiểu dữ liệu ở web/mobile (qua client sinh bằng Orval).
+- **Một nguồn cho hợp đồng API**: `apps/backend/api/openapi.yaml`. Code Go sinh bằng oapi-codegen, client TypeScript cho web/mobile sinh bằng Orval (`packages/api-client`). Enum, ma trận quyền, mã lỗi khai báo một lần trong tệp dữ liệu dùng chung, sinh code cho cả hai phía.
 
 ## Phân quyền 3 lớp
 
-Mỗi request nghiệp vụ gửi header `X-Htx-Id`. `ModuleAccessGuard` kiểm:
+Mỗi request nghiệp vụ gửi header `X-Htx-Id`. Middleware phân quyền kiểm:
 
 1. Người dùng có membership đang hoạt động ở HTX đó.
 2. HTX đã bật module của endpoint (`htx_module.enabled`). Tắt module thì mọi người dùng HTX mất quyền ngay.
@@ -33,7 +34,7 @@ SĐT + mật khẩu (Argon2id). Access token JWT 15 phút; refresh token ngẫu 
 ## Dữ liệu
 
 - Mọi bảng nghiệp vụ có `htx_id`. Số tổng (tồn kho, tiến độ, lãi lỗ) tính từ chứng từ gốc, không lưu tay.
-- Tiền: số nguyên đồng (`BigInt`). Diện tích, khối lượng: `Decimal`, truyền qua API dạng chuỗi.
+- Tiền: số nguyên đồng (`int64`), truyền qua API dạng chuỗi. Diện tích, khối lượng: `decimal.Decimal`, truyền qua API dạng chuỗi.
 - Không xóa cứng dữ liệu nghiệp vụ; chứng từ hủy bằng chứng từ đảo. `audit_log` ghi ai sửa gì, vì sao.
 - Quyết định nghiệp vụ: [docs/adr](adr/).
 
@@ -45,4 +46,4 @@ SĐT + mật khẩu (Argon2id). Access token JWT 15 phút; refresh token ngẫu 
 | Staging    | Máy chủ cloud VN, Docker Compose sau nginx      | Bằng tay theo tag của `dev` (infra/deploy/demo), https://demo-htx.mekonggreen.vn |
 | Production | Máy chủ cloud VN, Postgres có sao lưu hằng ngày | Merge `dev` vào `main`, tạo tag `v*`, duyệt tay                                  |
 
-Image Docker: `infra/docker/*.Dockerfile`. Migration chạy bằng image `tools` trong bước deploy, trước khi bật image mới. Cách dựng máy demo: [infra/deploy/demo/README.md](../infra/deploy/demo/README.md); deploy tự động lên VPS riêng: [deploy-staging.md](deploy-staging.md).
+Image Docker: `infra/docker/*.Dockerfile`. Migration chạy trong bước deploy, trước khi bật image mới (image `tools` với bản NestJS; lệnh migrate của backend Go sau khi viết lại). Cách dựng máy demo: [infra/deploy/demo/README.md](../infra/deploy/demo/README.md); deploy tự động lên VPS riêng: [deploy-staging.md](deploy-staging.md).

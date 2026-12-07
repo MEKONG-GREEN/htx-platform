@@ -2,19 +2,20 @@
 
 Nền tảng quản lý hợp tác xã nông nghiệp của Mekong Green: app mobile cho cán bộ HTX và nông hộ, web Admin, trang truy xuất nguồn gốc khi quét QR.
 
-| Thư mục       | Nội dung                                           | Chạy tại                                 |
-| ------------- | -------------------------------------------------- | ---------------------------------------- |
-| `apps/api`    | NestJS, REST + OpenAPI                             | http://localhost:4000 (Swagger: `/docs`) |
-| `apps/web`    | Next.js: Admin + trang QR `/t/[code]`              | http://localhost:3000/admin              |
-| `apps/mobile` | Expo (React Native), offline-first                 | Expo Go trên điện thoại                  |
-| `apps/worker` | BullMQ: SMS, push, báo cáo                         | nền                                      |
-| `packages/*`  | shared, db (Prisma), ui-tokens, api-client, config |                                          |
+| Thư mục        | Nội dung                                                                                             | Chạy tại                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `apps/backend` | Go: API (REST, OpenAPI) và worker; đang viết lại từ NestJS ([ADR 0007](docs/adr/0007-backend-go.md)) | http://localhost:4000                    |
+| `apps/api`     | NestJS (đóng băng, sẽ xóa khi bản Go xong)                                                           | http://localhost:4000 (Swagger: `/docs`) |
+| `apps/web`     | Next.js: Admin + trang QR `/t/[code]`                                                                | http://localhost:3000/admin              |
+| `apps/mobile`  | Expo (React Native), offline-first                                                                   | Expo Go trên điện thoại                  |
+| `apps/worker`  | BullMQ (đóng băng, thay bằng worker Go)                                                              | nền                                      |
+| `packages/*`   | shared, db (Prisma), ui-tokens, api-client, config                                                   |                                          |
 
 Kiến trúc và lý do chọn: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Quy ước code: [docs/conventions.md](docs/conventions.md).
 
 ## Cài đặt lần đầu (khoảng 10 phút)
 
-Cần: Git, Node 22 (qua nvm hoặc fnm, xem `.nvmrc`), Docker Desktop. Dev mobile thêm app Expo Go hoặc Android Studio.
+Cần: Git, Node 22 (qua nvm hoặc fnm, xem `.nvmrc`), Go 1.26 (cho backend), Docker Desktop. Dev mobile thêm app Expo Go hoặc Android Studio.
 
 ```bash
 git clone git@github.com:MEKONG-GREEN/htx-platform.git && cd htx-platform
