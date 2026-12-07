@@ -6,22 +6,63 @@
  * OpenAPI spec version: 1
  */
 import type {
+  AdmUnitList,
+  AdminCatalogListByproductPricesParams,
+  AdminCatalogListMachineTypesParams,
+  AdminCatalogListMaterialsParams,
+  AdminCatalogListProcessesParams,
+  AdminCatalogListSeasonsParams,
+  AdminCatalogListVarietiesParams,
+  AdminCatalogSeasonDefaultsParams,
   AuthSettings,
+  Byproduct,
+  ByproductInput,
+  ByproductList,
+  ByproductParam,
+  ByproductParamInput,
+  ByproductParamList,
+  ByproductPrice,
+  ByproductPriceInput,
+  ByproductPriceList,
+  CatalogListMachineTypesParams,
+  CatalogListProcessesParams,
+  CatalogListVarietiesParams,
   ChangePasswordRequest,
+  CreateProcess,
+  CreateSeasonYear,
   CreateStaffProfile,
+  Crop,
+  CropInput,
+  CropList,
   ForgotPasswordRequest,
   HealthStatus,
   LoginRequest,
   LoginResponse,
+  MachineType,
+  MachineTypeInput,
+  MachineTypeList,
+  Material,
+  MaterialInput,
+  MaterialList,
   Membership,
+  ProcessDetail,
+  ProcessList,
   RefreshRequest,
   ResetPasswordRequest,
+  SaveProcessContent,
+  Season,
+  SeasonList,
   SetOtpEnabledRequest,
   StaffListParams,
   StaffProfile,
   StaffProfileList,
+  UpdateSeason,
+  Variety,
+  VarietyInput,
+  VarietyList,
   VerifyOtpRequest,
-  VerifyOtpResponse
+  VerifyOtpResponse,
+  Visibility
 } from './model';
 
 import { htxFetch } from '../fetcher';
@@ -537,6 +578,1563 @@ export const getStaffGetUrl = (id: string,) => {
 export const staffGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<staffGetResponse> => {
 
   return htxFetch<staffGetResponse>(getStaffGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogListSeasonsResponse200 = {
+  data: SeasonList
+  status: 200
+}
+
+export type adminCatalogListSeasonsResponseSuccess = (adminCatalogListSeasonsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListSeasonsResponse = (adminCatalogListSeasonsResponseSuccess)
+
+export const getAdminCatalogListSeasonsUrl = (params?: AdminCatalogListSeasonsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/catalog/seasons?${stringifiedParams}` : `/v1/admin/catalog/seasons`
+}
+
+/**
+ * Quyền: Admin nền tảng (ADR 0010). Mùa vụ theo năm sản xuất, kể cả mùa đã đóng (FN-01 B1).
+ */
+export const adminCatalogListSeasons = async (params?: AdminCatalogListSeasonsParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListSeasonsResponse> => {
+
+  return htxFetch<adminCatalogListSeasonsResponse>(getAdminCatalogListSeasonsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogSeasonDefaultsResponse200 = {
+  data: CreateSeasonYear
+  status: 200
+}
+
+export type adminCatalogSeasonDefaultsResponseSuccess = (adminCatalogSeasonDefaultsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogSeasonDefaultsResponse = (adminCatalogSeasonDefaultsResponseSuccess)
+
+export const getAdminCatalogSeasonDefaultsUrl = (params: AdminCatalogSeasonDefaultsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/catalog/seasons/defaults?${stringifiedParams}` : `/v1/admin/catalog/seasons/defaults`
+}
+
+/**
+ * Quyền: Admin nền tảng. Khung ngày chuẩn của 3 mùa theo năm và mùa Cả năm để điền sẵn form "Tạo mùa vụ năm mới" (FN-01 B2).
+ */
+export const adminCatalogSeasonDefaults = async (params: AdminCatalogSeasonDefaultsParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogSeasonDefaultsResponse> => {
+
+  return htxFetch<adminCatalogSeasonDefaultsResponse>(getAdminCatalogSeasonDefaultsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCreateSeasonYearResponse201 = {
+  data: SeasonList
+  status: 201
+}
+
+export type adminCatalogCreateSeasonYearResponseSuccess = (adminCatalogCreateSeasonYearResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCreateSeasonYearResponse = (adminCatalogCreateSeasonYearResponseSuccess)
+
+export const getAdminCatalogCreateSeasonYearUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/seasons/year`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tạo 3 mùa theo năm và mùa Cả năm của một năm (FN-01 B2, BR-01). Năm đã có mùa, thiếu mùa hoặc 3 mùa theo năm chồng ngày nhau trả VALIDATION_FAILED kèm lỗi từng trường.
+ */
+export const adminCatalogCreateSeasonYear = async (createSeasonYear: CreateSeasonYear, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCreateSeasonYearResponse> => {
+
+  return htxFetch<adminCatalogCreateSeasonYearResponse>(getAdminCatalogCreateSeasonYearUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createSeasonYear)
+  }
+);}
+
+
+
+export type adminCatalogUpdateSeasonResponse200 = {
+  data: Season
+  status: 200
+}
+
+export type adminCatalogUpdateSeasonResponseSuccess = (adminCatalogUpdateSeasonResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogUpdateSeasonResponse = (adminCatalogUpdateSeasonResponseSuccess)
+
+export const getAdminCatalogUpdateSeasonUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/seasons/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Sửa ngày một mùa (FN-01 luồng phụ); không đổi kế hoạch HTX đã lập (BR-02).
+ */
+export const adminCatalogUpdateSeason = async (id: string,
+    updateSeason: UpdateSeason, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogUpdateSeasonResponse> => {
+
+  return htxFetch<adminCatalogUpdateSeasonResponse>(getAdminCatalogUpdateSeasonUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateSeason)
+  }
+);}
+
+
+
+export type adminCatalogCloseSeasonResponse200 = {
+  data: Season
+  status: 200
+}
+
+export type adminCatalogCloseSeasonResponseSuccess = (adminCatalogCloseSeasonResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCloseSeasonResponse = (adminCatalogCloseSeasonResponseSuccess)
+
+export const getAdminCatalogCloseSeasonUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/seasons/${id}/close`
+}
+
+/**
+ * Quyền: Admin nền tảng. Đóng mùa: HTX không lập kế hoạch mới cho mùa này, kế hoạch đã có vẫn chạy (BR-03).
+ */
+export const adminCatalogCloseSeason = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCloseSeasonResponse> => {
+
+  return htxFetch<adminCatalogCloseSeasonResponse>(getAdminCatalogCloseSeasonUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type adminCatalogListCropsResponse200 = {
+  data: CropList
+  status: 200
+}
+
+export type adminCatalogListCropsResponseSuccess = (adminCatalogListCropsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListCropsResponse = (adminCatalogListCropsResponseSuccess)
+
+export const getAdminCatalogListCropsUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/crops`
+}
+
+/**
+ * Quyền: Admin nền tảng. Cây trồng để chọn khi thêm giống (FN-02 B2).
+ */
+export const adminCatalogListCrops = async ( options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListCropsResponse> => {
+
+  return htxFetch<adminCatalogListCropsResponse>(getAdminCatalogListCropsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCreateCropResponse201 = {
+  data: Crop
+  status: 201
+}
+
+export type adminCatalogCreateCropResponseSuccess = (adminCatalogCreateCropResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCreateCropResponse = (adminCatalogCreateCropResponseSuccess)
+
+export const getAdminCatalogCreateCropUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/crops`
+}
+
+/**
+ * Quyền: Admin nền tảng. Thêm cây trồng; trùng tên (không phân biệt hoa thường, khoảng trắng) trả VALIDATION_FAILED.
+ */
+export const adminCatalogCreateCrop = async (cropInput: CropInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCreateCropResponse> => {
+
+  return htxFetch<adminCatalogCreateCropResponse>(getAdminCatalogCreateCropUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cropInput)
+  }
+);}
+
+
+
+export type adminCatalogListVarietiesResponse200 = {
+  data: VarietyList
+  status: 200
+}
+
+export type adminCatalogListVarietiesResponseSuccess = (adminCatalogListVarietiesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListVarietiesResponse = (adminCatalogListVarietiesResponseSuccess)
+
+export const getAdminCatalogListVarietiesUrl = (params?: AdminCatalogListVarietiesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/catalog/varieties?${stringifiedParams}` : `/v1/admin/catalog/varieties`
+}
+
+/**
+ * Quyền: Admin nền tảng. Danh sách giống theo tab nhóm cây, kể cả giống ẩn (FN-02 B1).
+ */
+export const adminCatalogListVarieties = async (params?: AdminCatalogListVarietiesParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListVarietiesResponse> => {
+
+  return htxFetch<adminCatalogListVarietiesResponse>(getAdminCatalogListVarietiesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCreateVarietyResponse201 = {
+  data: Variety
+  status: 201
+}
+
+export type adminCatalogCreateVarietyResponseSuccess = (adminCatalogCreateVarietyResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCreateVarietyResponse = (adminCatalogCreateVarietyResponseSuccess)
+
+export const getAdminCatalogCreateVarietyUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/varieties`
+}
+
+/**
+ * Quyền: Admin nền tảng. Thêm giống (FN-02 B2). Trùng tên trong cùng cây (AC-01), hệ số rơm với cây không phải lúa hoặc thiếu hệ số rơm với lúa trả VALIDATION_FAILED.
+ */
+export const adminCatalogCreateVariety = async (varietyInput: VarietyInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCreateVarietyResponse> => {
+
+  return htxFetch<adminCatalogCreateVarietyResponse>(getAdminCatalogCreateVarietyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(varietyInput)
+  }
+);}
+
+
+
+export type adminCatalogUpdateVarietyResponse200 = {
+  data: Variety
+  status: 200
+}
+
+export type adminCatalogUpdateVarietyResponseSuccess = (adminCatalogUpdateVarietyResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogUpdateVarietyResponse = (adminCatalogUpdateVarietyResponseSuccess)
+
+export const getAdminCatalogUpdateVarietyUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/varieties/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Sửa giống; vụ đã chốt dùng bản tại thời điểm lập kế hoạch (BR-04).
+ */
+export const adminCatalogUpdateVariety = async (id: string,
+    varietyInput: VarietyInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogUpdateVarietyResponse> => {
+
+  return htxFetch<adminCatalogUpdateVarietyResponse>(getAdminCatalogUpdateVarietyUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(varietyInput)
+  }
+);}
+
+
+
+export type adminCatalogSetVarietyVisibilityResponse200 = {
+  data: Variety
+  status: 200
+}
+
+export type adminCatalogSetVarietyVisibilityResponseSuccess = (adminCatalogSetVarietyVisibilityResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogSetVarietyVisibilityResponse = (adminCatalogSetVarietyVisibilityResponseSuccess)
+
+export const getAdminCatalogSetVarietyVisibilityUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/varieties/${id}/visibility`
+}
+
+/**
+ * Quyền: Admin nền tảng. Ẩn hoặc hiện giống; ẩn thì kế hoạch mới không chọn được, kế hoạch cũ giữ nguyên (BR-01).
+ */
+export const adminCatalogSetVarietyVisibility = async (id: string,
+    visibility: Visibility, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogSetVarietyVisibilityResponse> => {
+
+  return htxFetch<adminCatalogSetVarietyVisibilityResponse>(getAdminCatalogSetVarietyVisibilityUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(visibility)
+  }
+);}
+
+
+
+export type adminCatalogListMaterialsResponse200 = {
+  data: MaterialList
+  status: 200
+}
+
+export type adminCatalogListMaterialsResponseSuccess = (adminCatalogListMaterialsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListMaterialsResponse = (adminCatalogListMaterialsResponseSuccess)
+
+export const getAdminCatalogListMaterialsUrl = (params?: AdminCatalogListMaterialsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/catalog/materials?${stringifiedParams}` : `/v1/admin/catalog/materials`
+}
+
+/**
+ * Quyền: Admin nền tảng. Vật tư dùng chung, kể cả vật tư ẩn (FN-03 B1).
+ */
+export const adminCatalogListMaterials = async (params?: AdminCatalogListMaterialsParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListMaterialsResponse> => {
+
+  return htxFetch<adminCatalogListMaterialsResponse>(getAdminCatalogListMaterialsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCreateMaterialResponse201 = {
+  data: Material
+  status: 201
+}
+
+export type adminCatalogCreateMaterialResponseSuccess = (adminCatalogCreateMaterialResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCreateMaterialResponse = (adminCatalogCreateMaterialResponseSuccess)
+
+export const getAdminCatalogCreateMaterialUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/materials`
+}
+
+/**
+ * Quyền: Admin nền tảng. Thêm vật tư (FN-03 B2). Thiếu đơn vị, giá âm hoặc không phải số trả VALIDATION_FAILED.
+ */
+export const adminCatalogCreateMaterial = async (materialInput: MaterialInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCreateMaterialResponse> => {
+
+  return htxFetch<adminCatalogCreateMaterialResponse>(getAdminCatalogCreateMaterialUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(materialInput)
+  }
+);}
+
+
+
+export type adminCatalogUpdateMaterialResponse200 = {
+  data: Material
+  status: 200
+}
+
+export type adminCatalogUpdateMaterialResponseSuccess = (adminCatalogUpdateMaterialResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogUpdateMaterialResponse = (adminCatalogUpdateMaterialResponseSuccess)
+
+export const getAdminCatalogUpdateMaterialUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/materials/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Sửa vật tư.
+ */
+export const adminCatalogUpdateMaterial = async (id: string,
+    materialInput: MaterialInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogUpdateMaterialResponse> => {
+
+  return htxFetch<adminCatalogUpdateMaterialResponse>(getAdminCatalogUpdateMaterialUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(materialInput)
+  }
+);}
+
+
+
+export type adminCatalogSetMaterialVisibilityResponse200 = {
+  data: Material
+  status: 200
+}
+
+export type adminCatalogSetMaterialVisibilityResponseSuccess = (adminCatalogSetMaterialVisibilityResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogSetMaterialVisibilityResponse = (adminCatalogSetMaterialVisibilityResponseSuccess)
+
+export const getAdminCatalogSetMaterialVisibilityUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/materials/${id}/visibility`
+}
+
+/**
+ * Quyền: Admin nền tảng. Ẩn thì không chọn mới được, dữ liệu cũ giữ nguyên (FN-03 BR-01).
+ */
+export const adminCatalogSetMaterialVisibility = async (id: string,
+    visibility: Visibility, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogSetMaterialVisibilityResponse> => {
+
+  return htxFetch<adminCatalogSetMaterialVisibilityResponse>(getAdminCatalogSetMaterialVisibilityUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(visibility)
+  }
+);}
+
+
+
+export type adminCatalogListMachineTypesResponse200 = {
+  data: MachineTypeList
+  status: 200
+}
+
+export type adminCatalogListMachineTypesResponseSuccess = (adminCatalogListMachineTypesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListMachineTypesResponse = (adminCatalogListMachineTypesResponseSuccess)
+
+export const getAdminCatalogListMachineTypesUrl = (params?: AdminCatalogListMachineTypesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/catalog/machine-types?${stringifiedParams}` : `/v1/admin/catalog/machine-types`
+}
+
+/**
+ * Quyền: Admin nền tảng. Loại máy dùng chung, kể cả loại ẩn (FN-03 B1, tab Loại máy).
+ */
+export const adminCatalogListMachineTypes = async (params?: AdminCatalogListMachineTypesParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListMachineTypesResponse> => {
+
+  return htxFetch<adminCatalogListMachineTypesResponse>(getAdminCatalogListMachineTypesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCreateMachineTypeResponse201 = {
+  data: MachineType
+  status: 201
+}
+
+export type adminCatalogCreateMachineTypeResponseSuccess = (adminCatalogCreateMachineTypeResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCreateMachineTypeResponse = (adminCatalogCreateMachineTypeResponseSuccess)
+
+export const getAdminCatalogCreateMachineTypeUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/machine-types`
+}
+
+/**
+ * Quyền: Admin nền tảng. Thêm loại máy (FN-03 B3).
+ */
+export const adminCatalogCreateMachineType = async (machineTypeInput: MachineTypeInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCreateMachineTypeResponse> => {
+
+  return htxFetch<adminCatalogCreateMachineTypeResponse>(getAdminCatalogCreateMachineTypeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(machineTypeInput)
+  }
+);}
+
+
+
+export type adminCatalogUpdateMachineTypeResponse200 = {
+  data: MachineType
+  status: 200
+}
+
+export type adminCatalogUpdateMachineTypeResponseSuccess = (adminCatalogUpdateMachineTypeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogUpdateMachineTypeResponse = (adminCatalogUpdateMachineTypeResponseSuccess)
+
+export const getAdminCatalogUpdateMachineTypeUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/machine-types/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Sửa loại máy.
+ */
+export const adminCatalogUpdateMachineType = async (id: string,
+    machineTypeInput: MachineTypeInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogUpdateMachineTypeResponse> => {
+
+  return htxFetch<adminCatalogUpdateMachineTypeResponse>(getAdminCatalogUpdateMachineTypeUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(machineTypeInput)
+  }
+);}
+
+
+
+export type adminCatalogSetMachineTypeVisibilityResponse200 = {
+  data: MachineType
+  status: 200
+}
+
+export type adminCatalogSetMachineTypeVisibilityResponseSuccess = (adminCatalogSetMachineTypeVisibilityResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogSetMachineTypeVisibilityResponse = (adminCatalogSetMachineTypeVisibilityResponseSuccess)
+
+export const getAdminCatalogSetMachineTypeVisibilityUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/machine-types/${id}/visibility`
+}
+
+/**
+ * Quyền: Admin nền tảng. Ẩn hoặc hiện loại máy.
+ */
+export const adminCatalogSetMachineTypeVisibility = async (id: string,
+    visibility: Visibility, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogSetMachineTypeVisibilityResponse> => {
+
+  return htxFetch<adminCatalogSetMachineTypeVisibilityResponse>(getAdminCatalogSetMachineTypeVisibilityUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(visibility)
+  }
+);}
+
+
+
+export type adminCatalogListByproductsResponse200 = {
+  data: ByproductList
+  status: 200
+}
+
+export type adminCatalogListByproductsResponseSuccess = (adminCatalogListByproductsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListByproductsResponse = (adminCatalogListByproductsResponseSuccess)
+
+export const getAdminCatalogListByproductsUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/byproducts`
+}
+
+/**
+ * Quyền: Admin nền tảng. Loại phụ phẩm kèm thông số đang áp dụng, kể cả loại ẩn (FN-04 B1).
+ */
+export const adminCatalogListByproducts = async ( options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListByproductsResponse> => {
+
+  return htxFetch<adminCatalogListByproductsResponse>(getAdminCatalogListByproductsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCreateByproductResponse201 = {
+  data: Byproduct
+  status: 201
+}
+
+export type adminCatalogCreateByproductResponseSuccess = (adminCatalogCreateByproductResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCreateByproductResponse = (adminCatalogCreateByproductResponseSuccess)
+
+export const getAdminCatalogCreateByproductUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/byproducts`
+}
+
+/**
+ * Quyền: Admin nền tảng. Thêm loại phụ phẩm (FN-04 BR-03, màn Thêm phụ phẩm).
+ */
+export const adminCatalogCreateByproduct = async (byproductInput: ByproductInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCreateByproductResponse> => {
+
+  return htxFetch<adminCatalogCreateByproductResponse>(getAdminCatalogCreateByproductUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(byproductInput)
+  }
+);}
+
+
+
+export type adminCatalogUpdateByproductResponse200 = {
+  data: Byproduct
+  status: 200
+}
+
+export type adminCatalogUpdateByproductResponseSuccess = (adminCatalogUpdateByproductResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogUpdateByproductResponse = (adminCatalogUpdateByproductResponseSuccess)
+
+export const getAdminCatalogUpdateByproductUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/byproducts/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Sửa tên, nhóm, đơn vị thu gom.
+ */
+export const adminCatalogUpdateByproduct = async (id: string,
+    byproductInput: ByproductInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogUpdateByproductResponse> => {
+
+  return htxFetch<adminCatalogUpdateByproductResponse>(getAdminCatalogUpdateByproductUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(byproductInput)
+  }
+);}
+
+
+
+export type adminCatalogSetByproductVisibilityResponse200 = {
+  data: Byproduct
+  status: 200
+}
+
+export type adminCatalogSetByproductVisibilityResponseSuccess = (adminCatalogSetByproductVisibilityResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogSetByproductVisibilityResponse = (adminCatalogSetByproductVisibilityResponseSuccess)
+
+export const getAdminCatalogSetByproductVisibilityUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/byproducts/${id}/visibility`
+}
+
+/**
+ * Quyền: Admin nền tảng. Ẩn thì HTX không tạo phiếu thu gom mới cho loại này (FN-04 BR-02).
+ */
+export const adminCatalogSetByproductVisibility = async (id: string,
+    visibility: Visibility, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogSetByproductVisibilityResponse> => {
+
+  return htxFetch<adminCatalogSetByproductVisibilityResponse>(getAdminCatalogSetByproductVisibilityUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(visibility)
+  }
+);}
+
+
+
+export type adminCatalogListByproductParamsResponse200 = {
+  data: ByproductParamList
+  status: 200
+}
+
+export type adminCatalogListByproductParamsResponseSuccess = (adminCatalogListByproductParamsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListByproductParamsResponse = (adminCatalogListByproductParamsResponseSuccess)
+
+export const getAdminCatalogListByproductParamsUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/byproducts/${id}/params`
+}
+
+/**
+ * Quyền: Admin nền tảng. Lịch sử thông số kiểm mẫu, mới nhất trước (FN-04 dữ liệu ra).
+ */
+export const adminCatalogListByproductParams = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListByproductParamsResponse> => {
+
+  return htxFetch<adminCatalogListByproductParamsResponse>(getAdminCatalogListByproductParamsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogSaveByproductParamsResponse201 = {
+  data: ByproductParam
+  status: 201
+}
+
+export type adminCatalogSaveByproductParamsResponseSuccess = (adminCatalogSaveByproductParamsResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogSaveByproductParamsResponse = (adminCatalogSaveByproductParamsResponseSuccess)
+
+export const getAdminCatalogSaveByproductParamsUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/byproducts/${id}/params`
+}
+
+/**
+ * Quyền: Admin nền tảng. Lưu thông số mới, áp dụng cho lô cân từ lúc lưu; lô đã duyệt giữ thông số cũ (FN-04 B2, BR-01). Khối lượng "từ" lớn hơn "đến" hoặc không lớn hơn 0 trả VALIDATION_FAILED.
+ */
+export const adminCatalogSaveByproductParams = async (id: string,
+    byproductParamInput: ByproductParamInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogSaveByproductParamsResponse> => {
+
+  return htxFetch<adminCatalogSaveByproductParamsResponse>(getAdminCatalogSaveByproductParamsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(byproductParamInput)
+  }
+);}
+
+
+
+export type adminCatalogListByproductPricesResponse200 = {
+  data: ByproductPriceList
+  status: 200
+}
+
+export type adminCatalogListByproductPricesResponseSuccess = (adminCatalogListByproductPricesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListByproductPricesResponse = (adminCatalogListByproductPricesResponseSuccess)
+
+export const getAdminCatalogListByproductPricesUrl = (params?: AdminCatalogListByproductPricesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/catalog/byproduct-prices?${stringifiedParams}` : `/v1/admin/catalog/byproduct-prices`
+}
+
+/**
+ * Quyền: Admin nền tảng. Bảng giá phụ phẩm theo tỉnh (FN-04 luồng phụ), ngày áp dụng mới nhất trước.
+ */
+export const adminCatalogListByproductPrices = async (params?: AdminCatalogListByproductPricesParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListByproductPricesResponse> => {
+
+  return htxFetch<adminCatalogListByproductPricesResponse>(getAdminCatalogListByproductPricesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCreateByproductPriceResponse201 = {
+  data: ByproductPrice
+  status: 201
+}
+
+export type adminCatalogCreateByproductPriceResponseSuccess = (adminCatalogCreateByproductPriceResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCreateByproductPriceResponse = (adminCatalogCreateByproductPriceResponseSuccess)
+
+export const getAdminCatalogCreateByproductPriceUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/byproduct-prices`
+}
+
+/**
+ * Quyền: Admin nền tảng. Nhập giá cho một loại phụ phẩm, tỉnh, điểm giao, ngày áp dụng. Ngày áp dụng trong tương lai thì HTX thấy "Sắp áp dụng" (FN-24). Trùng loại, tỉnh, điểm giao và ngày áp dụng trả VALIDATION_FAILED.
+ */
+export const adminCatalogCreateByproductPrice = async (byproductPriceInput: ByproductPriceInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCreateByproductPriceResponse> => {
+
+  return htxFetch<adminCatalogCreateByproductPriceResponse>(getAdminCatalogCreateByproductPriceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(byproductPriceInput)
+  }
+);}
+
+
+
+export type adminCatalogListProcessesResponse200 = {
+  data: ProcessList
+  status: 200
+}
+
+export type adminCatalogListProcessesResponseSuccess = (adminCatalogListProcessesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListProcessesResponse = (adminCatalogListProcessesResponseSuccess)
+
+export const getAdminCatalogListProcessesUrl = (params?: AdminCatalogListProcessesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/catalog/processes?${stringifiedParams}` : `/v1/admin/catalog/processes`
+}
+
+/**
+ * Quyền: Admin nền tảng. Quy trình canh tác mẫu theo tab trạng thái (FN-05 B1).
+ */
+export const adminCatalogListProcesses = async (params?: AdminCatalogListProcessesParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListProcessesResponse> => {
+
+  return htxFetch<adminCatalogListProcessesResponse>(getAdminCatalogListProcessesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCreateProcessResponse201 = {
+  data: ProcessDetail
+  status: 201
+}
+
+export type adminCatalogCreateProcessResponseSuccess = (adminCatalogCreateProcessResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCreateProcessResponse = (adminCatalogCreateProcessResponseSuccess)
+
+export const getAdminCatalogCreateProcessUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/processes`
+}
+
+/**
+ * Quyền: Admin nền tảng. Soạn quy trình mới ở trạng thái Nháp, bản 1 chưa phát hành (FN-05 B2). Trùng mã trả VALIDATION_FAILED.
+ */
+export const adminCatalogCreateProcess = async (createProcess: CreateProcess, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCreateProcessResponse> => {
+
+  return htxFetch<adminCatalogCreateProcessResponse>(getAdminCatalogCreateProcessUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createProcess)
+  }
+);}
+
+
+
+export type adminCatalogGetProcessResponse200 = {
+  data: ProcessDetail
+  status: 200
+}
+
+export type adminCatalogGetProcessResponseSuccess = (adminCatalogGetProcessResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogGetProcessResponse = (adminCatalogGetProcessResponseSuccess)
+
+export const getAdminCatalogGetProcessUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/processes/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Nội dung bản mới nhất (bản nháp nếu có) và danh sách các bản.
+ */
+export const adminCatalogGetProcess = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogGetProcessResponse> => {
+
+  return htxFetch<adminCatalogGetProcessResponse>(getAdminCatalogGetProcessUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogSaveProcessContentResponse200 = {
+  data: ProcessDetail
+  status: 200
+}
+
+export type adminCatalogSaveProcessContentResponseSuccess = (adminCatalogSaveProcessContentResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogSaveProcessContentResponse = (adminCatalogSaveProcessContentResponseSuccess)
+
+export const getAdminCatalogSaveProcessContentUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/processes/${id}/content`
+}
+
+/**
+ * Quyền: Admin nền tảng. Lưu giai đoạn và bước (FN-05 B3, B4). Quy trình còn bản nháp thì sửa thẳng bản nháp; bản mới nhất đã phát hành thì tạo và phát hành bản N+1, kế hoạch đang chạy giữ bản cũ (BR-01). baseVersion khác bản mới nhất trả CONFLICT. Thiếu hướng dẫn, ngày thứ âm trả VALIDATION_FAILED.
+ */
+export const adminCatalogSaveProcessContent = async (id: string,
+    saveProcessContent: SaveProcessContent, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogSaveProcessContentResponse> => {
+
+  return htxFetch<adminCatalogSaveProcessContentResponse>(getAdminCatalogSaveProcessContentUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveProcessContent)
+  }
+);}
+
+
+
+export type adminCatalogPublishProcessResponse200 = {
+  data: ProcessDetail
+  status: 200
+}
+
+export type adminCatalogPublishProcessResponseSuccess = (adminCatalogPublishProcessResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogPublishProcessResponse = (adminCatalogPublishProcessResponseSuccess)
+
+export const getAdminCatalogPublishProcessUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/processes/${id}/publish`
+}
+
+/**
+ * Quyền: Admin nền tảng. Phát hành bản nháp: chuyển quy trình sang Đang dùng, HTX thấy và chọn được (AC-02). Bản nháp chưa có bước trả VALIDATION_FAILED; không có bản nháp trả CONFLICT.
+ */
+export const adminCatalogPublishProcess = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogPublishProcessResponse> => {
+
+  return htxFetch<adminCatalogPublishProcessResponse>(getAdminCatalogPublishProcessUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type adminCatalogCloseProcessResponse200 = {
+  data: ProcessDetail
+  status: 200
+}
+
+export type adminCatalogCloseProcessResponseSuccess = (adminCatalogCloseProcessResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogCloseProcessResponse = (adminCatalogCloseProcessResponseSuccess)
+
+export const getAdminCatalogCloseProcessUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/processes/${id}/close`
+}
+
+/**
+ * Quyền: Admin nền tảng. Đóng quy trình: HTX không chọn được cho kế hoạch mới; kế hoạch đã gắn giữ bản cũ.
+ */
+export const adminCatalogCloseProcess = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogCloseProcessResponse> => {
+
+  return htxFetch<adminCatalogCloseProcessResponse>(getAdminCatalogCloseProcessUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type adminCatalogListProvincesResponse200 = {
+  data: AdmUnitList
+  status: 200
+}
+
+export type adminCatalogListProvincesResponseSuccess = (adminCatalogListProvincesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListProvincesResponse = (adminCatalogListProvincesResponseSuccess)
+
+export const getAdminCatalogListProvincesUrl = () => {
+
+
+
+
+  return `/v1/admin/catalog/provinces`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tỉnh, thành theo danh mục ĐVHC 2025 (FN-06 BR-07) để nhập bảng giá theo tỉnh.
+ */
+export const adminCatalogListProvinces = async ( options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListProvincesResponse> => {
+
+  return htxFetch<adminCatalogListProvincesResponse>(getAdminCatalogListProvincesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type catalogListSeasonsResponse200 = {
+  data: SeasonList
+  status: 200
+}
+
+export type catalogListSeasonsResponseSuccess = (catalogListSeasonsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogListSeasonsResponse = (catalogListSeasonsResponseSuccess)
+
+export const getCatalogListSeasonsUrl = () => {
+
+
+
+
+  return `/v1/catalog/seasons`
+}
+
+/**
+ * Mọi tài khoản đã đăng nhập. Mùa vụ chưa đóng để chọn khi lập kế hoạch (FN-01 AC-02, BR-04).
+ */
+export const catalogListSeasons = async ( options?: Parameters<typeof htxFetch>[1]): Promise<catalogListSeasonsResponse> => {
+
+  return htxFetch<catalogListSeasonsResponse>(getCatalogListSeasonsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type catalogListVarietiesResponse200 = {
+  data: VarietyList
+  status: 200
+}
+
+export type catalogListVarietiesResponseSuccess = (catalogListVarietiesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogListVarietiesResponse = (catalogListVarietiesResponseSuccess)
+
+export const getCatalogListVarietiesUrl = (params?: CatalogListVarietiesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/catalog/varieties?${stringifiedParams}` : `/v1/catalog/varieties`
+}
+
+/**
+ * Mọi tài khoản đã đăng nhập. Giống đang hiện của cây đang hiện (FN-02 B3, BR-01).
+ */
+export const catalogListVarieties = async (params?: CatalogListVarietiesParams, options?: Parameters<typeof htxFetch>[1]): Promise<catalogListVarietiesResponse> => {
+
+  return htxFetch<catalogListVarietiesResponse>(getCatalogListVarietiesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type catalogListMaterialsResponse200 = {
+  data: MaterialList
+  status: 200
+}
+
+export type catalogListMaterialsResponseSuccess = (catalogListMaterialsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogListMaterialsResponse = (catalogListMaterialsResponseSuccess)
+
+export const getCatalogListMaterialsUrl = () => {
+
+
+
+
+  return `/v1/catalog/materials`
+}
+
+/**
+ * Mọi tài khoản đã đăng nhập. Vật tư đang hiện để chọn khi lập phiếu kho (FN-03 AC-01).
+ */
+export const catalogListMaterials = async ( options?: Parameters<typeof htxFetch>[1]): Promise<catalogListMaterialsResponse> => {
+
+  return htxFetch<catalogListMaterialsResponse>(getCatalogListMaterialsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type catalogListMachineTypesResponse200 = {
+  data: MachineTypeList
+  status: 200
+}
+
+export type catalogListMachineTypesResponseSuccess = (catalogListMachineTypesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogListMachineTypesResponse = (catalogListMachineTypesResponseSuccess)
+
+export const getCatalogListMachineTypesUrl = (params?: CatalogListMachineTypesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/catalog/machine-types?${stringifiedParams}` : `/v1/catalog/machine-types`
+}
+
+/**
+ * Mọi tài khoản đã đăng nhập. Loại máy đang hiện; có cropGroup thì chỉ trả loại máy áp dụng cho nhóm đó hoặc Mọi cây (FN-03 AC-02).
+ */
+export const catalogListMachineTypes = async (params?: CatalogListMachineTypesParams, options?: Parameters<typeof htxFetch>[1]): Promise<catalogListMachineTypesResponse> => {
+
+  return htxFetch<catalogListMachineTypesResponse>(getCatalogListMachineTypesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type catalogListByproductsResponse200 = {
+  data: ByproductList
+  status: 200
+}
+
+export type catalogListByproductsResponseSuccess = (catalogListByproductsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogListByproductsResponse = (catalogListByproductsResponseSuccess)
+
+export const getCatalogListByproductsUrl = () => {
+
+
+
+
+  return `/v1/catalog/byproducts`
+}
+
+/**
+ * Mọi tài khoản đã đăng nhập. Loại phụ phẩm đang hiện kèm thông số đang áp dụng (FN-04 BR-02).
+ */
+export const catalogListByproducts = async ( options?: Parameters<typeof htxFetch>[1]): Promise<catalogListByproductsResponse> => {
+
+  return htxFetch<catalogListByproductsResponse>(getCatalogListByproductsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type catalogListProcessesResponse200 = {
+  data: ProcessList
+  status: 200
+}
+
+export type catalogListProcessesResponseSuccess = (catalogListProcessesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogListProcessesResponse = (catalogListProcessesResponseSuccess)
+
+export const getCatalogListProcessesUrl = (params?: CatalogListProcessesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/catalog/processes?${stringifiedParams}` : `/v1/catalog/processes`
+}
+
+/**
+ * Mọi tài khoản đã đăng nhập. Quy trình trạng thái Đang dùng, bản mới nhất đã phát hành (FN-05 AC-02).
+ */
+export const catalogListProcesses = async (params?: CatalogListProcessesParams, options?: Parameters<typeof htxFetch>[1]): Promise<catalogListProcessesResponse> => {
+
+  return htxFetch<catalogListProcessesResponse>(getCatalogListProcessesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type catalogGetProcessResponse200 = {
+  data: ProcessDetail
+  status: 200
+}
+
+export type catalogGetProcessResponseSuccess = (catalogGetProcessResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogGetProcessResponse = (catalogGetProcessResponseSuccess)
+
+export const getCatalogGetProcessUrl = (id: string,) => {
+
+
+
+
+  return `/v1/catalog/processes/${id}`
+}
+
+/**
+ * Mọi tài khoản đã đăng nhập. Nội dung bản mới nhất đã phát hành của quy trình Đang dùng; quy trình khác trả 404.
+ */
+export const catalogGetProcess = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<catalogGetProcessResponse> => {
+
+  return htxFetch<catalogGetProcessResponse>(getCatalogGetProcessUrl(id),
   {
     ...options,
     method: 'GET'

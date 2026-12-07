@@ -14,6 +14,10 @@ tags:
   - name: auth
   - name: admin
   - name: staff
+  - name: catalog-admin
+    description: Danh mục dùng chung, chỉ Admin nền tảng (ADR 0010)
+  - name: catalog
+    description: Danh mục dùng chung, chỉ đọc, mục đang dùng (ADR 0010)
 paths:
   /health:
     get:
@@ -289,6 +293,806 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StaffProfile'
+  /v1/admin/catalog/seasons:
+    get:
+      operationId: AdminCatalog_listSeasons
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng (ADR 0010). Mùa vụ theo năm sản xuất, kể cả mùa đã đóng (FN-01 B1).'
+      security:
+        - bearer: []
+      parameters:
+        - name: year
+          in: query
+          description: Năm bắt đầu của năm sản xuất (2026 là "2026 – 2027"); bỏ trống là mọi năm
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Mùa vụ sắp theo năm giảm dần rồi theo ngày bắt đầu; years là các năm đã có
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeasonList'
+  /v1/admin/catalog/seasons/defaults:
+    get:
+      operationId: AdminCatalog_seasonDefaults
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Khung ngày chuẩn của 3 mùa theo năm và mùa Cả năm để điền sẵn form "Tạo mùa vụ năm mới" (FN-01 B2).'
+      security:
+        - bearer: []
+      parameters:
+        - name: year
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        '200':
+          description: 4 mùa với khung ngày chuẩn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSeasonYear'
+  /v1/admin/catalog/seasons/year:
+    post:
+      operationId: AdminCatalog_createSeasonYear
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Tạo 3 mùa theo năm và mùa Cả năm của một năm (FN-01 B2, BR-01). Năm đã có mùa, thiếu mùa
+        hoặc 3 mùa theo năm chồng ngày nhau trả VALIDATION_FAILED kèm lỗi từng trường.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSeasonYear'
+      responses:
+        '201':
+          description: Các mùa vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeasonList'
+  /v1/admin/catalog/seasons/{id}:
+    put:
+      operationId: AdminCatalog_updateSeason
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Sửa ngày một mùa (FN-01 luồng phụ); không đổi kế hoạch HTX đã lập (BR-02).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSeason'
+      responses:
+        '200':
+          description: Mùa vụ sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Season'
+  /v1/admin/catalog/seasons/{id}/close:
+    post:
+      operationId: AdminCatalog_closeSeason
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Đóng mùa: HTX không lập kế hoạch mới cho mùa này, kế hoạch đã có vẫn chạy (BR-03).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Mùa vụ đã đóng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Season'
+  /v1/admin/catalog/crops:
+    get:
+      operationId: AdminCatalog_listCrops
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Cây trồng để chọn khi thêm giống (FN-02 B2).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Cây trồng sắp theo nhóm rồi theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CropList'
+    post:
+      operationId: AdminCatalog_createCrop
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Thêm cây trồng; trùng tên (không phân biệt hoa thường, khoảng trắng) trả VALIDATION_FAILED.'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CropInput'
+      responses:
+        '201':
+          description: Cây vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Crop'
+  /v1/admin/catalog/varieties:
+    get:
+      operationId: AdminCatalog_listVarieties
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Danh sách giống theo tab nhóm cây, kể cả giống ẩn (FN-02 B1).'
+      security:
+        - bearer: []
+      parameters:
+        - name: cropGroup
+          in: query
+          description: Bỏ trống là mọi nhóm
+          schema:
+            $ref: '#/components/schemas/CropGroup'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Một trang giống, sắp theo cây rồi tên; counts là số giống mỗi nhóm (không theo bộ lọc nhóm)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VarietyList'
+    post:
+      operationId: AdminCatalog_createVariety
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Thêm giống (FN-02 B2). Trùng tên trong cùng cây (AC-01), hệ số rơm với cây không phải
+        lúa hoặc thiếu hệ số rơm với lúa trả VALIDATION_FAILED.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VarietyInput'
+      responses:
+        '201':
+          description: Giống vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Variety'
+  /v1/admin/catalog/varieties/{id}:
+    put:
+      operationId: AdminCatalog_updateVariety
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Sửa giống; vụ đã chốt dùng bản tại thời điểm lập kế hoạch (BR-04).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VarietyInput'
+      responses:
+        '200':
+          description: Giống sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Variety'
+  /v1/admin/catalog/varieties/{id}/visibility:
+    put:
+      operationId: AdminCatalog_setVarietyVisibility
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Ẩn hoặc hiện giống; ẩn thì kế hoạch mới không chọn được, kế hoạch cũ giữ nguyên (BR-01).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Giống sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Variety'
+  /v1/admin/catalog/materials:
+    get:
+      operationId: AdminCatalog_listMaterials
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Vật tư dùng chung, kể cả vật tư ẩn (FN-03 B1).'
+      security:
+        - bearer: []
+      parameters:
+        - name: group
+          in: query
+          schema:
+            $ref: '#/components/schemas/MaterialGroup'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Một trang vật tư sắp theo nhóm rồi tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialList'
+    post:
+      operationId: AdminCatalog_createMaterial
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Thêm vật tư (FN-03 B2). Thiếu đơn vị, giá âm hoặc không phải số trả VALIDATION_FAILED.'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialInput'
+      responses:
+        '201':
+          description: Vật tư vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Material'
+  /v1/admin/catalog/materials/{id}:
+    put:
+      operationId: AdminCatalog_updateMaterial
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Sửa vật tư.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialInput'
+      responses:
+        '200':
+          description: Vật tư sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Material'
+  /v1/admin/catalog/materials/{id}/visibility:
+    put:
+      operationId: AdminCatalog_setMaterialVisibility
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Ẩn thì không chọn mới được, dữ liệu cũ giữ nguyên (FN-03 BR-01).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Vật tư sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Material'
+  /v1/admin/catalog/machine-types:
+    get:
+      operationId: AdminCatalog_listMachineTypes
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Loại máy dùng chung, kể cả loại ẩn (FN-03 B1, tab Loại máy).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Một trang loại máy sắp theo khâu canh tác rồi tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineTypeList'
+    post:
+      operationId: AdminCatalog_createMachineType
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Thêm loại máy (FN-03 B3).'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MachineTypeInput'
+      responses:
+        '201':
+          description: Loại máy vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineType'
+  /v1/admin/catalog/machine-types/{id}:
+    put:
+      operationId: AdminCatalog_updateMachineType
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Sửa loại máy.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MachineTypeInput'
+      responses:
+        '200':
+          description: Loại máy sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineType'
+  /v1/admin/catalog/machine-types/{id}/visibility:
+    put:
+      operationId: AdminCatalog_setMachineTypeVisibility
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Ẩn hoặc hiện loại máy.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Loại máy sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineType'
+  /v1/admin/catalog/byproducts:
+    get:
+      operationId: AdminCatalog_listByproducts
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Loại phụ phẩm kèm thông số đang áp dụng, kể cả loại ẩn (FN-04 B1).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Loại phụ phẩm sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ByproductList'
+    post:
+      operationId: AdminCatalog_createByproduct
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Thêm loại phụ phẩm (FN-04 BR-03, màn Thêm phụ phẩm).'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ByproductInput'
+      responses:
+        '201':
+          description: Loại phụ phẩm vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Byproduct'
+  /v1/admin/catalog/byproducts/{id}:
+    put:
+      operationId: AdminCatalog_updateByproduct
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Sửa tên, nhóm, đơn vị thu gom.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ByproductInput'
+      responses:
+        '200':
+          description: Loại phụ phẩm sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Byproduct'
+  /v1/admin/catalog/byproducts/{id}/visibility:
+    put:
+      operationId: AdminCatalog_setByproductVisibility
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Ẩn thì HTX không tạo phiếu thu gom mới cho loại này (FN-04 BR-02).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Loại phụ phẩm sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Byproduct'
+  /v1/admin/catalog/byproducts/{id}/params:
+    get:
+      operationId: AdminCatalog_listByproductParams
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Lịch sử thông số kiểm mẫu, mới nhất trước (FN-04 dữ liệu ra).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Các lần lưu thông số
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ByproductParamList'
+    post:
+      operationId: AdminCatalog_saveByproductParams
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Lưu thông số mới, áp dụng cho lô cân từ lúc lưu; lô đã duyệt giữ thông số cũ (FN-04 B2,
+        BR-01). Khối lượng "từ" lớn hơn "đến" hoặc không lớn hơn 0 trả VALIDATION_FAILED.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ByproductParamInput'
+      responses:
+        '201':
+          description: Thông số vừa lưu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ByproductParam'
+  /v1/admin/catalog/byproduct-prices:
+    get:
+      operationId: AdminCatalog_listByproductPrices
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Bảng giá phụ phẩm theo tỉnh (FN-04 luồng phụ), ngày áp dụng mới nhất trước.'
+      security:
+        - bearer: []
+      parameters:
+        - name: byproductId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: provinceCode
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Các dòng giá
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ByproductPriceList'
+    post:
+      operationId: AdminCatalog_createByproductPrice
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Nhập giá cho một loại phụ phẩm, tỉnh, điểm giao, ngày áp dụng. Ngày áp dụng trong tương lai
+        thì HTX thấy "Sắp áp dụng" (FN-24). Trùng loại, tỉnh, điểm giao và ngày áp dụng trả VALIDATION_FAILED.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ByproductPriceInput'
+      responses:
+        '201':
+          description: Dòng giá vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ByproductPrice'
+  /v1/admin/catalog/processes:
+    get:
+      operationId: AdminCatalog_listProcesses
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Quy trình canh tác mẫu theo tab trạng thái (FN-05 B1).'
+      security:
+        - bearer: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ProcessStatus'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Một trang quy trình sắp theo mã; counts là số quy trình mỗi trạng thái
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessList'
+    post:
+      operationId: AdminCatalog_createProcess
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Soạn quy trình mới ở trạng thái Nháp, bản 1 chưa phát hành (FN-05 B2). Trùng mã trả
+        VALIDATION_FAILED.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProcess'
+      responses:
+        '201':
+          description: Quy trình vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessDetail'
+  /v1/admin/catalog/processes/{id}:
+    get:
+      operationId: AdminCatalog_getProcess
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Nội dung bản mới nhất (bản nháp nếu có) và danh sách các bản.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Quy trình
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessDetail'
+  /v1/admin/catalog/processes/{id}/content:
+    put:
+      operationId: AdminCatalog_saveProcessContent
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Lưu giai đoạn và bước (FN-05 B3, B4). Quy trình còn bản nháp thì sửa thẳng bản nháp; bản
+        mới nhất đã phát hành thì tạo và phát hành bản N+1, kế hoạch đang chạy giữ bản cũ (BR-01). baseVersion khác bản
+        mới nhất trả CONFLICT. Thiếu hướng dẫn, ngày thứ âm trả VALIDATION_FAILED.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveProcessContent'
+      responses:
+        '200':
+          description: Quy trình sau khi lưu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessDetail'
+  /v1/admin/catalog/processes/{id}/publish:
+    post:
+      operationId: AdminCatalog_publishProcess
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Phát hành bản nháp: chuyển quy trình sang Đang dùng, HTX thấy và chọn được (AC-02).
+        Bản nháp chưa có bước trả VALIDATION_FAILED; không có bản nháp trả CONFLICT.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Quy trình sau khi phát hành
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessDetail'
+  /v1/admin/catalog/processes/{id}/close:
+    post:
+      operationId: AdminCatalog_closeProcess
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Đóng quy trình: HTX không chọn được cho kế hoạch mới; kế hoạch đã gắn giữ bản cũ.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Quy trình sau khi đóng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessDetail'
+  /v1/admin/catalog/provinces:
+    get:
+      operationId: AdminCatalog_listProvinces
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Tỉnh, thành theo danh mục ĐVHC 2025 (FN-06 BR-07) để nhập bảng giá theo tỉnh.'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Tỉnh sắp theo tên; rỗng khi chưa nạp danh mục ĐVHC
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmUnitList'
+  /v1/catalog/seasons:
+    get:
+      operationId: Catalog_listSeasons
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Mùa vụ chưa đóng để chọn khi lập kế hoạch (FN-01 AC-02, BR-04).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Mùa vụ chưa đóng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeasonList'
+  /v1/catalog/varieties:
+    get:
+      operationId: Catalog_listVarieties
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Giống đang hiện của cây đang hiện (FN-02 B3, BR-01).'
+      security:
+        - bearer: []
+      parameters:
+        - name: cropGroup
+          in: query
+          schema:
+            $ref: '#/components/schemas/CropGroup'
+      responses:
+        '200':
+          description: Giống sắp theo cây rồi tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VarietyList'
+  /v1/catalog/materials:
+    get:
+      operationId: Catalog_listMaterials
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Vật tư đang hiện để chọn khi lập phiếu kho (FN-03 AC-01).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Vật tư sắp theo nhóm rồi tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialList'
+  /v1/catalog/machine-types:
+    get:
+      operationId: Catalog_listMachineTypes
+      tags: [catalog]
+      description: >-
+        Mọi tài khoản đã đăng nhập. Loại máy đang hiện; có cropGroup thì chỉ trả loại máy áp dụng cho nhóm đó hoặc
+        Mọi cây (FN-03 AC-02).
+      security:
+        - bearer: []
+      parameters:
+        - name: cropGroup
+          in: query
+          schema:
+            $ref: '#/components/schemas/CropGroup'
+      responses:
+        '200':
+          description: Loại máy sắp theo khâu canh tác rồi tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineTypeList'
+  /v1/catalog/byproducts:
+    get:
+      operationId: Catalog_listByproducts
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Loại phụ phẩm đang hiện kèm thông số đang áp dụng (FN-04 BR-02).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Loại phụ phẩm sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ByproductList'
+  /v1/catalog/processes:
+    get:
+      operationId: Catalog_listProcesses
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Quy trình trạng thái Đang dùng, bản mới nhất đã phát hành (FN-05 AC-02).'
+      security:
+        - bearer: []
+      parameters:
+        - name: cropId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Quy trình sắp theo mã
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessList'
+  /v1/catalog/processes/{id}:
+    get:
+      operationId: Catalog_getProcess
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Nội dung bản mới nhất đã phát hành của quy trình Đang dùng; quy trình khác trả 404.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Quy trình
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessDetail'
 components:
   securitySchemes:
     bearer:
@@ -313,7 +1117,823 @@ components:
         type: string
         minLength: 8
         maxLength: 100
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Q:
+      name: q
+      in: query
+      description: Tìm theo tên hoặc mã, không phân biệt hoa thường
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
   schemas:
+    CropGroup:
+      type: string
+      description: 'Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)'
+      enum: [rice, vegetable, fruit, industrial]
+    CropLifecycle:
+      type: string
+      description: Loại cây ngắn ngày / lâu năm (FN-02 B2)
+      enum: [short, perennial]
+    SeasonKind:
+      type: string
+      description: Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+      enum: [winter_spring, summer_autumn, autumn_winter, whole_year]
+    SeasonStatus:
+      type: string
+      description: 'Sắp tới, Đang chạy (tính theo ngày), Đã đóng (Admin đóng) (FN-01 B1)'
+      enum: [upcoming, running, closed]
+    HarvestMode:
+      type: string
+      description: Thu hoạch một lần / nhiều đợt (FN-02 B2, BR-02)
+      enum: [single, multiple]
+    YieldUnit:
+      type: string
+      description: Đơn vị sản lượng của giống (FN-02 B2)
+      enum: [ton, kg, fruit, bunch]
+    MaterialGroup:
+      type: string
+      description: Nhóm vật tư (FN-03 mô tả)
+      enum: [fertilizer, pesticide, seed, fuel, collection]
+    FarmingStage:
+      type: string
+      description: Khâu canh tác của loại máy (FN-03 B3)
+      enum: [land_prep, planting, care_spraying, irrigation, harvest, post_harvest]
+    WorkUnit:
+      type: string
+      description: Đơn vị đo công việc của loại máy (FN-03 B3)
+      enum: [ha, machine_hour, ton]
+    DeliveryPoint:
+      type: string
+      description: Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
+      enum: [field, collection_point, htx_warehouse]
+    ProcessStatus:
+      type: string
+      description: Nháp, Đang dùng, Đã đóng (FN-05 B1)
+      enum: [draft, active, closed]
+    Money:
+      type: string
+      description: Số tiền nguyên đồng, dạng chuỗi
+      pattern: ^\d{1,15}$
+    Quantity:
+      type: string
+      description: Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+      pattern: ^\d{1,11}(\.\d{1,3})?$
+    Visibility:
+      type: object
+      required: [hidden]
+      additionalProperties: false
+      properties:
+        hidden:
+          type: boolean
+    Season:
+      type: object
+      required: [id, year, kind, startsOn, endsOn, status, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        year:
+          type: integer
+          description: Năm bắt đầu của năm sản xuất (2026 là "2026 – 2027")
+        kind:
+          $ref: '#/components/schemas/SeasonKind'
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/SeasonStatus'
+        closedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SeasonList:
+      type: object
+      required: [items, years]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Season'
+        years:
+          type: array
+          description: Các năm đã có mùa vụ, mới nhất trước
+          items:
+            type: integer
+    SeasonDates:
+      type: object
+      required: [kind, startsOn, endsOn]
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/SeasonKind'
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+    CreateSeasonYear:
+      type: object
+      required: [year, seasons]
+      additionalProperties: false
+      properties:
+        year:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        seasons:
+          type: array
+          description: Đủ 4 mùa, mỗi loại một lần
+          items:
+            $ref: '#/components/schemas/SeasonDates'
+    UpdateSeason:
+      type: object
+      required: [startsOn, endsOn]
+      additionalProperties: false
+      properties:
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+    Crop:
+      type: object
+      required: [id, name, cropGroup, hidden]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        cropGroup:
+          $ref: '#/components/schemas/CropGroup'
+        hidden:
+          type: boolean
+    CropInput:
+      type: object
+      required: [name, cropGroup]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        cropGroup:
+          $ref: '#/components/schemas/CropGroup'
+    CropList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Crop'
+    VarietyInput:
+      type: object
+      required: [cropId, name, lifecycle, seasonKinds, yieldUnit, harvestMode]
+      additionalProperties: false
+      properties:
+        cropId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+        lifecycle:
+          $ref: '#/components/schemas/CropLifecycle'
+        growthDaysMin:
+          type: integer
+          minimum: 1
+          description: Thời gian sinh trưởng (ngày), cho phép khoảng; bỏ trống cả hai khi không áp dụng
+        growthDaysMax:
+          type: integer
+          minimum: 1
+        seasonKinds:
+          type: array
+          description: Mùa vụ phù hợp
+          items:
+            $ref: '#/components/schemas/SeasonKind'
+        yieldUnit:
+          $ref: '#/components/schemas/YieldUnit'
+        harvestMode:
+          $ref: '#/components/schemas/HarvestMode'
+        strawTonPerHa:
+          $ref: '#/components/schemas/Quantity'
+    Variety:
+      type: object
+      required:
+        [
+          id,
+          cropId,
+          cropName,
+          cropGroup,
+          name,
+          lifecycle,
+          seasonKinds,
+          yieldUnit,
+          harvestMode,
+          hidden,
+          updatedAt,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        cropId:
+          type: string
+          format: uuid
+        cropName:
+          type: string
+        cropGroup:
+          $ref: '#/components/schemas/CropGroup'
+        name:
+          type: string
+        lifecycle:
+          $ref: '#/components/schemas/CropLifecycle'
+        growthDaysMin:
+          type: integer
+        growthDaysMax:
+          type: integer
+        seasonKinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeasonKind'
+        yieldUnit:
+          $ref: '#/components/schemas/YieldUnit'
+        harvestMode:
+          $ref: '#/components/schemas/HarvestMode'
+        strawTonPerHa:
+          $ref: '#/components/schemas/Quantity'
+        hidden:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    VarietyCounts:
+      type: object
+      required: [all, rice, vegetable, fruit, industrial]
+      additionalProperties: false
+      properties:
+        all:
+          type: integer
+        rice:
+          type: integer
+        vegetable:
+          type: integer
+        fruit:
+          type: integer
+        industrial:
+          type: integer
+    VarietyList:
+      type: object
+      required: [items, total, page, pageSize, counts]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variety'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/VarietyCounts'
+    MaterialInput:
+      type: object
+      required: [name, group, unit]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        group:
+          $ref: '#/components/schemas/MaterialGroup'
+        unit:
+          type: string
+          maxLength: 40
+          description: Đơn vị tính, ví dụ "Bao 50 kg", "Gói", "Lít"
+        referencePrice:
+          $ref: '#/components/schemas/Money'
+        minStock:
+          $ref: '#/components/schemas/Quantity'
+    Material:
+      type: object
+      required: [id, name, group, unit, hidden, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        group:
+          $ref: '#/components/schemas/MaterialGroup'
+        unit:
+          type: string
+        referencePrice:
+          $ref: '#/components/schemas/Money'
+        minStock:
+          $ref: '#/components/schemas/Quantity'
+        hidden:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    MaterialList:
+      type: object
+      required: [items, total, page, pageSize]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Material'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+    MachineTypeInput:
+      type: object
+      required: [name, farmingStage, allCrops, cropGroups, workUnit]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        farmingStage:
+          $ref: '#/components/schemas/FarmingStage'
+        allCrops:
+          type: boolean
+          description: Áp dụng cho mọi cây; false thì cropGroups có ít nhất một nhóm
+        cropGroups:
+          type: array
+          items:
+            $ref: '#/components/schemas/CropGroup'
+        workUnit:
+          $ref: '#/components/schemas/WorkUnit'
+    MachineType:
+      type: object
+      required: [id, name, farmingStage, allCrops, cropGroups, workUnit, hidden, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        farmingStage:
+          $ref: '#/components/schemas/FarmingStage'
+        allCrops:
+          type: boolean
+        cropGroups:
+          type: array
+          items:
+            $ref: '#/components/schemas/CropGroup'
+        workUnit:
+          $ref: '#/components/schemas/WorkUnit'
+        hidden:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    MachineTypeList:
+      type: object
+      required: [items, total, page, pageSize]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineType'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+    ByproductInput:
+      type: object
+      required: [name, sourceGroup, unit]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        sourceGroup:
+          type: string
+          maxLength: 60
+          description: Nhóm (nguồn) của phụ phẩm, ví dụ Lúa, Dừa
+        unit:
+          type: string
+          maxLength: 20
+          description: Đơn vị thu gom, ví dụ cuộn, kg, tấn
+    ByproductParamInput:
+      type: object
+      required: [unitWeightMinKg, unitWeightMaxKg]
+      additionalProperties: false
+      properties:
+        unitWeightMinKg:
+          $ref: '#/components/schemas/Quantity'
+        unitWeightMaxKg:
+          $ref: '#/components/schemas/Quantity'
+        avgKgPerUnit:
+          $ref: '#/components/schemas/Quantity'
+        equivalencePct:
+          $ref: '#/components/schemas/Quantity'
+        minSamples:
+          type: integer
+          minimum: 1
+    ByproductParam:
+      type: object
+      required: [id, unitWeightMinKg, unitWeightMaxKg, effectiveFrom]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        unitWeightMinKg:
+          $ref: '#/components/schemas/Quantity'
+        unitWeightMaxKg:
+          $ref: '#/components/schemas/Quantity'
+        avgKgPerUnit:
+          $ref: '#/components/schemas/Quantity'
+        equivalencePct:
+          $ref: '#/components/schemas/Quantity'
+        minSamples:
+          type: integer
+        effectiveFrom:
+          type: string
+          format: date-time
+    ByproductParamList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ByproductParam'
+    Byproduct:
+      type: object
+      required: [id, name, sourceGroup, unit, hidden, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sourceGroup:
+          type: string
+        unit:
+          type: string
+        hidden:
+          type: boolean
+        currentParam:
+          $ref: '#/components/schemas/ByproductParam'
+        updatedAt:
+          type: string
+          format: date-time
+    ByproductList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Byproduct'
+    ByproductPriceInput:
+      type: object
+      required: [byproductId, provinceCode, deliveryPoint, price, effectiveOn]
+      additionalProperties: false
+      properties:
+        byproductId:
+          type: string
+          format: uuid
+        provinceCode:
+          type: string
+        deliveryPoint:
+          $ref: '#/components/schemas/DeliveryPoint'
+        price:
+          $ref: '#/components/schemas/Money'
+        effectiveOn:
+          type: string
+          format: date
+        marketMin:
+          $ref: '#/components/schemas/Money'
+        marketMax:
+          $ref: '#/components/schemas/Money'
+    ByproductPrice:
+      type: object
+      required:
+        [
+          id,
+          byproductId,
+          byproductName,
+          unit,
+          provinceCode,
+          provinceName,
+          deliveryPoint,
+          price,
+          effectiveOn,
+          upcoming,
+          createdAt,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        byproductId:
+          type: string
+          format: uuid
+        byproductName:
+          type: string
+        unit:
+          type: string
+        provinceCode:
+          type: string
+        provinceName:
+          type: string
+        deliveryPoint:
+          $ref: '#/components/schemas/DeliveryPoint'
+        price:
+          $ref: '#/components/schemas/Money'
+        effectiveOn:
+          type: string
+          format: date
+        upcoming:
+          type: boolean
+          description: Ngày áp dụng sau hôm nay (giờ Việt Nam), hiện "Sắp áp dụng"
+        marketMin:
+          $ref: '#/components/schemas/Money'
+        marketMax:
+          $ref: '#/components/schemas/Money'
+        createdAt:
+          type: string
+          format: date-time
+    ByproductPriceList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ByproductPrice'
+    AdmUnit:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    AdmUnitList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdmUnit'
+    ProcessStepMaterial:
+      type: object
+      required: [materialId, qtyPerHa]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+          description: Chỉ có trong response
+        unit:
+          type: string
+          description: Chỉ có trong response
+        qtyPerHa:
+          $ref: '#/components/schemas/Quantity'
+    ProcessStep:
+      type: object
+      required: [name, dayOffset, photoRequired, guide, materials]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        dayOffset:
+          type: integer
+          description: Làm vào ngày thứ, tính từ ngày bắt đầu kế hoạch, từ 0 trở lên (FN-05 BR-04)
+        machineTypeId:
+          type: string
+          format: uuid
+        machineTypeName:
+          type: string
+          description: Chỉ có trong response
+        photoRequired:
+          type: boolean
+        guide:
+          type: string
+          maxLength: 2000
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessStepMaterial'
+    ProcessStage:
+      type: object
+      required: [name, steps]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessStep'
+    SaveProcessContent:
+      type: object
+      required: [baseVersion, stages]
+      additionalProperties: false
+      properties:
+        baseVersion:
+          type: integer
+          description: Số bản mới nhất client đang sửa
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessStage'
+    CreateProcess:
+      type: object
+      required: [code, cropId, stages]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 40
+          description: Mã quy trình, ví dụ QT-LUA-OM18
+        cropId:
+          type: string
+          format: uuid
+        varietyId:
+          type: string
+          format: uuid
+          description: Không bắt buộc; có thì phải thuộc cây đã chọn
+        stages:
+          type: array
+          description: Tên các giai đoạn theo thứ tự
+          items:
+            type: string
+            maxLength: 100
+    ProcessVersionInfo:
+      type: object
+      required: [version, published]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+        published:
+          type: boolean
+        publishedAt:
+          type: string
+          format: date-time
+    ProcessSummary:
+      type: object
+      required: [id, code, cropId, cropName, status, stepCount, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        cropId:
+          type: string
+          format: uuid
+        cropName:
+          type: string
+        varietyId:
+          type: string
+          format: uuid
+        varietyName:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProcessStatus'
+        publishedVersion:
+          type: integer
+          description: Bản mới nhất đã phát hành; không có khi chưa phát hành bản nào
+        stepCount:
+          type: integer
+          description: Số bước của bản mới nhất (bản nháp nếu có, với Admin)
+        updatedAt:
+          type: string
+          format: date-time
+    ProcessCounts:
+      type: object
+      required: [draft, active, closed]
+      additionalProperties: false
+      properties:
+        draft:
+          type: integer
+        active:
+          type: integer
+        closed:
+          type: integer
+    ProcessList:
+      type: object
+      required: [items, total, page, pageSize, counts]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessSummary'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/ProcessCounts'
+    ProcessDetail:
+      type: object
+      required:
+        [id, code, cropId, cropName, status, version, published, versions, stages, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        cropId:
+          type: string
+          format: uuid
+        cropName:
+          type: string
+        varietyId:
+          type: string
+          format: uuid
+        varietyName:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProcessStatus'
+        version:
+          type: integer
+          description: Số bản của nội dung trả về
+        published:
+          type: boolean
+          description: Nội dung trả về là bản đã phát hành
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessVersionInfo'
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessStage'
+        updatedAt:
+          type: string
+          format: date-time
     ErrorCode:
       type: string
       enum:

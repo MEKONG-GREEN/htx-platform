@@ -12,6 +12,7 @@ const valid = `{
   "roles": ["manager", "staff"],
   "positions": ["director", "member"],
   "defaultPermissions": {"director": {"plan": "edit", "diary": "edit"}, "member": {"diary": "view"}},
+  "enums": {"cropGroup": ["rice", "fruit_tree"]},
   "errors": [{"code": "NOT_FOUND", "status": 404, "message": "Không tìm thấy"}]
 }`
 
@@ -30,6 +31,9 @@ func TestParseValid(t *testing.T) {
 	if !strings.Contains(string(ts), "export const ROLES = ['manager', 'staff'] as const;") {
 		t.Errorf("TS thiếu ROLES:\n%s", ts)
 	}
+	if !strings.Contains(string(ts), "cropGroup: ['rice', 'fruit_tree'],") {
+		t.Errorf("TS thiếu ENUMS:\n%s", ts)
+	}
 	if !strings.Contains(string(ts), "member: { diary: 'view' }") {
 		t.Errorf("TS sinh sai:\n%s", ts)
 	}
@@ -44,6 +48,9 @@ func TestParseRejects(t *testing.T) {
 		"mã trùng":                {`"errors": [{"code": "NOT_FOUND"`, `"errors": [{"code": "NOT_FOUND", "status": 404, "message": "a"}, {"code": "NOT_FOUND"`, "trùng"},
 		"vai trò sai dạng":        {`"manager", "staff"]`, `"Manager", "staff"]`, "sai dạng"},
 		"khóa sai dạng":           {`"plan", "diary"]`, `"Plan", "diary"]`, "sai dạng"},
+		"giá trị enum sai dạng":   {`["rice", "fruit_tree"]`, `["rice", "Fruit"]`, "sai dạng"},
+		"giá trị enum trùng":      {`["rice", "fruit_tree"]`, `["rice", "rice"]`, "trùng"},
+		"tên enum sai dạng":       {`"cropGroup":`, `"crop_group":`, "sai dạng"},
 		"trường lạ":               {`"$comment": "x",`, `"$comment": "x", "thua": 1,`, "unknown field"},
 	}
 	for name, tt := range tests {

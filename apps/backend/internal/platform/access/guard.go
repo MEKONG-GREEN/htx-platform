@@ -87,3 +87,29 @@ func Level(c *gin.Context) shared.PermissionLevel {
 	}
 	return shared.LevelNone
 }
+
+// RequirePlatformAdmin là middleware cho route quản trị nền tảng (danh mục dùng chung, ADR 0010): gắn sau
+// auth.RequireUser. Chỉ tài khoản Admin đang hoạt động qua được; cờ Admin và trạng thái đọc từ DB, không tin token,
+// để khóa tài khoản có hiệu lực ngay.
+func (g *Guard) RequirePlatformAdmin() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		user, ok := auth.CurrentUser(c)
+		if !ok {
+			_ = c.Error(apperr.New(shared.CodeUnauthenticated))
+			c.Abort()
+			return
+		}
+		admin, err := g.repo.isActivePlatformAdmin(c.Request.Context(), user.UserID)
+		if err != nil {
+			_ = c.Error(err)
+			c.Abort()
+			return
+		}
+		if !admin {
+			_ = c.Error(apperr.New(shared.CodeForbidden))
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}

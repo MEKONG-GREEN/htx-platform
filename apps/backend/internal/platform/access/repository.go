@@ -51,3 +51,14 @@ WHERE h.id = $1`
 	}
 	return f, nil
 }
+
+// isActivePlatformAdmin cho biết tài khoản là Admin nền tảng đang hoạt động.
+func (r *repository) isActivePlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
+	var ok bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM "user" WHERE id = $1 AND status = 'active' AND is_platform_admin)`, userID).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("access: đọc quyền Admin: %w", err)
+	}
+	return ok, nil
+}

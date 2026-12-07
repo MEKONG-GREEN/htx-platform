@@ -17,6 +17,20 @@ export const DEFAULT_PERMISSIONS_DATA = {
   other: { },
 } as const;
 
+export const ENUMS = {
+  cropGroup: ['rice', 'vegetable', 'fruit', 'industrial'],
+  cropLifecycle: ['short', 'perennial'],
+  deliveryPoint: ['field', 'collection_point', 'htx_warehouse'],
+  farmingStage: ['land_prep', 'planting', 'care_spraying', 'irrigation', 'harvest', 'post_harvest'],
+  harvestMode: ['single', 'multiple'],
+  materialGroup: ['fertilizer', 'pesticide', 'seed', 'fuel', 'collection'],
+  processStatus: ['draft', 'active', 'closed'],
+  seasonKind: ['winter_spring', 'summer_autumn', 'autumn_winter', 'whole_year'],
+  seasonStatus: ['upcoming', 'running', 'closed'],
+  workUnit: ['ha', 'machine_hour', 'ton'],
+  yieldUnit: ['ton', 'kg', 'fruit', 'bunch'],
+} as const;
+
 export const ERROR_CODES = [
   'VALIDATION_FAILED',
   'UNAUTHENTICATED',

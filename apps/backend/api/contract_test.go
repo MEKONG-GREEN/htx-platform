@@ -77,6 +77,21 @@ func TestEnumsMatchSharedData(t *testing.T) {
 		})
 	}
 	// Không khai báo lại các enum trên ở chỗ khác: phải dùng $ref.
+	// Enum danh mục (shared.json mục enums, ADR 0010): schema tên PascalCase khớp đúng thứ tự.
+	for enumName, values := range shared.Enums() {
+		name := strings.ToUpper(enumName[:1]) + enumName[1:]
+		ref := doc.Components.Schemas[name]
+		if ref == nil {
+			t.Errorf("thiếu schema %s cho enum %s của shared.json", name, enumName)
+			continue
+		}
+		walk(name, ref, func(path string, enum []string) {
+			if path == name && !slices.Equal(enum, values) {
+				t.Errorf("%s = %v; phải khớp shared.json enums.%s: %v", name, enum, enumName, values)
+			}
+		})
+		want[name] = values
+	}
 	for name, ref := range doc.Components.Schemas {
 		if _, isShared := want[name]; isShared {
 			continue

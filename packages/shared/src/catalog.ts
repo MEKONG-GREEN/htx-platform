@@ -1,0 +1,18 @@
+import { ENUMS } from './generated/shared.js';
+
+/**
+ * Enum danh mục dùng chung (FN-01..FN-05, ADR 0010) khai báo trong data/shared.json, dùng chung với backend Go.
+ * Nhãn tiếng Việt nằm ở vi.catalog.
+ */
+export { ENUMS };
+export type CropGroup = (typeof ENUMS.cropGroup)[number];
+export type CropLifecycle = (typeof ENUMS.cropLifecycle)[number];
+export type SeasonKind = (typeof ENUMS.seasonKind)[number];
+export type SeasonStatus = (typeof ENUMS.seasonStatus)[number];
+export type HarvestMode = (typeof ENUMS.harvestMode)[number];
+export type YieldUnit = (typeof ENUMS.yieldUnit)[number];
+export type MaterialGroup = (typeof ENUMS.materialGroup)[number];
+export type FarmingStage = (typeof ENUMS.farmingStage)[number];
+export type WorkUnit = (typeof ENUMS.workUnit)[number];
+export type DeliveryPoint = (typeof ENUMS.deliveryPoint)[number];
+export type ProcessStatus = (typeof ENUMS.processStatus)[number];

@@ -9,6 +9,69 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CropGroup.
+const (
+	CropGroupFruit      CropGroup = "fruit"
+	CropGroupIndustrial CropGroup = "industrial"
+	CropGroupRice       CropGroup = "rice"
+	CropGroupVegetable  CropGroup = "vegetable"
+)
+
+// Valid indicates whether the value is a known member of the CropGroup enum.
+func (e CropGroup) Valid() bool {
+	switch e {
+	case CropGroupFruit:
+		return true
+	case CropGroupIndustrial:
+		return true
+	case CropGroupRice:
+		return true
+	case CropGroupVegetable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CropLifecycle.
+const (
+	CropLifecyclePerennial CropLifecycle = "perennial"
+	CropLifecycleShort     CropLifecycle = "short"
+)
+
+// Valid indicates whether the value is a known member of the CropLifecycle enum.
+func (e CropLifecycle) Valid() bool {
+	switch e {
+	case CropLifecyclePerennial:
+		return true
+	case CropLifecycleShort:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryPoint.
+const (
+	DeliveryPointCollectionPoint DeliveryPoint = "collection_point"
+	DeliveryPointField           DeliveryPoint = "field"
+	DeliveryPointHtxWarehouse    DeliveryPoint = "htx_warehouse"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryPoint enum.
+func (e DeliveryPoint) Valid() bool {
+	switch e {
+	case DeliveryPointCollectionPoint:
+		return true
+	case DeliveryPointField:
+		return true
+	case DeliveryPointHtxWarehouse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorCode.
 const (
 	ErrorCodeACCOUNTLOCKED          ErrorCode = "ACCOUNT_LOCKED"
@@ -66,6 +129,54 @@ func (e ErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for FarmingStage.
+const (
+	FarmingStageCareSpraying FarmingStage = "care_spraying"
+	FarmingStageHarvest      FarmingStage = "harvest"
+	FarmingStageIrrigation   FarmingStage = "irrigation"
+	FarmingStageLandPrep     FarmingStage = "land_prep"
+	FarmingStagePlanting     FarmingStage = "planting"
+	FarmingStagePostHarvest  FarmingStage = "post_harvest"
+)
+
+// Valid indicates whether the value is a known member of the FarmingStage enum.
+func (e FarmingStage) Valid() bool {
+	switch e {
+	case FarmingStageCareSpraying:
+		return true
+	case FarmingStageHarvest:
+		return true
+	case FarmingStageIrrigation:
+		return true
+	case FarmingStageLandPrep:
+		return true
+	case FarmingStagePlanting:
+		return true
+	case FarmingStagePostHarvest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarvestMode.
+const (
+	HarvestModeMultiple HarvestMode = "multiple"
+	HarvestModeSingle   HarvestMode = "single"
+)
+
+// Valid indicates whether the value is a known member of the HarvestMode enum.
+func (e HarvestMode) Valid() bool {
+	switch e {
+	case HarvestModeMultiple:
+		return true
+	case HarvestModeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatusStatus.
 const (
 	HealthStatusStatusDegraded HealthStatusStatus = "degraded"
@@ -78,6 +189,33 @@ func (e HealthStatusStatus) Valid() bool {
 	case HealthStatusStatusDegraded:
 		return true
 	case HealthStatusStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaterialGroup.
+const (
+	MaterialGroupCollection MaterialGroup = "collection"
+	MaterialGroupFertilizer MaterialGroup = "fertilizer"
+	MaterialGroupFuel       MaterialGroup = "fuel"
+	MaterialGroupPesticide  MaterialGroup = "pesticide"
+	MaterialGroupSeed       MaterialGroup = "seed"
+)
+
+// Valid indicates whether the value is a known member of the MaterialGroup enum.
+func (e MaterialGroup) Valid() bool {
+	switch e {
+	case MaterialGroupCollection:
+		return true
+	case MaterialGroupFertilizer:
+		return true
+	case MaterialGroupFuel:
+		return true
+	case MaterialGroupPesticide:
+		return true
+	case MaterialGroupSeed:
 		return true
 	default:
 		return false
@@ -174,6 +312,27 @@ func (e Position) Valid() bool {
 	}
 }
 
+// Defines values for ProcessStatus.
+const (
+	ProcessStatusActive ProcessStatus = "active"
+	ProcessStatusClosed ProcessStatus = "closed"
+	ProcessStatusDraft  ProcessStatus = "draft"
+)
+
+// Valid indicates whether the value is a known member of the ProcessStatus enum.
+func (e ProcessStatus) Valid() bool {
+	switch e {
+	case ProcessStatusActive:
+		return true
+	case ProcessStatusClosed:
+		return true
+	case ProcessStatusDraft:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleManager Role = "manager"
@@ -186,6 +345,51 @@ func (e Role) Valid() bool {
 	case RoleManager:
 		return true
 	case RoleStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeasonKind.
+const (
+	SeasonKindAutumnWinter SeasonKind = "autumn_winter"
+	SeasonKindSummerAutumn SeasonKind = "summer_autumn"
+	SeasonKindWholeYear    SeasonKind = "whole_year"
+	SeasonKindWinterSpring SeasonKind = "winter_spring"
+)
+
+// Valid indicates whether the value is a known member of the SeasonKind enum.
+func (e SeasonKind) Valid() bool {
+	switch e {
+	case SeasonKindAutumnWinter:
+		return true
+	case SeasonKindSummerAutumn:
+		return true
+	case SeasonKindWholeYear:
+		return true
+	case SeasonKindWinterSpring:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeasonStatus.
+const (
+	SeasonStatusClosed   SeasonStatus = "closed"
+	SeasonStatusRunning  SeasonStatus = "running"
+	SeasonStatusUpcoming SeasonStatus = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the SeasonStatus enum.
+func (e SeasonStatus) Valid() bool {
+	switch e {
+	case SeasonStatusClosed:
+		return true
+	case SeasonStatusRunning:
+		return true
+	case SeasonStatusUpcoming:
 		return true
 	default:
 		return false
@@ -210,6 +414,51 @@ func (e StaffProfileStatus) Valid() bool {
 	}
 }
 
+// Defines values for WorkUnit.
+const (
+	WorkUnitHa          WorkUnit = "ha"
+	WorkUnitMachineHour WorkUnit = "machine_hour"
+	WorkUnitTon         WorkUnit = "ton"
+)
+
+// Valid indicates whether the value is a known member of the WorkUnit enum.
+func (e WorkUnit) Valid() bool {
+	switch e {
+	case WorkUnitHa:
+		return true
+	case WorkUnitMachineHour:
+		return true
+	case WorkUnitTon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for YieldUnit.
+const (
+	YieldUnitBunch YieldUnit = "bunch"
+	YieldUnitFruit YieldUnit = "fruit"
+	YieldUnitKg    YieldUnit = "kg"
+	YieldUnitTon   YieldUnit = "ton"
+)
+
+// Valid indicates whether the value is a known member of the YieldUnit enum.
+func (e YieldUnit) Valid() bool {
+	switch e {
+	case YieldUnitBunch:
+		return true
+	case YieldUnitFruit:
+		return true
+	case YieldUnitKg:
+		return true
+	case YieldUnitTon:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StaffListParamsStatus.
 const (
 	StaffListParamsStatusActive   StaffListParamsStatus = "active"
@@ -226,6 +475,17 @@ func (e StaffListParamsStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AdmUnit defines model for AdmUnit.
+type AdmUnit struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+// AdmUnitList defines model for AdmUnitList.
+type AdmUnitList struct {
+	Items []AdmUnit `json:"items"`
 }
 
 // ApiError defines model for ApiError.
@@ -256,6 +516,123 @@ type AuthUser struct {
 	Phone              string `json:"phone"`
 }
 
+// Byproduct defines model for Byproduct.
+type Byproduct struct {
+	CurrentParam *ByproductParam    `json:"currentParam,omitempty"`
+	Hidden       bool               `json:"hidden"`
+	Id           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+	SourceGroup  string             `json:"sourceGroup"`
+	Unit         string             `json:"unit"`
+	UpdatedAt    time.Time          `json:"updatedAt"`
+}
+
+// ByproductInput defines model for ByproductInput.
+type ByproductInput struct {
+	Name string `json:"name"`
+
+	// SourceGroup Nhóm (nguồn) của phụ phẩm, ví dụ Lúa, Dừa
+	SourceGroup string `json:"sourceGroup"`
+
+	// Unit Đơn vị thu gom, ví dụ cuộn, kg, tấn
+	Unit string `json:"unit"`
+}
+
+// ByproductList defines model for ByproductList.
+type ByproductList struct {
+	Items []Byproduct `json:"items"`
+}
+
+// ByproductParam defines model for ByproductParam.
+type ByproductParam struct {
+	// AvgKgPerUnit Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AvgKgPerUnit  *Quantity `json:"avgKgPerUnit,omitempty"`
+	EffectiveFrom time.Time `json:"effectiveFrom"`
+
+	// EquivalencePct Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	EquivalencePct *Quantity          `json:"equivalencePct,omitempty"`
+	Id             openapi_types.UUID `json:"id"`
+	MinSamples     *int               `json:"minSamples,omitempty"`
+
+	// UnitWeightMaxKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UnitWeightMaxKg Quantity `json:"unitWeightMaxKg"`
+
+	// UnitWeightMinKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UnitWeightMinKg Quantity `json:"unitWeightMinKg"`
+}
+
+// ByproductParamInput defines model for ByproductParamInput.
+type ByproductParamInput struct {
+	// AvgKgPerUnit Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AvgKgPerUnit *Quantity `json:"avgKgPerUnit,omitempty"`
+
+	// EquivalencePct Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	EquivalencePct *Quantity `json:"equivalencePct,omitempty"`
+	MinSamples     *int      `json:"minSamples,omitempty"`
+
+	// UnitWeightMaxKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UnitWeightMaxKg Quantity `json:"unitWeightMaxKg"`
+
+	// UnitWeightMinKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UnitWeightMinKg Quantity `json:"unitWeightMinKg"`
+}
+
+// ByproductParamList defines model for ByproductParamList.
+type ByproductParamList struct {
+	Items []ByproductParam `json:"items"`
+}
+
+// ByproductPrice defines model for ByproductPrice.
+type ByproductPrice struct {
+	ByproductId   openapi_types.UUID `json:"byproductId"`
+	ByproductName string             `json:"byproductName"`
+	CreatedAt     time.Time          `json:"createdAt"`
+
+	// DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
+	DeliveryPoint DeliveryPoint      `json:"deliveryPoint"`
+	EffectiveOn   openapi_types.Date `json:"effectiveOn"`
+	Id            openapi_types.UUID `json:"id"`
+
+	// MarketMax Số tiền nguyên đồng, dạng chuỗi
+	MarketMax *Money `json:"marketMax,omitempty"`
+
+	// MarketMin Số tiền nguyên đồng, dạng chuỗi
+	MarketMin *Money `json:"marketMin,omitempty"`
+
+	// Price Số tiền nguyên đồng, dạng chuỗi
+	Price        Money  `json:"price"`
+	ProvinceCode string `json:"provinceCode"`
+	ProvinceName string `json:"provinceName"`
+	Unit         string `json:"unit"`
+
+	// Upcoming Ngày áp dụng sau hôm nay (giờ Việt Nam), hiện "Sắp áp dụng"
+	Upcoming bool `json:"upcoming"`
+}
+
+// ByproductPriceInput defines model for ByproductPriceInput.
+type ByproductPriceInput struct {
+	ByproductId openapi_types.UUID `json:"byproductId"`
+
+	// DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
+	DeliveryPoint DeliveryPoint      `json:"deliveryPoint"`
+	EffectiveOn   openapi_types.Date `json:"effectiveOn"`
+
+	// MarketMax Số tiền nguyên đồng, dạng chuỗi
+	MarketMax *Money `json:"marketMax,omitempty"`
+
+	// MarketMin Số tiền nguyên đồng, dạng chuỗi
+	MarketMin *Money `json:"marketMin,omitempty"`
+
+	// Price Số tiền nguyên đồng, dạng chuỗi
+	Price        Money  `json:"price"`
+	ProvinceCode string `json:"provinceCode"`
+}
+
+// ByproductPriceList defines model for ByproductPriceList.
+type ByproductPriceList struct {
+	Items []ByproductPrice `json:"items"`
+}
+
 // ChangePasswordRequest defines model for ChangePasswordRequest.
 type ChangePasswordRequest struct {
 	// CurrentPassword Mật khẩu đang dùng (mật khẩu tạm ở lần đăng nhập đầu)
@@ -264,6 +641,26 @@ type ChangePasswordRequest struct {
 
 	// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
 	NewPassword NewPassword `json:"newPassword"`
+}
+
+// CreateProcess defines model for CreateProcess.
+type CreateProcess struct {
+	// Code Mã quy trình, ví dụ QT-LUA-OM18
+	Code   string             `json:"code"`
+	CropId openapi_types.UUID `json:"cropId"`
+
+	// Stages Tên các giai đoạn theo thứ tự
+	Stages []string `json:"stages"`
+
+	// VarietyId Không bắt buộc; có thì phải thuộc cây đã chọn
+	VarietyId *openapi_types.UUID `json:"varietyId,omitempty"`
+}
+
+// CreateSeasonYear defines model for CreateSeasonYear.
+type CreateSeasonYear struct {
+	// Seasons Đủ 4 mùa, mỗi loại một lần
+	Seasons []SeasonDates `json:"seasons"`
+	Year    int           `json:"year"`
 }
 
 // CreateStaffProfile defines model for CreateStaffProfile.
@@ -289,11 +686,44 @@ type CreateStaffProfile struct {
 	Phone      *string `json:"phone,omitempty"`
 }
 
+// Crop defines model for Crop.
+type Crop struct {
+	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+	CropGroup CropGroup          `json:"cropGroup"`
+	Hidden    bool               `json:"hidden"`
+	Id        openapi_types.UUID `json:"id"`
+	Name      string             `json:"name"`
+}
+
+// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+type CropGroup string
+
+// CropInput defines model for CropInput.
+type CropInput struct {
+	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+	CropGroup CropGroup `json:"cropGroup"`
+	Name      string    `json:"name"`
+}
+
+// CropLifecycle Loại cây ngắn ngày / lâu năm (FN-02 B2)
+type CropLifecycle string
+
+// CropList defines model for CropList.
+type CropList struct {
+	Items []Crop `json:"items"`
+}
+
 // DecimalHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
 type DecimalHa = string
 
+// DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
+type DeliveryPoint string
+
 // ErrorCode defines model for ErrorCode.
 type ErrorCode string
+
+// FarmingStage Khâu canh tác của loại máy (FN-03 B3)
+type FarmingStage string
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -308,6 +738,9 @@ type ForgotPasswordRequest struct {
 	// Login Số điện thoại hoặc email đã đăng ký
 	Login string `json:"login"`
 }
+
+// HarvestMode Thu hoạch một lần / nhiều đợt (FN-02 B2, BR-02)
+type HarvestMode string
 
 // HealthStatus defines model for HealthStatus.
 type HealthStatus struct {
@@ -341,6 +774,88 @@ type LoginResponse struct {
 	User         AuthUser     `json:"user"`
 }
 
+// MachineType defines model for MachineType.
+type MachineType struct {
+	AllCrops   bool        `json:"allCrops"`
+	CropGroups []CropGroup `json:"cropGroups"`
+
+	// FarmingStage Khâu canh tác của loại máy (FN-03 B3)
+	FarmingStage FarmingStage       `json:"farmingStage"`
+	Hidden       bool               `json:"hidden"`
+	Id           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+	UpdatedAt    time.Time          `json:"updatedAt"`
+
+	// WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
+	WorkUnit WorkUnit `json:"workUnit"`
+}
+
+// MachineTypeInput defines model for MachineTypeInput.
+type MachineTypeInput struct {
+	// AllCrops Áp dụng cho mọi cây; false thì cropGroups có ít nhất một nhóm
+	AllCrops   bool        `json:"allCrops"`
+	CropGroups []CropGroup `json:"cropGroups"`
+
+	// FarmingStage Khâu canh tác của loại máy (FN-03 B3)
+	FarmingStage FarmingStage `json:"farmingStage"`
+	Name         string       `json:"name"`
+
+	// WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
+	WorkUnit WorkUnit `json:"workUnit"`
+}
+
+// MachineTypeList defines model for MachineTypeList.
+type MachineTypeList struct {
+	Items    []MachineType `json:"items"`
+	Page     int           `json:"page"`
+	PageSize int           `json:"pageSize"`
+	Total    int           `json:"total"`
+}
+
+// Material defines model for Material.
+type Material struct {
+	// Group Nhóm vật tư (FN-03 mô tả)
+	Group  MaterialGroup      `json:"group"`
+	Hidden bool               `json:"hidden"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// MinStock Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	MinStock *Quantity `json:"minStock,omitempty"`
+	Name     string    `json:"name"`
+
+	// ReferencePrice Số tiền nguyên đồng, dạng chuỗi
+	ReferencePrice *Money    `json:"referencePrice,omitempty"`
+	Unit           string    `json:"unit"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+}
+
+// MaterialGroup Nhóm vật tư (FN-03 mô tả)
+type MaterialGroup string
+
+// MaterialInput defines model for MaterialInput.
+type MaterialInput struct {
+	// Group Nhóm vật tư (FN-03 mô tả)
+	Group MaterialGroup `json:"group"`
+
+	// MinStock Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	MinStock *Quantity `json:"minStock,omitempty"`
+	Name     string    `json:"name"`
+
+	// ReferencePrice Số tiền nguyên đồng, dạng chuỗi
+	ReferencePrice *Money `json:"referencePrice,omitempty"`
+
+	// Unit Đơn vị tính, ví dụ "Bao 50 kg", "Gói", "Lít"
+	Unit string `json:"unit"`
+}
+
+// MaterialList defines model for MaterialList.
+type MaterialList struct {
+	Items    []Material `json:"items"`
+	Page     int        `json:"page"`
+	PageSize int        `json:"pageSize"`
+	Total    int        `json:"total"`
+}
+
 // Membership HTX của tài khoản. Mỗi tài khoản thuộc tối đa một HTX (ADR 0008).
 type Membership struct {
 	HtxId   openapi_types.UUID `json:"htxId"`
@@ -359,6 +874,9 @@ type Membership struct {
 // ModuleKey defines model for ModuleKey.
 type ModuleKey string
 
+// Money Số tiền nguyên đồng, dạng chuỗi
+type Money = string
+
 // NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
 type NewPassword = string
 
@@ -367,6 +885,108 @@ type PermissionLevel string
 
 // Position Chức vụ của Cán bộ HTX, chỉ dùng để gợi ý quyền mặc định
 type Position string
+
+// ProcessCounts defines model for ProcessCounts.
+type ProcessCounts struct {
+	Active int `json:"active"`
+	Closed int `json:"closed"`
+	Draft  int `json:"draft"`
+}
+
+// ProcessDetail defines model for ProcessDetail.
+type ProcessDetail struct {
+	Code     string             `json:"code"`
+	CropId   openapi_types.UUID `json:"cropId"`
+	CropName string             `json:"cropName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Published Nội dung trả về là bản đã phát hành
+	Published bool           `json:"published"`
+	Stages    []ProcessStage `json:"stages"`
+
+	// Status Nháp, Đang dùng, Đã đóng (FN-05 B1)
+	Status      ProcessStatus       `json:"status"`
+	UpdatedAt   time.Time           `json:"updatedAt"`
+	VarietyId   *openapi_types.UUID `json:"varietyId,omitempty"`
+	VarietyName *string             `json:"varietyName,omitempty"`
+
+	// Version Số bản của nội dung trả về
+	Version  int                  `json:"version"`
+	Versions []ProcessVersionInfo `json:"versions"`
+}
+
+// ProcessList defines model for ProcessList.
+type ProcessList struct {
+	Counts   ProcessCounts    `json:"counts"`
+	Items    []ProcessSummary `json:"items"`
+	Page     int              `json:"page"`
+	PageSize int              `json:"pageSize"`
+	Total    int              `json:"total"`
+}
+
+// ProcessStage defines model for ProcessStage.
+type ProcessStage struct {
+	Name  string        `json:"name"`
+	Steps []ProcessStep `json:"steps"`
+}
+
+// ProcessStatus Nháp, Đang dùng, Đã đóng (FN-05 B1)
+type ProcessStatus string
+
+// ProcessStep defines model for ProcessStep.
+type ProcessStep struct {
+	// DayOffset Làm vào ngày thứ, tính từ ngày bắt đầu kế hoạch, từ 0 trở lên (FN-05 BR-04)
+	DayOffset     int                 `json:"dayOffset"`
+	Guide         string              `json:"guide"`
+	MachineTypeId *openapi_types.UUID `json:"machineTypeId,omitempty"`
+
+	// MachineTypeName Chỉ có trong response
+	MachineTypeName *string               `json:"machineTypeName,omitempty"`
+	Materials       []ProcessStepMaterial `json:"materials"`
+	Name            string                `json:"name"`
+	PhotoRequired   bool                  `json:"photoRequired"`
+}
+
+// ProcessStepMaterial defines model for ProcessStepMaterial.
+type ProcessStepMaterial struct {
+	MaterialId openapi_types.UUID `json:"materialId"`
+
+	// MaterialName Chỉ có trong response
+	MaterialName *string `json:"materialName,omitempty"`
+
+	// QtyPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	QtyPerHa Quantity `json:"qtyPerHa"`
+
+	// Unit Chỉ có trong response
+	Unit *string `json:"unit,omitempty"`
+}
+
+// ProcessSummary defines model for ProcessSummary.
+type ProcessSummary struct {
+	Code     string             `json:"code"`
+	CropId   openapi_types.UUID `json:"cropId"`
+	CropName string             `json:"cropName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// PublishedVersion Bản mới nhất đã phát hành; không có khi chưa phát hành bản nào
+	PublishedVersion *int `json:"publishedVersion,omitempty"`
+
+	// Status Nháp, Đang dùng, Đã đóng (FN-05 B1)
+	Status ProcessStatus `json:"status"`
+
+	// StepCount Số bước của bản mới nhất (bản nháp nếu có, với Admin)
+	StepCount   int                 `json:"stepCount"`
+	UpdatedAt   time.Time           `json:"updatedAt"`
+	VarietyId   *openapi_types.UUID `json:"varietyId,omitempty"`
+	VarietyName *string             `json:"varietyName,omitempty"`
+}
+
+// ProcessVersionInfo defines model for ProcessVersionInfo.
+type ProcessVersionInfo struct {
+	Published   bool       `json:"published"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+	Version     int        `json:"version"`
+}
 
 // PublicLot Dữ liệu công khai của lô hàng cho trang QR /t/[code] (chưa có endpoint)
 type PublicLot struct {
@@ -380,6 +1000,9 @@ type PublicLot struct {
 		Name   string    `json:"name"`
 	} `json:"steps"`
 }
+
+// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+type Quantity = string
 
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
@@ -395,6 +1018,54 @@ type ResetPasswordRequest struct {
 
 // Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
 type Role string
+
+// SaveProcessContent defines model for SaveProcessContent.
+type SaveProcessContent struct {
+	// BaseVersion Số bản mới nhất client đang sửa
+	BaseVersion int            `json:"baseVersion"`
+	Stages      []ProcessStage `json:"stages"`
+}
+
+// Season defines model for Season.
+type Season struct {
+	ClosedAt *time.Time         `json:"closedAt,omitempty"`
+	EndsOn   openapi_types.Date `json:"endsOn"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind     SeasonKind         `json:"kind"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+
+	// Status Sắp tới, Đang chạy (tính theo ngày), Đã đóng (Admin đóng) (FN-01 B1)
+	Status    SeasonStatus `json:"status"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+
+	// Year Năm bắt đầu của năm sản xuất (2026 là "2026 – 2027")
+	Year int `json:"year"`
+}
+
+// SeasonDates defines model for SeasonDates.
+type SeasonDates struct {
+	EndsOn openapi_types.Date `json:"endsOn"`
+
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind     SeasonKind         `json:"kind"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+}
+
+// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+type SeasonKind string
+
+// SeasonList defines model for SeasonList.
+type SeasonList struct {
+	Items []Season `json:"items"`
+
+	// Years Các năm đã có mùa vụ, mới nhất trước
+	Years []int `json:"years"`
+}
+
+// SeasonStatus Sắp tới, Đang chạy (tính theo ngày), Đã đóng (Admin đóng) (FN-01 B1)
+type SeasonStatus string
 
 // SetOtpEnabledRequest defines model for SetOtpEnabledRequest.
 type SetOtpEnabledRequest struct {
@@ -439,6 +1110,82 @@ type StaffProfileList struct {
 	Total    int            `json:"total"`
 }
 
+// UpdateSeason defines model for UpdateSeason.
+type UpdateSeason struct {
+	EndsOn   openapi_types.Date `json:"endsOn"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+}
+
+// Variety defines model for Variety.
+type Variety struct {
+	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+	CropGroup     CropGroup          `json:"cropGroup"`
+	CropId        openapi_types.UUID `json:"cropId"`
+	CropName      string             `json:"cropName"`
+	GrowthDaysMax *int               `json:"growthDaysMax,omitempty"`
+	GrowthDaysMin *int               `json:"growthDaysMin,omitempty"`
+
+	// HarvestMode Thu hoạch một lần / nhiều đợt (FN-02 B2, BR-02)
+	HarvestMode HarvestMode        `json:"harvestMode"`
+	Hidden      bool               `json:"hidden"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Lifecycle Loại cây ngắn ngày / lâu năm (FN-02 B2)
+	Lifecycle   CropLifecycle `json:"lifecycle"`
+	Name        string        `json:"name"`
+	SeasonKinds []SeasonKind  `json:"seasonKinds"`
+
+	// StrawTonPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawTonPerHa *Quantity `json:"strawTonPerHa,omitempty"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+
+	// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+	YieldUnit YieldUnit `json:"yieldUnit"`
+}
+
+// VarietyCounts defines model for VarietyCounts.
+type VarietyCounts struct {
+	All        int `json:"all"`
+	Fruit      int `json:"fruit"`
+	Industrial int `json:"industrial"`
+	Rice       int `json:"rice"`
+	Vegetable  int `json:"vegetable"`
+}
+
+// VarietyInput defines model for VarietyInput.
+type VarietyInput struct {
+	CropId        openapi_types.UUID `json:"cropId"`
+	GrowthDaysMax *int               `json:"growthDaysMax,omitempty"`
+
+	// GrowthDaysMin Thời gian sinh trưởng (ngày), cho phép khoảng; bỏ trống cả hai khi không áp dụng
+	GrowthDaysMin *int `json:"growthDaysMin,omitempty"`
+
+	// HarvestMode Thu hoạch một lần / nhiều đợt (FN-02 B2, BR-02)
+	HarvestMode HarvestMode `json:"harvestMode"`
+
+	// Lifecycle Loại cây ngắn ngày / lâu năm (FN-02 B2)
+	Lifecycle CropLifecycle `json:"lifecycle"`
+	Name      string        `json:"name"`
+
+	// SeasonKinds Mùa vụ phù hợp
+	SeasonKinds []SeasonKind `json:"seasonKinds"`
+
+	// StrawTonPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawTonPerHa *Quantity `json:"strawTonPerHa,omitempty"`
+
+	// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+	YieldUnit YieldUnit `json:"yieldUnit"`
+}
+
+// VarietyList defines model for VarietyList.
+type VarietyList struct {
+	Counts   VarietyCounts `json:"counts"`
+	Items    []Variety     `json:"items"`
+	Page     int           `json:"page"`
+	PageSize int           `json:"pageSize"`
+	Total    int           `json:"total"`
+}
+
 // VerifyOtpRequest defines model for VerifyOtpRequest.
 type VerifyOtpRequest struct {
 	// Login Giống login đã gửi ở bước quên mật khẩu
@@ -453,11 +1200,105 @@ type VerifyOtpResponse struct {
 	ResetToken string `json:"resetToken"`
 }
 
+// Visibility defines model for Visibility.
+type Visibility struct {
+	Hidden bool `json:"hidden"`
+}
+
+// WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
+type WorkUnit string
+
+// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+type YieldUnit string
+
 // HtxId defines model for HtxId.
 type HtxId = openapi_types.UUID
 
+// Id defines model for Id.
+type Id = openapi_types.UUID
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
+
+// Page defines model for Page.
+type Page = int
+
+// PageSize defines model for PageSize.
+type PageSize = int
+
+// Q defines model for Q.
+type Q = string
+
+// AdminCatalogListByproductPricesParams defines parameters for AdminCatalogListByproductPrices.
+type AdminCatalogListByproductPricesParams struct {
+	ByproductId  *openapi_types.UUID `form:"byproductId,omitempty" json:"byproductId,omitempty"`
+	ProvinceCode *string             `form:"provinceCode,omitempty" json:"provinceCode,omitempty"`
+}
+
+// AdminCatalogListMachineTypesParams defines parameters for AdminCatalogListMachineTypes.
+type AdminCatalogListMachineTypesParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminCatalogListMaterialsParams defines parameters for AdminCatalogListMaterials.
+type AdminCatalogListMaterialsParams struct {
+	Group *MaterialGroup `form:"group,omitempty" json:"group,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminCatalogListProcessesParams defines parameters for AdminCatalogListProcesses.
+type AdminCatalogListProcessesParams struct {
+	Status *ProcessStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminCatalogListSeasonsParams defines parameters for AdminCatalogListSeasons.
+type AdminCatalogListSeasonsParams struct {
+	// Year Năm bắt đầu của năm sản xuất (2026 là "2026 – 2027"); bỏ trống là mọi năm
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+}
+
+// AdminCatalogSeasonDefaultsParams defines parameters for AdminCatalogSeasonDefaults.
+type AdminCatalogSeasonDefaultsParams struct {
+	Year int `form:"year" json:"year"`
+}
+
+// AdminCatalogListVarietiesParams defines parameters for AdminCatalogListVarieties.
+type AdminCatalogListVarietiesParams struct {
+	// CropGroup Bỏ trống là mọi nhóm
+	CropGroup *CropGroup `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// CatalogListMachineTypesParams defines parameters for CatalogListMachineTypes.
+type CatalogListMachineTypesParams struct {
+	CropGroup *CropGroup `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
+}
+
+// CatalogListProcessesParams defines parameters for CatalogListProcesses.
+type CatalogListProcessesParams struct {
+	CropId *openapi_types.UUID `form:"cropId,omitempty" json:"cropId,omitempty"`
+}
+
+// CatalogListVarietiesParams defines parameters for CatalogListVarieties.
+type CatalogListVarietiesParams struct {
+	CropGroup *CropGroup `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
+}
 
 // StaffListParams defines parameters for StaffList.
 type StaffListParams struct {
@@ -490,6 +1331,63 @@ type StaffGetParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 }
+
+// AdminCatalogCreateByproductPriceJSONRequestBody defines body for AdminCatalogCreateByproductPrice for application/json ContentType.
+type AdminCatalogCreateByproductPriceJSONRequestBody = ByproductPriceInput
+
+// AdminCatalogCreateByproductJSONRequestBody defines body for AdminCatalogCreateByproduct for application/json ContentType.
+type AdminCatalogCreateByproductJSONRequestBody = ByproductInput
+
+// AdminCatalogUpdateByproductJSONRequestBody defines body for AdminCatalogUpdateByproduct for application/json ContentType.
+type AdminCatalogUpdateByproductJSONRequestBody = ByproductInput
+
+// AdminCatalogSaveByproductParamsJSONRequestBody defines body for AdminCatalogSaveByproductParams for application/json ContentType.
+type AdminCatalogSaveByproductParamsJSONRequestBody = ByproductParamInput
+
+// AdminCatalogSetByproductVisibilityJSONRequestBody defines body for AdminCatalogSetByproductVisibility for application/json ContentType.
+type AdminCatalogSetByproductVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogCreateCropJSONRequestBody defines body for AdminCatalogCreateCrop for application/json ContentType.
+type AdminCatalogCreateCropJSONRequestBody = CropInput
+
+// AdminCatalogCreateMachineTypeJSONRequestBody defines body for AdminCatalogCreateMachineType for application/json ContentType.
+type AdminCatalogCreateMachineTypeJSONRequestBody = MachineTypeInput
+
+// AdminCatalogUpdateMachineTypeJSONRequestBody defines body for AdminCatalogUpdateMachineType for application/json ContentType.
+type AdminCatalogUpdateMachineTypeJSONRequestBody = MachineTypeInput
+
+// AdminCatalogSetMachineTypeVisibilityJSONRequestBody defines body for AdminCatalogSetMachineTypeVisibility for application/json ContentType.
+type AdminCatalogSetMachineTypeVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogCreateMaterialJSONRequestBody defines body for AdminCatalogCreateMaterial for application/json ContentType.
+type AdminCatalogCreateMaterialJSONRequestBody = MaterialInput
+
+// AdminCatalogUpdateMaterialJSONRequestBody defines body for AdminCatalogUpdateMaterial for application/json ContentType.
+type AdminCatalogUpdateMaterialJSONRequestBody = MaterialInput
+
+// AdminCatalogSetMaterialVisibilityJSONRequestBody defines body for AdminCatalogSetMaterialVisibility for application/json ContentType.
+type AdminCatalogSetMaterialVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogCreateProcessJSONRequestBody defines body for AdminCatalogCreateProcess for application/json ContentType.
+type AdminCatalogCreateProcessJSONRequestBody = CreateProcess
+
+// AdminCatalogSaveProcessContentJSONRequestBody defines body for AdminCatalogSaveProcessContent for application/json ContentType.
+type AdminCatalogSaveProcessContentJSONRequestBody = SaveProcessContent
+
+// AdminCatalogCreateSeasonYearJSONRequestBody defines body for AdminCatalogCreateSeasonYear for application/json ContentType.
+type AdminCatalogCreateSeasonYearJSONRequestBody = CreateSeasonYear
+
+// AdminCatalogUpdateSeasonJSONRequestBody defines body for AdminCatalogUpdateSeason for application/json ContentType.
+type AdminCatalogUpdateSeasonJSONRequestBody = UpdateSeason
+
+// AdminCatalogCreateVarietyJSONRequestBody defines body for AdminCatalogCreateVariety for application/json ContentType.
+type AdminCatalogCreateVarietyJSONRequestBody = VarietyInput
+
+// AdminCatalogUpdateVarietyJSONRequestBody defines body for AdminCatalogUpdateVariety for application/json ContentType.
+type AdminCatalogUpdateVarietyJSONRequestBody = VarietyInput
+
+// AdminCatalogSetVarietyVisibilityJSONRequestBody defines body for AdminCatalogSetVarietyVisibility for application/json ContentType.
+type AdminCatalogSetVarietyVisibilityJSONRequestBody = Visibility
 
 // AdminSetOtpEnabledJSONRequestBody defines body for AdminSetOtpEnabled for application/json ContentType.
 type AdminSetOtpEnabledJSONRequestBody = SetOtpEnabledRequest

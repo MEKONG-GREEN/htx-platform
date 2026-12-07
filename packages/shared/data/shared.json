@@ -40,6 +40,26 @@
     },
     "other": {}
   },
+  "enums": {
+    "cropGroup": ["rice", "vegetable", "fruit", "industrial"],
+    "cropLifecycle": ["short", "perennial"],
+    "seasonKind": ["winter_spring", "summer_autumn", "autumn_winter", "whole_year"],
+    "seasonStatus": ["upcoming", "running", "closed"],
+    "harvestMode": ["single", "multiple"],
+    "yieldUnit": ["ton", "kg", "fruit", "bunch"],
+    "materialGroup": ["fertilizer", "pesticide", "seed", "fuel", "collection"],
+    "farmingStage": [
+      "land_prep",
+      "planting",
+      "care_spraying",
+      "irrigation",
+      "harvest",
+      "post_harvest"
+    ],
+    "workUnit": ["ha", "machine_hour", "ton"],
+    "deliveryPoint": ["field", "collection_point", "htx_warehouse"],
+    "processStatus": ["draft", "active", "closed"]
+  },
   "errors": [
     {
       "code": "VALIDATION_FAILED",

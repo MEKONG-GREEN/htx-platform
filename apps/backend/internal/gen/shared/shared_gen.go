@@ -166,3 +166,290 @@ func DefaultPermissions(p Position) map[ModuleKey]PermissionLevel {
 	}
 	return map[ModuleKey]PermissionLevel{}
 }
+
+// CropGroup là giá trị của enum cropGroup (danh mục dùng chung, ADR 0010).
+type CropGroup string
+
+// Giá trị của CropGroup, theo thứ tự hiển thị.
+const (
+	CropGroupRice       CropGroup = "rice"
+	CropGroupVegetable  CropGroup = "vegetable"
+	CropGroupFruit      CropGroup = "fruit"
+	CropGroupIndustrial CropGroup = "industrial"
+)
+
+// CropGroupValues trả mọi giá trị của CropGroup theo thứ tự hiển thị.
+func CropGroupValues() []CropGroup {
+	return []CropGroup{CropGroupRice, CropGroupVegetable, CropGroupFruit, CropGroupIndustrial}
+}
+
+// Valid cho biết v có trong CropGroup.
+func (v CropGroup) Valid() bool {
+	switch v {
+	case CropGroupRice, CropGroupVegetable, CropGroupFruit, CropGroupIndustrial:
+		return true
+	}
+	return false
+}
+
+// CropLifecycle là giá trị của enum cropLifecycle (danh mục dùng chung, ADR 0010).
+type CropLifecycle string
+
+// Giá trị của CropLifecycle, theo thứ tự hiển thị.
+const (
+	CropLifecycleShort     CropLifecycle = "short"
+	CropLifecyclePerennial CropLifecycle = "perennial"
+)
+
+// CropLifecycleValues trả mọi giá trị của CropLifecycle theo thứ tự hiển thị.
+func CropLifecycleValues() []CropLifecycle {
+	return []CropLifecycle{CropLifecycleShort, CropLifecyclePerennial}
+}
+
+// Valid cho biết v có trong CropLifecycle.
+func (v CropLifecycle) Valid() bool {
+	switch v {
+	case CropLifecycleShort, CropLifecyclePerennial:
+		return true
+	}
+	return false
+}
+
+// DeliveryPoint là giá trị của enum deliveryPoint (danh mục dùng chung, ADR 0010).
+type DeliveryPoint string
+
+// Giá trị của DeliveryPoint, theo thứ tự hiển thị.
+const (
+	DeliveryPointField           DeliveryPoint = "field"
+	DeliveryPointCollectionPoint DeliveryPoint = "collection_point"
+	DeliveryPointHtxWarehouse    DeliveryPoint = "htx_warehouse"
+)
+
+// DeliveryPointValues trả mọi giá trị của DeliveryPoint theo thứ tự hiển thị.
+func DeliveryPointValues() []DeliveryPoint {
+	return []DeliveryPoint{DeliveryPointField, DeliveryPointCollectionPoint, DeliveryPointHtxWarehouse}
+}
+
+// Valid cho biết v có trong DeliveryPoint.
+func (v DeliveryPoint) Valid() bool {
+	switch v {
+	case DeliveryPointField, DeliveryPointCollectionPoint, DeliveryPointHtxWarehouse:
+		return true
+	}
+	return false
+}
+
+// FarmingStage là giá trị của enum farmingStage (danh mục dùng chung, ADR 0010).
+type FarmingStage string
+
+// Giá trị của FarmingStage, theo thứ tự hiển thị.
+const (
+	FarmingStageLandPrep     FarmingStage = "land_prep"
+	FarmingStagePlanting     FarmingStage = "planting"
+	FarmingStageCareSpraying FarmingStage = "care_spraying"
+	FarmingStageIrrigation   FarmingStage = "irrigation"
+	FarmingStageHarvest      FarmingStage = "harvest"
+	FarmingStagePostHarvest  FarmingStage = "post_harvest"
+)
+
+// FarmingStageValues trả mọi giá trị của FarmingStage theo thứ tự hiển thị.
+func FarmingStageValues() []FarmingStage {
+	return []FarmingStage{FarmingStageLandPrep, FarmingStagePlanting, FarmingStageCareSpraying, FarmingStageIrrigation, FarmingStageHarvest, FarmingStagePostHarvest}
+}
+
+// Valid cho biết v có trong FarmingStage.
+func (v FarmingStage) Valid() bool {
+	switch v {
+	case FarmingStageLandPrep, FarmingStagePlanting, FarmingStageCareSpraying, FarmingStageIrrigation, FarmingStageHarvest, FarmingStagePostHarvest:
+		return true
+	}
+	return false
+}
+
+// HarvestMode là giá trị của enum harvestMode (danh mục dùng chung, ADR 0010).
+type HarvestMode string
+
+// Giá trị của HarvestMode, theo thứ tự hiển thị.
+const (
+	HarvestModeSingle   HarvestMode = "single"
+	HarvestModeMultiple HarvestMode = "multiple"
+)
+
+// HarvestModeValues trả mọi giá trị của HarvestMode theo thứ tự hiển thị.
+func HarvestModeValues() []HarvestMode {
+	return []HarvestMode{HarvestModeSingle, HarvestModeMultiple}
+}
+
+// Valid cho biết v có trong HarvestMode.
+func (v HarvestMode) Valid() bool {
+	switch v {
+	case HarvestModeSingle, HarvestModeMultiple:
+		return true
+	}
+	return false
+}
+
+// MaterialGroup là giá trị của enum materialGroup (danh mục dùng chung, ADR 0010).
+type MaterialGroup string
+
+// Giá trị của MaterialGroup, theo thứ tự hiển thị.
+const (
+	MaterialGroupFertilizer MaterialGroup = "fertilizer"
+	MaterialGroupPesticide  MaterialGroup = "pesticide"
+	MaterialGroupSeed       MaterialGroup = "seed"
+	MaterialGroupFuel       MaterialGroup = "fuel"
+	MaterialGroupCollection MaterialGroup = "collection"
+)
+
+// MaterialGroupValues trả mọi giá trị của MaterialGroup theo thứ tự hiển thị.
+func MaterialGroupValues() []MaterialGroup {
+	return []MaterialGroup{MaterialGroupFertilizer, MaterialGroupPesticide, MaterialGroupSeed, MaterialGroupFuel, MaterialGroupCollection}
+}
+
+// Valid cho biết v có trong MaterialGroup.
+func (v MaterialGroup) Valid() bool {
+	switch v {
+	case MaterialGroupFertilizer, MaterialGroupPesticide, MaterialGroupSeed, MaterialGroupFuel, MaterialGroupCollection:
+		return true
+	}
+	return false
+}
+
+// ProcessStatus là giá trị của enum processStatus (danh mục dùng chung, ADR 0010).
+type ProcessStatus string
+
+// Giá trị của ProcessStatus, theo thứ tự hiển thị.
+const (
+	ProcessStatusDraft  ProcessStatus = "draft"
+	ProcessStatusActive ProcessStatus = "active"
+	ProcessStatusClosed ProcessStatus = "closed"
+)
+
+// ProcessStatusValues trả mọi giá trị của ProcessStatus theo thứ tự hiển thị.
+func ProcessStatusValues() []ProcessStatus {
+	return []ProcessStatus{ProcessStatusDraft, ProcessStatusActive, ProcessStatusClosed}
+}
+
+// Valid cho biết v có trong ProcessStatus.
+func (v ProcessStatus) Valid() bool {
+	switch v {
+	case ProcessStatusDraft, ProcessStatusActive, ProcessStatusClosed:
+		return true
+	}
+	return false
+}
+
+// SeasonKind là giá trị của enum seasonKind (danh mục dùng chung, ADR 0010).
+type SeasonKind string
+
+// Giá trị của SeasonKind, theo thứ tự hiển thị.
+const (
+	SeasonKindWinterSpring SeasonKind = "winter_spring"
+	SeasonKindSummerAutumn SeasonKind = "summer_autumn"
+	SeasonKindAutumnWinter SeasonKind = "autumn_winter"
+	SeasonKindWholeYear    SeasonKind = "whole_year"
+)
+
+// SeasonKindValues trả mọi giá trị của SeasonKind theo thứ tự hiển thị.
+func SeasonKindValues() []SeasonKind {
+	return []SeasonKind{SeasonKindWinterSpring, SeasonKindSummerAutumn, SeasonKindAutumnWinter, SeasonKindWholeYear}
+}
+
+// Valid cho biết v có trong SeasonKind.
+func (v SeasonKind) Valid() bool {
+	switch v {
+	case SeasonKindWinterSpring, SeasonKindSummerAutumn, SeasonKindAutumnWinter, SeasonKindWholeYear:
+		return true
+	}
+	return false
+}
+
+// SeasonStatus là giá trị của enum seasonStatus (danh mục dùng chung, ADR 0010).
+type SeasonStatus string
+
+// Giá trị của SeasonStatus, theo thứ tự hiển thị.
+const (
+	SeasonStatusUpcoming SeasonStatus = "upcoming"
+	SeasonStatusRunning  SeasonStatus = "running"
+	SeasonStatusClosed   SeasonStatus = "closed"
+)
+
+// SeasonStatusValues trả mọi giá trị của SeasonStatus theo thứ tự hiển thị.
+func SeasonStatusValues() []SeasonStatus {
+	return []SeasonStatus{SeasonStatusUpcoming, SeasonStatusRunning, SeasonStatusClosed}
+}
+
+// Valid cho biết v có trong SeasonStatus.
+func (v SeasonStatus) Valid() bool {
+	switch v {
+	case SeasonStatusUpcoming, SeasonStatusRunning, SeasonStatusClosed:
+		return true
+	}
+	return false
+}
+
+// WorkUnit là giá trị của enum workUnit (danh mục dùng chung, ADR 0010).
+type WorkUnit string
+
+// Giá trị của WorkUnit, theo thứ tự hiển thị.
+const (
+	WorkUnitHa          WorkUnit = "ha"
+	WorkUnitMachineHour WorkUnit = "machine_hour"
+	WorkUnitTon         WorkUnit = "ton"
+)
+
+// WorkUnitValues trả mọi giá trị của WorkUnit theo thứ tự hiển thị.
+func WorkUnitValues() []WorkUnit {
+	return []WorkUnit{WorkUnitHa, WorkUnitMachineHour, WorkUnitTon}
+}
+
+// Valid cho biết v có trong WorkUnit.
+func (v WorkUnit) Valid() bool {
+	switch v {
+	case WorkUnitHa, WorkUnitMachineHour, WorkUnitTon:
+		return true
+	}
+	return false
+}
+
+// YieldUnit là giá trị của enum yieldUnit (danh mục dùng chung, ADR 0010).
+type YieldUnit string
+
+// Giá trị của YieldUnit, theo thứ tự hiển thị.
+const (
+	YieldUnitTon   YieldUnit = "ton"
+	YieldUnitKg    YieldUnit = "kg"
+	YieldUnitFruit YieldUnit = "fruit"
+	YieldUnitBunch YieldUnit = "bunch"
+)
+
+// YieldUnitValues trả mọi giá trị của YieldUnit theo thứ tự hiển thị.
+func YieldUnitValues() []YieldUnit {
+	return []YieldUnit{YieldUnitTon, YieldUnitKg, YieldUnitFruit, YieldUnitBunch}
+}
+
+// Valid cho biết v có trong YieldUnit.
+func (v YieldUnit) Valid() bool {
+	switch v {
+	case YieldUnitTon, YieldUnitKg, YieldUnitFruit, YieldUnitBunch:
+		return true
+	}
+	return false
+}
+
+// Enums trả mọi enum danh mục theo tên (cho test hợp đồng API).
+func Enums() map[string][]string {
+	return map[string][]string{
+		"cropGroup":     {"rice", "vegetable", "fruit", "industrial"},
+		"cropLifecycle": {"short", "perennial"},
+		"deliveryPoint": {"field", "collection_point", "htx_warehouse"},
+		"farmingStage":  {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
+		"harvestMode":   {"single", "multiple"},
+		"materialGroup": {"fertilizer", "pesticide", "seed", "fuel", "collection"},
+		"processStatus": {"draft", "active", "closed"},
+		"seasonKind":    {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
+		"seasonStatus":  {"upcoming", "running", "closed"},
+		"workUnit":      {"ha", "machine_hour", "ton"},
+		"yieldUnit":     {"ton", "kg", "fruit", "bunch"},
+	}
+}

@@ -20,7 +20,9 @@ import (
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	authmodule "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/auth"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/health"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/access"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/db"
@@ -92,6 +94,8 @@ func run() error {
 		return err
 	}
 	authHandler.Register(router)
+	// Danh mục dùng chung: ghi chỉ cho Admin nền tảng, đọc cho mọi tài khoản đã đăng nhập (ADR 0010).
+	catalog.New(pool, nil).Register(router, auth.RequireUser(tokens), access.NewGuard(pool).RequirePlatformAdmin())
 	// Module nghiệp vụ đăng ký route sau auth.RequireUser(tokens) và access.NewGuard(pool).Require(module, mức).
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
