@@ -1,12 +1,12 @@
 # Build từ gốc repo: docker build -f infra/docker/backend.Dockerfile -t htx-backend .
-# Image chứa binary api (mặc định) và migrate; chạy migration: docker run --rm <image> migrate
+# Image chứa binary api (mặc định), migrate và seed; chạy migration: docker run --rm <image> migrate
 FROM golang:1.26 AS build
 WORKDIR /src
 # Tải toolchain theo go.mod và thư viện trước, để cache khi chỉ đổi code.
 COPY apps/backend/go.mod apps/backend/go.sum ./
 RUN go mod download
 COPY apps/backend/ ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate ./cmd/seed
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/ /usr/local/bin/

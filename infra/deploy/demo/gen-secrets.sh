@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tạo infra/deploy/demo/.env từ .env.example và sinh ngẫu nhiên các bí mật còn trống.
-# Chạy lại an toàn: không đổi giá trị đã có. Không in bí mật.
+# Chạy lại an toàn: không đổi giá trị đã có, chỉ thêm biến mới của .env.example. Không in bí mật.
 set -eu
 
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -30,7 +30,19 @@ fill() {
   fi
 }
 
+# Thêm biến có trong .env.example mà .env cũ chưa có (giữ giá trị mặc định của .env.example).
+while IFS= read -r line; do
+  case "$line" in '#'* | '') continue ;; esac
+  key=${line%%=*}
+  if ! grep -q "^$key=" "$env_file"; then
+    printf '%s\n' "$line" >>"$env_file"
+    echo "Đã thêm $key"
+  fi
+done <"$dir/.env.example"
+
 fill POSTGRES_PASSWORD "$(rand_hex 24)"
 fill API_JWT_SECRET "$(rand_hex 32)"
+fill BOOTSTRAP_ADMIN_PASSWORD "$(rand_hex 12)"
+fill SEED_PASSWORD "$(rand_hex 6)"
 
 echo "Xong."

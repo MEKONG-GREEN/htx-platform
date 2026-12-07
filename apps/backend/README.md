@@ -2,7 +2,7 @@
 
 API (và sau này worker) của HTX Platform; backend của repo chỉ dùng Go ([ADR 0007](../../docs/adr/0007-backend-go.md)). Quy ước: [docs/conventions.md](../../docs/conventions.md#backend-go-api-worker).
 
-Trạng thái: đã có cấu hình, log, kết nối DB, migration, `GET /health`, xử lý lỗi chung, CORS, đăng nhập (`/v1/auth/...`: đăng nhập, refresh, đăng xuất, đổi mật khẩu, quên mật khẩu bằng OTP email, công tắc OTP) và phân quyền 3 lớp (`internal/platform/access`). Endpoint Cán bộ HTX đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
+Trạng thái: đã có cấu hình, log, kết nối DB, migration, `GET /health`, xử lý lỗi chung, CORS, đăng nhập (`/v1/auth/...`: đăng nhập, refresh, đăng xuất, đổi mật khẩu, quên mật khẩu bằng OTP email, công tắc OTP) và phân quyền 3 lớp (`internal/platform/access`), lệnh `seed` tạo admin đầu tiên và dữ liệu mẫu. Endpoint Cán bộ HTX đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
 
 Route nghiệp vụ đăng ký sau đăng nhập và guard phân quyền, ví dụ:
 
@@ -19,6 +19,7 @@ v1.POST("/staff", guard.Require(shared.ModuleStaff, shared.LevelEdit), h.create)
 api/openapi.yaml            hợp đồng API, nguồn sinh code Go và packages/api-client
 cmd/api                     HTTP API (lệnh con `api healthcheck` cho Docker)
 cmd/migrate                 áp migration rồi thoát
+cmd/seed                    tạo admin đầu tiên và dữ liệu mẫu (dữ liệu giả) rồi thoát; chạy lại an toàn
 internal/platform/          hạ tầng dùng chung: config, logging, db, httpserver, apperr, pgtest
 internal/modules/<module>/  nghiệp vụ: handler → service → repository (mẫu: health)
 internal/gen/               code sinh, không sửa tay
@@ -36,15 +37,21 @@ Thêm module: tạo `internal/modules/<module>`, gọi `Register(router)` của 
 
 ## Chạy
 
-Các lệnh chạy trong `apps/backend` (ở gốc repo: `pnpm backend:migrate`, `pnpm backend:dev`):
+Các lệnh chạy trong `apps/backend` (ở gốc repo: `pnpm backend:migrate`, `pnpm backend:seed`, `pnpm backend:dev`):
 
 ```bash
 go run ./cmd/migrate
 ```
 
 ```bash
+go run ./cmd/seed
+```
+
+```bash
 go run ./cmd/api
 ```
+
+`seed` đọc `BOOTSTRAP_ADMIN_PHONE`, `BOOTSTRAP_ADMIN_PASSWORD` (≥ 10 ký tự), `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL` để tạo admin đầu tiên (không ghi đè tài khoản đã có), và `SEED_DEMO=true` để thêm dữ liệu mẫu với mật khẩu `SEED_PASSWORD` (máy dev mặc định `Htx@2026`, production bắt buộc đặt). Tài khoản mẫu: 0900000001 Admin, 0939117871 Quản lý HTX Tân Phú, 0907555123 Quản lý HTX Cây Trôm, 0916404515 Cán bộ HTX Cây Trôm (tổ kỹ thuật).
 
 API nghe cổng `API_PORT` (mặc định 4000). Kiểm tra: `curl -s localhost:4000/health` trả `{"db":true,"status":"ok"}`.
 

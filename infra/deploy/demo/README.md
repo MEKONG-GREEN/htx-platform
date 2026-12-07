@@ -27,13 +27,13 @@ Các lệnh dưới chạy trên máy chủ, tại gốc repo.
    cd /opt/stacks/htx-platform
    ```
 
-2. Sinh cấu hình và bí mật, rồi sửa `PUBLIC_URL`, `HTTP_PORT` trong `infra/deploy/demo/.env` nếu khác mặc định:
+2. Sinh cấu hình và bí mật, rồi điền `BOOTSTRAP_ADMIN_PHONE` (SĐT của admin đầu tiên) và sửa `PUBLIC_URL`, `HTTP_PORT` trong `infra/deploy/demo/.env` nếu khác mặc định. Mật khẩu admin (`BOOTSTRAP_ADMIN_PASSWORD`) và mật khẩu chung của tài khoản mẫu (`SEED_PASSWORD`) do script sinh, đọc trong tệp `.env` đó:
 
    ```bash
    sh infra/deploy/demo/gen-secrets.sh
    ```
 
-3. Build và chạy. Lần đầu build mất vài phút. `migrate` chạy migration rồi dừng; `api` chỉ bật khi migration thành công:
+3. Build và chạy. Lần đầu build mất vài phút. `migrate` chạy migration rồi dừng; `seed` tạo admin đầu tiên và dữ liệu mẫu rồi dừng; `api` chỉ bật khi hai bước này thành công:
 
    ```bash
    docker compose -f infra/deploy/demo/docker-compose.yml up -d --build --wait
@@ -46,7 +46,9 @@ Các lệnh dưới chạy trên máy chủ, tại gốc repo.
    curl -s https://<tên miền>/health
    ```
 
-   Cả hai trả `{"db":true,"status":"ok"}`. Mở `https://<tên miền>/admin` thấy trang đăng nhập. Backend hiện là khung: chưa có đăng nhập, dữ liệu mẫu, tạo admin (ticket của team).
+   Cả hai trả `{"db":true,"status":"ok"}`. Mở `https://<tên miền>/admin`, đăng nhập bằng SĐT admin hoặc tài khoản mẫu (0907555123 Quản lý HTX Cây Trôm, 0939117871 Quản lý HTX Tân Phú, 0916404515 Cán bộ HTX) với `SEED_PASSWORD`.
+
+   Admin đầu tiên chỉ được tạo khi SĐT chưa có tài khoản; sửa `BOOTSTRAP_ADMIN_PASSWORD` sau đó không đổi mật khẩu đã tạo. Không muốn dữ liệu mẫu thì đặt `SEED_DEMO=false` trước lần `up` đầu.
 
 App mobile trỏ `EXPO_PUBLIC_API_URL=https://<tên miền>` (API nằm dưới `/v1`).
 

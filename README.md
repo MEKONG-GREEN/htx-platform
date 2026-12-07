@@ -17,7 +17,7 @@ Repo đang ở mức **khung**: build, lint, test chạy được; nghiệp vụ
 
 - Backend Go có: cấu hình fail-closed, log JSON, kết nối Postgres, migration (schema đầu tiên: HTX, module bật/tắt, người dùng, thành viên, quyền, phiên đăng nhập, nông hộ, idempotency, audit log), xử lý lỗi chung `{code,message,details}`, CORS, `GET /health`.
 - Hợp đồng `api/openapi.yaml` đã khai báo các endpoint đăng nhập và nông hộ để web, mobile sinh client; **backend chưa cài các endpoint này** (gọi vào trả 404).
-- Việc còn lại (ticket): đăng nhập + JWT, phân quyền 3 lớp, module nông hộ, Idempotency-Key, dữ liệu mẫu (`cmd/seed`) và tạo admin đầu tiên, worker đọc outbox, trang tài liệu API.
+- Việc còn lại (ticket): đăng nhập + JWT, phân quyền 3 lớp, module nông hộ, Idempotency-Key, worker đọc outbox, trang tài liệu API.
 
 ## Cài đặt lần đầu (khoảng 10 phút)
 
@@ -29,6 +29,7 @@ corepack enable && pnpm install
 cp .env.example .env
 pnpm infra:up           # Postgres+PostGIS, MinIO, Mailpit
 pnpm backend:migrate    # tạo bảng
+pnpm backend:seed       # dữ liệu mẫu, đăng nhập 0907555123 / Htx@2026
 pnpm backend:dev        # API Go, cổng 4000 (để chạy ở một terminal)
 pnpm dev                # web, mobile (terminal khác)
 ```
@@ -46,6 +47,7 @@ Backend Go tự đọc `.env` ở gốc repo (biến đã có trong shell đư�
 | `pnpm backend:test:db`                     | Test backend Go cả phần chạy trên Postgres (DB `htx_test`)       |
 | `pnpm backend:migration:new <ten_ngan>`    | Tạo cặp tệp migration trong `apps/backend/migrations`            |
 | `pnpm backend:migrate`                     | Áp migration chưa chạy                                           |
+| `pnpm backend:seed`                        | Tạo admin đầu tiên, dữ liệu mẫu (chạy lại an toàn)               |
 | `pnpm backend:generate`                    | Sinh code Go (và TS dùng chung) từ `openapi.yaml`, `shared.json` |
 | `pnpm api:gen`                             | Sinh lại `packages/api-client` sau khi đổi `openapi.yaml`        |
 | `pnpm format`                              | Định dạng code bằng Prettier                                     |

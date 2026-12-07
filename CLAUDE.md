@@ -27,7 +27,7 @@ Backend Go (chạy trong `apps/backend`, hướng dẫn chi tiết ở apps/back
 - Test trên Postgres thật: `go test -race -tags=integration ./...` (cần `TEST_DATABASE_URL`, có sẵn trong `.env.example`). Thiếu biến thì test phải báo lỗi, không được SKIP âm thầm.
 - Sinh code từ `api/openapi.yaml` và `packages/shared/data/shared.json`: `go generate ./...` (commit code sinh ra, gồm cả `packages/shared/src/generated`)
 - Tạo migration: `pnpm backend:migration:new <ten_ngan>` ở gốc repo; chỉ viết tệp `.up.sql` (forward-only), tệp `.down.sql` để trống
-- Chạy migration rồi API: `go run ./cmd/migrate`, `go run ./cmd/api`
+- Chạy migration, tạo admin và dữ liệu mẫu, rồi API: `go run ./cmd/migrate`, `go run ./cmd/seed`, `go run ./cmd/api`
 
 ## Luật bắt buộc
 
