@@ -88,3 +88,4 @@ Commit cả code sinh; CI chạy lại `go generate` và báo lỗi nếu khác.
 - Tạo mới: `pnpm backend:migration:new <ten_ngan>` ở gốc repo (chạy CLI golang-migrate qua `go run`, không cần cài), chỉ viết tệp `.up.sql`, để trống tệp `.down.sql`.
 - Không sửa tệp đã merge (CI chặn). Đổi tên, xóa cột làm 2 bước qua 2 bản phát hành.
 - `20261205045242_init` tạo schema đầu tiên: htx, htx_module, user, membership, user_permission, refresh_session, household, idempotency_record, audit_log. Thêm bảng, cột bằng migration mới.
+- `20261207075106_account_roles_staff_brd` theo ADR 0008: `membership.role` (manager, staff), chức vụ mới, một tài khoản một HTX, `user.email`, `user.must_change_password`; bảng `household` đổi thành `staff_profile`.

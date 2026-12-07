@@ -32,7 +32,7 @@ func TestMigrateFreshDatabaseIsIdempotent(t *testing.T) {
 	var n int
 	if err := pool.QueryRow(context.Background(),
 		`SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1)`,
-		[]string{"htx", "user", "membership", "household", "audit_log", "idempotency_record"}).Scan(&n); err != nil {
+		[]string{"htx", "user", "membership", "staff_profile", "audit_log", "idempotency_record"}).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 6 {

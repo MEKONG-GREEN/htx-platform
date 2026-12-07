@@ -6,14 +6,8 @@
  * OpenAPI spec version: 1
  */
 
-export type HouseholdsListParams = {
-  /** Tìm theo tên chủ hộ */
-  q?: string;
-  /** @minimum 1 */
-  page?: number;
-  /**
-   * @minimum 1
-   * @maximum 100
-   */
-  pageSize?: number;
-};
+/**
+ * Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
+ * @pattern ^\d+(\.\d{1,4})?$
+ */
+export type DecimalHa = string;

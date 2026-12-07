@@ -3,7 +3,7 @@
   "modules": [
     "plan",
     "diary",
-    "household",
+    "staff",
     "inventory",
     "service",
     "sales",
@@ -13,27 +13,9 @@
     "report"
   ],
   "permissionLevels": ["none", "view", "edit"],
-  "positions": ["director", "technician", "accountant", "storekeeper", "member"],
+  "roles": ["manager", "staff"],
+  "positions": ["accountant", "storekeeper", "technician", "machinery", "other"],
   "defaultPermissions": {
-    "director": {
-      "plan": "edit",
-      "diary": "edit",
-      "household": "edit",
-      "inventory": "edit",
-      "service": "edit",
-      "sales": "edit",
-      "qr": "edit",
-      "task": "edit",
-      "linking": "edit",
-      "report": "edit"
-    },
-    "technician": {
-      "plan": "edit",
-      "diary": "edit",
-      "task": "edit",
-      "household": "view",
-      "inventory": "view"
-    },
     "accountant": {
       "inventory": "edit",
       "service": "edit",
@@ -44,11 +26,19 @@
       "inventory": "edit",
       "diary": "view"
     },
-    "member": {
+    "technician": {
+      "plan": "edit",
       "diary": "edit",
-      "plan": "view",
+      "task": "edit",
+      "staff": "view",
+      "inventory": "view"
+    },
+    "machinery": {
+      "diary": "edit",
+      "service": "edit",
       "task": "view"
-    }
+    },
+    "other": {}
   },
   "errors": [
     {
@@ -97,9 +87,9 @@
       "message": "Thiếu mã chống gửi trùng (Idempotency-Key)"
     },
     {
-      "code": "AREA_EXCEEDS_LAND",
+      "code": "AREA_EXCEEDS_HTX_LAND",
       "status": 422,
-      "message": "Diện tích vượt quá diện tích đất của hộ"
+      "message": "Diện tích vượt quá diện tích đất của HTX"
     },
     {
       "code": "INTERNAL_ERROR",

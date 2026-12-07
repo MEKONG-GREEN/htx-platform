@@ -1,6 +1,6 @@
 import type { ErrorCode } from '../errors.js';
 import { ERROR_MESSAGES_VI } from '../generated/shared.js';
-import type { ModuleKey, PermissionLevel, Position } from '../modules.js';
+import type { ModuleKey, PermissionLevel, Position, Role } from '../modules.js';
 
 /**
  * Toàn bộ chữ hiển thị cho người dùng. Không viết chữ tiếng Việt thẳng trong component;
@@ -34,10 +34,10 @@ export const vi = {
   module: {
     plan: 'Kế hoạch sản xuất',
     diary: 'Nhật ký, sản lượng',
-    household: 'Nông hộ',
+    staff: 'Cán bộ HTX',
     inventory: 'Kho vật tư',
     service: 'Thuê, mua dịch vụ',
-    sales: 'Hợp đồng bán hàng',
+    sales: 'Kinh doanh',
     qr: 'Xác thực QR',
     task: 'Công việc',
     linking: 'Liên kết HTX',
@@ -48,12 +48,16 @@ export const vi = {
     view: 'Xem',
     edit: 'Nhập',
   } satisfies Record<PermissionLevel, string>,
+  role: {
+    manager: 'Quản lý HTX',
+    staff: 'Cán bộ HTX',
+  } satisfies Record<Role, string>,
   position: {
-    director: 'Giám đốc',
-    technician: 'Tổ kỹ thuật',
     accountant: 'Kế toán',
     storekeeper: 'Thủ kho',
-    member: 'Xã viên',
+    technician: 'Tổ kỹ thuật',
+    machinery: 'Tổ máy',
+    other: 'Khác',
   } satisfies Record<Position, string>,
   // Câu lỗi khai báo trong data/shared.json (dùng chung với backend Go).
   error: ERROR_MESSAGES_VI satisfies Record<ErrorCode, string>,

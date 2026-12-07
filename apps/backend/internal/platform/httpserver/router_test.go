@@ -132,7 +132,7 @@ func TestCORS(t *testing.T) {
 	r := newRouter(t, &logs)
 
 	preflight := func(origin string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodOptions, "/v1/households", nil)
+		req := httptest.NewRequest(http.MethodOptions, "/v1/staff", nil)
 		req.Header.Set("Origin", origin)
 		req.Header.Set("Access-Control-Request-Method", http.MethodPost)
 		return do(r, req)

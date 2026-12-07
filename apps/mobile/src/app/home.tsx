@@ -26,7 +26,7 @@ export default function HomeScreen() {
           <Text style={styles.title}>{htx?.htxName ?? vi.auth.chooseHtx}</Text>
           <Text style={styles.sub}>
             {session.data?.user.fullName}
-            {htx ? ` · ${vi.position[htx.position]}` : ''}
+            {htx ? ` · ${vi.role[htx.role]}` : ''}
           </Text>
         </View>
         <Pressable accessibilityRole="button" onPress={signOut} style={styles.signOut}>

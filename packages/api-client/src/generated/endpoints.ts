@@ -6,15 +6,15 @@
  * OpenAPI spec version: 1
  */
 import type {
-  CreateHousehold,
+  CreateStaffProfile,
   HealthStatus,
-  Household,
-  HouseholdList,
-  HouseholdsListParams,
   LoginRequest,
   LoginResponse,
   Membership,
-  RefreshRequest
+  RefreshRequest,
+  StaffListParams,
+  StaffProfile,
+  StaffProfileList
 } from './model';
 
 import { htxFetch } from '../fetcher';
@@ -209,19 +209,19 @@ export const authMemberships = async ( options?: Parameters<typeof htxFetch>[1])
 
 
 
-export type householdsListResponse200 = {
-  data: HouseholdList
+export type staffListResponse200 = {
+  data: StaffProfileList
   status: 200
 }
 
-export type householdsListResponseSuccess = (householdsListResponse200) & {
+export type staffListResponseSuccess = (staffListResponse200) & {
   headers: Headers;
 };
 ;
 
-export type householdsListResponse = (householdsListResponseSuccess)
+export type staffListResponse = (staffListResponseSuccess)
 
-export const getHouseholdsListUrl = (params?: HouseholdsListParams,) => {
+export const getStaffListUrl = (params?: StaffListParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -233,15 +233,15 @@ export const getHouseholdsListUrl = (params?: HouseholdsListParams,) => {
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/v1/households?${stringifiedParams}` : `/v1/households`
+  return stringifiedParams.length > 0 ? `/v1/staff?${stringifiedParams}` : `/v1/staff`
 }
 
 /**
- * Quyền: module household, mức view.
+ * Quyền: module staff, mức view. Hồ sơ Cán bộ HTX (FN-13); SĐT, CCCD trả dạng đã che.
  */
-export const householdsList = async (params?: HouseholdsListParams, options?: Parameters<typeof htxFetch>[1]): Promise<householdsListResponse> => {
+export const staffList = async (params?: StaffListParams, options?: Parameters<typeof htxFetch>[1]): Promise<staffListResponse> => {
 
-  return htxFetch<householdsListResponse>(getHouseholdsListUrl(params),
+  return htxFetch<staffListResponse>(getStaffListUrl(params),
   {
     ...options,
     method: 'GET'
@@ -252,68 +252,68 @@ export const householdsList = async (params?: HouseholdsListParams, options?: Pa
 
 
 
-export type householdsCreateResponse201 = {
-  data: Household
+export type staffCreateResponse201 = {
+  data: StaffProfile
   status: 201
 }
 
-export type householdsCreateResponseSuccess = (householdsCreateResponse201) & {
+export type staffCreateResponseSuccess = (staffCreateResponse201) & {
   headers: Headers;
 };
 ;
 
-export type householdsCreateResponse = (householdsCreateResponseSuccess)
+export type staffCreateResponse = (staffCreateResponseSuccess)
 
-export const getHouseholdsCreateUrl = () => {
-
-
+export const getStaffCreateUrl = () => {
 
 
-  return `/v1/households`
+
+
+  return `/v1/staff`
 }
 
 /**
- * Quyền: module household, mức edit. Gửi lại cùng Idempotency-Key thì nhận lại đúng response cũ.
+ * Quyền: module staff, mức edit. Gửi lại cùng Idempotency-Key thì nhận lại đúng response cũ.
  */
-export const householdsCreate = async (createHousehold: CreateHousehold, options?: Parameters<typeof htxFetch>[1]): Promise<householdsCreateResponse> => {
+export const staffCreate = async (createStaffProfile: CreateStaffProfile, options?: Parameters<typeof htxFetch>[1]): Promise<staffCreateResponse> => {
 
-  return htxFetch<householdsCreateResponse>(getHouseholdsCreateUrl(),
+  return htxFetch<staffCreateResponse>(getStaffCreateUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createHousehold)
+    body: JSON.stringify(createStaffProfile)
   }
 );}
 
 
 
-export type householdsGetResponse200 = {
-  data: Household
+export type staffGetResponse200 = {
+  data: StaffProfile
   status: 200
 }
 
-export type householdsGetResponseSuccess = (householdsGetResponse200) & {
+export type staffGetResponseSuccess = (staffGetResponse200) & {
   headers: Headers;
 };
 ;
 
-export type householdsGetResponse = (householdsGetResponseSuccess)
+export type staffGetResponse = (staffGetResponseSuccess)
 
-export const getHouseholdsGetUrl = (id: string,) => {
-
-
+export const getStaffGetUrl = (id: string,) => {
 
 
-  return `/v1/households/${id}`
+
+
+  return `/v1/staff/${id}`
 }
 
 /**
- * Quyền: module household, mức view. Nông hộ của HTX khác trả 404.
+ * Quyền: module staff, mức view. Hồ sơ của HTX khác trả 404.
  */
-export const householdsGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<householdsGetResponse> => {
+export const staffGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<staffGetResponse> => {
 
-  return htxFetch<householdsGetResponse>(getHouseholdsGetUrl(id),
+  return htxFetch<staffGetResponse>(getStaffGetUrl(id),
   {
     ...options,
     method: 'GET'

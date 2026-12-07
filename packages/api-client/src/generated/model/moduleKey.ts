@@ -12,7 +12,7 @@ export type ModuleKey = typeof ModuleKey[keyof typeof ModuleKey];
 export const ModuleKey = {
   plan: 'plan',
   diary: 'diary',
-  household: 'household',
+  staff: 'staff',
   inventory: 'inventory',
   service: 'service',
   sales: 'sales',

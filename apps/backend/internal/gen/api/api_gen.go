@@ -51,8 +51,8 @@ func (e PermissionLevel) Valid() bool {
 // Defines values for Position.
 const (
 	PositionAccountant  Position = "accountant"
-	PositionDirector    Position = "director"
-	PositionMember      Position = "member"
+	PositionMachinery   Position = "machinery"
+	PositionOther       Position = "other"
 	PositionStorekeeper Position = "storekeeper"
 	PositionTechnician  Position = "technician"
 )
@@ -62,9 +62,9 @@ func (e Position) Valid() bool {
 	switch e {
 	case PositionAccountant:
 		return true
-	case PositionDirector:
+	case PositionMachinery:
 		return true
-	case PositionMember:
+	case PositionOther:
 		return true
 	case PositionStorekeeper:
 		return true
@@ -75,27 +75,98 @@ func (e Position) Valid() bool {
 	}
 }
 
-// AuthUser defines model for AuthUser.
-type AuthUser struct {
-	FullName        string             `json:"fullName"`
-	Id              openapi_types.UUID `json:"id"`
-	IsPlatformAdmin bool               `json:"isPlatformAdmin"`
-	Phone           string             `json:"phone"`
+// Defines values for Role.
+const (
+	RoleManager Role = "manager"
+	RoleStaff   Role = "staff"
+)
+
+// Valid indicates whether the value is a known member of the Role enum.
+func (e Role) Valid() bool {
+	switch e {
+	case RoleManager:
+		return true
+	case RoleStaff:
+		return true
+	default:
+		return false
+	}
 }
 
-// CreateHousehold defines model for CreateHousehold.
-type CreateHousehold struct {
-	Address  *string `json:"address,omitempty"`
-	Code     string  `json:"code"`
-	HeadName string  `json:"headName"`
+// Defines values for StaffProfileStatus.
+const (
+	StaffProfileStatusActive   StaffProfileStatus = "active"
+	StaffProfileStatusInactive StaffProfileStatus = "inactive"
+)
+
+// Valid indicates whether the value is a known member of the StaffProfileStatus enum.
+func (e StaffProfileStatus) Valid() bool {
+	switch e {
+	case StaffProfileStatusActive:
+		return true
+	case StaffProfileStatusInactive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StaffListParamsStatus.
+const (
+	StaffListParamsStatusActive   StaffListParamsStatus = "active"
+	StaffListParamsStatusInactive StaffListParamsStatus = "inactive"
+)
+
+// Valid indicates whether the value is a known member of the StaffListParamsStatus enum.
+func (e StaffListParamsStatus) Valid() bool {
+	switch e {
+	case StaffListParamsStatusActive:
+		return true
+	case StaffListParamsStatusInactive:
+		return true
+	default:
+		return false
+	}
+}
+
+// AuthUser defines model for AuthUser.
+type AuthUser struct {
+	// Email Nhận mật khẩu tạm, OTP (ADR 0008)
+	Email           *openapi_types.Email `json:"email"`
+	FullName        string               `json:"fullName"`
+	Id              openapi_types.UUID   `json:"id"`
+	IsPlatformAdmin bool                 `json:"isPlatformAdmin"`
+
+	// MustChangePassword Đăng nhập lần đầu bằng mật khẩu tạm thì phải đổi mật khẩu trước khi vào app
+	MustChangePassword bool   `json:"mustChangePassword"`
+	Phone              string `json:"phone"`
+}
+
+// CreateStaffProfile defines model for CreateStaffProfile.
+type CreateStaffProfile struct {
+	// CropAreaHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
+	CropAreaHa *DecimalHa `json:"cropAreaHa,omitempty"`
+	FullName   string     `json:"fullName"`
+
+	// Hamlet Ấp
+	Hamlet *string `json:"hamlet,omitempty"`
 
 	// Id UUID tạo trên máy (offline-first)
 	Id openapi_types.UUID `json:"id"`
 
-	// LandAreaHa Diện tích đất (ha), chuỗi thập phân tối đa 4 chữ số lẻ
-	LandAreaHa string  `json:"landAreaHa"`
+	// JoinedOn Ngày vào HTX
+	JoinedOn *openapi_types.Date `json:"joinedOn,omitempty"`
+
+	// LivestockAreaHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
+	LivestockAreaHa *DecimalHa `json:"livestockAreaHa,omitempty"`
+
+	// NationalId CCCD 12 số, duy nhất trong HTX
+	NationalId *string `json:"nationalId,omitempty"`
 	Phone      *string `json:"phone,omitempty"`
 }
+
+// DecimalHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
+type DecimalHa = string
 
 // HealthStatus defines model for HealthStatus.
 type HealthStatus struct {
@@ -105,26 +176,6 @@ type HealthStatus struct {
 
 // HealthStatusStatus defines model for HealthStatus.Status.
 type HealthStatusStatus string
-
-// Household defines model for Household.
-type Household struct {
-	Address    *string            `json:"address"`
-	Code       string             `json:"code"`
-	CreatedAt  time.Time          `json:"createdAt"`
-	HeadName   string             `json:"headName"`
-	HtxId      openapi_types.UUID `json:"htxId"`
-	Id         openapi_types.UUID `json:"id"`
-	LandAreaHa string             `json:"landAreaHa"`
-	Phone      *string            `json:"phone"`
-}
-
-// HouseholdList defines model for HouseholdList.
-type HouseholdList struct {
-	Items    []Household `json:"items"`
-	Page     int         `json:"page"`
-	PageSize int         `json:"pageSize"`
-	Total    int         `json:"total"`
-}
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
@@ -141,31 +192,76 @@ type LoginResponse struct {
 	AccessToken string `json:"accessToken"`
 
 	// ExpiresIn Số giây access token còn hiệu lực
-	ExpiresIn    int          `json:"expiresIn"`
+	ExpiresIn int `json:"expiresIn"`
+
+	// Memberships HTX của tài khoản, tối đa một phần tử; rỗng với Admin
 	Memberships  []Membership `json:"memberships"`
 	RefreshToken string       `json:"refreshToken"`
 	User         AuthUser     `json:"user"`
 }
 
-// Membership defines model for Membership.
+// Membership HTX của tài khoản. Mỗi tài khoản thuộc tối đa một HTX (ADR 0008).
 type Membership struct {
 	HtxId   openapi_types.UUID `json:"htxId"`
 	HtxName string             `json:"htxName"`
 
 	// Permissions Quyền thực tế theo module (đã bỏ module HTX tắt); module không có quyền thì không có khóa
 	Permissions map[string]PermissionLevel `json:"permissions"`
-	Position    Position                   `json:"position"`
+
+	// Position Chức vụ; null với Quản lý HTX hoặc khi chưa chọn
+	Position *Position `json:"position"`
+
+	// Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
+	Role Role `json:"role"`
 }
 
 // PermissionLevel defines model for PermissionLevel.
 type PermissionLevel string
 
-// Position defines model for Position.
+// Position Chức vụ của Cán bộ HTX, chỉ dùng để gợi ý quyền mặc định
 type Position string
 
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken"`
+}
+
+// Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
+type Role string
+
+// StaffProfile Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
+type StaffProfile struct {
+	// Code Mã CB-xxxx do server cấp
+	Code            string              `json:"code"`
+	CreatedAt       time.Time           `json:"createdAt"`
+	CropAreaHa      *DecimalHa          `json:"cropAreaHa"`
+	FullName        string              `json:"fullName"`
+	Hamlet          *string             `json:"hamlet"`
+	HtxId           openapi_types.UUID  `json:"htxId"`
+	Id              openapi_types.UUID  `json:"id"`
+	JoinedOn        *openapi_types.Date `json:"joinedOn"`
+	LivestockAreaHa *DecimalHa          `json:"livestockAreaHa"`
+
+	// NationalId CCCD, che trong danh sách
+	NationalId *string `json:"nationalId"`
+
+	// Phone Che giữa trong danh sách
+	Phone  *string            `json:"phone"`
+	Status StaffProfileStatus `json:"status"`
+
+	// UserId Tài khoản đăng nhập liên kết, nếu có
+	UserId *openapi_types.UUID `json:"userId"`
+}
+
+// StaffProfileStatus defines model for StaffProfile.Status.
+type StaffProfileStatus string
+
+// StaffProfileList defines model for StaffProfileList.
+type StaffProfileList struct {
+	Items    []StaffProfile `json:"items"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"pageSize"`
+	Total    int            `json:"total"`
 }
 
 // HtxId defines model for HtxId.
@@ -174,19 +270,25 @@ type HtxId = openapi_types.UUID
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
-// HouseholdsListParams defines parameters for HouseholdsList.
-type HouseholdsListParams struct {
-	// Q Tìm theo tên chủ hộ
-	Q        *string `form:"q,omitempty" json:"q,omitempty"`
-	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+// StaffListParams defines parameters for StaffList.
+type StaffListParams struct {
+	// Q Tìm theo mã, họ tên, CCCD, SĐT
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Status Bỏ trống là tất cả
+	Status   *StaffListParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Page     *int                   `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int                   `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 }
 
-// HouseholdsCreateParams defines parameters for HouseholdsCreate.
-type HouseholdsCreateParams struct {
+// StaffListParamsStatus defines parameters for StaffList.
+type StaffListParamsStatus string
+
+// StaffCreateParams defines parameters for StaffCreate.
+type StaffCreateParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 
@@ -194,8 +296,8 @@ type HouseholdsCreateParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
-// HouseholdsGetParams defines parameters for HouseholdsGet.
-type HouseholdsGetParams struct {
+// StaffGetParams defines parameters for StaffGet.
+type StaffGetParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 }
@@ -209,5 +311,5 @@ type AuthLogoutJSONRequestBody = RefreshRequest
 // AuthRefreshJSONRequestBody defines body for AuthRefresh for application/json ContentType.
 type AuthRefreshJSONRequestBody = RefreshRequest
 
-// HouseholdsCreateJSONRequestBody defines body for HouseholdsCreate for application/json ContentType.
-type HouseholdsCreateJSONRequestBody = CreateHousehold
+// StaffCreateJSONRequestBody defines body for StaffCreate for application/json ContentType.
+type StaffCreateJSONRequestBody = CreateStaffProfile

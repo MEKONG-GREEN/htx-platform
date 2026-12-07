@@ -6,16 +6,13 @@
  * OpenAPI spec version: 1
  */
 
-export interface Household {
-  id: string;
-  htxId: string;
-  code: string;
-  headName: string;
-  /** @nullable */
-  phone: string | null;
-  /** @nullable */
-  address: string | null;
-  /** @pattern ^\d+(\.\d{1,4})?$ */
-  landAreaHa: string;
-  createdAt: string;
-}
+/**
+ * Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
+ */
+export type Role = typeof Role[keyof typeof Role];
+
+
+export const Role = {
+  manager: 'manager',
+  staff: 'staff',
+} as const;

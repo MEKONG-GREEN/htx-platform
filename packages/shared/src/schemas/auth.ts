@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { normalizePhone } from '../format.js';
-import { MODULES, PERMISSION_LEVELS, POSITIONS } from '../modules.js';
+import { MODULES, PERMISSION_LEVELS, POSITIONS, ROLES } from '../modules.js';
 
 export const PhoneSchema = z
   .string()
@@ -23,7 +23,9 @@ export type RefreshRequest = z.infer<typeof RefreshRequestSchema>;
 export const MembershipSchema = z.object({
   htxId: z.uuid(),
   htxName: z.string(),
-  position: z.enum(POSITIONS),
+  role: z.enum(ROLES),
+  /** Chức vụ; null với Quản lý HTX hoặc khi chưa chọn. */
+  position: z.enum(POSITIONS).nullable(),
   permissions: z.partialRecord(z.enum(MODULES), z.enum(PERMISSION_LEVELS)),
 });
 export type Membership = z.infer<typeof MembershipSchema>;
@@ -36,8 +38,11 @@ export const LoginResponseSchema = z.object({
     id: z.uuid(),
     fullName: z.string(),
     phone: z.string(),
+    email: z.email().nullable(),
     isPlatformAdmin: z.boolean(),
+    mustChangePassword: z.boolean(),
   }),
-  memberships: z.array(MembershipSchema),
+  /** Mỗi tài khoản thuộc tối đa một HTX (ADR 0008); rỗng với Admin. */
+  memberships: z.array(MembershipSchema).max(1),
 });
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;

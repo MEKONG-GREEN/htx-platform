@@ -1,6 +1,6 @@
 # Hợp đồng API của backend Go: nguồn duy nhất của request/response (docs/adr/0007-backend-go.md).
 # Sửa tệp này trước, rồi chạy `go generate ./...` trong apps/backend và `pnpm api:gen` ở gốc repo.
-# Enum ErrorCode, Position, PermissionLevel, ModuleKey phải khớp packages/shared/data/shared.json (api/contract_test.go kiểm).
+# Enum ErrorCode, Role, Position, PermissionLevel, ModuleKey phải khớp packages/shared/data/shared.json (api/contract_test.go kiểm).
 openapi: 3.0.3
 info:
   title: HTX Platform API
@@ -12,7 +12,7 @@ info:
 tags:
   - name: health
   - name: auth
-  - name: households
+  - name: staff
 paths:
   /health:
     get:
@@ -91,20 +91,26 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Membership'
-  /v1/households:
+  /v1/staff:
     get:
-      operationId: Households_list
-      tags: [households]
-      description: 'Quyền: module household, mức view.'
+      operationId: Staff_list
+      tags: [staff]
+      description: 'Quyền: module staff, mức view. Hồ sơ Cán bộ HTX (FN-13); SĐT, CCCD trả dạng đã che.'
       security:
         - bearer: []
       parameters:
         - $ref: '#/components/parameters/HtxId'
         - name: q
           in: query
-          description: Tìm theo tên chủ hộ
+          description: Tìm theo mã, họ tên, CCCD, SĐT
           schema:
             type: string
+        - name: status
+          in: query
+          description: Bỏ trống là tất cả
+          schema:
+            type: string
+            enum: [active, inactive]
         - name: page
           in: query
           schema:
@@ -120,15 +126,15 @@ paths:
             default: 20
       responses:
         '200':
-          description: Một trang nông hộ, sắp theo mã hộ
+          description: Một trang hồ sơ Cán bộ HTX, sắp theo mã
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HouseholdList'
+                $ref: '#/components/schemas/StaffProfileList'
     post:
-      operationId: Households_create
-      tags: [households]
-      description: 'Quyền: module household, mức edit. Gửi lại cùng Idempotency-Key thì nhận lại đúng response cũ.'
+      operationId: Staff_create
+      tags: [staff]
+      description: 'Quyền: module staff, mức edit. Gửi lại cùng Idempotency-Key thì nhận lại đúng response cũ.'
       security:
         - bearer: []
       parameters:
@@ -139,19 +145,19 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateHousehold'
+              $ref: '#/components/schemas/CreateStaffProfile'
       responses:
         '201':
-          description: Nông hộ vừa tạo
+          description: Hồ sơ vừa tạo
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Household'
-  /v1/households/{id}:
+                $ref: '#/components/schemas/StaffProfile'
+  /v1/staff/{id}:
     get:
-      operationId: Households_get
-      tags: [households]
-      description: 'Quyền: module household, mức view. Nông hộ của HTX khác trả 404.'
+      operationId: Staff_get
+      tags: [staff]
+      description: 'Quyền: module staff, mức view. Hồ sơ của HTX khác trả 404.'
       security:
         - bearer: []
       parameters:
@@ -164,11 +170,11 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Nông hộ
+          description: Hồ sơ Cán bộ HTX
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Household'
+                $ref: '#/components/schemas/StaffProfile'
 components:
   securitySchemes:
     bearer:
@@ -206,7 +212,7 @@ components:
         - NOT_FOUND
         - CONFLICT
         - IDEMPOTENCY_KEY_REQUIRED
-        - AREA_EXCEEDS_LAND
+        - AREA_EXCEEDS_HTX_LAND
         - INTERNAL_ERROR
     ApiError:
       type: object
@@ -230,13 +236,18 @@ components:
           type: string
     ModuleKey:
       type: string
-      enum: [plan, diary, household, inventory, service, sales, qr, task, linking, report]
+      enum: [plan, diary, staff, inventory, service, sales, qr, task, linking, report]
     PermissionLevel:
       type: string
       enum: [none, view, edit]
+    Role:
+      type: string
+      description: Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
+      enum: [manager, staff]
     Position:
       type: string
-      enum: [director, technician, accountant, storekeeper, member]
+      description: Chức vụ của Cán bộ HTX, chỉ dùng để gợi ý quyền mặc định
+      enum: [accountant, storekeeper, technician, machinery, other]
     HealthStatus:
       type: object
       required: [status, db]
@@ -271,7 +282,7 @@ components:
           minLength: 1
     AuthUser:
       type: object
-      required: [id, fullName, phone, isPlatformAdmin]
+      required: [id, fullName, phone, email, isPlatformAdmin, mustChangePassword]
       additionalProperties: false
       properties:
         id:
@@ -281,11 +292,20 @@ components:
           type: string
         phone:
           type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+          description: Nhận mật khẩu tạm, OTP (ADR 0008)
         isPlatformAdmin:
           type: boolean
+        mustChangePassword:
+          type: boolean
+          description: Đăng nhập lần đầu bằng mật khẩu tạm thì phải đổi mật khẩu trước khi vào app
     Membership:
       type: object
-      required: [htxId, htxName, position, permissions]
+      description: HTX của tài khoản. Mỗi tài khoản thuộc tối đa một HTX (ADR 0008).
+      required: [htxId, htxName, role, position, permissions]
       additionalProperties: false
       properties:
         htxId:
@@ -293,8 +313,13 @@ components:
           format: uuid
         htxName:
           type: string
+        role:
+          $ref: '#/components/schemas/Role'
         position:
-          $ref: '#/components/schemas/Position'
+          description: Chức vụ; null với Quản lý HTX hoặc khi chưa chọn
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Position'
         permissions:
           type: object
           description: Quyền thực tế theo module (đã bỏ module HTX tắt); module không có quyền thì không có khóa
@@ -316,36 +341,63 @@ components:
           $ref: '#/components/schemas/AuthUser'
         memberships:
           type: array
+          description: HTX của tài khoản, tối đa một phần tử; rỗng với Admin
+          maxItems: 1
           items:
             $ref: '#/components/schemas/Membership'
-    CreateHousehold:
+    DecimalHa:
+      type: string
+      pattern: ^\d+(\.\d{1,4})?$
+      description: Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
+    CreateStaffProfile:
       type: object
-      required: [id, code, headName, landAreaHa]
+      required: [id, fullName]
       properties:
         id:
           type: string
           format: uuid
           description: UUID tạo trên máy (offline-first)
-        code:
-          type: string
-          minLength: 1
-          maxLength: 30
-        headName:
+        fullName:
           type: string
           minLength: 1
           maxLength: 120
         phone:
           type: string
-        address:
+        nationalId:
           type: string
-          maxLength: 255
-        landAreaHa:
+          pattern: ^\d{12}$
+          description: CCCD 12 số, duy nhất trong HTX
+        hamlet:
           type: string
-          pattern: ^\d+(\.\d{1,4})?$
-          description: Diện tích đất (ha), chuỗi thập phân tối đa 4 chữ số lẻ
-    Household:
+          maxLength: 120
+          description: Ấp
+        cropAreaHa:
+          $ref: '#/components/schemas/DecimalHa'
+        livestockAreaHa:
+          $ref: '#/components/schemas/DecimalHa'
+        joinedOn:
+          type: string
+          format: date
+          description: Ngày vào HTX
+    StaffProfile:
       type: object
-      required: [id, htxId, code, headName, phone, address, landAreaHa, createdAt]
+      description: Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
+      required:
+        [
+          id,
+          htxId,
+          code,
+          fullName,
+          phone,
+          nationalId,
+          hamlet,
+          cropAreaHa,
+          livestockAreaHa,
+          joinedOn,
+          userId,
+          status,
+          createdAt,
+        ]
       additionalProperties: false
       properties:
         id:
@@ -356,21 +408,44 @@ components:
           format: uuid
         code:
           type: string
-        headName:
+          description: Mã CB-xxxx do server cấp
+        fullName:
           type: string
         phone:
           type: string
           nullable: true
-        address:
+          description: Che giữa trong danh sách
+        nationalId:
           type: string
           nullable: true
-        landAreaHa:
+          description: CCCD, che trong danh sách
+        hamlet:
           type: string
-          pattern: ^\d+(\.\d{1,4})?$
+          nullable: true
+        cropAreaHa:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/DecimalHa'
+        livestockAreaHa:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/DecimalHa'
+        joinedOn:
+          type: string
+          format: date
+          nullable: true
+        userId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Tài khoản đăng nhập liên kết, nếu có
+        status:
+          type: string
+          enum: [active, inactive]
         createdAt:
           type: string
           format: date-time
-    HouseholdList:
+    StaffProfileList:
       type: object
       required: [items, total, page, pageSize]
       additionalProperties: false
@@ -378,7 +453,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Household'
+            $ref: '#/components/schemas/StaffProfile'
         total:
           type: integer
         page:

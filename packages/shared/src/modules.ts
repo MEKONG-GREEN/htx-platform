@@ -3,19 +3,24 @@ import {
   MODULES,
   PERMISSION_LEVELS,
   POSITIONS,
+  ROLES,
 } from './generated/shared.js';
 
 /**
  * Module, mức quyền, chức vụ và quyền mặc định khai báo trong data/shared.json, dùng chung với backend Go.
  * MODULES: 10 module nghiệp vụ một HTX có thể bật/tắt; thứ tự là thứ tự hiển thị trên Admin và app.
- * POSITIONS: chức vụ trong HTX; chọn chức vụ sẽ gợi ý sẵn quyền (DEFAULT_PERMISSIONS).
+ * ROLES: vai trò trong HTX (ADR 0008). manager (Quản lý HTX) có quyền edit mọi module đã bật;
+ *   staff (Cán bộ HTX) có quyền theo từng module do Admin cấp. Admin là cờ isPlatformAdmin, không thuộc HTX.
+ * POSITIONS: chức vụ của Cán bộ HTX; chỉ dùng để gợi ý sẵn quyền (DEFAULT_PERMISSIONS).
  */
-export { MODULES, PERMISSION_LEVELS, POSITIONS };
+export { MODULES, PERMISSION_LEVELS, POSITIONS, ROLES };
 
 export type ModuleKey = (typeof MODULES)[number];
 
 /** Quyền của một người dùng trên một module. */
 export type PermissionLevel = (typeof PERMISSION_LEVELS)[number];
+
+export type Role = (typeof ROLES)[number];
 
 export type Position = (typeof POSITIONS)[number];
 

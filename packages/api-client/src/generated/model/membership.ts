@@ -7,11 +7,17 @@
  */
 import type { MembershipPermissions } from './membershipPermissions';
 import type { Position } from './position';
+import type { Role } from './role';
 
+/**
+ * HTX của tài khoản. Mỗi tài khoản thuộc tối đa một HTX (ADR 0008).
+ */
 export interface Membership {
   htxId: string;
   htxName: string;
-  position: Position;
+  role: Role;
+  /** Chức vụ; null với Quản lý HTX hoặc khi chưa chọn */
+  position: Position | null;
   /** Quyền thực tế theo module (đã bỏ module HTX tắt); module không có quyền thì không có khóa */
   permissions: MembershipPermissions;
 }

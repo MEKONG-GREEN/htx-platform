@@ -14,5 +14,9 @@ export interface LoginResponse {
   /** Số giây access token còn hiệu lực */
   expiresIn: number;
   user: AuthUser;
+  /**
+     * HTX của tài khoản, tối đa một phần tử; rỗng với Admin
+     * @maxItems 1
+     */
   memberships: Membership[];
 }

@@ -43,7 +43,7 @@ func RequestID(c *gin.Context) string {
 	return c.GetString(requestIDKey)
 }
 
-// accessLog ghi một dòng mỗi request. Ghi mẫu route (/v1/households/:id) thay cho đường dẫn thật và bỏ query,
+// accessLog ghi một dòng mỗi request. Ghi mẫu route (/v1/staff/:id) thay cho đường dẫn thật và bỏ query,
 // để không lọt mã, SĐT hay token vào log.
 func accessLog(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {

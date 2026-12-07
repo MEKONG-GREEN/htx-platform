@@ -8,14 +8,12 @@
 
 export * from './apiError';
 export * from './authUser';
-export * from './createHousehold';
+export * from './createStaffProfile';
+export * from './decimalHa';
 export * from './errorCode';
 export * from './fieldError';
 export * from './healthStatus';
 export * from './healthStatusStatus';
-export * from './household';
-export * from './householdList';
-export * from './householdsListParams';
 export * from './htxIdParameter';
 export * from './idempotencyKeyParameter';
 export * from './loginRequest';
@@ -28,3 +26,9 @@ export * from './position';
 export * from './publicLot';
 export * from './publicLotStepsItem';
 export * from './refreshRequest';
+export * from './role';
+export * from './staffListParams';
+export * from './staffListStatus';
+export * from './staffProfile';
+export * from './staffProfileList';
+export * from './staffProfileStatus';

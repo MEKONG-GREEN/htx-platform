@@ -6,13 +6,16 @@
  * OpenAPI spec version: 1
  */
 
+/**
+ * Chức vụ của Cán bộ HTX, chỉ dùng để gợi ý quyền mặc định
+ */
 export type Position = typeof Position[keyof typeof Position];
 
 
 export const Position = {
-  director: 'director',
-  technician: 'technician',
   accountant: 'accountant',
   storekeeper: 'storekeeper',
-  member: 'member',
+  technician: 'technician',
+  machinery: 'machinery',
+  other: 'other',
 } as const;

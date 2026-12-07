@@ -34,7 +34,7 @@ export default async function AdminHome() {
           {memberships.map((m) => (
             <li key={m.htxId} className="rounded-lg bg-surface p-5 shadow-sm">
               <p className="text-lg font-bold">{m.htxName}</p>
-              <p className="text-sm text-text-muted">{vi.position[m.position]}</p>
+              <p className="text-sm text-text-muted">{vi.role[m.role]}</p>
               <ul className="mt-3 flex flex-wrap gap-2">
                 {MODULES.filter((mod) => m.permissions[mod]).map((mod) => (
                   <li
