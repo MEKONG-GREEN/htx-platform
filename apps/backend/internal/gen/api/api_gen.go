@@ -27,110 +27,74 @@ func (e HealthStatusStatus) Valid() bool {
 	}
 }
 
-// Defines values for LoginResponseMembershipsPermissions.
+// Defines values for PermissionLevel.
 const (
-	LoginResponseMembershipsPermissionsEdit LoginResponseMembershipsPermissions = "edit"
-	LoginResponseMembershipsPermissionsNone LoginResponseMembershipsPermissions = "none"
-	LoginResponseMembershipsPermissionsView LoginResponseMembershipsPermissions = "view"
+	PermissionLevelEdit PermissionLevel = "edit"
+	PermissionLevelNone PermissionLevel = "none"
+	PermissionLevelView PermissionLevel = "view"
 )
 
-// Valid indicates whether the value is a known member of the LoginResponseMembershipsPermissions enum.
-func (e LoginResponseMembershipsPermissions) Valid() bool {
+// Valid indicates whether the value is a known member of the PermissionLevel enum.
+func (e PermissionLevel) Valid() bool {
 	switch e {
-	case LoginResponseMembershipsPermissionsEdit:
+	case PermissionLevelEdit:
 		return true
-	case LoginResponseMembershipsPermissionsNone:
+	case PermissionLevelNone:
 		return true
-	case LoginResponseMembershipsPermissionsView:
+	case PermissionLevelView:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for LoginResponseMembershipsPosition.
+// Defines values for Position.
 const (
-	LoginResponseMembershipsPositionAccountant  LoginResponseMembershipsPosition = "accountant"
-	LoginResponseMembershipsPositionDirector    LoginResponseMembershipsPosition = "director"
-	LoginResponseMembershipsPositionMember      LoginResponseMembershipsPosition = "member"
-	LoginResponseMembershipsPositionStorekeeper LoginResponseMembershipsPosition = "storekeeper"
-	LoginResponseMembershipsPositionTechnician  LoginResponseMembershipsPosition = "technician"
+	PositionAccountant  Position = "accountant"
+	PositionDirector    Position = "director"
+	PositionMember      Position = "member"
+	PositionStorekeeper Position = "storekeeper"
+	PositionTechnician  Position = "technician"
 )
 
-// Valid indicates whether the value is a known member of the LoginResponseMembershipsPosition enum.
-func (e LoginResponseMembershipsPosition) Valid() bool {
+// Valid indicates whether the value is a known member of the Position enum.
+func (e Position) Valid() bool {
 	switch e {
-	case LoginResponseMembershipsPositionAccountant:
+	case PositionAccountant:
 		return true
-	case LoginResponseMembershipsPositionDirector:
+	case PositionDirector:
 		return true
-	case LoginResponseMembershipsPositionMember:
+	case PositionMember:
 		return true
-	case LoginResponseMembershipsPositionStorekeeper:
+	case PositionStorekeeper:
 		return true
-	case LoginResponseMembershipsPositionTechnician:
+	case PositionTechnician:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for MembershipPermissions.
-const (
-	MembershipPermissionsEdit MembershipPermissions = "edit"
-	MembershipPermissionsNone MembershipPermissions = "none"
-	MembershipPermissionsView MembershipPermissions = "view"
-)
-
-// Valid indicates whether the value is a known member of the MembershipPermissions enum.
-func (e MembershipPermissions) Valid() bool {
-	switch e {
-	case MembershipPermissionsEdit:
-		return true
-	case MembershipPermissionsNone:
-		return true
-	case MembershipPermissionsView:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for MembershipPosition.
-const (
-	MembershipPositionAccountant  MembershipPosition = "accountant"
-	MembershipPositionDirector    MembershipPosition = "director"
-	MembershipPositionMember      MembershipPosition = "member"
-	MembershipPositionStorekeeper MembershipPosition = "storekeeper"
-	MembershipPositionTechnician  MembershipPosition = "technician"
-)
-
-// Valid indicates whether the value is a known member of the MembershipPosition enum.
-func (e MembershipPosition) Valid() bool {
-	switch e {
-	case MembershipPositionAccountant:
-		return true
-	case MembershipPositionDirector:
-		return true
-	case MembershipPositionMember:
-		return true
-	case MembershipPositionStorekeeper:
-		return true
-	case MembershipPositionTechnician:
-		return true
-	default:
-		return false
-	}
+// AuthUser defines model for AuthUser.
+type AuthUser struct {
+	FullName        string             `json:"fullName"`
+	Id              openapi_types.UUID `json:"id"`
+	IsPlatformAdmin bool               `json:"isPlatformAdmin"`
+	Phone           string             `json:"phone"`
 }
 
 // CreateHousehold defines model for CreateHousehold.
 type CreateHousehold struct {
-	Address    *string            `json:"address,omitempty"`
-	Code       string             `json:"code"`
-	HeadName   string             `json:"headName"`
-	Id         openapi_types.UUID `json:"id"`
-	LandAreaHa string             `json:"landAreaHa"`
-	Phone      *string            `json:"phone,omitempty"`
+	Address  *string `json:"address,omitempty"`
+	Code     string  `json:"code"`
+	HeadName string  `json:"headName"`
+
+	// Id UUID tạo trên máy (offline-first)
+	Id openapi_types.UUID `json:"id"`
+
+	// LandAreaHa Diện tích đất (ha), chuỗi thập phân tối đa 4 chữ số lẻ
+	LandAreaHa string  `json:"landAreaHa"`
+	Phone      *string `json:"phone,omitempty"`
 }
 
 // HealthStatus defines model for HealthStatus.
@@ -156,96 +120,84 @@ type Household struct {
 
 // HouseholdList defines model for HouseholdList.
 type HouseholdList struct {
-	Items []struct {
-		Address    *string            `json:"address"`
-		Code       string             `json:"code"`
-		CreatedAt  time.Time          `json:"createdAt"`
-		HeadName   string             `json:"headName"`
-		HtxId      openapi_types.UUID `json:"htxId"`
-		Id         openapi_types.UUID `json:"id"`
-		LandAreaHa string             `json:"landAreaHa"`
-		Phone      *string            `json:"phone"`
-	} `json:"items"`
-	Page     int `json:"page"`
-	PageSize int `json:"pageSize"`
-	Total    int `json:"total"`
+	Items    []Household `json:"items"`
+	Page     int         `json:"page"`
+	PageSize int         `json:"pageSize"`
+	Total    int         `json:"total"`
 }
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
+	// DeviceId Mỗi máy một id để thu hồi phiên theo máy
 	DeviceId *string `json:"deviceId,omitempty"`
 	Password string  `json:"password"`
-	Phone    string  `json:"phone"`
+
+	// Phone 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+	Phone string `json:"phone"`
 }
 
 // LoginResponse defines model for LoginResponse.
 type LoginResponse struct {
 	AccessToken string `json:"accessToken"`
-	ExpiresIn   int    `json:"expiresIn"`
-	Memberships []struct {
-		HtxId       openapi_types.UUID                             `json:"htxId"`
-		HtxName     string                                         `json:"htxName"`
-		Permissions map[string]LoginResponseMembershipsPermissions `json:"permissions"`
-		Position    LoginResponseMembershipsPosition               `json:"position"`
-	} `json:"memberships"`
-	RefreshToken string `json:"refreshToken"`
-	User         struct {
-		FullName        string             `json:"fullName"`
-		Id              openapi_types.UUID `json:"id"`
-		IsPlatformAdmin bool               `json:"isPlatformAdmin"`
-		Phone           string             `json:"phone"`
-	} `json:"user"`
+
+	// ExpiresIn Số giây access token còn hiệu lực
+	ExpiresIn    int          `json:"expiresIn"`
+	Memberships  []Membership `json:"memberships"`
+	RefreshToken string       `json:"refreshToken"`
+	User         AuthUser     `json:"user"`
 }
-
-// LoginResponseMembershipsPermissions defines model for LoginResponse.Memberships.Permissions.
-type LoginResponseMembershipsPermissions string
-
-// LoginResponseMembershipsPosition defines model for LoginResponse.Memberships.Position.
-type LoginResponseMembershipsPosition string
 
 // Membership defines model for Membership.
 type Membership struct {
-	HtxId       openapi_types.UUID               `json:"htxId"`
-	HtxName     string                           `json:"htxName"`
-	Permissions map[string]MembershipPermissions `json:"permissions"`
-	Position    MembershipPosition               `json:"position"`
+	HtxId   openapi_types.UUID `json:"htxId"`
+	HtxName string             `json:"htxName"`
+
+	// Permissions Quyền thực tế theo module (đã bỏ module HTX tắt); module không có quyền thì không có khóa
+	Permissions map[string]PermissionLevel `json:"permissions"`
+	Position    Position                   `json:"position"`
 }
 
-// MembershipPermissions defines model for Membership.Permissions.
-type MembershipPermissions string
+// PermissionLevel defines model for PermissionLevel.
+type PermissionLevel string
 
-// MembershipPosition defines model for Membership.Position.
-type MembershipPosition string
+// Position defines model for Position.
+type Position string
 
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+// HtxId defines model for HtxId.
+type HtxId = openapi_types.UUID
+
+// IdempotencyKey defines model for IdempotencyKey.
+type IdempotencyKey = string
+
 // HouseholdsListParams defines parameters for HouseholdsList.
 type HouseholdsListParams struct {
 	// Q Tìm theo tên chủ hộ
-	Q        any  `form:"q,omitempty" json:"q,omitempty"`
-	PageSize *int `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Page     *int `form:"page,omitempty" json:"page,omitempty"`
+	Q        *string `form:"q,omitempty" json:"q,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
 	// XHtxId Id HTX đang làm việc
-	XHtxId string `json:"X-Htx-Id"`
+	XHtxId HtxId `json:"X-Htx-Id"`
 }
 
 // HouseholdsCreateParams defines parameters for HouseholdsCreate.
 type HouseholdsCreateParams struct {
-	// IdempotencyKey UUID tạo trên máy
-	IdempotencyKey string `json:"Idempotency-Key"`
-
 	// XHtxId Id HTX đang làm việc
-	XHtxId string `json:"X-Htx-Id"`
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
 // HouseholdsGetParams defines parameters for HouseholdsGet.
 type HouseholdsGetParams struct {
 	// XHtxId Id HTX đang làm việc
-	XHtxId string `json:"X-Htx-Id"`
+	XHtxId HtxId `json:"X-Htx-Id"`
 }
 
 // AuthLoginJSONRequestBody defines body for AuthLogin for application/json ContentType.

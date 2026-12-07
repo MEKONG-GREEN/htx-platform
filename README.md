@@ -2,53 +2,57 @@
 
 Nền tảng quản lý hợp tác xã nông nghiệp của Mekong Green: app mobile cho cán bộ HTX và nông hộ, web Admin, trang truy xuất nguồn gốc khi quét QR.
 
-| Thư mục        | Nội dung                                                                                             | Chạy tại                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `apps/backend` | Go: API (REST, OpenAPI) và worker; đang viết lại từ NestJS ([ADR 0007](docs/adr/0007-backend-go.md)) | http://localhost:4000                    |
-| `apps/api`     | NestJS (đóng băng, sẽ xóa khi bản Go xong)                                                           | http://localhost:4000 (Swagger: `/docs`) |
-| `apps/web`     | Next.js: Admin + trang QR `/t/[code]`                                                                | http://localhost:3000/admin              |
-| `apps/mobile`  | Expo (React Native), offline-first                                                                   | Expo Go trên điện thoại                  |
-| `apps/worker`  | BullMQ (đóng băng, thay bằng worker Go)                                                              | nền                                      |
-| `packages/*`   | shared, db (Prisma), ui-tokens, api-client, config                                                   |                                          |
+| Thư mục        | Nội dung                                                                               | Chạy tại                    |
+| -------------- | -------------------------------------------------------------------------------------- | --------------------------- |
+| `apps/backend` | Backend Go: API REST theo `api/openapi.yaml` ([ADR 0007](docs/adr/0007-backend-go.md)) | http://localhost:4000       |
+| `apps/web`     | Next.js: Admin + trang QR `/t/[code]`                                                  | http://localhost:3000/admin |
+| `apps/mobile`  | Expo (React Native), offline-first                                                     | Expo Go trên điện thoại     |
+| `packages/*`   | shared, ui-tokens, api-client (sinh từ OpenAPI), config                                |                             |
 
 Kiến trúc và lý do chọn: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Quy ước code: [docs/conventions.md](docs/conventions.md).
 
+## Trạng thái
+
+Repo đang ở mức **khung**: build, lint, test chạy được; nghiệp vụ do team triển khai theo ticket.
+
+- Backend Go có: cấu hình fail-closed, log JSON, kết nối Postgres, migration (schema đầu tiên: HTX, module bật/tắt, người dùng, thành viên, quyền, phiên đăng nhập, nông hộ, idempotency, audit log), xử lý lỗi chung `{code,message,details}`, CORS, `GET /health`.
+- Hợp đồng `api/openapi.yaml` đã khai báo các endpoint đăng nhập và nông hộ để web, mobile sinh client; **backend chưa cài các endpoint này** (gọi vào trả 404).
+- Việc còn lại (ticket): đăng nhập + JWT, phân quyền 3 lớp, module nông hộ, Idempotency-Key, dữ liệu mẫu (`cmd/seed`) và tạo admin đầu tiên, worker đọc outbox, trang tài liệu API.
+
 ## Cài đặt lần đầu (khoảng 10 phút)
 
-Cần: Git, Node 22 (qua nvm hoặc fnm, xem `.nvmrc`), Go 1.26 (cho backend), Docker Desktop. Dev mobile thêm app Expo Go hoặc Android Studio.
+Cần: Git, Node 22 (qua nvm hoặc fnm, xem `.nvmrc`), Go 1.21 trở lên (tự tải đúng bản theo dòng `toolchain` trong `apps/backend/go.mod`), Docker Desktop. Dev mobile thêm app Expo Go hoặc Android Studio.
 
 ```bash
 git clone git@github.com:MEKONG-GREEN/htx-platform.git && cd htx-platform
 corepack enable && pnpm install
 cp .env.example .env
-pnpm infra:up                     # Postgres+PostGIS, Redis, MinIO, Mailpit
-pnpm db:migrate && pnpm db:seed   # tạo bảng và dữ liệu mẫu
-pnpm dev                          # chạy api, web, worker, mobile
+pnpm infra:up           # Postgres+PostGIS, MinIO, Mailpit
+pnpm backend:migrate    # tạo bảng
+pnpm backend:dev        # API Go, cổng 4000 (để chạy ở một terminal)
+pnpm dev                # web, mobile (terminal khác)
 ```
 
-Tài khoản mẫu (mật khẩu `Htx@2026`, đổi bằng `SEED_PASSWORD`):
+Kiểm tra API: `curl -s localhost:4000/health` trả `{"db":true,"status":"ok"}`.
 
-| Số điện thoại | Người dùng         | Vai trò                              |
-| ------------- | ------------------ | ------------------------------------ |
-| 0900000001    | Admin Mekong Green | Quản trị nền tảng                    |
-| 0907555123    | Trần Thị Mai       | Giám đốc HTX Cây Trôm (đủ 10 module) |
-| 0939117871    | Phan Văn Lộc       | Giám đốc HTX Tân Phú (5 module)      |
-| 0916404515    | Ngô Văn Sang       | Tổ kỹ thuật ở cả 2 HTX               |
-
-Mobile trên điện thoại thật: đặt `EXPO_PUBLIC_API_URL=http://<IP LAN của máy>:4000` trong `.env`, rồi quét mã QR mà `pnpm dev` in ra.
+Backend Go tự đọc `.env` ở gốc repo (biến đã có trong shell được ưu tiên). Mobile trên điện thoại thật: đặt `EXPO_PUBLIC_API_URL=http://<IP LAN của máy>:4000` trong `.env`, rồi quét mã QR mà `pnpm dev` in ra.
 
 ## Lệnh hay dùng
 
-| Lệnh                                       | Việc                                                         |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| `pnpm lint && pnpm typecheck && pnpm test` | Kiểm tra trước khi commit                                    |
-| `pnpm test:integration`                    | Test API trên Postgres thật (DB `htx_test`)                  |
-| `pnpm db:migrate --name <ten>`             | Tạo migration sau khi sửa `packages/db/prisma/schema.prisma` |
-| `pnpm db:reset`                            | Xóa sạch DB local, chạy lại migration và seed                |
-| `pnpm api:gen`                             | Sinh lại `packages/api-client` sau khi đổi API               |
-| `pnpm format`                              | Định dạng code bằng Prettier                                 |
+| Lệnh                                       | Việc                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| `pnpm lint && pnpm typecheck && pnpm test` | Kiểm tra TS trước khi commit                                     |
+| `pnpm backend:test`                        | Test unit backend Go                                             |
+| `pnpm backend:test:db`                     | Test backend Go cả phần chạy trên Postgres (DB `htx_test`)       |
+| `pnpm backend:migration:new <ten_ngan>`    | Tạo cặp tệp migration trong `apps/backend/migrations`            |
+| `pnpm backend:migrate`                     | Áp migration chưa chạy                                           |
+| `pnpm backend:generate`                    | Sinh code Go (và TS dùng chung) từ `openapi.yaml`, `shared.json` |
+| `pnpm api:gen`                             | Sinh lại `packages/api-client` sau khi đổi `openapi.yaml`        |
+| `pnpm format`                              | Định dạng code bằng Prettier                                     |
 
-Pull về thấy lỗi sau khi người khác đổi DB hoặc thư viện: `pnpm install && pnpm db:migrate`.
+Lệnh Go chi tiết (lint, test, sinh code): [apps/backend/README.md](apps/backend/README.md).
+
+Pull về thấy lỗi sau khi người khác đổi DB hoặc thư viện: `pnpm install && pnpm backend:migrate`.
 
 ## Đóng góp
 

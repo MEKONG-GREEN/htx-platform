@@ -13,7 +13,7 @@ Trang QR /t/[code] ─┘                  │            │ bảng outbox
 ```
 
 - **Modular monolith** ([ADR 0001](adr/0001-modular-monolith.md)): một API, chia module theo nghiệp vụ (auth, households, plan, diary, inventory…). Tách service khi có lý do đo được.
-- **Backend Go** ([ADR 0007](adr/0007-backend-go.md)): API và worker trong `apps/backend` (gin, pgx, golang-migrate). Bản NestJS (`apps/api`, `apps/worker`) đóng băng trong lúc viết lại; job nền đi qua bảng outbox trong Postgres thay cho Redis/BullMQ.
+- **Backend Go** ([ADR 0007](adr/0007-backend-go.md)): backend chỉ dùng Go: API và worker trong `apps/backend` (gin, pgx, golang-migrate). Job nền đi qua bảng outbox trong Postgres, không dùng Redis hay hàng đợi riêng.
 - **Offline-first trên mobile**: dữ liệu đọc cache trong SQLite; thao tác ghi xếp vào outbox, gửi lại khi có mạng với `Idempotency-Key` để không tạo trùng.
 - **Một nguồn cho hợp đồng API**: `apps/backend/api/openapi.yaml`. Code Go sinh bằng oapi-codegen, client TypeScript cho web/mobile sinh bằng Orval (`packages/api-client`). Enum, ma trận quyền, mã lỗi khai báo một lần trong tệp dữ liệu dùng chung, sinh code cho cả hai phía.
 
@@ -46,4 +46,4 @@ SĐT + mật khẩu (Argon2id). Access token JWT 15 phút; refresh token ngẫu 
 | Staging    | Máy chủ cloud VN, Docker Compose sau nginx      | Bằng tay theo tag của `dev` (infra/deploy/demo), https://demo-htx.mekonggreen.vn |
 | Production | Máy chủ cloud VN, Postgres có sao lưu hằng ngày | Merge `dev` vào `main`, tạo tag `v*`, duyệt tay                                  |
 
-Image Docker: `infra/docker/*.Dockerfile`. Migration chạy trong bước deploy, trước khi bật image mới (image `tools` với bản NestJS; lệnh migrate của backend Go sau khi viết lại). Cách dựng máy demo: [infra/deploy/demo/README.md](../infra/deploy/demo/README.md); deploy tự động lên VPS riêng: [deploy-staging.md](deploy-staging.md).
+Image Docker: `infra/docker/*.Dockerfile`. Migration chạy trong bước deploy, trước khi bật image mới: image `backend` chứa cả `api` và `migrate`; dịch vụ `migrate` chạy xong thì `api` mới khởi động. Cách dựng máy demo: [infra/deploy/demo/README.md](../infra/deploy/demo/README.md); deploy tự động lên VPS riêng: [deploy-staging.md](deploy-staging.md).

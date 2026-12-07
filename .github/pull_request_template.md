@@ -20,6 +20,5 @@
 - [ ] Endpoint mới khai module + mức quyền và có test "người của HTX khác không đọc/ghi được"
 - [ ] Có migration mới (ghi rõ bên dưới nếu có) và không sửa migration đã merge
 - [ ] Đổi API thì đã sửa `openapi.yaml`, chạy `go generate` và `pnpm api:gen`, commit code sinh
-- [ ] Không thêm tính năng vào `apps/api`, `apps/worker` (NestJS đóng băng)
 - [ ] Chữ hiển thị nằm trong `packages/shared/src/i18n/vi.ts`, đúng chính tả
 - [ ] Thêm thư viện mới thì đã nêu lý do

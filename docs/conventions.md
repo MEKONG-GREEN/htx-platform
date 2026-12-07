@@ -31,18 +31,18 @@ Tên trong code viết tiếng Anh theo [glossary.md](glossary.md); chữ hiển
 - Thời gian lưu UTC; hiển thị giờ `Asia/Ho_Chi_Minh`, ngày `dd/MM/yyyy`, số kiểu Việt Nam (86,5 ha · 12.400.000 đ) qua `packages/shared/src/format.ts`.
 - Chữ hiển thị nằm trong `packages/shared/src/i18n/vi.ts`, không viết thẳng trong component.
 - Request/response chỉ khai báo trong `apps/backend/api/openapi.yaml`. Enum, ma trận quyền, mã lỗi khai báo một lần trong `packages/shared/data/shared.json`, sinh code cho Go và TS bằng `go generate`.
-- Không commit `.env`, khóa, dữ liệu thật của nông hộ. Dữ liệu mẫu chỉ nằm trong seed của backend (`apps/backend/cmd/seed`; bản cũ `packages/db/prisma/seed.ts`).
+- Không commit `.env`, khóa, dữ liệu thật của nông hộ. Dữ liệu mẫu chỉ nằm trong seed của backend (`apps/backend/cmd/seed`, sẽ thêm theo ticket).
 - Thêm thư viện mới phải nêu lý do trong PR; team `leads` duyệt.
 
 ## Backend (Go: API, worker)
 
-Thư viện mặc định: gin, pgx v5, golang-migrate, shopspring/decimal, google/uuid, go-jose v4, golang.org/x/crypto/argon2, log/slog. Bản NestJS cũ (`apps/api`, `apps/worker`) đóng băng, không thêm tính năng.
+Thư viện mặc định: gin, pgx v5, golang-migrate, shopspring/decimal, google/uuid, go-jose v4, golang.org/x/crypto/argon2, log/slog.
 
 Cấu trúc `apps/backend`:
 
 ```
 api/openapi.yaml            hợp đồng API, nguồn duy nhất của request/response
-cmd/api, cmd/worker         điểm chạy; cmd/migrate, cmd/seed, cmd/bootstrap-admin chạy một lần
+cmd/api, cmd/worker         điểm chạy; cmd/migrate, cmd/seed, cmd/bootstrap-admin chạy một lần (hiện có api, migrate)
 internal/modules/<module>/  module.go (dựng module), handler.go → service.go → repository.go, cùng test
 internal/platform/          config, logging, db, httpserver, apperr, pgtest; sau này auth, access (phân quyền 3 lớp), idempotency, audit, outbox
 internal/gen/               code sinh (api: từ OpenAPI; shared: từ shared.json): không sửa tay
@@ -50,7 +50,7 @@ migrations/                 SQL golang-migrate, chỉ tiến, nhúng vào binary
 tools/                      lệnh sinh code (genshared)
 ```
 
-- Mỗi module 3 lớp: handler (mỏng: đọc request, gọi service, trả response) → service (nghiệp vụ) → repository (SQL, tham số sau `ctx` luôn là `htxID`). Mẫu nhỏ nhất: `internal/modules/health`; mẫu đầy đủ: module households bản Go.
+- Mỗi module 3 lớp: handler (mỏng: đọc request, gọi service, trả response) → service (nghiệp vụ) → repository (SQL, tham số sau `ctx` luôn là `htxID`). Mẫu nhỏ nhất: `internal/modules/health`; mẫu đầy đủ: module households (ticket đầu tiên).
 - Handler báo lỗi bằng `_ = c.Error(err)` rồi `return`; middleware của `httpserver` viết `{ code, message, details }` và ghi log lỗi hệ thống.
 - Kiểu repository không export; module khác gọi qua interface `Service` được export, không truy vấn bảng của module khác.
 - Route nghiệp vụ đăng ký kèm module và mức quyền; route ghi dùng `edit`. Middleware phân quyền kiểm membership, module đã bật, quyền người dùng.
@@ -61,7 +61,7 @@ tools/                      lệnh sinh code (genshared)
 - `context.Context` là tham số đầu của hàm có I/O; truyền timeout từ request xuống DB.
 - Không biến toàn cục có trạng thái; phụ thuộc truyền qua constructor (`NewService(repo, ...)`).
 - Cấu hình đọc từ biến môi trường, kiểm lúc khởi động; thiếu thì dừng (fail-closed). Kênh ngoài (SMS, push) thiếu cấu hình thì tắt, không báo "đã gửi" giả.
-- Mật khẩu Argon2id dạng chuỗi PHC (đọc được hash do bản NestJS tạo).
+- Mật khẩu Argon2id dạng chuỗi PHC (`$argon2id$v=19$m=…,t=…,p=…$salt$hash`).
 - Không xóa cứng dữ liệu nghiệp vụ; hủy bằng trạng thái hoặc chứng từ đảo. Không sửa `process_version` đã phát hành.
 - Không sửa migration đã merge. Đổi tên hoặc xóa cột làm 2 bước: thêm cột mới trước, xóa cột cũ ở bản phát hành sau.
 - Worker lấy việc từ outbox bằng `FOR UPDATE SKIP LOCKED`; job chạy lại nhiều lần không gửi trùng (SMS, push).
@@ -101,7 +101,6 @@ tools/                      lệnh sinh code (genshared)
 | Luật                                                                          | Công cụ                                                     |
 | ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Không `any`, không `@ts-ignore`                                               | ESLint `no-explicit-any`, `ban-ts-comment`                  |
-| Controller không import Prisma/repository (bản NestJS cũ)                     | ESLint `no-restricted-imports`                              |
 | Định dạng Go                                                                  | `gofmt -l` trong CI                                         |
 | Lỗi Go thường gặp, bỏ qua `err`, SQL ghép chuỗi                               | `go vet`, golangci-lint (errcheck, gosec…)                  |
 | Module Go không dùng repository của module khác                               | Kiểu repository không export (compiler)                     |

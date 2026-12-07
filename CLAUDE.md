@@ -1,16 +1,14 @@
 # HTX Platform
 
 Nền tảng quản lý hợp tác xã nông nghiệp: app mobile cho nông hộ và cán bộ HTX, web Admin, trang truy xuất QR công khai.
-Monorepo: backend Go, web/mobile TypeScript (pnpm + Turborepo). Backend đang chuyển từ NestJS sang Go theo docs/adr/0007-backend-go.md.
+Monorepo: backend chỉ dùng Go, web/mobile TypeScript (pnpm + Turborepo). Lý do chọn Go: docs/adr/0007-backend-go.md.
 
-- apps/backend: backend Go (gin, pgx, golang-migrate), modular monolith; API theo apps/backend/api/openapi.yaml, worker đọc outbox trong Postgres
-- apps/api, apps/worker: bản NestJS/BullMQ cũ, ĐÓNG BĂNG: chỉ sửa lỗi bảo mật hoặc lỗi chặn demo, không thêm tính năng; xóa khi bản Go đủ chức năng
+- apps/backend: backend Go (gin, pgx, golang-migrate), modular monolith; API theo apps/backend/api/openapi.yaml, worker (sẽ có) đọc outbox trong Postgres. Hiện là khung: mới có /health, nghiệp vụ làm theo ticket
 - apps/web: Next.js (Admin tại /admin, trang QR công khai /t/[code])
 - apps/mobile: React Native + Expo Router (offline-first, SQLite + outbox)
 - packages/shared: chữ tiếng Việt (i18n), hàm format, enum/ma trận quyền/mã lỗi sinh từ tệp dữ liệu dùng chung với Go
-- packages/db: Prisma của bản NestJS, ĐÓNG BĂNG (không thêm migration Prisma)
 - packages/ui-tokens: màu, cỡ chữ, bo góc, khoảng cách
-- packages/api-client: client TypeScript sinh bằng Orval (không sửa tay src/generated); hiện sinh từ OpenAPI của bản NestJS, chuyển sang apps/backend/api/openapi.yaml khi web/mobile trỏ vào API Go (bước 5 của ADR 0007)
+- packages/api-client: client TypeScript sinh bằng Orval từ apps/backend/api/openapi.yaml (không sửa tay src/generated)
 
 Đọc thêm: docs/ARCHITECTURE.md, docs/conventions.md, docs/adr/, docs/glossary.md (từ điển tên nghiệp vụ Việt - Anh).
 Mỗi app có CLAUDE.md riêng cho quy ước của app đó.
@@ -19,25 +17,23 @@ Mỗi app có CLAUDE.md riêng cho quy ước của app đó.
 
 Web, mobile, package TypeScript:
 
-- Cài đặt: `pnpm install` · bật Postgres, Redis, MinIO, Mailpit: `pnpm infra:up` · chạy web, mobile: `pnpm dev`
+- Cài đặt: `pnpm install` · bật Postgres, MinIO, Mailpit: `pnpm infra:up` · chạy web, mobile: `pnpm dev`
 - Trước khi commit: `pnpm lint && pnpm typecheck && pnpm test`
 - Sinh lại packages/api-client: `pnpm api:gen`, rồi commit cả thư mục đó
 
-Backend Go (chạy trong `apps/backend`, hướng dẫn chi tiết ở apps/backend/README.md). Lệnh cần biến môi trường từ `.env` ở gốc repo: `set -a; . ../../.env; set +a`.
+Backend Go (chạy trong `apps/backend`, hướng dẫn chi tiết ở apps/backend/README.md). Lệnh Go tự đọc `.env` ở gốc repo; biến đã có trong shell được ưu tiên. Ở gốc repo có lệnh tắt `pnpm backend:*`.
 
-- Trước khi commit: `gofmt -l .` (phải rỗng), `go vet ./...`, `golangci-lint run ./...`, `go test -race ./...`
-- Test trên Postgres thật: `TEST_DATABASE_URL=postgresql://htx:htx@localhost:5432/htx_test go test -tags=integration ./...`. Thiếu biến thì test phải báo lỗi, không được SKIP âm thầm.
+- Trước khi commit: `gofmt -l .` (phải rỗng), `go vet -tags=integration ./...`, `golangci-lint run ./...`, `go test -race ./...`
+- Test trên Postgres thật: `go test -race -tags=integration ./...` (cần `TEST_DATABASE_URL`, có sẵn trong `.env.example`). Thiếu biến thì test phải báo lỗi, không được SKIP âm thầm.
 - Sinh code từ `api/openapi.yaml` và `packages/shared/data/shared.json`: `go generate ./...` (commit code sinh ra, gồm cả `packages/shared/src/generated`)
-- Tạo migration: `migrate create -ext sql -dir migrations -tz UTC <ten_ngan>`; chỉ viết tệp `.up.sql` (forward-only), tệp `.down.sql` để trống
-- Chạy migration rồi API: `go run ./cmd/migrate`, `go run ./cmd/api` (worker `go run ./cmd/worker` có từ bước 4)
-
-Bản NestJS đóng băng (`apps/api`, `apps/worker`, `packages/db`) vẫn chạy bằng lệnh pnpm cũ cho tới khi bị xóa; không tạo migration Prisma mới.
+- Tạo migration: `pnpm backend:migration:new <ten_ngan>` ở gốc repo; chỉ viết tệp `.up.sql` (forward-only), tệp `.down.sql` để trống
+- Chạy migration rồi API: `go run ./cmd/migrate`, `go run ./cmd/api`
 
 ## Luật bắt buộc
 
 Backend (Go):
 
-- Mỗi module trong `apps/backend/internal/modules/<module>`: handler (mỏng) → service (nghiệp vụ) → repository (SQL, tham số đầu sau `ctx` luôn là `htxID`). Kiểu repository không export; module khác chỉ gọi qua interface `Service` được export. Mẫu chuẩn: module households (bản Go).
+- Mỗi module trong `apps/backend/internal/modules/<module>`: handler (mỏng) → service (nghiệp vụ) → repository (SQL, tham số đầu sau `ctx` luôn là `htxID`). Kiểu repository không export; module khác chỉ gọi qua interface `Service` được export. Module mẫu: `internal/modules/health`; module households (ticket đầu tiên) sẽ là mẫu chuẩn cho module nghiệp vụ.
 - Mọi truy vấn dữ liệu nghiệp vụ lọc theo `htx_id`. SQL viết tay bằng pgx, luôn dùng tham số `$1`, không ghép chuỗi.
 - Endpoint nghiệp vụ khai module và mức quyền (`view` | `edit`) khi đăng ký route; endpoint ghi dùng `edit`. Endpoint mới phải có test e2e "người của HTX khác không đọc/ghi được".
 - Request/response chỉ khai báo trong `apps/backend/api/openapi.yaml`; code Go và client TS sinh từ đó. Đổi API là đổi tệp này trước.
@@ -61,7 +57,7 @@ Chung:
 
 ## Cách làm việc
 
-- Trước khi sửa: đọc code xung quanh và ADR liên quan; làm theo mẫu đã có (module households bản Go là mẫu chuẩn cho backend).
+- Trước khi sửa: đọc code xung quanh và ADR liên quan; làm theo mẫu đã có (backend: cấu trúc `internal/modules/health`, quy ước docs/conventions.md).
 - Nhánh mới tạo từ `dev`, PR vào `dev`; chỉ `dev` (bản phát hành) và `hotfix/*` mới vào `main`. Xem CONTRIBUTING.md.
 - PR nhỏ, một mục đích. Commit theo Conventional Commits, scope là tên module: `feat(kho): ...`.
 - Viết test cùng lúc với code; sửa lỗi phải kèm test tái hiện lỗi.

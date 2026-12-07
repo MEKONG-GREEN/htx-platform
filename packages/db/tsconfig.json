@@ -1,7 +1,0 @@
-{
-  "extends": "@htx/config/tsconfig.lib.json",
-  "compilerOptions": {
-    "types": ["node"],
-    "noUncheckedIndexedAccess": false
-  }
-}

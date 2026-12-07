@@ -17,21 +17,7 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    services:
-      postgres:
-        image: postgis/postgis:17-3.5
-        env:
-          POSTGRES_USER: htx
-          POSTGRES_PASSWORD: htx
-          POSTGRES_DB: htx_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U htx -d htx_test"
-          --health-interval 5s
-          --health-retries 10
     env:
-      API_DATABASE_URL: postgresql://htx:htx@localhost:5432/htx_test
-      TEST_DATABASE_URL: postgresql://htx:htx@localhost:5432/htx_test
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v7
@@ -60,23 +46,15 @@ jobs:
       - name: Unit test
         run: pnpm test
 
-      - name: API test on Postgres
-        run: pnpm test:integration
-
+      # Client TypeScript sinh từ apps/backend/api/openapi.yaml.
       - name: API client up to date
         run: |
           pnpm api:gen
+          git add -N packages/api-client
           git diff --exit-code -- packages/api-client || (echo "::error::Chạy pnpm api:gen rồi commit packages/api-client" && exit 1)
 
-      # DB test vừa được migrate ở bước trên: còn khác schema nghĩa là thiếu migration.
-      - name: Prisma migration up to date
-        run: |
-          pnpm --filter @htx/db exec prisma migrate diff \
-            --from-config-datasource --to-schema prisma/schema.prisma --exit-code \
-            || (echo "::error::Schema Prisma đổi mà chưa có migration: chạy pnpm db:migrate --name <ten>" && exit 1)
-
-      - name: Build apps
-        run: pnpm build --filter=@htx/api --filter=@htx/worker --filter=@htx/web
+      - name: Build web
+        run: pnpm build --filter=@htx/web
 
       - name: Mobile bundle
         run: pnpm --filter @htx/mobile export:check

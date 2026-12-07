@@ -4,28 +4,26 @@
 
 Khi chạy workflow [deploy-staging.yml](../.github/workflows/deploy-staging.yml) bằng tay, nó:
 
-1. Build 4 image Docker (`api`, `web`, `worker`, `tools`) và đẩy lên `ghcr.io/mekong-green/htx-*`, tag theo commit và `dev`.
+1. Build 2 image Docker (`backend`: lệnh `api` và `migrate` của Go; `web`) và đẩy lên `ghcr.io/mekong-green/htx-*`, tag theo commit và `dev`.
 2. SSH vào server, chép `infra/deploy/*` và file `.env` (tạo từ GitHub secrets) vào `/opt/htx`.
-3. Chạy migration (`prisma migrate deploy`), tạo admin đầu tiên nếu chưa có, khởi động lại dịch vụ.
+3. `docker compose up -d --wait`: dịch vụ `migrate` áp migration rồi dừng, `api` chỉ bật khi migration thành công, `web` chờ `api` khỏe.
 4. Gọi `https://demo-htx.mekonggreen.vn/health` để chắc chắn API đã lên.
 
-PR vào `dev` có sửa `infra/`, `package.json` hoặc lockfile chỉ chạy bước build để kiểm tra Dockerfile, không deploy.
+PR vào `dev` có sửa `infra/`, `apps/backend/go.mod`, `package.json` hoặc lockfile chỉ chạy bước build để kiểm tra Dockerfile, không deploy.
 
 ```
 Internet ──443──► Caddy (HTTPS tự động)
-                   ├─ /v1/*, /health, /docs ─► api:4000 ─► postgres:5432
-                   └─ còn lại ──────────────► web:3000 ─► api:4000
-                  worker ─► redis:6379
+                   ├─ /v1/*, /health ─► api:4000 ─► postgres:5432
+                   └─ còn lại ────────► web:3000 ─► api:4000
 ```
 
-Chỉ Caddy mở cổng 80/443. Postgres, Redis, API, web không mở cổng ra ngoài.
+Chỉ Caddy mở cổng 80/443. Postgres, API, web không mở cổng ra ngoài.
 
-| Đường dẫn                              | Nội dung                                   |
-| -------------------------------------- | ------------------------------------------ |
-| https://demo-htx.mekonggreen.vn/admin  | Web Admin                                  |
-| https://demo-htx.mekonggreen.vn/t/{mã} | Trang truy xuất QR công khai               |
-| https://demo-htx.mekonggreen.vn/v1/... | REST API (mobile gọi vào đây)              |
-| https://demo-htx.mekonggreen.vn/docs   | Swagger (tắt bằng `API_ENABLE_DOCS=false`) |
+| Đường dẫn                              | Nội dung                      |
+| -------------------------------------- | ----------------------------- |
+| https://demo-htx.mekonggreen.vn/admin  | Web Admin                     |
+| https://demo-htx.mekonggreen.vn/t/{mã} | Trang truy xuất QR công khai  |
+| https://demo-htx.mekonggreen.vn/v1/... | REST API (mobile gọi vào đây) |
 
 ## 1. Chuẩn bị server (làm một lần)
 
@@ -74,29 +72,26 @@ Vào **Settings → Environments → New environment**, đặt tên `staging`. C
 
 Trong environment `staging`, thêm **Environment secrets**:
 
-| Secret                      | Bắt buộc | Giá trị                                                              |
-| --------------------------- | -------- | -------------------------------------------------------------------- |
-| `STAGING_SSH_HOST`          | Có       | IP hoặc tên máy chủ VPS                                              |
-| `STAGING_SSH_USER`          | Có       | `deploy`                                                             |
-| `STAGING_SSH_KEY`           | Có       | Toàn bộ nội dung file `htx_staging_deploy` (khóa bí mật)             |
-| `STAGING_SSH_PORT`          | Không    | Cổng SSH nếu khác 22                                                 |
-| `STAGING_SSH_KNOWN_HOSTS`   | Nên có   | Kết quả lệnh `ssh-keyscan` ở bước 2                                  |
-| `STAGING_POSTGRES_PASSWORD` | Có       | `openssl rand -hex 24`                                               |
-| `STAGING_JWT_SECRET`        | Có       | `openssl rand -hex 32` (ít nhất 32 ký tự)                            |
-| `STAGING_ADMIN_PHONE`       | Nên có   | Số điện thoại đăng nhập của admin đầu tiên                           |
-| `STAGING_ADMIN_PASSWORD`    | Nên có   | Mật khẩu admin đầu tiên, ít nhất 10 ký tự                            |
-| `STAGING_SEED_PASSWORD`     | Không    | Mật khẩu chung cho tài khoản mẫu khi chạy seed (mặc định `Htx@2026`) |
+| Secret                      | Bắt buộc | Giá trị                                                                 |
+| --------------------------- | -------- | ----------------------------------------------------------------------- |
+| `STAGING_SSH_HOST`          | Có       | IP hoặc tên máy chủ VPS                                                 |
+| `STAGING_SSH_USER`          | Có       | `deploy`                                                                |
+| `STAGING_SSH_KEY`           | Có       | Toàn bộ nội dung file `htx_staging_deploy` (khóa bí mật)                |
+| `STAGING_SSH_PORT`          | Không    | Cổng SSH nếu khác 22                                                    |
+| `STAGING_SSH_KNOWN_HOSTS`   | Nên có   | Kết quả lệnh `ssh-keyscan` ở bước 2                                     |
+| `STAGING_POSTGRES_PASSWORD` | Có       | `openssl rand -hex 24`                                                  |
+| `STAGING_JWT_SECRET`        | Có       | `openssl rand -hex 32` (ít nhất 32 ký tự; dùng khi có ticket đăng nhập) |
 
 Lưu ý:
 
 - Không dùng dấu nháy đơn `'` trong các giá trị.
 - `STAGING_POSTGRES_PASSWORD` chỉ có tác dụng lần đầu Postgres khởi tạo dữ liệu. Muốn đổi về sau phải đổi trong Postgres trước (`ALTER USER htx PASSWORD '...'`) rồi mới sửa secret.
 - Đổi `STAGING_JWT_SECRET` làm mọi người phải đăng nhập lại.
-- Admin đầu tiên chỉ được tạo khi số điện thoại chưa có; deploy lại không ghi đè mật khẩu.
+- Seed và tạo admin đầu tiên chưa có (ticket của backend Go); khi có sẽ thêm secret và bước tương ứng.
 
 ## 4. Deploy
 
-- Bằng tay: **Actions → Deploy staging → Run workflow** (chọn nhánh `dev`). Tick **seed** nếu muốn nạp dữ liệu mẫu (2 HTX, 4 tài khoản trong `packages/db/prisma/seed.ts`). Chỉ seed trên staging, không seed production.
+- Bằng tay: **Actions → Deploy staging → Run workflow** (chọn nhánh `dev`).
 
 Image trên GHCR thuộc tổ chức MEKONG-GREEN, workflow dùng `GITHUB_TOKEN` của chính lần chạy để server tải image, không cần tạo token riêng.
 

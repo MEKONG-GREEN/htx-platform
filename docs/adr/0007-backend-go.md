@@ -41,3 +41,11 @@ Các luật nghiệp vụ hiện có giữ nguyên: lọc theo `htx_id`, phân q
   5. Seed và tạo admin đầu tiên bằng Go; chuyển `infra/deploy` và `infra/deploy/demo` sang image Go; web, mobile trỏ vào API Go.
   6. Xóa `apps/api`, `apps/worker`, `packages/db` (Prisma) và phần Zod không còn dùng.
 - Thay một phần [ADR 0001](0001-modular-monolith.md): vẫn là modular monolith, nhưng ngôn ngữ backend và hàng đợi theo ADR này.
+
+## Cập nhật 07/12/2026: bỏ NestJS ngay
+
+Chủ sản phẩm quyết định không giữ bản NestJS song song: xóa ngay `apps/api`, `apps/worker`, `packages/db` (Prisma), Redis/BullMQ và image `api`, `worker`, `tools`. Repo chỉ còn khung backend Go; các bước 2 đến 5 ở trên thành ticket cho team, làm trực tiếp trên bản Go:
+
+- `packages/api-client` sinh từ `apps/backend/api/openapi.yaml`; endpoint đã khai trong hợp đồng nhưng chưa cài thì backend trả 404.
+- `infra/deploy` và `infra/deploy/demo` dùng image `backend` (lệnh `api` và `migrate`). Chưa có seed và tạo admin đầu tiên cho tới khi làm ticket đó.
+- Mục 8 vẫn dùng Argon2id dạng PHC, nhưng không cần đọc hash cũ: không chuyển dữ liệu từ DB của bản NestJS (chỉ có dữ liệu mẫu).
