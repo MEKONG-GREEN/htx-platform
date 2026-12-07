@@ -1,0 +1,335 @@
+// Lệnh genshared sinh code Go và TypeScript từ tệp dữ liệu dùng chung (packages/shared/data/shared.json):
+// mã lỗi kèm HTTP status và câu tiếng Việt, module, mức quyền, chức vụ, quyền mặc định theo chức vụ.
+// Khai báo một lần, hai phía dùng cùng giá trị (docs/adr/0007-backend-go.md, mục 5).
+//
+// Chạy qua `go generate ./...` trong apps/backend.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"go/format"
+	"log/slog"
+	"os"
+	"regexp"
+	"strings"
+	"text/template"
+)
+
+type errorDef struct {
+	Code    string `json:"code"`
+	Status  int    `json:"status"`
+	Message string `json:"message"`
+}
+
+type data struct {
+	Comment            string                       `json:"$comment"`
+	Modules            []string                     `json:"modules"`
+	PermissionLevels   []string                     `json:"permissionLevels"`
+	Positions          []string                     `json:"positions"`
+	DefaultPermissions map[string]map[string]string `json:"defaultPermissions"`
+	Errors             []errorDef                   `json:"errors"`
+}
+
+func main() {
+	dataPath := flag.String("data", "", "tệp shared.json")
+	goOut := flag.String("go", "", "tệp Go sinh ra")
+	tsOut := flag.String("ts", "", "tệp TypeScript sinh ra")
+	flag.Parse()
+	if err := run(*dataPath, *goOut, *tsOut); err != nil {
+		slog.Error("genshared", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(dataPath, goOut, tsOut string) error {
+	if dataPath == "" || goOut == "" || tsOut == "" {
+		return errors.New("cần đủ -data, -go, -ts")
+	}
+	raw, err := os.ReadFile(dataPath)
+	if err != nil {
+		return err
+	}
+	d, err := parse(raw)
+	if err != nil {
+		return err
+	}
+	goSrc, err := renderGo(d)
+	if err != nil {
+		return err
+	}
+	tsSrc, err := renderTS(d)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(goOut, goSrc, 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(tsOut, tsSrc, 0o644)
+}
+
+var (
+	keyRe  = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
+	codeRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+)
+
+// parse đọc và kiểm dữ liệu: khóa đúng dạng, không trùng, quyền mặc định chỉ dùng module/mức đã khai báo.
+func parse(raw []byte) (data, error) {
+	var d data
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&d); err != nil {
+		return d, fmt.Errorf("đọc dữ liệu: %w", err)
+	}
+	var errs []error
+	modules := checkKeys("modules", d.Modules, keyRe, &errs)
+	levels := checkKeys("permissionLevels", d.PermissionLevels, keyRe, &errs)
+	positions := checkKeys("positions", d.Positions, keyRe, &errs)
+	for _, p := range d.Positions {
+		if _, ok := d.DefaultPermissions[p]; !ok {
+			errs = append(errs, fmt.Errorf("defaultPermissions thiếu chức vụ %q", p))
+		}
+	}
+	for p, perms := range d.DefaultPermissions {
+		if !positions[p] {
+			errs = append(errs, fmt.Errorf("defaultPermissions: chức vụ %q chưa khai báo", p))
+		}
+		for m, l := range perms {
+			if !modules[m] {
+				errs = append(errs, fmt.Errorf("defaultPermissions.%s: module %q chưa khai báo", p, m))
+			}
+			if !levels[l] {
+				errs = append(errs, fmt.Errorf("defaultPermissions.%s.%s: mức quyền %q chưa khai báo", p, m, l))
+			}
+		}
+	}
+	codes := make([]string, 0, len(d.Errors))
+	for _, e := range d.Errors {
+		codes = append(codes, e.Code)
+		if e.Status < 400 || e.Status > 599 {
+			errs = append(errs, fmt.Errorf("errors.%s: status %d không phải mã lỗi HTTP", e.Code, e.Status))
+		}
+		if strings.TrimSpace(e.Message) == "" {
+			errs = append(errs, fmt.Errorf("errors.%s: thiếu message", e.Code))
+		}
+	}
+	checkKeys("errors", codes, codeRe, &errs)
+	return d, errors.Join(errs...)
+}
+
+func checkKeys(field string, keys []string, re *regexp.Regexp, errs *[]error) map[string]bool {
+	seen := make(map[string]bool, len(keys))
+	if len(keys) == 0 {
+		*errs = append(*errs, fmt.Errorf("%s rỗng", field))
+	}
+	for _, k := range keys {
+		if !re.MatchString(k) {
+			*errs = append(*errs, fmt.Errorf("%s: %q sai dạng %s", field, k, re))
+		}
+		if seen[k] {
+			*errs = append(*errs, fmt.Errorf("%s: %q trùng", field, k))
+		}
+		seen[k] = true
+	}
+	return seen
+}
+
+// goName đổi "plan" → "Plan", "VALIDATION_FAILED" → "ValidationFailed".
+func goName(s string) string {
+	var b strings.Builder
+	for part := range strings.SplitSeq(strings.ToLower(s), "_") {
+		if part != "" {
+			b.WriteString(strings.ToUpper(part[:1]) + part[1:])
+		}
+	}
+	return b.String()
+}
+
+// tsString trả chuỗi TypeScript nháy đơn.
+func tsString(s string) string {
+	return "'" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s) + "'"
+}
+
+// sortedPerms trả quyền mặc định của một chức vụ theo thứ tự module đã khai báo, để code sinh ổn định.
+func (d data) sortedPerms(position string) [][2]string {
+	var out [][2]string
+	for _, m := range d.Modules {
+		if l, ok := d.DefaultPermissions[position][m]; ok {
+			out = append(out, [2]string{m, l})
+		}
+	}
+	return out
+}
+
+var funcs = template.FuncMap{"goName": goName, "ts": tsString, "quote": func(s string) string { return fmt.Sprintf("%q", s) }}
+
+const header = "Code generated by tools/genshared from packages/shared/data/shared.json. DO NOT EDIT."
+
+var goTmpl = template.Must(template.New("go").Funcs(funcs).Parse(`// ` + header + `
+
+// Package shared chứa dữ liệu dùng chung với TypeScript: mã lỗi, module, mức quyền, chức vụ.
+package shared
+
+// ErrorCode là mã lỗi API; client dựa vào mã để xử lý, câu tiếng Việt để hiển thị.
+type ErrorCode string
+
+// Mã lỗi.
+const (
+{{- range .Errors}}
+	Code{{goName .Code}} ErrorCode = {{quote .Code}}
+{{- end}}
+)
+
+var errorStatus = map[ErrorCode]int{
+{{- range .Errors}}
+	Code{{goName .Code}}: {{.Status}},
+{{- end}}
+}
+
+var errorMessage = map[ErrorCode]string{
+{{- range .Errors}}
+	Code{{goName .Code}}: {{quote .Message}},
+{{- end}}
+}
+
+// ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
+func ErrorCodes() []ErrorCode {
+	return []ErrorCode{ {{- range $i, $e := .Errors}}{{if $i}}, {{end}}Code{{goName $e.Code}}{{end -}} }
+}
+
+// Status trả HTTP status của mã lỗi; mã lạ trả 500.
+func (c ErrorCode) Status() int {
+	if s, ok := errorStatus[c]; ok {
+		return s
+	}
+	return 500
+}
+
+// Message trả câu tiếng Việt của mã lỗi; mã lạ trả câu của INTERNAL_ERROR.
+func (c ErrorCode) Message() string {
+	if m, ok := errorMessage[c]; ok {
+		return m
+	}
+	return errorMessage[CodeInternalError]
+}
+
+// ModuleKey là module nghiệp vụ HTX bật/tắt được.
+type ModuleKey string
+
+// Module, theo thứ tự hiển thị.
+const (
+{{- range .Modules}}
+	Module{{goName .}} ModuleKey = {{quote .}}
+{{- end}}
+)
+
+// Modules trả mọi module theo thứ tự hiển thị.
+func Modules() []ModuleKey {
+	return []ModuleKey{ {{- range $i, $m := .Modules}}{{if $i}}, {{end}}Module{{goName $m}}{{end -}} }
+}
+
+// PermissionLevel là quyền của người dùng trên một module; edit bao gồm view.
+type PermissionLevel string
+
+// Mức quyền, từ thấp tới cao.
+const (
+{{- range .PermissionLevels}}
+	Level{{goName .}} PermissionLevel = {{quote .}}
+{{- end}}
+)
+
+// PermissionLevels trả mọi mức quyền từ thấp tới cao.
+func PermissionLevels() []PermissionLevel {
+	return []PermissionLevel{ {{- range $i, $l := .PermissionLevels}}{{if $i}}, {{end}}Level{{goName $l}}{{end -}} }
+}
+
+// Position là chức vụ trong HTX.
+type Position string
+
+// Chức vụ.
+const (
+{{- range .Positions}}
+	Position{{goName .}} Position = {{quote .}}
+{{- end}}
+)
+
+// Positions trả mọi chức vụ.
+func Positions() []Position {
+	return []Position{ {{- range $i, $p := .Positions}}{{if $i}}, {{end}}Position{{goName $p}}{{end -}} }
+}
+
+// DefaultPermissions trả quyền gợi ý khi chọn chức vụ (bản sao, sửa không ảnh hưởng lần gọi sau).
+func DefaultPermissions(p Position) map[ModuleKey]PermissionLevel {
+	switch p {
+{{- range $p := .Positions}}
+	case Position{{goName $p}}:
+		return map[ModuleKey]PermissionLevel{ {{- range $i, $kv := $.SortedPerms $p}}{{if $i}}, {{end}}Module{{goName (index $kv 0)}}: Level{{goName (index $kv 1)}}{{end -}} }
+{{- end}}
+	}
+	return map[ModuleKey]PermissionLevel{}
+}
+`))
+
+var tsTmpl = template.Must(template.New("ts").Funcs(funcs).Parse(`// ` + header + `
+// Sinh lại: ` + "`go generate ./...`" + ` trong apps/backend.
+
+export const MODULES = [{{range $i, $m := .Modules}}{{if $i}}, {{end}}{{ts $m}}{{end}}] as const;
+
+export const PERMISSION_LEVELS = [{{range $i, $l := .PermissionLevels}}{{if $i}}, {{end}}{{ts $l}}{{end}}] as const;
+
+export const POSITIONS = [{{range $i, $p := .Positions}}{{if $i}}, {{end}}{{ts $p}}{{end}}] as const;
+
+export const DEFAULT_PERMISSIONS_DATA = {
+{{- range $p := .Positions}}
+  {{$p}}: { {{- range $i, $kv := $.SortedPerms $p}}{{if $i}},{{end}} {{index $kv 0}}: {{ts (index $kv 1)}}{{end}} },
+{{- end}}
+} as const;
+
+export const ERROR_CODES = [
+{{- range .Errors}}
+  {{ts .Code}},
+{{- end}}
+] as const;
+
+export const ERROR_STATUS = {
+{{- range .Errors}}
+  {{.Code}}: {{.Status}},
+{{- end}}
+} as const;
+
+export const ERROR_MESSAGES_VI = {
+{{- range .Errors}}
+  {{.Code}}: {{ts .Message}},
+{{- end}}
+} as const;
+`))
+
+// view gói dữ liệu cho template, thêm SortedPerms.
+type view struct {
+	data
+}
+
+func (v view) SortedPerms(p string) [][2]string { return v.sortedPerms(p) }
+
+func renderGo(d data) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := goTmpl.Execute(&buf, view{d}); err != nil {
+		return nil, err
+	}
+	out, err := format.Source(buf.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("gofmt code sinh: %w\n%s", err, buf.String())
+	}
+	return out, nil
+}
+
+func renderTS(d data) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := tsTmpl.Execute(&buf, view{d}); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}

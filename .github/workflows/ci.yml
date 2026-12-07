@@ -83,6 +83,75 @@ jobs:
         env:
           EXPO_OFFLINE: 1
 
+  backend-go:
+    name: Backend Go
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/backend
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: htx
+          POSTGRES_PASSWORD: htx
+          POSTGRES_DB: htx_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U htx -d htx_test"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://htx:htx@localhost:5432/htx_test
+    steps:
+      - uses: actions/checkout@v7
+
+      # Cùng bản pin với hop-tac-xa; go-version-file đọc dòng toolchain của go.mod.
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: apps/backend/go.mod
+          cache-dependency-path: apps/backend/go.sum
+
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && echo "::error::Chạy gofmt -w ." && exit 1)
+
+      - name: go vet
+        run: go vet -tags=integration ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
+        with:
+          version: v2.14.0
+          working-directory: apps/backend
+
+      - name: Code sinh khớp nguồn (OpenAPI, shared.json)
+        run: |
+          go generate ./...
+          git add -N . ../../packages/shared/src/generated
+          git diff --exit-code -- . ../../packages/shared/src/generated \
+            || (echo "::error::Chạy go generate ./... trong apps/backend rồi commit code sinh" && exit 1)
+
+      # Migration chỉ tiến: tệp đã có trên nhánh đích không được sửa, đổi tên hay xóa.
+      - name: Không sửa migration đã merge
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          changed=$(git diff --name-only --diff-filter=MDR FETCH_HEAD HEAD -- migrations)
+          if [ -n "$changed" ]; then
+            echo "::error::Không sửa migration đã merge, hãy tạo migration mới: $changed"
+            exit 1
+          fi
+
+      # Chạy cả test unit và test trên Postgres (build tag integration). Thiếu TEST_DATABASE_URL thì test báo lỗi.
+      - name: Test (unit + Postgres)
+        run: go test -race -count=1 -tags=integration ./...
+
+      - name: Build
+        run: go build ./...
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

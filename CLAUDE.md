@@ -10,7 +10,7 @@ Monorepo: backend Go, web/mobile TypeScript (pnpm + Turborepo). Backend đang ch
 - packages/shared: chữ tiếng Việt (i18n), hàm format, enum/ma trận quyền/mã lỗi sinh từ tệp dữ liệu dùng chung với Go
 - packages/db: Prisma của bản NestJS, ĐÓNG BĂNG (không thêm migration Prisma)
 - packages/ui-tokens: màu, cỡ chữ, bo góc, khoảng cách
-- packages/api-client: client TypeScript sinh từ apps/backend/api/openapi.yaml bằng Orval (không sửa tay src/generated)
+- packages/api-client: client TypeScript sinh bằng Orval (không sửa tay src/generated); hiện sinh từ OpenAPI của bản NestJS, chuyển sang apps/backend/api/openapi.yaml khi web/mobile trỏ vào API Go (bước 5 của ADR 0007)
 
 Đọc thêm: docs/ARCHITECTURE.md, docs/conventions.md, docs/adr/, docs/glossary.md (từ điển tên nghiệp vụ Việt - Anh).
 Mỗi app có CLAUDE.md riêng cho quy ước của app đó.
@@ -21,15 +21,15 @@ Web, mobile, package TypeScript:
 
 - Cài đặt: `pnpm install` · bật Postgres, Redis, MinIO, Mailpit: `pnpm infra:up` · chạy web, mobile: `pnpm dev`
 - Trước khi commit: `pnpm lint && pnpm typecheck && pnpm test`
-- Sau khi đổi `apps/backend/api/openapi.yaml`: `pnpm api:gen` để sinh lại packages/api-client, rồi commit cả thư mục đó
+- Sinh lại packages/api-client: `pnpm api:gen`, rồi commit cả thư mục đó
 
-Backend Go (chạy trong `apps/backend`):
+Backend Go (chạy trong `apps/backend`, hướng dẫn chi tiết ở apps/backend/README.md). Lệnh cần biến môi trường từ `.env` ở gốc repo: `set -a; . ../../.env; set +a`.
 
 - Trước khi commit: `gofmt -l .` (phải rỗng), `go vet ./...`, `golangci-lint run ./...`, `go test -race ./...`
 - Test trên Postgres thật: `TEST_DATABASE_URL=postgresql://htx:htx@localhost:5432/htx_test go test -tags=integration ./...`. Thiếu biến thì test phải báo lỗi, không được SKIP âm thầm.
-- Sinh code từ OpenAPI và tệp dữ liệu dùng chung: `go generate ./...` (commit code sinh ra)
+- Sinh code từ `api/openapi.yaml` và `packages/shared/data/shared.json`: `go generate ./...` (commit code sinh ra, gồm cả `packages/shared/src/generated`)
 - Tạo migration: `migrate create -ext sql -dir migrations -tz UTC <ten_ngan>`; chỉ viết tệp `.up.sql` (forward-only), tệp `.down.sql` để trống
-- Chạy API, worker: `go run ./cmd/api`, `go run ./cmd/worker`
+- Chạy migration rồi API: `go run ./cmd/migrate`, `go run ./cmd/api` (worker `go run ./cmd/worker` có từ bước 4)
 
 Bản NestJS đóng băng (`apps/api`, `apps/worker`, `packages/db`) vẫn chạy bằng lệnh pnpm cũ cho tới khi bị xóa; không tạo migration Prisma mới.
 
@@ -52,7 +52,7 @@ Backend (Go):
 Chung:
 
 - Không sửa migration đã merge, không sửa process_version đã phát hành. Hủy phiếu kho bằng chứng từ đảo, không xóa.
-- Enum, ma trận quyền, mã lỗi kèm câu tiếng Việt khai báo một lần trong tệp dữ liệu dùng chung và sinh code cho cả Go và TS; không viết tay ở hai nơi.
+- Enum, ma trận quyền, mã lỗi kèm câu tiếng Việt khai báo một lần trong `packages/shared/data/shared.json` và sinh code cho cả Go và TS; không viết tay ở hai nơi.
 - Thời gian lưu UTC, hiển thị Asia/Ho_Chi_Minh, ngày dd/MM/yyyy, qua hàm trong packages/shared/src/format.ts.
 - Chữ hiển thị đặt trong packages/shared/src/i18n/vi.ts; màu, cỡ chữ lấy từ @htx/ui-tokens (ESLint chặn hex và chữ tiếng Việt trong JSX).
 - Mobile: mọi thao tác ghi đi qua outbox (apps/mobile/src/lib/outbox.ts) với UUID tạo trên máy và header Idempotency-Key.

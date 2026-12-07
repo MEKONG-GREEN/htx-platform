@@ -30,7 +30,7 @@ Tên trong code viết tiếng Anh theo [glossary.md](glossary.md); chữ hiển
 - Tiền là số nguyên đồng (`int64` trong Go, truyền qua API dạng chuỗi); diện tích, khối lượng, số lượng dùng `decimal.Decimal` (Go) / chuỗi (API). Không dùng float cho số nghiệp vụ.
 - Thời gian lưu UTC; hiển thị giờ `Asia/Ho_Chi_Minh`, ngày `dd/MM/yyyy`, số kiểu Việt Nam (86,5 ha · 12.400.000 đ) qua `packages/shared/src/format.ts`.
 - Chữ hiển thị nằm trong `packages/shared/src/i18n/vi.ts`, không viết thẳng trong component.
-- Request/response chỉ khai báo trong `apps/backend/api/openapi.yaml`. Enum, ma trận quyền, mã lỗi khai báo một lần trong tệp dữ liệu dùng chung, sinh code cho Go và TS.
+- Request/response chỉ khai báo trong `apps/backend/api/openapi.yaml`. Enum, ma trận quyền, mã lỗi khai báo một lần trong `packages/shared/data/shared.json`, sinh code cho Go và TS bằng `go generate`.
 - Không commit `.env`, khóa, dữ liệu thật của nông hộ. Dữ liệu mẫu chỉ nằm trong seed của backend (`apps/backend/cmd/seed`; bản cũ `packages/db/prisma/seed.ts`).
 - Thêm thư viện mới phải nêu lý do trong PR; team `leads` duyệt.
 
@@ -42,14 +42,16 @@ Cấu trúc `apps/backend`:
 
 ```
 api/openapi.yaml            hợp đồng API, nguồn duy nhất của request/response
-cmd/api, cmd/worker         điểm chạy; cmd/seed, cmd/bootstrap-admin chạy một lần
-internal/modules/<module>/  handler.go → service.go → repository.go, cùng test
-internal/platform/          config, db, auth, access (phân quyền 3 lớp), apperr, idempotency, audit, outbox
-internal/gen/               code sinh (OpenAPI, dữ liệu dùng chung): không sửa tay
-migrations/                 SQL golang-migrate, chỉ tiến
+cmd/api, cmd/worker         điểm chạy; cmd/migrate, cmd/seed, cmd/bootstrap-admin chạy một lần
+internal/modules/<module>/  module.go (dựng module), handler.go → service.go → repository.go, cùng test
+internal/platform/          config, logging, db, httpserver, apperr, pgtest; sau này auth, access (phân quyền 3 lớp), idempotency, audit, outbox
+internal/gen/               code sinh (api: từ OpenAPI; shared: từ shared.json): không sửa tay
+migrations/                 SQL golang-migrate, chỉ tiến, nhúng vào binary
+tools/                      lệnh sinh code (genshared)
 ```
 
-- Mỗi module 3 lớp: handler (mỏng: đọc request, gọi service, trả response) → service (nghiệp vụ) → repository (SQL, tham số sau `ctx` luôn là `htxID`). Mẫu: module households bản Go.
+- Mỗi module 3 lớp: handler (mỏng: đọc request, gọi service, trả response) → service (nghiệp vụ) → repository (SQL, tham số sau `ctx` luôn là `htxID`). Mẫu nhỏ nhất: `internal/modules/health`; mẫu đầy đủ: module households bản Go.
+- Handler báo lỗi bằng `_ = c.Error(err)` rồi `return`; middleware của `httpserver` viết `{ code, message, details }` và ghi log lỗi hệ thống.
 - Kiểu repository không export; module khác gọi qua interface `Service` được export, không truy vấn bảng của module khác.
 - Route nghiệp vụ đăng ký kèm module và mức quyền; route ghi dùng `edit`. Middleware phân quyền kiểm membership, module đã bật, quyền người dùng.
 - Lỗi nghiệp vụ trả bằng `apperr` với mã trong danh mục chung; middleware chung trả `{ code, message, details }`. Không `panic` cho lỗi thường; không bỏ qua `err`.
@@ -96,19 +98,22 @@ migrations/                 SQL golang-migrate, chỉ tiến
 
 ## Luật máy ép
 
-| Luật                                                           | Công cụ                                    |
-| -------------------------------------------------------------- | ------------------------------------------ |
-| Không `any`, không `@ts-ignore`                                | ESLint `no-explicit-any`, `ban-ts-comment` |
-| Controller không import Prisma/repository (bản NestJS cũ)      | ESLint `no-restricted-imports`             |
-| Định dạng Go                                                   | `gofmt -l` trong CI                        |
-| Lỗi Go thường gặp, bỏ qua `err`, SQL ghép chuỗi                | `go vet`, golangci-lint (errcheck, gosec…) |
-| Module Go không dùng repository của module khác                | Kiểu repository không export (compiler)    |
-| Race condition                                                 | `go test -race` trong CI                   |
-| Không mã màu hex, không chữ tiếng Việt trong JSX (web, mobile) | ESLint `no-restricted-syntax`              |
-| Commit đúng Conventional Commits                               | commitlint + husky `commit-msg`            |
-| Format                                                         | Prettier (lint-staged + CI)                |
-| Lint, typecheck, test, build, test API trên Postgres           | GitHub Actions + branch protection         |
-| Code sinh (Go, `api-client`) khớp `openapi.yaml`               | Bước kiểm tra trong CI                     |
-| Không lọt secret                                               | gitleaks trong CI                          |
+| Luật                                                                          | Công cụ                                                     |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Không `any`, không `@ts-ignore`                                               | ESLint `no-explicit-any`, `ban-ts-comment`                  |
+| Controller không import Prisma/repository (bản NestJS cũ)                     | ESLint `no-restricted-imports`                              |
+| Định dạng Go                                                                  | `gofmt -l` trong CI                                         |
+| Lỗi Go thường gặp, bỏ qua `err`, SQL ghép chuỗi                               | `go vet`, golangci-lint (errcheck, gosec…)                  |
+| Module Go không dùng repository của module khác                               | Kiểu repository không export (compiler)                     |
+| Race condition                                                                | `go test -race` trong CI                                    |
+| Không mã màu hex, không chữ tiếng Việt trong JSX (web, mobile)                | ESLint `no-restricted-syntax`                               |
+| Commit đúng Conventional Commits                                              | commitlint + husky `commit-msg`                             |
+| Format                                                                        | Prettier (lint-staged + CI)                                 |
+| Lint, typecheck, test, build, test API trên Postgres                          | GitHub Actions + branch protection                          |
+| Code sinh (Go, `api-client`) khớp `openapi.yaml`                              | Bước kiểm tra trong CI                                      |
+| Code sinh từ `shared.json` khớp; enum trong `openapi.yaml` khớp `shared.json` | `go generate` + `git diff` trong CI; `api/contract_test.go` |
+| Migration chỉ tiến: không sửa tệp đã merge, tệp down để trống                 | Bước CI so với nhánh đích; `migrations/migrations_test.go`  |
+| Test Postgres không bị SKIP âm thầm                                           | `pgtest` báo lỗi khi thiếu `TEST_DATABASE_URL`              |
+| Không lọt secret                                                              | gitleaks trong CI                                           |
 
-Các dòng Go trong bảng chạy trong CI từ PR dựng khung `apps/backend` (bước 1 trong [ADR 0007](adr/0007-backend-go.md)); trước đó reviewer kiểm tay.
+Các dòng Go chạy trong job `Backend Go` của `.github/workflows/ci.yml`.

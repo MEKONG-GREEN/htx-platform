@@ -1,0 +1,8 @@
+# Cấu hình oapi-codegen. Bước này chỉ sinh kiểu; route sinh sau khi có module dùng (ADR 0007, bước 2).
+package: api
+output: api_gen.go
+generate:
+  models: true
+compatibility:
+  # Hằng enum mang tên kiểu làm tiền tố (HealthStatusStatusOk), tránh trùng tên giữa các schema.
+  always-prefix-enum-values: true
