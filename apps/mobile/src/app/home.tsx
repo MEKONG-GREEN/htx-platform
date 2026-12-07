@@ -5,14 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MODULES, vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { pendingCount } from '@/lib/outbox';
-import { clearSession, loadSession } from '@/lib/session';
+import { loadSession, signOut as endSession } from '@/lib/session';
 
 export default function HomeScreen() {
   const session = useQuery({ queryKey: ['session'], queryFn: loadSession });
   const pending = useQuery({ queryKey: ['outbox', 'pending'], queryFn: pendingCount });
 
   const signOut = async () => {
-    await clearSession();
+    await endSession();
     router.replace('/login');
   };
 

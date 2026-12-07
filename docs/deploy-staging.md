@@ -6,7 +6,7 @@ Khi chạy workflow [deploy-staging.yml](../.github/workflows/deploy-staging.yml
 
 1. Build 2 image Docker (`backend`: lệnh `api` và `migrate` của Go; `web`) và đẩy lên `ghcr.io/mekong-green/htx-*`, tag theo commit và `dev`.
 2. SSH vào server, chép `infra/deploy/*` và file `.env` (tạo từ GitHub secrets) vào `/opt/htx`.
-3. `docker compose up -d --wait`: dịch vụ `migrate` áp migration rồi dừng, `api` chỉ bật khi migration thành công, `web` chờ `api` khỏe.
+3. `docker compose up -d --wait`: `migrate` áp migration rồi dừng, `seed` tạo admin đầu tiên và dữ liệu mẫu (nếu có secret) rồi dừng, `api` chỉ bật khi hai bước đó thành công, `web` chờ `api` khỏe.
 4. Gọi `https://demo-htx.mekonggreen.vn/health` để chắc chắn API đã lên.
 
 PR vào `dev` có sửa `infra/`, `apps/backend/go.mod`, `package.json` hoặc lockfile chỉ chạy bước build để kiểm tra Dockerfile, không deploy.
@@ -72,22 +72,25 @@ Vào **Settings → Environments → New environment**, đặt tên `staging`. C
 
 Trong environment `staging`, thêm **Environment secrets**:
 
-| Secret                      | Bắt buộc | Giá trị                                                                 |
-| --------------------------- | -------- | ----------------------------------------------------------------------- |
-| `STAGING_SSH_HOST`          | Có       | IP hoặc tên máy chủ VPS                                                 |
-| `STAGING_SSH_USER`          | Có       | `deploy`                                                                |
-| `STAGING_SSH_KEY`           | Có       | Toàn bộ nội dung file `htx_staging_deploy` (khóa bí mật)                |
-| `STAGING_SSH_PORT`          | Không    | Cổng SSH nếu khác 22                                                    |
-| `STAGING_SSH_KNOWN_HOSTS`   | Nên có   | Kết quả lệnh `ssh-keyscan` ở bước 2                                     |
-| `STAGING_POSTGRES_PASSWORD` | Có       | `openssl rand -hex 24`                                                  |
-| `STAGING_JWT_SECRET`        | Có       | `openssl rand -hex 32` (ít nhất 32 ký tự; dùng khi có ticket đăng nhập) |
+| Secret                             | Bắt buộc | Giá trị                                                            |
+| ---------------------------------- | -------- | ------------------------------------------------------------------ |
+| `STAGING_SSH_HOST`                 | Có       | IP hoặc tên máy chủ VPS                                            |
+| `STAGING_SSH_USER`                 | Có       | `deploy`                                                           |
+| `STAGING_SSH_KEY`                  | Có       | Toàn bộ nội dung file `htx_staging_deploy` (khóa bí mật)           |
+| `STAGING_SSH_PORT`                 | Không    | Cổng SSH nếu khác 22                                               |
+| `STAGING_SSH_KNOWN_HOSTS`          | Nên có   | Kết quả lệnh `ssh-keyscan` ở bước 2                                |
+| `STAGING_POSTGRES_PASSWORD`        | Có       | `openssl rand -hex 24`                                             |
+| `STAGING_JWT_SECRET`               | Có       | `openssl rand -hex 32` (ít nhất 32 ký tự), khóa ký token đăng nhập |
+| `STAGING_BOOTSTRAP_ADMIN_PHONE`    | Không    | SĐT admin đầu tiên (quản trị nền tảng); trống thì không tạo        |
+| `STAGING_BOOTSTRAP_ADMIN_PASSWORD` | Không    | Mật khẩu admin đầu tiên, ít nhất 10 ký tự                          |
+| `STAGING_SEED_PASSWORD`            | Không    | Có thì thêm dữ liệu mẫu (2 HTX, 4 tài khoản giả) với mật khẩu này  |
 
 Lưu ý:
 
 - Không dùng dấu nháy đơn `'` trong các giá trị.
 - `STAGING_POSTGRES_PASSWORD` chỉ có tác dụng lần đầu Postgres khởi tạo dữ liệu. Muốn đổi về sau phải đổi trong Postgres trước (`ALTER USER htx PASSWORD '...'`) rồi mới sửa secret.
 - Đổi `STAGING_JWT_SECRET` làm mọi người phải đăng nhập lại.
-- Seed và tạo admin đầu tiên chưa có (ticket của backend Go); khi có sẽ thêm secret và bước tương ứng.
+- Admin đầu tiên chỉ được tạo khi SĐT chưa có tài khoản; đổi secret mật khẩu sau đó không đổi mật khẩu đã tạo.
 
 ## 4. Deploy
 

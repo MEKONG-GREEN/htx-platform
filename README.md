@@ -16,8 +16,8 @@ Kiến trúc và lý do chọn: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Qu
 Repo đang ở mức **khung**: build, lint, test chạy được; nghiệp vụ do team triển khai theo ticket.
 
 - Backend Go có: cấu hình fail-closed, log JSON, kết nối Postgres, migration (schema đầu tiên: HTX, module bật/tắt, người dùng, thành viên, quyền, phiên đăng nhập, nông hộ, idempotency, audit log), xử lý lỗi chung `{code,message,details}`, CORS, `GET /health`.
-- Hợp đồng `api/openapi.yaml` đã khai báo các endpoint đăng nhập và nông hộ để web, mobile sinh client; **backend chưa cài các endpoint này** (gọi vào trả 404).
-- Việc còn lại (ticket): đăng nhập + JWT, phân quyền 3 lớp, module nông hộ, Idempotency-Key, dữ liệu mẫu (`cmd/seed`) và tạo admin đầu tiên, worker đọc outbox, trang tài liệu API.
+- Đăng nhập (`/v1/auth/login`, `refresh`, `logout`, `memberships`), JWT, khóa 15 phút sau 5 lần sai, phân quyền 3 lớp theo vai trò Quản lý HTX / Cán bộ HTX (ADR 0008), lệnh `seed` tạo admin đầu tiên và dữ liệu mẫu. Web Admin và app mobile đăng nhập vào API Go, tự làm mới token.
+- Việc còn lại (ticket): đổi mật khẩu lần đầu và OTP email, module Cán bộ HTX (`/v1/staff` đã khai trong `api/openapi.yaml`, chưa cài, trả 404), Idempotency-Key, worker đọc outbox, trang tài liệu API.
 
 ## Cài đặt lần đầu (khoảng 10 phút)
 

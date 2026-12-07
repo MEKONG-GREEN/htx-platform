@@ -3,7 +3,7 @@
 Nền tảng quản lý hợp tác xã nông nghiệp: app mobile cho Quản lý HTX và Cán bộ HTX, web Admin, trang truy xuất QR công khai.
 Monorepo: backend chỉ dùng Go, web/mobile TypeScript (pnpm + Turborepo). Lý do chọn Go: docs/adr/0007-backend-go.md.
 
-- apps/backend: backend Go (gin, pgx, golang-migrate), modular monolith; API theo apps/backend/api/openapi.yaml, worker (sẽ có) đọc outbox trong Postgres. Hiện là khung: mới có /health, nghiệp vụ làm theo ticket
+- apps/backend: backend Go (gin, pgx, golang-migrate), modular monolith; API theo apps/backend/api/openapi.yaml, worker (sẽ có) đọc outbox trong Postgres. Đã có /health, đăng nhập (`/v1/auth/*`), phân quyền 3 lớp (`internal/platform/access`), lệnh `seed`; nghiệp vụ làm theo ticket
 - apps/web: Next.js (Admin tại /admin, trang QR công khai /t/[code])
 - apps/mobile: React Native + Expo Router (offline-first, SQLite + outbox)
 - packages/shared: chữ tiếng Việt (i18n), hàm format, enum/ma trận quyền/mã lỗi sinh từ tệp dữ liệu dùng chung với Go

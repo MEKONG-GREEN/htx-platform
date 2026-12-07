@@ -2,7 +2,7 @@
 
 API (và sau này worker) của HTX Platform; backend của repo chỉ dùng Go ([ADR 0007](../../docs/adr/0007-backend-go.md)). Quy ước: [docs/conventions.md](../../docs/conventions.md#backend-go-api-worker).
 
-Trạng thái: khung. Đã có cấu hình, log, kết nối DB, migration đầu tiên, `GET /health`, xử lý lỗi chung, CORS. Endpoint đăng nhập, Cán bộ HTX đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
+Trạng thái: đã có cấu hình, log, kết nối DB, migration, `GET /health`, xử lý lỗi chung, CORS, đăng nhập (`/v1/auth/*`), phân quyền 3 lớp và lệnh `seed`. Endpoint Cán bộ HTX đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
 
 ## Cấu trúc
 
@@ -10,14 +10,17 @@ Trạng thái: khung. Đã có cấu hình, log, kết nối DB, migration đầ
 api/openapi.yaml            hợp đồng API, nguồn sinh code Go và packages/api-client
 cmd/api                     HTTP API (lệnh con `api healthcheck` cho Docker)
 cmd/migrate                 áp migration rồi thoát
-internal/platform/          hạ tầng dùng chung: config, logging, db, httpserver, apperr, pgtest
-internal/modules/<module>/  nghiệp vụ: handler → service → repository (mẫu: health)
+cmd/seed                    tạo admin đầu tiên và dữ liệu mẫu rồi thoát (chạy lại an toàn)
+internal/platform/          hạ tầng dùng chung: config, logging, db, httpserver, apperr, pgtest,
+                            authn (mật khẩu Argon2id, JWT, RequireUser), access (phân quyền 3 lớp)
+internal/modules/<module>/  nghiệp vụ: handler → service → repository (mẫu: health, auth)
+internal/seed/              dữ liệu mẫu (dữ liệu giả) và admin đầu tiên
 internal/gen/               code sinh, không sửa tay
 migrations/                 SQL forward-only, nhúng vào binary
 tools/genshared             sinh enum/mã lỗi Go + TS từ packages/shared/data/shared.json
 ```
 
-Thêm module: tạo `internal/modules/<module>`, gọi `Register(router)` của module trong `cmd/api/main.go` (như `health`), khai request/response trong `api/openapi.yaml` trước.
+Thêm module: tạo `internal/modules/<module>`, gọi `Register(router)` của module trong `cmd/api/main.go` (như `health`), khai request/response trong `api/openapi.yaml` trước. Route nghiệp vụ gắn `authn.RequireUser(tokens, nil)` rồi `guard.Require(shared.ModuleX, shared.LevelView|LevelEdit)`; handler lấy HTX đang làm việc bằng `access.HtxID(c)`. Ví dụ và test "người của HTX khác không đọc/ghi được": `internal/modules/auth/auth_integration_test.go` (`TestGuardThreeLayers`).
 
 ## Cần
 
@@ -27,27 +30,38 @@ Thêm module: tạo `internal/modules/<module>`, gọi `Register(router)` của 
 
 ## Chạy
 
-Các lệnh chạy trong `apps/backend` (ở gốc repo: `pnpm backend:migrate`, `pnpm backend:dev`):
+Các lệnh chạy trong `apps/backend` (ở gốc repo: `pnpm backend:migrate`, `pnpm backend:seed`, `pnpm backend:dev`):
 
 ```bash
 go run ./cmd/migrate
 ```
 
 ```bash
+go run ./cmd/seed
+```
+
+```bash
 go run ./cmd/api
 ```
+
+Tài khoản mẫu (`SEED_DEMO=true`, mật khẩu `SEED_PASSWORD`, máy dev mặc định `Htx@2026`): 0900000001 Admin, 0939117871 Quản lý HTX Tân Phú, 0907555123 Quản lý HTX Cây Trôm, 0916404515 Cán bộ HTX Cây Trôm (tổ kỹ thuật).
 
 API nghe cổng `API_PORT` (mặc định 4000). Kiểm tra: `curl -s localhost:4000/health` trả `{"db":true,"status":"ok"}`.
 
 ## Biến môi trường
 
-| Biến               | Bắt buộc              | Ý nghĩa                                                                         |
-| ------------------ | --------------------- | ------------------------------------------------------------------------------- |
-| `APP_ENV`          | không (`development`) | `development` (log dạng chữ), `test`, `production` (log JSON, bắt buộc đủ biến) |
-| `API_DATABASE_URL` | có                    | `postgresql://user:pass@host:port/db`                                           |
-| `API_PORT`         | không (4000)          | Cổng HTTP                                                                       |
-| `API_CORS_ORIGINS` | có khi production     | Origin được gọi API từ trình duyệt, cách nhau dấu phẩy; không nhận `*`          |
-| `API_LOG_LEVEL`    | không (`info`)        | `trace`/`debug`, `info`, `warn`, `error`/`fatal`                                |
+| Biến                                                                                                 | Bắt buộc              | Ý nghĩa                                                                             |
+| ---------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------- |
+| `APP_ENV`                                                                                            | không (`development`) | `development` (log dạng chữ), `test`, `production` (log JSON, bắt buộc đủ biến)     |
+| `API_DATABASE_URL`                                                                                   | có                    | `postgresql://user:pass@host:port/db`                                               |
+| `API_PORT`                                                                                           | không (4000)          | Cổng HTTP                                                                           |
+| `API_CORS_ORIGINS`                                                                                   | có khi production     | Origin được gọi API từ trình duyệt, cách nhau dấu phẩy; không nhận `*`              |
+| `API_LOG_LEVEL`                                                                                      | không (`info`)        | `trace`/`debug`, `info`, `warn`, `error`/`fatal`                                    |
+| `API_JWT_SECRET`                                                                                     | có khi production     | Khóa ký access token (HS256), ít nhất 32 ký tự; máy dev có mặc định                 |
+| `API_ACCESS_TOKEN_TTL_SECONDS`                                                                       | không (900)           | Thời hạn access token                                                               |
+| `API_REFRESH_TOKEN_TTL_DAYS`                                                                         | không (30)            | Thời hạn refresh token                                                              |
+| `BOOTSTRAP_ADMIN_PHONE`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL` | không                 | Lệnh `seed`: admin đầu tiên (mật khẩu ≥ 10 ký tự); không ghi đè tài khoản đã có     |
+| `SEED_DEMO`, `SEED_PASSWORD`                                                                         | không                 | Lệnh `seed`: `SEED_DEMO=true` thêm dữ liệu mẫu; production bắt buộc `SEED_PASSWORD` |
 
 Sai hoặc thiếu biến thì lệnh dừng ngay và in tên biến (không in giá trị). DB không kết nối được lúc khởi động thì `api` dừng.
 

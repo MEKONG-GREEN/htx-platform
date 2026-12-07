@@ -2,9 +2,10 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { ApiClientError, authLogin } from '@htx/api-client';
+import { ApiClientError, authLogin, authLogout } from '@htx/api-client';
 import { LoginRequestSchema, vi } from '@htx/shared';
-import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/api';
+import { ACCESS_COOKIE, REFRESH_COOKIE, authHeaders } from '@/lib/api';
+import { sessionCookies } from '@/lib/session';
 
 export interface LoginState {
   error?: string;
@@ -24,21 +25,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   try {
     const { data } = await authLogin(parsed.data);
     const jar = await cookies();
-    const secure = process.env.NODE_ENV === 'production';
-    jar.set(ACCESS_COOKIE, data.accessToken, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: data.expiresIn,
-    });
-    jar.set(REFRESH_COOKIE, data.refreshToken, {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 30 * 86_400,
-    });
+    for (const c of sessionCookies(data)) jar.set(c);
   } catch (err) {
     if (err instanceof ApiClientError) return { error: err.message, phone };
     return { error: vi.error.INTERNAL_ERROR, phone };
@@ -48,6 +35,12 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
 
 export async function logoutAction(): Promise<void> {
   const jar = await cookies();
+  const accessToken = jar.get(ACCESS_COOKIE)?.value;
+  const refreshToken = jar.get(REFRESH_COOKIE)?.value;
+  if (accessToken && refreshToken) {
+    // Thu hồi refresh token trên API; lỗi mạng hay token hết hạn vẫn đăng xuất ở trình duyệt.
+    await authLogout({ refreshToken }, authHeaders(accessToken)).catch(() => undefined);
+  }
   jar.delete(ACCESS_COOKIE);
   jar.delete(REFRESH_COOKIE);
   redirect('/admin/login');

@@ -19,7 +19,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/health"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/authn"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/db"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpserver"
@@ -68,8 +70,14 @@ func run() error {
 	}
 	defer pool.Close()
 
+	tokens, err := authn.NewTokens(cfg.Auth.JWTSecret, cfg.Auth.AccessTTL, cfg.Auth.RefreshTTL)
+	if err != nil {
+		return err
+	}
+
 	router := httpserver.NewRouter(httpserver.Options{Logger: logger, CORSOrigins: cfg.CORSOrigins})
 	health.New(pool).Register(router)
+	auth.New(pool, tokens).Register(router)
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
 	errc := make(chan error, 1)

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 )
@@ -26,6 +27,9 @@ func TestLoadAPIDefaultsForDevelopment(t *testing.T) {
 	if !slices.Equal(c.CORSOrigins, []string{"http://localhost:3000"}) {
 		t.Errorf("CORSOrigins = %v", c.CORSOrigins)
 	}
+	if string(c.Auth.JWTSecret) != config.DevSigningKey || c.Auth.AccessTTL != 15*time.Minute || c.Auth.RefreshTTL != 30*24*time.Hour {
+		t.Errorf("mặc định đăng nhập sai: %+v", c.Auth)
+	}
 }
 
 func TestLoadAPIReadsValues(t *testing.T) {
@@ -35,12 +39,19 @@ func TestLoadAPIReadsValues(t *testing.T) {
 		"API_PORT":         "8080",
 		"API_CORS_ORIGINS": "https://a.example.vn, https://b.example.vn",
 		"API_LOG_LEVEL":    "warn",
+		"API_JWT_SECRET":   strings.Repeat("k", 32),
+
+		"API_ACCESS_TOKEN_TTL_SECONDS": "600",
+		"API_REFRESH_TOKEN_TTL_DAYS":   "7",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.Port != 8080 || c.LogLevel != slog.LevelWarn || len(c.CORSOrigins) != 2 {
 		t.Errorf("đọc sai: %+v", c)
+	}
+	if c.Auth.AccessTTL != 10*time.Minute || c.Auth.RefreshTTL != 7*24*time.Hour || string(c.Auth.JWTSecret) != strings.Repeat("k", 32) {
+		t.Errorf("đọc sai cấu hình đăng nhập: %+v", c.Auth)
 	}
 }
 
@@ -53,7 +64,22 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 		{
 			name: "production thiếu DB và CORS",
 			env:  map[string]string{"APP_ENV": "production"},
-			want: []string{"API_DATABASE_URL", "API_CORS_ORIGINS"},
+			want: []string{"API_DATABASE_URL", "API_CORS_ORIGINS", "API_JWT_SECRET"},
+		},
+		{
+			name: "production dùng khóa dev",
+			env:  map[string]string{"APP_ENV": "production", "API_JWT_SECRET": config.DevSigningKey},
+			want: []string{"API_JWT_SECRET"},
+		},
+		{
+			name: "khóa ngắn",
+			env:  map[string]string{"API_JWT_SECRET": "ngan"},
+			want: []string{"API_JWT_SECRET"},
+		},
+		{
+			name: "thời hạn token sai",
+			env:  map[string]string{"API_ACCESS_TOKEN_TTL_SECONDS": "5", "API_REFRESH_TOKEN_TTL_DAYS": "x"},
+			want: []string{"API_ACCESS_TOKEN_TTL_SECONDS", "API_REFRESH_TOKEN_TTL_DAYS"},
 		},
 		{
 			name: "development cũng phải có DB",

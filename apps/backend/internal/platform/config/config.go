@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Môi trường chạy.
@@ -22,6 +23,11 @@ const (
 const (
 	devCORSOrigins = "http://localhost:3000"
 	defaultPort    = 4000
+	// DevSigningKey là khóa ký token mặc định của máy dev (trùng .env.example); production không được dùng.
+	DevSigningKey     = "dev-only-secret-change-me-dev-only-secret"
+	minJWTSecretLen   = 32
+	defaultAccessTTL  = 15 * time.Minute
+	defaultRefreshTTL = 30 * 24 * time.Hour
 )
 
 // Base là cấu hình mọi lệnh đều cần (api, migrate, worker).
@@ -36,6 +42,14 @@ type API struct {
 	Base
 	Port        int
 	CORSOrigins []string
+	Auth        Auth
+}
+
+// Auth là cấu hình đăng nhập: khóa ký access token (HS256) và thời hạn token.
+type Auth struct {
+	JWTSecret  []byte
+	AccessTTL  time.Duration
+	RefreshTTL time.Duration
 }
 
 // Getenv đọc một biến môi trường; truyền os.Getenv, test truyền map.
@@ -69,7 +83,8 @@ func LoadBase(getenv Getenv) (Base, error) {
 	return b, errors.Join(errs...)
 }
 
-// LoadAPI đọc cấu hình của API: Base cộng API_PORT, API_CORS_ORIGINS.
+// LoadAPI đọc cấu hình của API: Base cộng API_PORT, API_CORS_ORIGINS và cấu hình đăng nhập
+// (API_JWT_SECRET, API_ACCESS_TOKEN_TTL_SECONDS, API_REFRESH_TOKEN_TTL_DAYS).
 func LoadAPI(getenv Getenv) (API, error) {
 	base, err := LoadBase(getenv)
 	errs := []error{err}
@@ -102,7 +117,48 @@ func LoadAPI(getenv Getenv) (API, error) {
 		}
 		c.CORSOrigins = append(c.CORSOrigins, o)
 	}
+
+	auth, err := loadAuth(getenv, base.Env)
+	errs = append(errs, err)
+	c.Auth = auth
 	return c, errors.Join(errs...)
+}
+
+// loadAuth đọc cấu hình đăng nhập. Production bắt buộc đặt API_JWT_SECRET riêng; lỗi không in giá trị khóa.
+func loadAuth(getenv Getenv, env string) (Auth, error) {
+	var errs []error
+	a := Auth{AccessTTL: defaultAccessTTL, RefreshTTL: defaultRefreshTTL}
+
+	secret := strings.TrimSpace(getenv("API_JWT_SECRET"))
+	switch {
+	case secret == "" && env == EnvProduction:
+		errs = append(errs, errors.New("API_JWT_SECRET: bắt buộc khi APP_ENV=production"))
+	case secret == "":
+		secret = DevSigningKey
+	case len(secret) < minJWTSecretLen:
+		errs = append(errs, fmt.Errorf("API_JWT_SECRET: cần ít nhất %d ký tự", minJWTSecretLen))
+	case secret == DevSigningKey && env == EnvProduction:
+		errs = append(errs, errors.New("API_JWT_SECRET: production không dùng khóa mặc định của máy dev"))
+	}
+	a.JWTSecret = []byte(secret)
+
+	if v := strings.TrimSpace(getenv("API_ACCESS_TOKEN_TTL_SECONDS")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 60 || n > 86_400 {
+			errs = append(errs, fmt.Errorf("API_ACCESS_TOKEN_TTL_SECONDS=%q: phải là số giây 60–86400", v))
+		} else {
+			a.AccessTTL = time.Duration(n) * time.Second
+		}
+	}
+	if v := strings.TrimSpace(getenv("API_REFRESH_TOKEN_TTL_DAYS")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 365 {
+			errs = append(errs, fmt.Errorf("API_REFRESH_TOKEN_TTL_DAYS=%q: phải là số ngày 1–365", v))
+		} else {
+			a.RefreshTTL = time.Duration(n) * 24 * time.Hour
+		}
+	}
+	return a, errors.Join(errs...)
 }
 
 // parseLevel nhận tên mức log của slog và tên quen dùng khác (trace, fatal) cho biến API_LOG_LEVEL.

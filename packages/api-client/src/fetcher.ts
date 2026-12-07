@@ -1,12 +1,17 @@
 /**
  * Hàm fetch dùng cho client sinh tự động. App cấu hình một lần lúc khởi động:
- *   configureApiClient({ baseUrl, getAccessToken, getHtxId })
+ *   configureApiClient({ baseUrl, getAccessToken, getHtxId, refreshSession })
  * File này viết tay; mọi file trong src/generated do Orval sinh ra.
  */
 export interface ApiClientConfig {
   baseUrl: string;
   getAccessToken?: () => string | null | undefined | Promise<string | null | undefined>;
   getHtxId?: () => string | null | undefined;
+  /**
+   * Gọi khi API trả 401 cho request có token (access token hết hạn). Trả true nếu đã có token mới:
+   * request được gửi lại một lần. Không gọi cho các đường /v1/auth/*.
+   */
+  refreshSession?: () => Promise<boolean>;
 }
 
 let config: ApiClientConfig = { baseUrl: '' };
@@ -26,15 +31,27 @@ export class ApiClientError extends Error {
   }
 }
 
-export async function htxFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+async function send(url: string, options: RequestInit): Promise<Response> {
   const headers = new Headers(options.headers);
   const token = await config.getAccessToken?.();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
   const htxId = config.getHtxId?.();
   if (htxId && !headers.has('X-Htx-Id')) headers.set('X-Htx-Id', htxId);
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  return fetch(`${config.baseUrl}${url}`, { ...options, headers });
+}
 
-  const res = await fetch(`${config.baseUrl}${url}`, { ...options, headers });
+export async function htxFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  let res = await send(url, options);
+  if (
+    res.status === 401 &&
+    config.refreshSession &&
+    !url.startsWith('/v1/auth/') &&
+    !new Headers(options.headers).has('Authorization') &&
+    (await config.refreshSession())
+  ) {
+    res = await send(url, options);
+  }
   const text = await res.text();
   const data: unknown = text ? JSON.parse(text) : undefined;
 

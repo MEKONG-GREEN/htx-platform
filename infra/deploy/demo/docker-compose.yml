@@ -7,7 +7,7 @@ name: htx-platform-demo
 
 x-db-url: &db-url postgresql://htx:${POSTGRES_PASSWORD:?chạy infra/deploy/demo/gen-secrets.sh}@postgres:5432/htx
 
-# Image backend Go: binary api (mặc định) và migrate.
+# Image backend Go: binary api (mặc định), migrate và seed.
 x-backend-build: &backend-build
   context: ../../..
   dockerfile: infra/docker/backend.Dockerfile
@@ -38,6 +38,24 @@ services:
       postgres: { condition: service_healthy }
     restart: 'no'
 
+  # Sau migrate: tạo admin đầu tiên (khi đặt BOOTSTRAP_ADMIN_PHONE) và dữ liệu mẫu (SEED_DEMO=true), rồi dừng.
+  # Chạy lại mỗi lần `up` an toàn: chỉ thêm cái chưa có, không ghi đè mật khẩu hay dữ liệu đã sửa.
+  seed:
+    image: htx-platform/backend:demo
+    build: *backend-build
+    command: ['seed']
+    environment:
+      API_DATABASE_URL: *db-url
+      BOOTSTRAP_ADMIN_PHONE: ${BOOTSTRAP_ADMIN_PHONE:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Admin Mekong Green}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: 'no'
+
   api:
     image: htx-platform/backend:demo
     build: *backend-build
@@ -46,10 +64,10 @@ services:
       API_DATABASE_URL: *db-url
       API_CORS_ORIGINS: ${PUBLIC_URL:?đặt PUBLIC_URL trong infra/deploy/demo/.env}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-info}
-      # Chưa dùng: dành cho module đăng nhập.
+      # Khóa ký access token; đổi khóa thì mọi người phải đăng nhập lại.
       API_JWT_SECRET: ${API_JWT_SECRET:?chạy infra/deploy/demo/gen-secrets.sh}
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      seed: { condition: service_completed_successfully }
     # Healthcheck khai báo trong image (`api healthcheck`): chỉ khỏe khi /health báo DB sống.
     restart: unless-stopped
 

@@ -35,6 +35,21 @@ services:
       postgres: { condition: service_healthy }
     restart: 'no'
 
+  # Sau migrate: tạo admin đầu tiên (khi có BOOTSTRAP_ADMIN_PHONE) và dữ liệu mẫu (SEED_DEMO=true), rồi dừng.
+  # Chạy lại an toàn: chỉ thêm cái chưa có, không ghi đè mật khẩu hay dữ liệu đã sửa.
+  seed:
+    image: ghcr.io/mekong-green/htx-backend:${IMAGE_TAG:-dev}
+    command: ['seed']
+    environment:
+      API_DATABASE_URL: postgresql://htx:${POSTGRES_PASSWORD}@postgres:5432/htx
+      BOOTSTRAP_ADMIN_PHONE: ${BOOTSTRAP_ADMIN_PHONE:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: 'no'
+
   api:
     <<: *app
     image: ghcr.io/mekong-green/htx-backend:${IMAGE_TAG:-dev}
@@ -42,10 +57,9 @@ services:
       API_DATABASE_URL: postgresql://htx:${POSTGRES_PASSWORD}@postgres:5432/htx
       API_CORS_ORIGINS: https://${DOMAIN:?}
       API_LOG_LEVEL: info
-      # Chưa dùng: dành cho module đăng nhập.
       API_JWT_SECRET: ${API_JWT_SECRET:?}
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      seed: { condition: service_completed_successfully }
 
   web:
     <<: *app

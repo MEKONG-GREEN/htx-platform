@@ -10,9 +10,9 @@ import { StatusBar } from 'expo-status-bar';
 import { configureApiClient } from '@htx/api-client';
 import { color } from '@htx/ui-tokens';
 import { API_URL } from '@/lib/config';
-import { getAccessToken, getHtxId } from '@/lib/session';
+import { getAccessToken, getHtxId, refreshSession } from '@/lib/session';
 
-configureApiClient({ baseUrl: API_URL, getAccessToken, getHtxId });
+configureApiClient({ baseUrl: API_URL, getAccessToken, getHtxId, refreshSession });
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
