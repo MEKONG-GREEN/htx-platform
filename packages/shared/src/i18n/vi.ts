@@ -1,4 +1,5 @@
 import type { ErrorCode } from '../errors.js';
+import { ERROR_MESSAGES_VI } from '../generated/shared.js';
 import type { ModuleKey, PermissionLevel, Position } from '../modules.js';
 
 /**
@@ -54,19 +55,8 @@ export const vi = {
     storekeeper: 'Thủ kho',
     member: 'Xã viên',
   } satisfies Record<Position, string>,
-  error: {
-    VALIDATION_FAILED: 'Dữ liệu chưa hợp lệ',
-    UNAUTHENTICATED: 'Phiên đăng nhập đã hết, vui lòng đăng nhập lại',
-    INVALID_CREDENTIALS: 'Số điện thoại hoặc mật khẩu không đúng',
-    ACCOUNT_LOCKED: 'Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút',
-    FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này',
-    MODULE_DISABLED: 'HTX chưa bật module này',
-    NOT_FOUND: 'Không tìm thấy dữ liệu',
-    CONFLICT: 'Dữ liệu đã thay đổi, vui lòng tải lại',
-    IDEMPOTENCY_KEY_REQUIRED: 'Thiếu mã chống gửi trùng (Idempotency-Key)',
-    AREA_EXCEEDS_LAND: 'Diện tích vượt quá diện tích đất của hộ',
-    INTERNAL_ERROR: 'Có lỗi xảy ra, vui lòng thử lại',
-  } satisfies Record<ErrorCode, string>,
+  // Câu lỗi khai báo trong data/shared.json (dùng chung với backend Go).
+  error: ERROR_MESSAGES_VI satisfies Record<ErrorCode, string>,
   trace: {
     title: 'Truy xuất nguồn gốc',
     lotCode: 'Mã lô',

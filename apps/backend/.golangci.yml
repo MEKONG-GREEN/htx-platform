@@ -1,0 +1,55 @@
+# Lint backend Go. Theo cấu hình hop-tac-xa; chạy: golangci-lint run ./... trong apps/backend.
+# Không thêm //nolint để qua lỗi (CLAUDE.md); luật nào sai thì sửa cấu hình này trong PR, nêu lý do.
+version: '2'
+
+run:
+  timeout: 5m
+  # Lint cả test chạy trên Postgres (build tag integration).
+  build-tags: [integration]
+
+linters:
+  default: standard
+  enable:
+    - gosec
+    - errorlint
+    - bodyclose
+    - depguard
+    - forbidigo
+    - noctx
+    - sqlclosecheck
+    - rowserrcheck
+  settings:
+    depguard:
+      rules:
+        no-lib-pq:
+          deny:
+            - pkg: github.com/lib/pq
+              desc: dùng pgx/v5
+        no-orm:
+          deny:
+            - pkg: gorm.io
+              desc: SQL thuần bằng pgx (ADR 0007)
+        modules-not-cmd:
+          files: ['**/internal/**']
+          deny:
+            - pkg: github.com/MEKONG-GREEN/htx-platform/apps/backend/cmd
+              desc: internal không import cmd
+    forbidigo:
+      forbid:
+        - pattern: '^(fmt\.Print(ln|f)?|print|println)$'
+          msg: dùng logger slog có cấu trúc
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [gosec, forbidigo, bodyclose, noctx]
+      - path: tools/
+        linters: [forbidigo, gosec]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/MEKONG-GREEN/htx-platform

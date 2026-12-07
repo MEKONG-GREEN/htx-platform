@@ -1,28 +1,22 @@
+import {
+  DEFAULT_PERMISSIONS_DATA,
+  MODULES,
+  PERMISSION_LEVELS,
+  POSITIONS,
+} from './generated/shared.js';
+
 /**
- * 10 module nghiệp vụ một HTX có thể bật/tắt (màn "Hợp tác xã" của Admin).
- * Thứ tự ở đây là thứ tự hiển thị trên Admin và app.
+ * Module, mức quyền, chức vụ và quyền mặc định khai báo trong data/shared.json, dùng chung với backend Go.
+ * MODULES: 10 module nghiệp vụ một HTX có thể bật/tắt; thứ tự là thứ tự hiển thị trên Admin và app.
+ * POSITIONS: chức vụ trong HTX; chọn chức vụ sẽ gợi ý sẵn quyền (DEFAULT_PERMISSIONS).
  */
-export const MODULES = [
-  'plan',
-  'diary',
-  'household',
-  'inventory',
-  'service',
-  'sales',
-  'qr',
-  'task',
-  'linking',
-  'report',
-] as const;
+export { MODULES, PERMISSION_LEVELS, POSITIONS };
 
 export type ModuleKey = (typeof MODULES)[number];
 
 /** Quyền của một người dùng trên một module. */
-export const PERMISSION_LEVELS = ['none', 'view', 'edit'] as const;
 export type PermissionLevel = (typeof PERMISSION_LEVELS)[number];
 
-/** Chức vụ trong HTX; chọn chức vụ sẽ gợi ý sẵn quyền (DEFAULT_PERMISSIONS). */
-export const POSITIONS = ['director', 'technician', 'accountant', 'storekeeper', 'member'] as const;
 export type Position = (typeof POSITIONS)[number];
 
 const LEVEL_RANK: Record<PermissionLevel, number> = { none: 0, view: 1, edit: 2 };
@@ -46,10 +40,4 @@ export function effectiveLevel(
 
 export type PermissionMap = Partial<Record<ModuleKey, PermissionLevel>>;
 
-export const DEFAULT_PERMISSIONS: Record<Position, PermissionMap> = {
-  director: Object.fromEntries(MODULES.map((m) => [m, 'edit'])) as PermissionMap,
-  technician: { plan: 'edit', diary: 'edit', task: 'edit', household: 'view', inventory: 'view' },
-  accountant: { inventory: 'edit', service: 'edit', sales: 'edit', report: 'view' },
-  storekeeper: { inventory: 'edit', diary: 'view' },
-  member: { diary: 'edit', plan: 'view', task: 'view' },
-};
+export const DEFAULT_PERMISSIONS: Record<Position, PermissionMap> = DEFAULT_PERMISSIONS_DATA;

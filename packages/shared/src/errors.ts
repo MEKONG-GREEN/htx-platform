@@ -1,22 +1,12 @@
 import { z } from 'zod';
+import { ERROR_CODES, ERROR_STATUS } from './generated/shared.js';
 
 /**
  * Mã lỗi API dùng chung. Server trả `{ code, message, details }`;
  * client dựa vào `code` để xử lý, `message` (tiếng Việt) để hiển thị.
+ * Khai báo trong data/shared.json, dùng chung với backend Go.
  */
-export const ERROR_CODES = [
-  'VALIDATION_FAILED',
-  'UNAUTHENTICATED',
-  'INVALID_CREDENTIALS',
-  'ACCOUNT_LOCKED',
-  'FORBIDDEN',
-  'MODULE_DISABLED',
-  'NOT_FOUND',
-  'CONFLICT',
-  'IDEMPOTENCY_KEY_REQUIRED',
-  'AREA_EXCEEDS_LAND',
-  'INTERNAL_ERROR',
-] as const;
+export { ERROR_CODES, ERROR_STATUS };
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
