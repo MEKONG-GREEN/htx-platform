@@ -1,6 +1,6 @@
 # 0003. Cách tính sổ lãi lỗ
 
-- Trạng thái: Đề xuất (chờ xác nhận HTX bán lúa của mình hay bán hộ nông dân)
+- Trạng thái: Bị thay bởi [0009](0009-so-lai-lo-theo-phieu-nhap.md) (BRD bỏ giá vốn xuất kho)
 
 ## Quyết định
 

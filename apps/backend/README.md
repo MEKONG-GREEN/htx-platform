@@ -2,7 +2,7 @@
 
 API (và sau này worker) của HTX Platform; backend của repo chỉ dùng Go ([ADR 0007](../../docs/adr/0007-backend-go.md)). Quy ước: [docs/conventions.md](../../docs/conventions.md#backend-go-api-worker).
 
-Trạng thái: khung. Đã có cấu hình, log, kết nối DB, migration đầu tiên, `GET /health`, xử lý lỗi chung, CORS. Endpoint đăng nhập, nông hộ đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
+Trạng thái: khung. Đã có cấu hình, log, kết nối DB, migration đầu tiên, `GET /health`, xử lý lỗi chung, CORS. Endpoint đăng nhập, Cán bộ HTX đã khai trong `api/openapi.yaml` nhưng chưa cài (trả 404); team làm theo ticket.
 
 ## Cấu trúc
 

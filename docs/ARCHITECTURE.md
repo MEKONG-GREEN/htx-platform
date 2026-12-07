@@ -8,11 +8,11 @@ Bản đầy đủ (sơ đồ, lộ trình, câu hỏi cần chốt) nằm trong
 App mobile (Expo) ─┐
 Web Admin (Next.js) ┼─ HTTPS/REST ─► API (Go) ─► PostgreSQL + PostGIS
 Trang QR /t/[code] ─┘                  │            │ bảng outbox
-                                       │            └─► Worker (Go): SMS, push, báo cáo
+                                       │            └─► Worker (Go): email, push, báo cáo
                                        └─► S3/MinIO (ảnh, file; link ký sẵn)
 ```
 
-- **Modular monolith** ([ADR 0001](adr/0001-modular-monolith.md)): một API, chia module theo nghiệp vụ (auth, households, plan, diary, inventory…). Tách service khi có lý do đo được.
+- **Modular monolith** ([ADR 0001](adr/0001-modular-monolith.md)): một API, chia module theo nghiệp vụ (auth, staff, plan, diary, inventory…). Tách service khi có lý do đo được.
 - **Backend Go** ([ADR 0007](adr/0007-backend-go.md)): backend chỉ dùng Go: API và worker trong `apps/backend` (gin, pgx, golang-migrate). Job nền đi qua bảng outbox trong Postgres, không dùng Redis hay hàng đợi riêng.
 - **Offline-first trên mobile**: dữ liệu đọc cache trong SQLite; thao tác ghi xếp vào outbox, gửi lại khi có mạng với `Idempotency-Key` để không tạo trùng.
 - **Một nguồn cho hợp đồng API**: `apps/backend/api/openapi.yaml`. Code Go sinh bằng oapi-codegen, client TypeScript cho web/mobile sinh bằng Orval (`packages/api-client`). Enum, ma trận quyền, mã lỗi khai báo một lần trong tệp dữ liệu dùng chung, sinh code cho cả hai phía.

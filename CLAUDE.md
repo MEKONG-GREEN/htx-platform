@@ -1,6 +1,6 @@
 # HTX Platform
 
-Nền tảng quản lý hợp tác xã nông nghiệp: app mobile cho nông hộ và cán bộ HTX, web Admin, trang truy xuất QR công khai.
+Nền tảng quản lý hợp tác xã nông nghiệp: app mobile cho Quản lý HTX và Cán bộ HTX, web Admin, trang truy xuất QR công khai.
 Monorepo: backend chỉ dùng Go, web/mobile TypeScript (pnpm + Turborepo). Lý do chọn Go: docs/adr/0007-backend-go.md.
 
 - apps/backend: backend Go (gin, pgx, golang-migrate), modular monolith; API theo apps/backend/api/openapi.yaml, worker (sẽ có) đọc outbox trong Postgres. Hiện là khung: mới có /health, nghiệp vụ làm theo ticket
@@ -33,12 +33,12 @@ Backend Go (chạy trong `apps/backend`, hướng dẫn chi tiết ở apps/back
 
 Backend (Go):
 
-- Mỗi module trong `apps/backend/internal/modules/<module>`: handler (mỏng) → service (nghiệp vụ) → repository (SQL, tham số đầu sau `ctx` luôn là `htxID`). Kiểu repository không export; module khác chỉ gọi qua interface `Service` được export. Module mẫu: `internal/modules/health`; module households (ticket đầu tiên) sẽ là mẫu chuẩn cho module nghiệp vụ.
+- Mỗi module trong `apps/backend/internal/modules/<module>`: handler (mỏng) → service (nghiệp vụ) → repository (SQL, tham số đầu sau `ctx` luôn là `htxID`). Kiểu repository không export; module khác chỉ gọi qua interface `Service` được export. Module mẫu: `internal/modules/health`; module staff (Cán bộ HTX, ticket đầu tiên) sẽ là mẫu chuẩn cho module nghiệp vụ.
 - Mọi truy vấn dữ liệu nghiệp vụ lọc theo `htx_id`. SQL viết tay bằng pgx, luôn dùng tham số `$1`, không ghép chuỗi.
 - Endpoint nghiệp vụ khai module và mức quyền (`view` | `edit`) khi đăng ký route; endpoint ghi dùng `edit`. Endpoint mới phải có test e2e "người của HTX khác không đọc/ghi được".
 - Request/response chỉ khai báo trong `apps/backend/api/openapi.yaml`; code Go và client TS sinh từ đó. Đổi API là đổi tệp này trước.
 - Lỗi nghiệp vụ trả bằng mã trong danh mục lỗi dùng chung (`{ code, message, details }`); không trả lỗi Go thô ra client. Lỗi luôn được xử lý hoặc bọc (`fmt.Errorf("...: %w", err)`), không bỏ qua.
-- Thay đổi kho, tiền, trạng thái hợp đồng: chạy trong một transaction pgx và ghi audit_log. Không gọi mạng (SMS, HTTP, S3) bên trong transaction; việc gửi đi ghi vào outbox cùng transaction, worker gửi sau.
+- Thay đổi kho, tiền, trạng thái hợp đồng: chạy trong một transaction pgx và ghi audit_log. Không gọi mạng (email, HTTP, S3) bên trong transaction; việc gửi đi ghi vào outbox cùng transaction, worker gửi sau.
 - Tiền là `int64` (đồng), truyền qua API dạng chuỗi số nguyên; diện tích, khối lượng là `decimal.Decimal`, truyền dạng chuỗi. Không dùng float cho số nghiệp vụ.
 - ID mới do server tạo là UUIDv7 (`uuid.NewV7`); nhận UUID do mobile tạo.
 - Endpoint nhận dữ liệu từ mobile bắt buộc header Idempotency-Key. Job worker chạy lại nhiều lần không gửi trùng.
@@ -52,7 +52,7 @@ Chung:
 - Thời gian lưu UTC, hiển thị Asia/Ho_Chi_Minh, ngày dd/MM/yyyy, qua hàm trong packages/shared/src/format.ts.
 - Chữ hiển thị đặt trong packages/shared/src/i18n/vi.ts; màu, cỡ chữ lấy từ @htx/ui-tokens (ESLint chặn hex và chữ tiếng Việt trong JSX).
 - Mobile: mọi thao tác ghi đi qua outbox (apps/mobile/src/lib/outbox.ts) với UUID tạo trên máy và header Idempotency-Key.
-- Không đọc, không commit .env; không đưa dữ liệu thật của nông hộ vào code, test, log.
+- Không đọc, không commit .env; không đưa dữ liệu thật của cán bộ HTX, bên mua vào code, test, log.
 - Thêm thư viện mới (Go hoặc npm) phải nêu lý do trong PR. Thư viện Go mặc định theo docs/adr/0007-backend-go.md.
 
 ## Cách làm việc
