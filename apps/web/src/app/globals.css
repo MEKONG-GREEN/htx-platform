@@ -6,3 +6,40 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
 }
+
+/* Khối giao diện Admin theo thiết kế màn Web* (bảng, drawer 620px, form 2 cột). Chỉ dùng token. */
+@layer components {
+  .adm-btn {
+    @apply inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-[18px] text-sm font-bold whitespace-nowrap text-surface disabled:opacity-60;
+  }
+  .adm-btn-sec {
+    @apply inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-md border-[1.5px] border-primary bg-surface px-[18px] text-sm font-bold whitespace-nowrap text-primary;
+  }
+  .adm-tab {
+    @apply inline-flex h-9 items-center rounded-md border-[1.5px] border-border bg-surface px-3.5 text-[13px] font-bold whitespace-nowrap text-text-muted;
+  }
+  .adm-tab-on {
+    @apply border-primary-border bg-success-soft text-primary;
+  }
+  .adm-inp {
+    @apply min-h-[42px] w-full rounded-md border-[1.5px] border-border bg-surface px-3 text-sm outline-none focus:border-primary;
+  }
+  .adm-inp-bad {
+    @apply border-danger bg-danger-soft;
+  }
+  .adm-chip {
+    @apply min-h-9 cursor-pointer rounded-md border-[1.5px] border-border bg-surface px-3 text-[13px] font-bold text-text;
+  }
+  .adm-chip-on {
+    @apply border-primary bg-primary text-surface;
+  }
+  .adm-th {
+    @apply px-3.5 py-3 text-left text-xs font-bold tracking-[.03em] text-text-muted;
+  }
+  .adm-td {
+    @apply px-3.5 py-[11px] text-sm;
+  }
+  .adm-link {
+    @apply font-bold text-primary;
+  }
+}

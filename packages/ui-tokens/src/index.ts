@@ -37,6 +37,14 @@ export const color = {
   successSoft: '#E3F4E1',
   warning: '#B54708',
   warningSoft: '#FFFAEB',
+
+  /** Thanh bên Admin (forest-b trong bộ nhận diện) và chữ trên nền đó. */
+  sidebar: '#0A3324',
+  sidebarText: '#CFE8D8',
+  sidebarMuted: '#7FA894',
+  /** Nền nhãn trung tính (Ẩn, Nháp) và dòng đang chọn trong bảng Admin. */
+  neutralSoft: '#EEF1F3',
+  rowHighlight: '#F4FBF6',
 } as const;
 
 export const font = {
