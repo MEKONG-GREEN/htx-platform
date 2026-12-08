@@ -2,16 +2,18 @@
 
 import {
   type AccountRole,
+  type HtxRef,
   type PermissionGrants,
   adminAccountsCreate,
   adminAccountsResendActivation,
   adminAccountsResetPassword,
   adminAccountsSetStatus,
   adminAccountsUpdate,
+  adminLinkViewable,
 } from '@htx/api-client';
 import { MODULES, type Position } from '@htx/shared';
 import { redirect } from 'next/navigation';
-import { type FormState, adminAuth, field, formError } from '@/lib/admin';
+import { type FormState, adminAuth, field, formError, load } from '@/lib/admin';
 
 /** Kết quả tạo tài khoản hoặc đặt lại mật khẩu: mật khẩu chỉ hiện một lần trong drawer (FN-08 BR-06). */
 export interface AccountState extends FormState {
@@ -27,9 +29,22 @@ function permissions(form: FormData): PermissionGrants {
   return out;
 }
 
+/** HTX có liên kết đang chạy mà HTX của người dùng được xem: lựa chọn của ô "Được xem dữ liệu của HTX" (FN-07 B4). */
+export async function loadViewable(htxId: string): Promise<HtxRef[]> {
+  if (!htxId) return [];
+  return (await load((o) => adminLinkViewable(htxId, o))).items;
+}
+
+/** Ô "Được xem dữ liệu của HTX" chỉ gửi khi form có hiện ô này; không gửi là giữ nguyên. */
+function viewHtxIds(form: FormData): string[] | null {
+  if (field(form, 'viewHtx.shown') !== '1') return null;
+  return form.getAll('viewHtxIds').map(String);
+}
+
 function profile(form: FormData) {
   const role = (field(form, 'role') ?? '') as AccountRole;
   return {
+    viewHtxIds: role === 'admin' ? null : viewHtxIds(form),
     fullName: field(form, 'fullName') ?? '',
     email: field(form, 'email') ?? null,
     role,

@@ -4,12 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { vi } from '@htx/shared';
 
-const MANAGE = [
-  { href: '/admin/htx', label: vi.admin.navHtx },
-  { href: '/admin/accounts', label: vi.admin.navAccounts },
-  { href: '/admin/settings/otp', label: vi.admin.navOtp },
-];
-
 const CATALOG = [
   { href: '/admin/catalog/seasons', label: vi.catalog.season.nav },
   { href: '/admin/catalog/processes', label: vi.catalog.process.nav },
@@ -20,11 +14,18 @@ const CATALOG = [
 ];
 
 /**
- * Thanh bên Admin theo thiết kế (Q-14): nhóm Tổ chức (Hợp tác xã, Tài khoản; Cấu hình OTP chốt ở O-10) và Danh
+ * Thanh bên Admin theo thiết kế (Q-14): nhóm Tổ chức (Hợp tác xã, Tài khoản, Duyệt liên kết HTX có số chờ duyệt;
+ * Cấu hình OTP chốt ở O-10) và Danh
  * mục dùng chung. Chỉ hiện mục đã có màn hình.
  */
-export function Sidebar() {
+export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
   const path = usePathname();
+  const manage = [
+    { href: '/admin/htx', label: vi.admin.navHtx },
+    { href: '/admin/accounts', label: vi.admin.navAccounts },
+    { href: '/admin/links', label: vi.admin.navLinks, badge: pendingLinks },
+    { href: '/admin/settings/otp', label: vi.admin.navOtp },
+  ];
   return (
     <aside className="flex w-[248px] flex-none flex-col gap-0.5 bg-sidebar px-3 py-3.5 text-sidebar-text">
       <div className="flex items-center gap-2.5 px-2.5 pt-1 pb-2.5 text-surface">
@@ -38,7 +39,7 @@ export function Sidebar() {
           </small>
         </b>
       </div>
-      <Section title={vi.admin.navManage} items={MANAGE} path={path} />
+      <Section title={vi.admin.navManage} items={manage} path={path} />
       <Section title={vi.admin.navCatalog} items={CATALOG} path={path} />
     </aside>
   );
@@ -50,7 +51,7 @@ function Section({
   path,
 }: {
   title: string;
-  items: { href: string; label: string }[];
+  items: { href: string; label: string; badge?: number }[];
   path: string;
 }) {
   return (
@@ -69,7 +70,12 @@ function Section({
             }`}
             aria-current={on ? 'page' : undefined}
           >
-            {item.label}
+            <span className="flex-1">{item.label}</span>
+            {item.badge ? (
+              <span className="rounded-full bg-danger px-1.5 text-xs font-bold text-surface">
+                {item.badge}
+              </span>
+            ) : null}
           </Link>
         );
       })}

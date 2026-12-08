@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, startTransition, useActionState, useState } from 'react';
-import type { Account, AccountRole } from '@htx/api-client';
+import { type FormEvent, startTransition, useActionState, useEffect, useState } from 'react';
+import type { Account, AccountRole, HtxRef } from '@htx/api-client';
 import {
   DEFAULT_PERMISSIONS,
   MODULES,
@@ -26,6 +26,7 @@ import {
 import {
   type AccountState,
   createAccount,
+  loadViewable,
   resendActivation,
   resetPassword,
   setAccountStatus,
@@ -165,6 +166,25 @@ function AccountForm({
   const [position, setPosition] = useState<Position | ''>(value?.position ?? '');
   const htx = fixedHtx ?? htxOptions.find((h) => h.id === htxId);
   const enabled = htx?.enabledModules ?? [];
+  // FN-07 B4: lựa chọn là HTX có liên kết đang chạy mà HTX này được xem; HTX đã chọn trước đó vẫn giữ để bỏ chọn được.
+  const [viewable, setViewable] = useState<HtxRef[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadViewable(htx?.id ?? '')
+      .then((items) => {
+        if (live) setViewable(items);
+      })
+      .catch(() => {
+        if (live) setViewable([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [htx?.id]);
+  const viewOptions = [
+    ...viewable,
+    ...(value?.viewHtx ?? []).filter((v) => !viewable.some((x) => x.id === v.id)),
+  ];
   const initialPerms: Partial<Record<string, PermissionLevel>> =
     value && value.role === 'staff' && position === (value.position ?? '')
       ? value.permissions
@@ -273,6 +293,30 @@ function AccountForm({
               htmlFor="password"
             >
               <Input name="password" type="text" bad={!!err.password} />
+            </Field>
+          ) : null}
+          {role !== 'admin' && htx ? (
+            <Field label={t.viewHtx} wide error={err.viewHtxIds} hint={t.viewHtxHint}>
+              <input type="hidden" name="viewHtx.shown" value="1" />
+              <div className="flex flex-wrap gap-2" role="group">
+                <span className="adm-chip inline-flex items-center border-primary bg-primary text-surface opacity-70">
+                  {t.viewOwn(htx.name)}
+                </span>
+                {viewOptions.map((o) => (
+                  <label key={o.id} className="cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="viewHtxIds"
+                      value={o.id}
+                      defaultChecked={(value?.viewHtx ?? []).some((v) => v.id === o.id)}
+                      className="peer sr-only"
+                    />
+                    <span className="adm-chip inline-flex items-center peer-checked:border-primary peer-checked:bg-primary peer-checked:text-surface peer-focus-visible:ring-2 peer-focus-visible:ring-primary-border">
+                      {o.name}
+                    </span>
+                  </label>
+                ))}
+              </div>
             </Field>
           ) : null}
           <Field label={t.permissions} wide error={err.permissions}>

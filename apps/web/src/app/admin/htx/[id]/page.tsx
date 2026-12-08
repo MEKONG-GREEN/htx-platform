@@ -31,7 +31,8 @@ import { WebSuaHTX } from '../htx-form';
 
 const t = vi.htxAdmin;
 const a = vi.account;
-const TEMPLATE = 'minmax(0,1.3fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,2fr) minmax(0,.9fr) 70px';
+const TEMPLATE =
+  'minmax(0,1.3fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.8fr) minmax(0,1.2fr) minmax(0,.9fr) 70px';
 
 function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
@@ -187,6 +188,7 @@ export default async function WebHTXChiTiet({
                   <Cell>{u.phone}</Cell>
                   <Cell>{roleText(u)}</Cell>
                   <Cell>{modulesText(u) || undefined}</Cell>
+                  <Cell>{u.viewHtx.map((h) => h.name).join(', ') || undefined}</Cell>
                   <Cell>{statusBadge(u)}</Cell>
                   <ActionCell>
                     <Link href={href(self0, { ...base, user: u.id })} className="adm-link">
