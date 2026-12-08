@@ -253,17 +253,27 @@ func TestValidation(t *testing.T) {
 			t.Errorf("%s: %v", commune, errs)
 		}
 	}
-	// AC-02: trùng số ĐKKD, không phân biệt hoa thường.
-	errs = e.invalid(http.MethodPost, "/v1/admin/htx", input("HTX B", "dk-a"))
-	if errs["registrationNo"] != "Số ĐKKD này đã có HTX HTX Thử A đăng ký" {
-		t.Errorf("trùng ĐKKD: %v", errs)
-	}
-	// Sửa chính HTX đó với số ĐKKD cũ thì được.
-	e.ok(http.MethodPut, "/v1/admin/htx/"+htxA.String(), http.StatusOK, input("HTX Thử A", "DK-A", api.ModuleKeySales), nil)
 	e.fail(http.MethodGet, "/v1/admin/htx/"+uuid.Must(uuid.NewV7()).String(), e.admin, nil, http.StatusNotFound, shared.CodeNotFound)
 }
 
-func TestDisablingModuleRevokesAccessAtOnce(t *testing.T) {
+// FN-06 AC-02: không tạo được HTX trùng số ĐKKD (không phân biệt hoa thường), báo đúng câu BRD.
+func TestFN06AC02DuplicateRegistrationNo(t *testing.T) {
+	e := setup(t)
+	errs := e.invalid(http.MethodPost, "/v1/admin/htx", input("HTX B", "dk-a"))
+	if errs["registrationNo"] != "Số ĐKKD này đã có HTX HTX Thử A đăng ký" {
+		t.Errorf("trùng ĐKKD: %v", errs)
+	}
+	var l api.HtxList
+	e.ok(http.MethodGet, "/v1/admin/htx", http.StatusOK, nil, &l)
+	if l.Total != 1 {
+		t.Errorf("HTX trùng vẫn được tạo: %+v", l)
+	}
+	// Sửa chính HTX đó với số ĐKKD cũ thì được.
+	e.ok(http.MethodPut, "/v1/admin/htx/"+htxA.String(), http.StatusOK, input("HTX Thử A", "DK-A", api.ModuleKeySales), nil)
+}
+
+// FN-06 AC-01, BR-03: tắt module thì cán bộ HTX mất quyền module đó ngay ở request kế tiếp.
+func TestFN06AC01DisablingModuleRevokesAccessAtOnce(t *testing.T) {
 	e := setup(t)
 	if r := e.do(http.MethodGet, "/v1/test/sales", e.staff, nil, access.HtxHeader, htxA.String()); r.code != http.StatusNoContent {
 		t.Fatalf("trước khi tắt: %d %s", r.code, r.body)
@@ -308,4 +318,25 @@ func TestStatusAndList(t *testing.T) {
 		t.Errorf("tìm theo ĐKKD: %+v", l)
 	}
 	e.invalid(http.MethodGet, "/v1/admin/htx?status=rac", nil)
+}
+
+// NĐ 13/2023: Admin xem chi tiết HTX thì ghi nhật ký truy cập; xem danh sách thì không.
+func TestDetailViewIsLogged(t *testing.T) {
+	e := setup(t)
+	count := func() int {
+		var n int
+		if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_log
+		  WHERE action = 'access.view' AND entity = 'htx' AND entity_id = $1 AND user_id = $2`, htxA.String(), adminID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	e.ok(http.MethodGet, "/v1/admin/htx", http.StatusOK, nil, nil)
+	if n := count(); n != 0 {
+		t.Errorf("xem danh sách đã ghi: %d", n)
+	}
+	e.ok(http.MethodGet, "/v1/admin/htx/"+htxA.String(), http.StatusOK, nil, nil)
+	if n := count(); n != 1 {
+		t.Errorf("nhật ký truy cập = %d, muốn 1", n)
+	}
 }

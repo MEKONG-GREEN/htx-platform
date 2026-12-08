@@ -345,7 +345,7 @@ paths:
     get:
       operationId: AdminHtx_get
       tags: [admin-htx]
-      description: 'Quyền: Admin nền tảng. Hồ sơ HTX và module đang bật (FN-06 B4).'
+      description: 'Quyền: Admin nền tảng. Hồ sơ HTX và module đang bật (FN-06 B4). Mỗi lần xem ghi nhật ký truy cập (audit_log access.view).'
       security:
         - bearer: []
       parameters:
@@ -408,6 +408,7 @@ paths:
       tags: [admin-accounts]
       description: >-
         Quyền: Admin nền tảng. Danh sách tài khoản (FN-08 B1); lọc theo htxId là tab Người dùng của HTX (FN-07 B1).
+        SĐT trong danh sách đã che phần giữa (090****567, NĐ 13/2023); q vẫn tìm theo SĐT đầy đủ.
       security:
         - bearer: []
       parameters:
@@ -487,7 +488,7 @@ paths:
     get:
       operationId: AdminAccounts_get
       tags: [admin-accounts]
-      description: 'Quyền: Admin nền tảng.'
+      description: 'Quyền: Admin nền tảng. SĐT đầy đủ; mỗi lần xem ghi nhật ký truy cập (audit_log access.view).'
       security:
         - bearer: []
       parameters:
@@ -2254,7 +2255,16 @@ components:
       description: 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
     HtxInput:
       type: object
-      required: [name, registrationNo, representative, representativePhone, provinceCode, communeCode, modules]
+      required:
+        [
+          name,
+          registrationNo,
+          representative,
+          representativePhone,
+          provinceCode,
+          communeCode,
+          modules,
+        ]
       properties:
         name:
           type: string
@@ -2318,9 +2328,28 @@ components:
           $ref: '#/components/schemas/RecordStatus'
     HtxDetail:
       type: object
-      required: [id, name, registrationNo, representative, representativePhone, provinceCode, provinceName, communeCode,
-        communeName, hamlet, streetAddress, legacyAddress, address, enabledModules, userCount, activeManagerCount, status,
-        createdAt, updatedAt]
+      required:
+        [
+          id,
+          name,
+          registrationNo,
+          representative,
+          representativePhone,
+          provinceCode,
+          provinceName,
+          communeCode,
+          communeName,
+          hamlet,
+          streetAddress,
+          legacyAddress,
+          address,
+          enabledModules,
+          userCount,
+          activeManagerCount,
+          status,
+          createdAt,
+          updatedAt,
+        ]
       additionalProperties: false
       properties:
         id:
@@ -2477,8 +2506,26 @@ components:
             - $ref: '#/components/schemas/PermissionGrants'
     Account:
       type: object
-      required: [id, fullName, phone, email, role, htxId, htxName, position, permissions, effectivePermissions, status,
-        activation, activationEmailFailed, mustChangePassword, lastLoginAt, createdAt, updatedAt]
+      required:
+        [
+          id,
+          fullName,
+          phone,
+          email,
+          role,
+          htxId,
+          htxName,
+          position,
+          permissions,
+          effectivePermissions,
+          status,
+          activation,
+          activationEmailFailed,
+          mustChangePassword,
+          lastLoginAt,
+          createdAt,
+          updatedAt,
+        ]
       additionalProperties: false
       properties:
         id:

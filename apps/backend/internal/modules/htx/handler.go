@@ -52,10 +52,14 @@ func (h *Handler) list(c *gin.Context) {
 }
 
 func (h *Handler) get(c *gin.Context) {
+	actor, ok := httpx.Actor(c)
+	if !ok {
+		return
+	}
 	id, ok := httpx.PathID(c)
 	if !ok {
 		return
 	}
-	res, err := h.svc.Get(c.Request.Context(), id)
+	res, err := h.svc.Get(c.Request.Context(), actor, id)
 	httpx.Respond(c, http.StatusOK, res, err)
 }

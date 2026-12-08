@@ -14,9 +14,11 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auditlog"
 	platformauth "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/mail"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/pii"
 )
 
 // MaxResetBatch là số tài khoản tối đa mỗi lần đặt lại mật khẩu (cùng giới hạn 500 dòng của FN-08 BR-08).
@@ -35,7 +37,8 @@ type Filter struct {
 // Service là nghiệp vụ tài khoản phía Admin. Hàm có actor nhận Admin đã qua access.RequirePlatformAdmin.
 type Service interface {
 	List(ctx context.Context, f Filter) (api.AccountList, error)
-	Get(ctx context.Context, id uuid.UUID) (api.Account, error)
+	// Get trả chi tiết tài khoản (SĐT đầy đủ) cho Admin actor và ghi nhật ký truy cập (auditlog.ActionView).
+	Get(ctx context.Context, actor, id uuid.UUID) (api.Account, error)
 	Create(ctx context.Context, actor uuid.UUID, in api.AccountInput) (api.AccountCreated, error)
 	Update(ctx context.Context, actor, id uuid.UUID, in api.AccountUpdate) (api.Account, error)
 	SetStatus(ctx context.Context, actor, id uuid.UUID, status api.RecordStatus) (api.Account, error)
@@ -54,12 +57,31 @@ type service struct {
 
 var _ Service = (*service)(nil)
 
+// List che SĐT phần giữa (NĐ 13/2023, kế hoạch G2); tìm theo SĐT đầy đủ vẫn được vì lọc ở SQL.
 func (s *service) List(ctx context.Context, f Filter) (api.AccountList, error) {
 	page, size := httpx.Paging(f.Page, f.PageSize)
-	return s.repo.list(ctx, f, httpx.LikePattern(f.Q), page, size)
+	out, err := s.repo.list(ctx, f, httpx.LikePattern(f.Q), page, size)
+	if err != nil {
+		return out, err
+	}
+	for i := range out.Items {
+		out.Items[i].Phone = pii.MaskPhone(out.Items[i].Phone)
+	}
+	return out, nil
 }
 
-func (s *service) Get(ctx context.Context, id uuid.UUID) (api.Account, error) {
+func (s *service) Get(ctx context.Context, actor, id uuid.UUID) (api.Account, error) {
+	a, err := s.get(ctx, id)
+	if err != nil {
+		return a, err
+	}
+	if err := auditlog.Access(ctx, s.repo.pool, actor, a.HtxId, auditlog.ActionView, "user", id.String(), s.now()); err != nil {
+		return api.Account{}, err
+	}
+	return a, nil
+}
+
+func (s *service) get(ctx context.Context, id uuid.UUID) (api.Account, error) {
 	return s.repo.get(ctx, s.repo.pool, id)
 }
 
@@ -215,7 +237,7 @@ func (s *service) Create(ctx context.Context, actor uuid.UUID, in api.AccountInp
 	out := api.AccountCreated{Account: acc}
 	if otpOn {
 		out.EmailSent = s.sendTempPassword(ctx, id, tempPasswordEmail(*p.email, p.fullName, phone, password))
-		if out.Account, err = s.Get(ctx, id); err != nil {
+		if out.Account, err = s.get(ctx, id); err != nil {
 			return api.AccountCreated{}, err
 		}
 	} else {
@@ -254,7 +276,7 @@ func (s *service) Update(ctx context.Context, actor, id uuid.UUID, in api.Accoun
 	if err != nil {
 		return api.Account{}, err
 	}
-	cur, err := s.Get(ctx, id)
+	cur, err := s.get(ctx, id)
 	if err != nil {
 		return api.Account{}, err
 	}

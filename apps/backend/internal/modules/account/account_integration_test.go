@@ -71,6 +71,7 @@ type env struct {
 	router                        http.Handler
 	mailer                        *fakeMailer
 	admin, manager, staff, locked string
+	sign                          func(id uuid.UUID) string
 }
 
 func setup(t *testing.T) *env {
@@ -131,8 +132,14 @@ func setup(t *testing.T) *env {
 	mailer := &fakeMailer{}
 	account.New(account.Deps{Pool: pool, Htx: h.Service(), Mailer: mailer, Logger: logger, Now: clock}).
 		Register(r, requireUser, requireAdmin)
+	// Route nghiệp vụ giả để kiểm quyền đã cấp có hiệu lực với người dùng HTX (FN-07 AC-01, AC-02).
+	guard := access.NewGuard(pool)
+	probe := func(c *gin.Context) { c.Status(http.StatusNoContent) }
+	r.GET("/v1/test/sales", requireUser, guard.Require(shared.ModuleSales, shared.LevelView), probe)
+	r.POST("/v1/test/sales", requireUser, guard.Require(shared.ModuleSales, shared.LevelEdit), probe)
+	r.GET("/v1/test/plan", requireUser, guard.Require(shared.ModulePlan, shared.LevelView), probe)
 	return &env{
-		t: t, pool: pool, router: r, mailer: mailer,
+		t: t, pool: pool, router: r, mailer: mailer, sign: func(id uuid.UUID) string { return sign(id, false) },
 		admin: sign(adminID, true), locked: sign(lockedAdmin, true),
 		manager: sign(managerID, false), staff: sign(staffID, false),
 	}
@@ -510,4 +517,106 @@ func TestListAccounts(t *testing.T) {
 		t.Errorf("tìm theo tên: %+v", l)
 	}
 	e.invalid(http.MethodGet, "/v1/admin/accounts?htxId=rac", nil)
+}
+
+// accessLogs đếm dòng nhật ký truy cập Admin cho một đối tượng.
+func (e *env) accessLogs(entity string, id uuid.UUID) int {
+	e.t.Helper()
+	var n int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_log
+	  WHERE action = 'access.view' AND entity = $1 AND entity_id = $2 AND user_id = $3`, entity, id.String(), adminID).Scan(&n); err != nil {
+		e.t.Fatal(err)
+	}
+	return n
+}
+
+// createViewer tạo Cán bộ HTX A chỉ có quyền Xem module sales, Không với mọi module khác.
+func (e *env) createViewer() api.Account {
+	e.t.Helper()
+	e.setOtp(false)
+	in := staffInput("0912000001")
+	in.Password = ptr("matkhau123")
+	in.Permissions = &api.PermissionGrants{"sales": api.PermissionLevelView, "plan": api.PermissionLevelNone}
+	var out api.AccountCreated
+	e.ok(http.MethodPost, "/v1/admin/accounts", http.StatusCreated, in, &out)
+	return out.Account
+}
+
+func (e *env) status(method, path string, id uuid.UUID) int {
+	e.t.Helper()
+	return e.do(method, path, e.sign(id), nil, access.HtxHeader, htxA.String()).code
+}
+
+// FN-07 AC-01: người dùng chỉ thấy các module được cấp Xem/Nhập trong module HTX đã bật.
+func TestFN07AC01OnlySeesGrantedEnabledModules(t *testing.T) {
+	e := setup(t)
+	a := e.createViewer()
+	if len(a.EffectivePermissions) != 1 || a.EffectivePermissions["sales"] != api.PermissionLevelView {
+		t.Errorf("quyền hiệu lực = %v, muốn chỉ sales: view", a.EffectivePermissions)
+	}
+	if c := e.status(http.MethodGet, "/v1/test/sales", a.Id); c != http.StatusNoContent {
+		t.Errorf("module được Xem: %d", c)
+	}
+	if c := e.status(http.MethodGet, "/v1/test/plan", a.Id); c != http.StatusForbidden {
+		t.Errorf("module quyền Không vẫn vào được: %d", c)
+	}
+	// Module HTX chưa bật (report) không cấp được.
+	in := staffInput("0912000002")
+	in.Permissions = &api.PermissionGrants{"report": api.PermissionLevelView}
+	if errs := e.invalid(http.MethodPost, "/v1/admin/accounts", in); errs["permissions.report"] != "HTX chưa bật module này" {
+		t.Errorf("cấp quyền module chưa bật: %v", errs)
+	}
+}
+
+// FN-07 AC-02: người dùng quyền Xem không thêm/sửa/xóa được trong module đó.
+func TestFN07AC02ViewCannotWrite(t *testing.T) {
+	e := setup(t)
+	a := e.createViewer()
+	if c := e.status(http.MethodPost, "/v1/test/sales", a.Id); c != http.StatusForbidden {
+		t.Errorf("quyền Xem vẫn ghi được: %d", c)
+	}
+}
+
+// FN-08 AC-01: tài khoản tạo ở FN-08 có trong tab Người dùng của HTX (FN-07) và ngược lại.
+func TestFN08AC01AccountsShowInHtxUsersTab(t *testing.T) {
+	e := setup(t)
+	a := e.createViewer()
+	var l api.AccountList
+	e.ok(http.MethodGet, "/v1/admin/accounts?htxId="+htxA.String(), http.StatusOK, nil, &l)
+	ids := map[uuid.UUID]bool{}
+	for _, it := range l.Items {
+		ids[it.Id] = true
+	}
+	if !ids[a.Id] || !ids[staffID] || !ids[managerID] || ids[managerB] {
+		t.Errorf("tab Người dùng HTX A = %v", ids)
+	}
+	e.ok(http.MethodGet, "/v1/admin/accounts", http.StatusOK, nil, &l)
+	ids = map[uuid.UUID]bool{}
+	for _, it := range l.Items {
+		ids[it.Id] = true
+	}
+	if !ids[a.Id] || !ids[staffID] || !ids[managerB] || !ids[adminID] {
+		t.Errorf("danh sách mọi tài khoản = %v", ids)
+	}
+}
+
+// NĐ 13/2023: danh sách che SĐT, kể cả với Admin; xem chi tiết hiện đủ và ghi nhật ký truy cập.
+func TestListMasksPhoneAndDetailIsLogged(t *testing.T) {
+	e := setup(t)
+	var l api.AccountList
+	e.ok(http.MethodGet, "/v1/admin/accounts?q=0900000102", http.StatusOK, nil, &l)
+	if l.Total != 1 || l.Items[0].Phone != "090****102" {
+		t.Errorf("danh sách chưa che SĐT: %+v", l.Items)
+	}
+	if n := e.accessLogs("user", staffID); n != 0 {
+		t.Errorf("xem danh sách đã ghi nhật ký chi tiết: %d", n)
+	}
+	var a api.Account
+	e.ok(http.MethodGet, "/v1/admin/accounts/"+staffID.String(), http.StatusOK, nil, &a)
+	if a.Phone != "0900000102" {
+		t.Errorf("chi tiết SĐT = %q", a.Phone)
+	}
+	if n := e.accessLogs("user", staffID); n != 1 {
+		t.Errorf("nhật ký truy cập = %d, muốn 1", n)
+	}
 }

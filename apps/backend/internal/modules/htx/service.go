@@ -11,6 +11,7 @@ import (
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auditlog"
 	platformauth "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
 )
@@ -34,7 +35,8 @@ type Info struct {
 // Service là nghiệp vụ HTX phía Admin. Hàm có actor nhận Admin đã qua access.RequirePlatformAdmin.
 type Service interface {
 	List(ctx context.Context, f Filter) (api.HtxList, error)
-	Get(ctx context.Context, id uuid.UUID) (api.HtxDetail, error)
+	// Get trả chi tiết HTX cho Admin actor và ghi nhật ký truy cập (auditlog.ActionView).
+	Get(ctx context.Context, actor, id uuid.UUID) (api.HtxDetail, error)
 	Create(ctx context.Context, actor uuid.UUID, in api.HtxInput) (api.HtxDetail, error)
 	Update(ctx context.Context, actor, id uuid.UUID, in api.HtxInput) (api.HtxDetail, error)
 	SetStatus(ctx context.Context, actor, id uuid.UUID, status api.RecordStatus) (api.HtxDetail, error)
@@ -191,8 +193,15 @@ func (s *service) SetStatus(ctx context.Context, actor, id uuid.UUID, status api
 	return s.repo.setStatus(ctx, actor, id, status, s.now())
 }
 
-func (s *service) Get(ctx context.Context, id uuid.UUID) (api.HtxDetail, error) {
-	return s.repo.get(ctx, s.repo.pool, id)
+func (s *service) Get(ctx context.Context, actor, id uuid.UUID) (api.HtxDetail, error) {
+	d, err := s.repo.get(ctx, s.repo.pool, id)
+	if err != nil {
+		return d, err
+	}
+	if err := auditlog.Access(ctx, s.repo.pool, actor, &id, auditlog.ActionView, "htx", id.String(), s.now()); err != nil {
+		return api.HtxDetail{}, err
+	}
+	return d, nil
 }
 
 func (s *service) List(ctx context.Context, f Filter) (api.HtxList, error) {
