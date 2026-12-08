@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import {
+  adminDataFeedback,
   adminCatalogListCrops,
   adminCatalogListProcesses,
   adminCatalogListVarieties,
 } from '@htx/api-client';
-import { ENUMS, type ProcessStatus, vi } from '@htx/shared';
+import { ENUMS, type ProcessStatus, formatDate, vi } from '@htx/shared';
 import {
   ActionCell,
   Badge,
@@ -22,6 +23,7 @@ import {
   Toolbar,
 } from '@/components/admin/ui';
 import { href, load } from '@/lib/admin';
+import { markFeedbackSeen } from './actions';
 import { NewProcessForm } from './process-forms';
 import { STATUS_TONE } from './status';
 
@@ -45,10 +47,12 @@ export default async function ProcessesPage({
   const q = one(sp.q);
   const page = Math.max(1, Number(one(sp.page)) || 1);
   const isNew = one(sp.new) === '1';
-  const [list, crops, varieties] = await Promise.all([
+  if (statusParam === 'feedback') return <Feedback page={Math.max(1, Number(one(sp.page)) || 1)} />;
+  const [list, crops, varieties, feedback] = await Promise.all([
     load((o) => adminCatalogListProcesses({ status, q, page }, o)),
     isNew ? load((o) => adminCatalogListCrops(o)) : undefined,
     isNew ? load((o) => adminCatalogListVarieties({ pageSize: 100 }, o)) : undefined,
+    load((o) => adminDataFeedback({ pageSize: 1 }, o)),
   ]);
   const base = { status, q, page: page > 1 ? page : undefined };
   const self = href(LIST, base);
@@ -64,6 +68,9 @@ export default async function ProcessesPage({
               {vi.catalog.processStatus[s]} {list.counts[s]}
             </TabLink>
           ))}
+          <TabLink href={href(LIST, { status: 'feedback' })} on={false}>
+            {vi.adminData.tabFeedback} {feedback.newCount}
+          </TabLink>
           <Spacer />
           <Link href={href(LIST, { ...base, new: 1 })} className="adm-btn">
             {t.add}
@@ -109,6 +116,72 @@ export default async function ProcessesPage({
           />
         </Drawer>
       ) : null}
+    </>
+  );
+}
+
+const f = vi.adminData;
+const F_TEMPLATE =
+  'minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.8fr) 150px';
+
+/** Tab "Góp ý" ở Quy trình canh tác (G8-13, góp ý gửi từ ChonQuyTrinh trên app): mới nhất trước, Mới/Đã xem. */
+async function Feedback({ page }: { page: number }) {
+  const list = await load((o) => adminDataFeedback({ page }, o));
+  const pageSize = 20;
+  return (
+    <>
+      <PageTop title={t.title} />
+      <Content>
+        <Toolbar>
+          {(['active', 'draft', 'closed'] as const).map((s) => (
+            <TabLink key={s} href={href(LIST, { status: s })} on={false}>
+              {vi.catalog.processStatus[s]}
+            </TabLink>
+          ))}
+          <TabLink href={href(LIST, { status: 'feedback' })} on>
+            {f.tabFeedback} {list.newCount}
+          </TabLink>
+        </Toolbar>
+        <Table
+          cols={f.feedbackCols}
+          template={F_TEMPLATE}
+          footer={
+            <Pager
+              page={page}
+              pageSize={pageSize}
+              total={list.total}
+              link={(p) => href(LIST, { status: 'feedback', page: p })}
+            />
+          }
+        >
+          {list.items.length === 0 ? <EmptyRow text={vi.common.empty} /> : null}
+          {list.items.map((x) => (
+            <Row key={x.id} template={F_TEMPLATE} highlight={x.status === 'new'}>
+              <Cell first>{x.content}</Cell>
+              <Cell>{x.senderName}</Cell>
+              <Cell>{x.htxName}</Cell>
+              <Cell>{f.feedbackProcess(x.processCode, x.processVersion)}</Cell>
+              <Cell>{formatDate(x.createdAt)}</Cell>
+              <Cell>
+                <Badge tone={x.status === 'new' ? 'info' : 'neu'}>
+                  {x.status === 'new' ? f.feedbackNew : f.feedbackSeen}
+                </Badge>
+              </Cell>
+              <ActionCell>
+                {x.status === 'new' ? (
+                  <form action={markFeedbackSeen}>
+                    <input type="hidden" name="id" value={x.id} />
+                    <input type="hidden" name="page" value={page > 1 ? page : ''} />
+                    <button className="adm-link cursor-pointer">{f.feedbackMark}</button>
+                  </form>
+                ) : (
+                  <span />
+                )}
+              </ActionCell>
+            </Row>
+          ))}
+        </Table>
+      </Content>
     </>
   );
 }

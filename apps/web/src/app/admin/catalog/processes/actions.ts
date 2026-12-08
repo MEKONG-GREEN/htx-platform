@@ -7,6 +7,7 @@ import {
   adminCatalogGetProcess,
   adminCatalogPublishProcess,
   adminCatalogSaveProcessContent,
+  adminDataFeedbackSeen,
   type ProcessStage,
   type ProcessStep,
   type ProcessStepMaterial,
@@ -144,4 +145,16 @@ export async function saveStep(_prev: FormState, form: FormData): Promise<FormSt
       v: saved.version,
     }),
   );
+}
+
+/** Tab Góp ý (G8-13): Admin đánh dấu góp ý Mới → Đã xem. */
+export async function markFeedbackSeen(form: FormData): Promise<void> {
+  const opts = await adminAuth();
+  try {
+    await adminDataFeedbackSeen(field(form, 'id') ?? '', opts);
+  } catch (err) {
+    formError(err);
+    throw err;
+  }
+  redirect(href(LIST, { status: 'feedback', page: field(form, 'page') }));
 }

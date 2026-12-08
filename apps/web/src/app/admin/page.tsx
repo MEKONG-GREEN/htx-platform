@@ -16,8 +16,8 @@ export default async function AdminHome() {
     if (err instanceof ApiClientError && err.status === 401) redirect('/admin/login');
     throw err;
   }
-  // Admin hệ thống không thuộc HTX nào: vào thẳng danh sách HTX.
-  if (memberships.length === 0) redirect('/admin/htx');
+  // Admin hệ thống không thuộc HTX nào: vào Bảng điều khiển (WebTongQuan).
+  if (memberships.length === 0) redirect('/admin/overview');
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-8">

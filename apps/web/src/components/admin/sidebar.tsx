@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { vi } from '@htx/shared';
+import { ADMIN_DATA_SECTIONS, vi } from '@htx/shared';
 
 const CATALOG = [
   { href: '/admin/catalog/seasons', label: vi.catalog.season.nav },
@@ -13,10 +13,16 @@ const CATALOG = [
   { href: '/admin/catalog/land-types', label: vi.catalog.landType.nav },
 ];
 
+const OVERVIEW = [{ href: '/admin/overview', label: vi.adminData.navDashboard }];
+const DATA = ADMIN_DATA_SECTIONS.map((s) => ({
+  href: `/admin/data/${s}`,
+  label: vi.adminData.section[s],
+}));
+
 /**
- * Thanh bên Admin theo thiết kế (Q-14): nhóm Tổ chức (Hợp tác xã, Tài khoản, Duyệt liên kết HTX có số chờ duyệt;
- * Cấu hình OTP chốt ở O-10) và Danh
- * mục dùng chung. Chỉ hiện mục đã có màn hình.
+ * Thanh bên Admin theo thiết kế (Q-14): Tổng quan (Bảng điều khiển, FN-32), nhóm Tổ chức (Hợp tác xã, Tài khoản,
+ * Duyệt liên kết HTX có số chờ duyệt; Cấu hình OTP chốt ở O-10), Dữ liệu theo module (7 mục, G8-06) và Danh mục
+ * dùng chung.
  */
 export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
   const path = usePathname();
@@ -39,7 +45,9 @@ export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
           </small>
         </b>
       </div>
+      <Section title={vi.adminData.navOverview} items={OVERVIEW} path={path} />
       <Section title={vi.admin.navManage} items={manage} path={path} />
+      <Section title={vi.adminData.navData} items={DATA} path={path} />
       <Section title={vi.admin.navCatalog} items={CATALOG} path={path} />
     </aside>
   );

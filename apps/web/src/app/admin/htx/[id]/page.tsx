@@ -4,9 +4,11 @@ import {
   adminAccountsList,
   adminCatalogListCommunes,
   adminCatalogListProvinces,
+  adminDataHtxOverview,
   adminHtxGet,
 } from '@htx/api-client';
-import { MODULES, type ModuleKey, vi } from '@htx/shared';
+import { MODULES, type ModuleKey, formatArea, vi } from '@htx/shared';
+import { Activities, Bars, Kpis, Panel } from '@/components/admin/dash';
 import {
   ActionCell,
   Badge,
@@ -30,6 +32,7 @@ import { otpEnabled } from '../../accounts/data';
 import { WebSuaHTX } from '../htx-form';
 
 const t = vi.htxAdmin;
+const d = vi.adminData;
 const a = vi.account;
 const TEMPLATE =
   'minmax(0,1.3fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.8fr) minmax(0,1.2fr) minmax(0,.9fr) 70px';
@@ -49,7 +52,8 @@ export default async function WebHTXChiTiet({
 }: PageProps<'/admin/htx/[id]'>) {
   const { id } = await params;
   const sp = await searchParams;
-  const tab = one(sp.tab) === 'profile' ? 'profile' : undefined;
+  const tabParam = one(sp.tab);
+  const tab = tabParam === 'profile' || tabParam === 'overview' ? tabParam : undefined;
   const statusParam = one(sp.status);
   const status = statusParam === 'active' || statusParam === 'inactive' ? statusParam : undefined;
   const page = Math.max(1, Number(one(sp.page)) || 1);
@@ -63,12 +67,13 @@ export default async function WebHTXChiTiet({
     load((o) => adminAccountsList({ htxId: id, status, page }, o)),
     otpEnabled(),
   ]);
-  const [provinces, communes, editing] = await Promise.all([
+  const [provinces, communes, editing, overview] = await Promise.all([
     editHtx ? load((o) => adminCatalogListProvinces(o)) : Promise.resolve({ items: [] }),
     editHtx && htx.provinceCode
       ? load((o) => adminCatalogListCommunes(htx.provinceCode ?? '', o))
       : Promise.resolve({ items: [] }),
     editUser ? load((o) => adminAccountsGet(editUser, o)) : Promise.resolve(undefined),
+    tab === 'overview' ? load((o) => adminDataHtxOverview(id, o)) : Promise.resolve(undefined),
   ]);
   const base = { tab, status, page: page > 1 ? page : undefined };
   const self = href(self0, base);
@@ -104,6 +109,9 @@ export default async function WebHTXChiTiet({
       <PageTop title={htx.name} crumb={`${vi.admin.navManage} / ${t.title}`} />
       <Content>
         <Toolbar>
+          <TabLink href={href(self0, { tab: 'overview' })} on={tab === 'overview'}>
+            {d.tabOverview}
+          </TabLink>
           <TabLink href={self0} on={!tab}>
             {t.tabUsers} {users.counts.all}
           </TabLink>
@@ -114,7 +122,7 @@ export default async function WebHTXChiTiet({
             {htx.status === 'active' ? t.active : t.inactive}
           </Badge>
           <Spacer />
-          {tab ? (
+          {tab === 'overview' ? null : tab ? (
             <Link href={href(self0, { ...base, edit: 'htx' })} className="adm-btn">
               {t.titleEdit}
             </Link>
@@ -132,7 +140,9 @@ export default async function WebHTXChiTiet({
             {t.managerMissing}
           </p>
         ) : null}
-        {tab ? (
+        {overview ? (
+          <HtxOverviewTab o={overview} />
+        ) : tab ? (
           <dl className="grid grid-cols-[180px_1fr] gap-x-4 gap-y-2.5 rounded-lg bg-surface p-6 shadow-sm">
             <dt className="text-text-muted">{t.regNo}</dt>
             <dd>{htx.registrationNo}</dd>
@@ -237,6 +247,56 @@ export default async function WebHTXChiTiet({
           )}
         </Drawer>
       ) : null}
+    </>
+  );
+}
+
+/** Artboard WebHTXTongQuan: tab Tổng quan của một HTX (module đang bật, kế hoạch, nhật ký, kho, hoạt động). */
+function HtxOverviewTab({ o }: { o: Awaited<ReturnType<typeof adminDataHtxOverview>>['data'] }) {
+  const season = o.season
+    ? vi.catalog.season.name(vi.catalog.seasonKind[o.season.kind], o.season.year)
+    : d.noSeason;
+  const seasonKind = o.season ? vi.catalog.seasonKind[o.season.kind] : undefined;
+  return (
+    <>
+      <Kpis
+        items={[
+          {
+            title: d.kpiModules,
+            value: `${o.modulesOn} / ${o.modulesTotal}`,
+            sub: d.kpiModulesSub,
+          },
+          {
+            title: d.kpiPlans(seasonKind),
+            value: d.kpiPlansValue(o.plans),
+            sub: [formatArea(o.planAreaHa), o.varieties.join(', ')].filter(Boolean).join(' · '),
+          },
+          {
+            title: d.kpiDiary,
+            value: d.kpiDiaryValue(o.stepsConfirmed, o.stepsDue),
+            sub: d.kpiDiarySub(o.onTimePct),
+          },
+          {
+            title: d.kpiStock,
+            value: d.kpiStockValue(o.materials),
+            sub: d.kpiStockSub(o.lowStock),
+          },
+        ]}
+      />
+      <div className="grid min-h-0 flex-1 grid-cols-[1.4fr_1fr] gap-3.5">
+        <Panel title={d.progressTitle(season)}>
+          <Bars
+            rows={o.progress.map((p) => ({
+              key: p.planId,
+              name: p.label,
+              pct: p.total ? Math.floor((p.done * 100) / p.total) : 0,
+            }))}
+          />
+        </Panel>
+        <Panel title={d.htxActivities}>
+          <Activities items={o.activities} />
+        </Panel>
+      </div>
     </>
   );
 }

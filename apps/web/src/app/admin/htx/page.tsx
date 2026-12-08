@@ -1,6 +1,11 @@
 import Link from 'next/link';
-import { adminCatalogListProvinces, adminHtxList } from '@htx/api-client';
-import { MODULES, vi } from '@htx/shared';
+import {
+  adminCatalogListProvinces,
+  adminCatalogListSeasons,
+  adminDataCompleteness,
+  adminHtxList,
+} from '@htx/api-client';
+import { MODULES, scorePct, vi } from '@htx/shared';
 import {
   ActionCell,
   Badge,
@@ -17,6 +22,7 @@ import {
   Table,
   Toolbar,
 } from '@/components/admin/ui';
+import { Filters } from '../data/filters';
 import { href, load } from '@/lib/admin';
 import { WebThemHTX } from './htx-form';
 
@@ -38,6 +44,7 @@ export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) 
   const q = one(sp.q);
   const page = Math.max(1, Number(one(sp.page)) || 1);
   const isNew = one(sp.new) === '1';
+  if (one(sp.tab) === 'completeness') return <Completeness seasonId={one(sp.seasonId)} />;
   const [list, provinces] = await Promise.all([
     load((o) => adminHtxList({ status, q, page }, o)),
     isNew ? load((o) => adminCatalogListProvinces(o)) : Promise.resolve({ items: [] }),
@@ -58,6 +65,9 @@ export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) 
           </TabLink>
           <TabLink href={href(LIST, { q, status: 'inactive' })} on={status === 'inactive'}>
             {t.tabInactive} {list.counts.inactive}
+          </TabLink>
+          <TabLink href={href(LIST, { tab: 'completeness' })} on={false}>
+            {vi.adminData.tabCompleteness}
           </TabLink>
           <Spacer />
           <Link href={href(LIST, { ...base, new: 1 })} className="adm-btn">
@@ -95,7 +105,7 @@ export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) 
                 </Badge>
               </Cell>
               <ActionCell>
-                <Link href={`${LIST}/${h.id}`} className="adm-link">
+                <Link href={`${LIST}/${h.id}?tab=overview`} className="adm-link">
                   {t.enter}
                 </Link>
               </ActionCell>
@@ -108,6 +118,80 @@ export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) 
           <WebThemHTX provinces={provinces.items} communes={[]} cancelHref={self} />
         </Drawer>
       ) : null}
+    </>
+  );
+}
+
+const d = vi.adminData;
+const C_TEMPLATE = 'minmax(0,1.5fr) minmax(0,.7fr) repeat(7,minmax(0,1fr)) 16px';
+
+/**
+ * Tab "Mức độ đầy đủ dữ liệu" (FN-31 B6, BR-04, G8-07): mỗi HTX một dòng, % = số hạng mục đạt / 7 (hạng mục 4, 5
+ * theo tỷ lệ), theo mùa vụ (mặc định mùa đang chạy).
+ */
+async function Completeness({ seasonId }: { seasonId?: string }) {
+  const [c, seasons] = await Promise.all([
+    load((o) => adminDataCompleteness({ seasonId }, o)),
+    load((o) => adminCatalogListSeasons({}, o)),
+  ]);
+  const season = c.season
+    ? vi.catalog.season.name(vi.catalog.seasonKind[c.season.kind], c.season.year)
+    : d.noSeason;
+  return (
+    <>
+      <PageTop title={t.title} crumb={vi.admin.navManage} />
+      <Content>
+        <Toolbar>
+          <TabLink href={LIST} on={false}>
+            {vi.admin.all}
+          </TabLink>
+          <TabLink href={href(LIST, { tab: 'completeness' })} on>
+            {d.tabCompleteness}
+          </TabLink>
+          <Spacer />
+          <Filters
+            fields={[
+              {
+                kind: 'select',
+                name: 'seasonId',
+                label: d.filterSeason,
+                value: seasonId ?? c.season?.id,
+                all: false,
+                options: seasons.items.map((s) => ({
+                  value: s.id,
+                  label: vi.catalog.season.name(vi.catalog.seasonKind[s.kind], s.year),
+                })),
+              },
+            ]}
+            keep={{ tab: 'completeness' }}
+            resetHref={href(LIST, { tab: 'completeness' })}
+          />
+        </Toolbar>
+        <p className="m-0 text-[13px] text-text-muted">{d.completenessNote(season)}</p>
+        <Table cols={[...d.completenessCols, ...d.completenessItem]} template={C_TEMPLATE}>
+          {c.items.length === 0 ? <EmptyRow text={vi.common.empty} /> : null}
+          {c.items.map((r) => (
+            <Row key={r.htxId} template={C_TEMPLATE}>
+              <Cell first>{r.htxName}</Cell>
+              <Cell>
+                <b>{r.pct}%</b>
+              </Cell>
+              {r.items.map((i) => (
+                <Cell key={i.item}>
+                  <Badge tone={i.met ? 'ok' : 'err'}>
+                    {i.item === 4 || i.item === 5
+                      ? `${scorePct(i.score)}%`
+                      : i.met
+                        ? d.met
+                        : d.notMet}
+                  </Badge>
+                </Cell>
+              ))}
+              <span />
+            </Row>
+          ))}
+        </Table>
+      </Content>
     </>
   );
 }
