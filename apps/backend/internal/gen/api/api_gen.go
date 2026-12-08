@@ -152,6 +152,7 @@ const (
 	ErrorCodeACCOUNTLOCKED           ErrorCode = "ACCOUNT_LOCKED"
 	ErrorCodeAREAEXCEEDSHTXLAND      ErrorCode = "AREA_EXCEEDS_HTX_LAND"
 	ErrorCodeCONFLICT                ErrorCode = "CONFLICT"
+	ErrorCodeDOCUMENTCANCELLED       ErrorCode = "DOCUMENT_CANCELLED"
 	ErrorCodeEMAILUNAVAILABLE        ErrorCode = "EMAIL_UNAVAILABLE"
 	ErrorCodeFORBIDDEN               ErrorCode = "FORBIDDEN"
 	ErrorCodeHQLOCATIONREQUIRED      ErrorCode = "HQ_LOCATION_REQUIRED"
@@ -163,9 +164,13 @@ const (
 	ErrorCodeNOTFOUND                ErrorCode = "NOT_FOUND"
 	ErrorCodeOTPDISABLED             ErrorCode = "OTP_DISABLED"
 	ErrorCodeOTPINVALID              ErrorCode = "OTP_INVALID"
+	ErrorCodePARCELASSIGNED          ErrorCode = "PARCEL_ASSIGNED"
 	ErrorCodePASSWORDCHANGEREQUIRED  ErrorCode = "PASSWORD_CHANGE_REQUIRED"
 	ErrorCodePHOTOSTORAGEUNAVAILABLE ErrorCode = "PHOTO_STORAGE_UNAVAILABLE"
 	ErrorCodePLANCLOSED              ErrorCode = "PLAN_CLOSED"
+	ErrorCodeSTOCKNEGATIVE           ErrorCode = "STOCK_NEGATIVE"
+	ErrorCodeSTOCKTAKEREQUIRED       ErrorCode = "STOCKTAKE_REQUIRED"
+	ErrorCodeSTOCKTAKESAVED          ErrorCode = "STOCKTAKE_SAVED"
 	ErrorCodeTERMSNOTACCEPTED        ErrorCode = "TERMS_NOT_ACCEPTED"
 	ErrorCodeUNAUTHENTICATED         ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeVALIDATIONFAILED        ErrorCode = "VALIDATION_FAILED"
@@ -180,6 +185,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeAREAEXCEEDSHTXLAND:
 		return true
 	case ErrorCodeCONFLICT:
+		return true
+	case ErrorCodeDOCUMENTCANCELLED:
 		return true
 	case ErrorCodeEMAILUNAVAILABLE:
 		return true
@@ -203,11 +210,19 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeOTPINVALID:
 		return true
+	case ErrorCodePARCELASSIGNED:
+		return true
 	case ErrorCodePASSWORDCHANGEREQUIRED:
 		return true
 	case ErrorCodePHOTOSTORAGEUNAVAILABLE:
 		return true
 	case ErrorCodePLANCLOSED:
+		return true
+	case ErrorCodeSTOCKNEGATIVE:
+		return true
+	case ErrorCodeSTOCKTAKEREQUIRED:
+		return true
+	case ErrorCodeSTOCKTAKESAVED:
 		return true
 	case ErrorCodeTERMSNOTACCEPTED:
 		return true
@@ -282,6 +297,27 @@ func (e HealthStatusStatus) Valid() bool {
 	case HealthStatusStatusDegraded:
 		return true
 	case HealthStatusStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssuePurpose.
+const (
+	IssuePurposeOther IssuePurpose = "other"
+	IssuePurposePlan  IssuePurpose = "plan"
+	IssuePurposeSale  IssuePurpose = "sale"
+)
+
+// Valid indicates whether the value is a known member of the IssuePurpose enum.
+func (e IssuePurpose) Valid() bool {
+	switch e {
+	case IssuePurposeOther:
+		return true
+	case IssuePurposePlan:
+		return true
+	case IssuePurposeSale:
 		return true
 	default:
 		return false
@@ -408,6 +444,42 @@ func (e NotificationType) Valid() bool {
 	}
 }
 
+// Defines values for PartnerKind.
+const (
+	PartnerKindBuyer    PartnerKind = "buyer"
+	PartnerKindSupplier PartnerKind = "supplier"
+)
+
+// Valid indicates whether the value is a known member of the PartnerKind enum.
+func (e PartnerKind) Valid() bool {
+	switch e {
+	case PartnerKindBuyer:
+		return true
+	case PartnerKindSupplier:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentStatus.
+const (
+	PaymentStatusDebt PaymentStatus = "debt"
+	PaymentStatusPaid PaymentStatus = "paid"
+)
+
+// Valid indicates whether the value is a known member of the PaymentStatus enum.
+func (e PaymentStatus) Valid() bool {
+	switch e {
+	case PaymentStatusDebt:
+		return true
+	case PaymentStatusPaid:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionLevel.
 const (
 	PermissionLevelEdit PermissionLevel = "edit"
@@ -492,6 +564,24 @@ func (e ProcessStatus) Valid() bool {
 	case ProcessStatusClosed:
 		return true
 	case ProcessStatusDraft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiptTab.
+const (
+	ReceiptTabPurchase ReceiptTab = "purchase"
+	ReceiptTabSupplied ReceiptTab = "supplied"
+)
+
+// Valid indicates whether the value is a known member of the ReceiptTab enum.
+func (e ReceiptTab) Valid() bool {
+	switch e {
+	case ReceiptTabPurchase:
+		return true
+	case ReceiptTabSupplied:
 		return true
 	default:
 		return false
@@ -606,18 +696,63 @@ func (e SeasonStatus) Valid() bool {
 	}
 }
 
-// Defines values for StaffProfileStatus.
+// Defines values for StockSource.
 const (
-	StaffProfileStatusActive   StaffProfileStatus = "active"
-	StaffProfileStatusInactive StaffProfileStatus = "inactive"
+	StockSourcePurchase StockSource = "purchase"
+	StockSourceSupplied StockSource = "supplied"
+	StockSourceSupport  StockSource = "support"
 )
 
-// Valid indicates whether the value is a known member of the StaffProfileStatus enum.
-func (e StaffProfileStatus) Valid() bool {
+// Valid indicates whether the value is a known member of the StockSource enum.
+func (e StockSource) Valid() bool {
 	switch e {
-	case StaffProfileStatusActive:
+	case StockSourcePurchase:
 		return true
-	case StaffProfileStatusInactive:
+	case StockSourceSupplied:
+		return true
+	case StockSourceSupport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StocktakeReason.
+const (
+	StocktakeReasonMiscount    StocktakeReason = "miscount"
+	StocktakeReasonNaturalLoss StocktakeReason = "natural_loss"
+	StocktakeReasonOther       StocktakeReason = "other"
+	StocktakeReasonRainDamage  StocktakeReason = "rain_damage"
+)
+
+// Valid indicates whether the value is a known member of the StocktakeReason enum.
+func (e StocktakeReason) Valid() bool {
+	switch e {
+	case StocktakeReasonMiscount:
+		return true
+	case StocktakeReasonNaturalLoss:
+		return true
+	case StocktakeReasonOther:
+		return true
+	case StocktakeReasonRainDamage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StocktakeStatus.
+const (
+	StocktakeStatusDraft StocktakeStatus = "draft"
+	StocktakeStatusSaved StocktakeStatus = "saved"
+)
+
+// Valid indicates whether the value is a known member of the StocktakeStatus enum.
+func (e StocktakeStatus) Valid() bool {
+	switch e {
+	case StocktakeStatusDraft:
+		return true
+	case StocktakeStatusSaved:
 		return true
 	default:
 		return false
@@ -681,24 +816,6 @@ func (e YieldUnit) Valid() bool {
 	case YieldUnitKg:
 		return true
 	case YieldUnitTon:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for StaffListParamsStatus.
-const (
-	StaffListParamsStatusActive   StaffListParamsStatus = "active"
-	StaffListParamsStatusInactive StaffListParamsStatus = "inactive"
-)
-
-// Valid indicates whether the value is a known member of the StaffListParamsStatus enum.
-func (e StaffListParamsStatus) Valid() bool {
-	switch e {
-	case StaffListParamsStatusActive:
-		return true
-	case StaffListParamsStatusInactive:
 		return true
 	default:
 		return false
@@ -1000,6 +1117,11 @@ type ByproductPriceList struct {
 	Items []ByproductPrice `json:"items"`
 }
 
+// CancelInput defines model for CancelInput.
+type CancelInput struct {
+	Reason string `json:"reason"`
+}
+
 // ChangePasswordRequest defines model for ChangePasswordRequest.
 type ChangePasswordRequest struct {
 	// CurrentPassword Mật khẩu đang dùng (mật khẩu tạm ở lần đăng nhập đầu)
@@ -1021,6 +1143,27 @@ type ConfirmResult struct {
 type ConfirmSteps struct {
 	DoneOn openapi_types.Date `json:"doneOn"`
 	Items  []DiaryWorkInput   `json:"items"`
+}
+
+// Consumption defines model for Consumption.
+type Consumption struct {
+	Items []ConsumptionItem `json:"items"`
+	Plan  PlanOption        `json:"plan"`
+}
+
+// ConsumptionItem defines model for ConsumptionItem.
+type ConsumptionItem struct {
+	// Diary Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Diary Quantity `json:"diary"`
+
+	// Issued Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Issued       Quantity           `json:"issued"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Norm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Norm Quantity `json:"norm"`
+	Unit string   `json:"unit"`
 }
 
 // CreateParcel defines model for CreateParcel.
@@ -1058,29 +1201,6 @@ type CreateSeasonYear struct {
 	Year    int           `json:"year"`
 }
 
-// CreateStaffProfile defines model for CreateStaffProfile.
-type CreateStaffProfile struct {
-	// CropAreaHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
-	CropAreaHa *DecimalHa `json:"cropAreaHa,omitempty"`
-	FullName   string     `json:"fullName"`
-
-	// Hamlet Ấp
-	Hamlet *string `json:"hamlet,omitempty"`
-
-	// Id UUID tạo trên máy (offline-first)
-	Id openapi_types.UUID `json:"id"`
-
-	// JoinedOn Ngày vào HTX
-	JoinedOn *openapi_types.Date `json:"joinedOn,omitempty"`
-
-	// LivestockAreaHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
-	LivestockAreaHa *DecimalHa `json:"livestockAreaHa,omitempty"`
-
-	// NationalId CCCD 12 số, duy nhất trong HTX
-	NationalId *string `json:"nationalId,omitempty"`
-	Phone      *string `json:"phone,omitempty"`
-}
-
 // Crop defines model for Crop.
 type Crop struct {
 	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)
@@ -1111,8 +1231,21 @@ type CropList struct {
 // DayPart Buổi: Sáng 06–12h, Chiều 12–18h, Tối 18–24h (FN-29 B3)
 type DayPart string
 
-// DecimalHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
-type DecimalHa = string
+// DebtItem defines model for DebtItem.
+type DebtItem struct {
+	Code     string             `json:"code"`
+	IssueId  openapi_types.UUID `json:"issueId"`
+	IssuedOn openapi_types.Date `json:"issuedOn"`
+
+	// Paid Số tiền nguyên đồng, dạng chuỗi
+	Paid Money `json:"paid"`
+
+	// Remaining Số tiền nguyên đồng, dạng chuỗi
+	Remaining Money `json:"remaining"`
+
+	// Total Số tiền nguyên đồng, dạng chuỗi
+	Total Money `json:"total"`
+}
 
 // DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
 type DeliveryPoint string
@@ -1467,6 +1600,133 @@ type HtxSummary struct {
 	UserCount int `json:"userCount"`
 }
 
+// InventoryOverview defines model for InventoryOverview.
+type InventoryOverview struct {
+	DraftStocktakeId  *openapi_types.UUID `json:"draftStocktakeId"`
+	IssuesThisMonth   int                 `json:"issuesThisMonth"`
+	Items             []StockItem         `json:"items"`
+	LastStocktakeOn   *openapi_types.Date `json:"lastStocktakeOn"`
+	LowCount          int                 `json:"lowCount"`
+	MaterialCount     int                 `json:"materialCount"`
+	ReceiptsThisMonth int                 `json:"receiptsThisMonth"`
+	WarehouseName     string              `json:"warehouseName"`
+}
+
+// Issue defines model for Issue.
+type Issue struct {
+	CancelReason *string `json:"cancelReason"`
+	Cancelled    bool    `json:"cancelled"`
+
+	// Code PX-yyyy-xxxx
+	Code          string             `json:"code"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	CreatedByName string             `json:"createdByName"`
+	Id            openapi_types.UUID `json:"id"`
+	IssuedOn      openapi_types.Date `json:"issuedOn"`
+	Lines         []IssueLine        `json:"lines"`
+	Note          *string            `json:"note"`
+
+	// Paid Đã thu (phiếu bán)
+	Paid     *string             `json:"paid"`
+	Payment  *PaymentStatus      `json:"payment"`
+	PlanId   *openapi_types.UUID `json:"planId"`
+	PlanName *string             `json:"planName"`
+
+	// Purpose Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho cán bộ HTX, Khác
+	Purpose IssuePurpose `json:"purpose"`
+	Reason  *string      `json:"reason"`
+
+	// Remaining Còn nợ (phiếu bán Ghi nợ)
+	Remaining *string             `json:"remaining"`
+	StaffId   openapi_types.UUID  `json:"staffId"`
+	StaffName string              `json:"staffName"`
+	StepId    *openapi_types.UUID `json:"stepId"`
+	StepName  *string             `json:"stepName"`
+
+	// Stock Tồn còn lại của các vật tư trong phiếu (PhieuXuatXong)
+	Stock []StockItem `json:"stock"`
+
+	// Total Thành tiền (phiếu bán)
+	Total *string `json:"total"`
+}
+
+// IssueInput defines model for IssueInput.
+type IssueInput struct {
+	// Id UUID tạo trên máy
+	Id       *openapi_types.UUID `json:"id,omitempty"`
+	IssuedOn openapi_types.Date  `json:"issuedOn"`
+	Lines    []IssueLineInput    `json:"lines"`
+	Note     *string             `json:"note,omitempty"`
+
+	// Payment Đã thu, Ghi nợ
+	Payment *PaymentStatus `json:"payment,omitempty"`
+
+	// PlanId Bắt buộc khi Dùng cho kế hoạch
+	PlanId *openapi_types.UUID `json:"planId,omitempty"`
+
+	// Purpose Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho cán bộ HTX, Khác
+	Purpose IssuePurpose `json:"purpose"`
+
+	// Reason Lý do xuất, bắt buộc với mục đích Khác (G5-09)
+	Reason *string `json:"reason,omitempty"`
+
+	// StaffId Người nhận (cho kế hoạch, khác) hoặc cán bộ mua (bán)
+	StaffId *openapi_types.UUID `json:"staffId,omitempty"`
+
+	// StepId Bước quy trình của kế hoạch
+	StepId *openapi_types.UUID `json:"stepId,omitempty"`
+}
+
+// IssueLine defines model for IssueLine.
+type IssueLine struct {
+	Amount       *string            `json:"amount"`
+	Id           openapi_types.UUID `json:"id"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty       Quantity `json:"qty"`
+	Unit      string   `json:"unit"`
+	UnitPrice *string  `json:"unitPrice"`
+}
+
+// IssueLineInput defines model for IssueLineInput.
+type IssueLineInput struct {
+	MaterialId openapi_types.UUID `json:"materialId"`
+	Qty        string             `json:"qty"`
+
+	// UnitPrice Giá bán (đồng), bắt buộc khi bán cho cán bộ HTX
+	UnitPrice *string `json:"unitPrice,omitempty"`
+}
+
+// IssueList defines model for IssueList.
+type IssueList struct {
+	Items    []IssueSummary `json:"items"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"pageSize"`
+	Total    int            `json:"total"`
+}
+
+// IssuePurpose Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho cán bộ HTX, Khác
+type IssuePurpose string
+
+// IssueSummary defines model for IssueSummary.
+type IssueSummary struct {
+	Cancelled bool               `json:"cancelled"`
+	Code      string             `json:"code"`
+	Id        openapi_types.UUID `json:"id"`
+	IssuedOn  openapi_types.Date `json:"issuedOn"`
+	Lines     []IssueLine        `json:"lines"`
+
+	// Purpose Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho cán bộ HTX, Khác
+	Purpose  IssuePurpose `json:"purpose"`
+	StepName *string      `json:"stepName"`
+
+	// Target Kế hoạch (cho kế hoạch) hoặc cán bộ HTX (bán, khác)
+	Target string  `json:"target"`
+	Total  *string `json:"total"`
+}
+
 // LandArea defines model for LandArea.
 type LandArea struct {
 	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
@@ -1714,6 +1974,12 @@ type Membership struct {
 	Role Role `json:"role"`
 }
 
+// MinStockInput defines model for MinStockInput.
+type MinStockInput struct {
+	// MinQty null là "Dùng mức của danh mục"
+	MinQty *string `json:"minQty"`
+}
+
 // ModuleAccess defines model for ModuleAccess.
 type ModuleAccess struct {
 	// Enabled HTX đã bật module
@@ -1790,6 +2056,13 @@ type Parcel struct {
 	UpdatedAt time.Time    `json:"updatedAt"`
 }
 
+// ParcelAssigned details của PARCEL_ASSIGNED
+type ParcelAssigned struct {
+	ParcelId   openapi_types.UUID `json:"parcelId"`
+	ParcelName string             `json:"parcelName"`
+	StaffName  string             `json:"staffName"`
+}
+
 // ParcelInput defines model for ParcelInput.
 type ParcelInput struct {
 	AreaHa     string             `json:"areaHa"`
@@ -1807,6 +2080,27 @@ type ParcelList struct {
 	Items []Parcel `json:"items"`
 }
 
+// Partner defines model for Partner.
+type Partner struct {
+	Address *string            `json:"address"`
+	Code    string             `json:"code"`
+	Email   *string            `json:"email"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Kind Nhà cung cấp, Đơn vị mua
+	Kind  PartnerKind `json:"kind"`
+	Name  string      `json:"name"`
+	Phone *string     `json:"phone"`
+}
+
+// PartnerKind Nhà cung cấp, Đơn vị mua
+type PartnerKind string
+
+// PartnerList defines model for PartnerList.
+type PartnerList struct {
+	Items []Partner `json:"items"`
+}
+
 // PasswordResult defines model for PasswordResult.
 type PasswordResult struct {
 	AccountId openapi_types.UUID `json:"accountId"`
@@ -1822,6 +2116,17 @@ type PasswordResult struct {
 type PasswordResults struct {
 	Items []PasswordResult `json:"items"`
 }
+
+// PaymentInput defines model for PaymentInput.
+type PaymentInput struct {
+	// Amount Số tiền đã thu (đồng)
+	Amount string             `json:"amount"`
+	Id     openapi_types.UUID `json:"id"`
+	PaidOn openapi_types.Date `json:"paidOn"`
+}
+
+// PaymentStatus Đã thu, Ghi nợ
+type PaymentStatus string
 
 // PermissionGrants Quyền cấp cho Cán bộ HTX theo module (FN-07 B3); module không có khóa là Không
 type PermissionGrants map[string]PermissionLevel
@@ -1894,6 +2199,28 @@ type PlanInput struct {
 	// StartsOn Lịch gieo trồng từ ngày
 	StartsOn  openapi_types.Date `json:"startsOn"`
 	VarietyId openapi_types.UUID `json:"varietyId"`
+}
+
+// PlanOption defines model for PlanOption.
+type PlanOption struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa   Quantity           `json:"areaHa"`
+	CropName string             `json:"cropName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind `json:"seasonKind"`
+	SeasonYear int        `json:"seasonYear"`
+
+	// Status Trạng thái kế hoạch (FN-14 BR-06): Nháp, Đang thực hiện, Đã chốt
+	Status      PlanStatus       `json:"status"`
+	Steps       []PlanStepOption `json:"steps"`
+	VarietyName string           `json:"varietyName"`
+}
+
+// PlanOptionList defines model for PlanOptionList.
+type PlanOptionList struct {
+	Items []PlanOption `json:"items"`
 }
 
 // PlanParcel defines model for PlanParcel.
@@ -1990,6 +2317,28 @@ type PlanSeasonSummary struct {
 
 // PlanStatus Trạng thái kế hoạch (FN-14 BR-06): Nháp, Đang thực hiện, Đã chốt
 type PlanStatus string
+
+// PlanStepMaterial defines model for PlanStepMaterial.
+type PlanStepMaterial struct {
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Norm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Norm Quantity `json:"norm"`
+
+	// QtyPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	QtyPerHa Quantity `json:"qtyPerHa"`
+	Unit     string   `json:"unit"`
+}
+
+// PlanStepOption defines model for PlanStepOption.
+type PlanStepOption struct {
+	DueOn     openapi_types.Date `json:"dueOn"`
+	Id        openapi_types.UUID `json:"id"`
+	Materials []PlanStepMaterial `json:"materials"`
+	Name      string             `json:"name"`
+	Position  int                `json:"position"`
+}
 
 // PlanSummary defines model for PlanSummary.
 type PlanSummary struct {
@@ -2189,6 +2538,129 @@ type ReasonInput struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
+// Receipt defines model for Receipt.
+type Receipt struct {
+	CancelReason *string `json:"cancelReason"`
+	Cancelled    bool    `json:"cancelled"`
+
+	// Code PN-yyyy-xxxx
+	Code          string             `json:"code"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	CreatedByName string             `json:"createdByName"`
+	Id            openapi_types.UUID `json:"id"`
+	Lines         []ReceiptLine      `json:"lines"`
+	Note          *string            `json:"note"`
+	Photos        []ReceiptPhoto     `json:"photos"`
+	ReceivedOn    openapi_types.Date `json:"receivedOn"`
+
+	// Source Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ
+	Source StockSource `json:"source"`
+
+	// Stock Tồn hiện tại của các vật tư trong phiếu (màn lưu xong)
+	Stock        []StockItem         `json:"stock"`
+	SupplierId   *openapi_types.UUID `json:"supplierId"`
+	SupplierName *string             `json:"supplierName"`
+
+	// Total Số tiền nguyên đồng, dạng chuỗi
+	Total Money `json:"total"`
+}
+
+// ReceiptInput defines model for ReceiptInput.
+type ReceiptInput struct {
+	// Id Bắt buộc khi tạo (UUID tạo trên máy)
+	Id    *openapi_types.UUID `json:"id,omitempty"`
+	Lines []ReceiptLineInput  `json:"lines"`
+	Note  *string             `json:"note,omitempty"`
+
+	// Reason "Vì sao sửa?", bắt buộc khi sửa
+	Reason     *string            `json:"reason,omitempty"`
+	ReceivedOn openapi_types.Date `json:"receivedOn"`
+
+	// Source Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ
+	Source StockSource `json:"source"`
+
+	// SupplierId Nhà cung cấp trong danh bạ
+	SupplierId *openapi_types.UUID `json:"supplierId,omitempty"`
+
+	// SupplierName Gõ mới thì lưu vào danh bạ đối tác
+	SupplierName *string `json:"supplierName,omitempty"`
+}
+
+// ReceiptLine defines model for ReceiptLine.
+type ReceiptLine struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money `json:"amount"`
+
+	// Expiry yyyy-MM
+	Expiry       *string            `json:"expiry"`
+	Id           openapi_types.UUID `json:"id"`
+	LotNo        *string            `json:"lotNo"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty  Quantity `json:"qty"`
+	Unit string   `json:"unit"`
+
+	// UnitPrice Số tiền nguyên đồng, dạng chuỗi
+	UnitPrice Money `json:"unitPrice"`
+}
+
+// ReceiptLineInput defines model for ReceiptLineInput.
+type ReceiptLineInput struct {
+	// Expiry Hạn sử dụng tháng/năm dạng yyyy-MM, không bắt buộc (G5-12)
+	Expiry     *string            `json:"expiry,omitempty"`
+	LotNo      *string            `json:"lotNo,omitempty"`
+	MaterialId openapi_types.UUID `json:"materialId"`
+	Qty        string             `json:"qty"`
+
+	// UnitPrice Đơn giá (đồng); bắt buộc với nguồn Mua (G5-11)
+	UnitPrice *string `json:"unitPrice,omitempty"`
+}
+
+// ReceiptList defines model for ReceiptList.
+type ReceiptList struct {
+	Items    []ReceiptSummary `json:"items"`
+	Page     int              `json:"page"`
+	PageSize int              `json:"pageSize"`
+	Total    int              `json:"total"`
+}
+
+// ReceiptPhoto defines model for ReceiptPhoto.
+type ReceiptPhoto struct {
+	Id       openapi_types.UUID `json:"id"`
+	Uploaded bool               `json:"uploaded"`
+
+	// Url Link xem ảnh (ký sẵn, hết hạn sau 1 giờ)
+	Url *string `json:"url"`
+}
+
+// ReceiptPhotoUpload defines model for ReceiptPhotoUpload.
+type ReceiptPhotoUpload struct {
+	ExpiresAt time.Time    `json:"expiresAt"`
+	Photo     ReceiptPhoto `json:"photo"`
+	UploadUrl string       `json:"uploadUrl"`
+}
+
+// ReceiptSummary defines model for ReceiptSummary.
+type ReceiptSummary struct {
+	Cancelled  bool               `json:"cancelled"`
+	Code       string             `json:"code"`
+	Id         openapi_types.UUID `json:"id"`
+	Materials  []string           `json:"materials"`
+	ReceivedOn openapi_types.Date `json:"receivedOn"`
+
+	// Source Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ
+	Source       StockSource `json:"source"`
+	SupplierName *string     `json:"supplierName"`
+
+	// Total Số tiền nguyên đồng, dạng chuỗi
+	Total Money `json:"total"`
+}
+
+// ReceiptTab Tab DSPhieuNhap: Mua; Được cấp (Mekong Green cấp và Hỗ trợ)
+type ReceiptTab string
+
 // RecordStatus active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
 type RecordStatus string
 
@@ -2282,39 +2754,176 @@ type SetOtpEnabledRequest struct {
 	RequirePasswordChange *bool `json:"requirePasswordChange,omitempty"`
 }
 
-// StaffProfile Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
-type StaffProfile struct {
-	// Code Mã CB-xxxx do server cấp
-	Code            string              `json:"code"`
-	CreatedAt       time.Time           `json:"createdAt"`
-	CropAreaHa      *DecimalHa          `json:"cropAreaHa"`
-	FullName        string              `json:"fullName"`
-	Hamlet          *string             `json:"hamlet"`
-	HtxId           openapi_types.UUID  `json:"htxId"`
-	Id              openapi_types.UUID  `json:"id"`
-	JoinedOn        *openapi_types.Date `json:"joinedOn"`
-	LivestockAreaHa *DecimalHa          `json:"livestockAreaHa"`
+// SignedQuantity Số có dấu, tối đa 3 chữ số thập phân, dạng chuỗi (lệch kiểm kê)
+type SignedQuantity = string
 
-	// NationalId CCCD, che trong danh sách
-	NationalId *string `json:"nationalId"`
+// StaffDebt defines model for StaffDebt.
+type StaffDebt struct {
+	// Items Phiếu bán Ghi nợ còn hiệu lực, mới nhất trước
+	Items []DebtItem `json:"items"`
 
-	// Phone Che giữa trong danh sách
-	Phone  *string            `json:"phone"`
-	Status StaffProfileStatus `json:"status"`
-
-	// UserId Tài khoản đăng nhập liên kết, nếu có
-	UserId *openapi_types.UUID `json:"userId"`
+	// Remaining Số tiền nguyên đồng, dạng chuỗi
+	Remaining Money              `json:"remaining"`
+	StaffId   openapi_types.UUID `json:"staffId"`
 }
 
-// StaffProfileStatus defines model for StaffProfile.Status.
-type StaffProfileStatus string
+// StaffInput defines model for StaffInput.
+type StaffInput struct {
+	ContactPerson *string `json:"contactPerson,omitempty"`
+
+	// CropAreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	CropAreaHa *Quantity `json:"cropAreaHa,omitempty"`
+	FullName   string    `json:"fullName"`
+	Hamlet     *string   `json:"hamlet,omitempty"`
+
+	// Id Bắt buộc khi tạo (UUID tạo trên máy)
+	Id       *openapi_types.UUID `json:"id,omitempty"`
+	JoinedOn *openapi_types.Date `json:"joinedOn,omitempty"`
+
+	// LivestockAreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	LivestockAreaHa *Quantity `json:"livestockAreaHa,omitempty"`
+
+	// NationalId CCCD 12 số, duy nhất trong HTX (BR-01)
+	NationalId *string `json:"nationalId,omitempty"`
+
+	// ParcelIds Thửa phụ trách (không bắt buộc, G5-04)
+	ParcelIds []openapi_types.UUID `json:"parcelIds"`
+
+	// Phone SĐT 10 số; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+	Phone *string `json:"phone,omitempty"`
+
+	// TransferParcels Chuyển thửa đang do cán bộ khác phụ trách sang cán bộ này
+	TransferParcels *bool `json:"transferParcels,omitempty"`
+}
+
+// StaffOption defines model for StaffOption.
+type StaffOption struct {
+	Code     string             `json:"code"`
+	FullName string             `json:"fullName"`
+	Hamlet   *string            `json:"hamlet"`
+	Id       openapi_types.UUID `json:"id"`
+}
+
+// StaffOptionList defines model for StaffOptionList.
+type StaffOptionList struct {
+	Items []StaffOption `json:"items"`
+}
+
+// StaffParcel defines model for StaffParcel.
+type StaffParcel struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity           `json:"areaHa"`
+	Code   string             `json:"code"`
+	FromOn openapi_types.Date `json:"fromOn"`
+	Id     openapi_types.UUID `json:"id"`
+	Name   string             `json:"name"`
+}
+
+// StaffParcelOption defines model for StaffParcelOption.
+type StaffParcelOption struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa    Quantity            `json:"areaHa"`
+	Code      string              `json:"code"`
+	Hamlet    *string             `json:"hamlet"`
+	Id        openapi_types.UUID  `json:"id"`
+	Name      string              `json:"name"`
+	StaffId   *openapi_types.UUID `json:"staffId"`
+	StaffName *string             `json:"staffName"`
+}
+
+// StaffParcelOptionList defines model for StaffParcelOptionList.
+type StaffParcelOptionList struct {
+	Items []StaffParcelOption `json:"items"`
+}
+
+// StaffPlan defines model for StaffPlan.
+type StaffPlan struct {
+	CropName string             `json:"cropName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind `json:"seasonKind"`
+	SeasonYear int        `json:"seasonYear"`
+
+	// Status Trạng thái kế hoạch (FN-14 BR-06): Nháp, Đang thực hiện, Đã chốt
+	Status      PlanStatus `json:"status"`
+	VarietyName string     `json:"varietyName"`
+}
+
+// StaffProfile Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
+type StaffProfile struct {
+	// CanEditIdentity Người đang xem được sửa SĐT, CCCD (BR-07, G5-20)
+	CanEditIdentity bool      `json:"canEditIdentity"`
+	Code            string    `json:"code"`
+	ContactPerson   *string   `json:"contactPerson"`
+	CreatedAt       time.Time `json:"createdAt"`
+	CreatedByName   *string   `json:"createdByName"`
+	CropAreaHa      *string   `json:"cropAreaHa"`
+	FullName        string    `json:"fullName"`
+	Hamlet          *string   `json:"hamlet"`
+
+	// HasAccount Có tài khoản đăng nhập liên kết (G5-19)
+	HasAccount      bool                `json:"hasAccount"`
+	Id              openapi_types.UUID  `json:"id"`
+	JoinedOn        *openapi_types.Date `json:"joinedOn"`
+	LivestockAreaHa *string             `json:"livestockAreaHa"`
+	NationalId      *string             `json:"nationalId"`
+	Parcels         []StaffParcel       `json:"parcels"`
+	Phone           *string             `json:"phone"`
+
+	// Plans Kế hoạch trên thửa đang phụ trách
+	Plans []StaffPlan `json:"plans"`
+
+	// SeasonCount Số vụ có kế hoạch trên thửa đang phụ trách
+	SeasonCount int `json:"seasonCount"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
+	Teams  []TeamRef    `json:"teams"`
+}
 
 // StaffProfileList defines model for StaffProfileList.
 type StaffProfileList struct {
-	Items    []StaffProfile `json:"items"`
-	Page     int            `json:"page"`
-	PageSize int            `json:"pageSize"`
-	Total    int            `json:"total"`
+	ActiveCount int `json:"activeCount"`
+	AllCount    int `json:"allCount"`
+
+	// DeclaredCount Số nông hộ HTX khai báo (FN-12, HoXaVienTrong)
+	DeclaredCount *int `json:"declaredCount"`
+
+	// Hamlets Các ấp đã có trong hồ sơ (bộ lọc ấp)
+	Hamlets       []string       `json:"hamlets"`
+	InactiveCount int            `json:"inactiveCount"`
+	Items         []StaffSummary `json:"items"`
+	Page          int            `json:"page"`
+	PageSize      int            `json:"pageSize"`
+	Total         int            `json:"total"`
+}
+
+// StaffRef defines model for StaffRef.
+type StaffRef struct {
+	Code     string             `json:"code"`
+	FullName string             `json:"fullName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
+}
+
+// StaffSummary defines model for StaffSummary.
+type StaffSummary struct {
+	// Code Mã CB-xxxx do server cấp
+	Code            string             `json:"code"`
+	CropAreaHa      *string            `json:"cropAreaHa"`
+	FullName        string             `json:"fullName"`
+	Hamlet          *string            `json:"hamlet"`
+	Id              openapi_types.UUID `json:"id"`
+	LivestockAreaHa *string            `json:"livestockAreaHa"`
+
+	// Phone Đã che giữa (BR-04)
+	Phone *string `json:"phone"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
 }
 
 // StatusCounts defines model for StatusCounts.
@@ -2330,6 +2939,110 @@ type StatusInput struct {
 	Status RecordStatus `json:"status"`
 }
 
+// StockItem defines model for StockItem.
+type StockItem struct {
+	// Group Nhóm vật tư (FN-03 mô tả)
+	Group MaterialGroup `json:"group"`
+
+	// Low Sắp hết khi tồn < mức tối thiểu (BR-02)
+	Low        bool               `json:"low"`
+	MaterialId openapi_types.UUID `json:"materialId"`
+
+	// MinCustom Mức tối thiểu riêng của HTX (không phải mức danh mục)
+	MinCustom bool `json:"minCustom"`
+
+	// MinQty Mức tối thiểu đang áp dụng
+	MinQty *string `json:"minQty"`
+	Name   string  `json:"name"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty  Quantity `json:"qty"`
+	Unit string   `json:"unit"`
+}
+
+// StockSource Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ
+type StockSource string
+
+// Stocktake defines model for Stocktake.
+type Stocktake struct {
+	// Code KK-yyyy-xxxx
+	Code          string             `json:"code"`
+	CountedCount  int                `json:"countedCount"`
+	CountedOn     openapi_types.Date `json:"countedOn"`
+	CreatedByName string             `json:"createdByName"`
+	DiffCount     int                `json:"diffCount"`
+	Id            openapi_types.UUID `json:"id"`
+	Lines         []StocktakeLine    `json:"lines"`
+	SavedAt       *time.Time         `json:"savedAt"`
+	SavedByName   *string            `json:"savedByName"`
+
+	// Status Nháp, Đã lưu
+	Status StocktakeStatus `json:"status"`
+}
+
+// StocktakeCreate defines model for StocktakeCreate.
+type StocktakeCreate struct {
+	CountedOn openapi_types.Date `json:"countedOn"`
+	Id        openapi_types.UUID `json:"id"`
+}
+
+// StocktakeInput defines model for StocktakeInput.
+type StocktakeInput struct {
+	CountedOn openapi_types.Date   `json:"countedOn"`
+	Lines     []StocktakeLineInput `json:"lines"`
+
+	// Save false là "Lưu tạm", true là "Lưu số kiểm kê"
+	Save bool `json:"save"`
+}
+
+// StocktakeLine defines model for StocktakeLine.
+type StocktakeLine struct {
+	ActualQty *string `json:"actualQty"`
+
+	// Diff Lệch = thực tế − hệ thống (BR-03)
+	Diff         *string            `json:"diff"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+	Note         *string            `json:"note"`
+	Reason       *StocktakeReason   `json:"reason"`
+
+	// SystemQty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SystemQty Quantity `json:"systemQty"`
+	Unit      string   `json:"unit"`
+}
+
+// StocktakeLineInput defines model for StocktakeLineInput.
+type StocktakeLineInput struct {
+	// ActualQty Số thực tế; bỏ trống là chưa đếm
+	ActualQty  *string            `json:"actualQty"`
+	MaterialId openapi_types.UUID `json:"materialId"`
+	Note       *string            `json:"note,omitempty"`
+	Reason     *StocktakeReason   `json:"reason"`
+}
+
+// StocktakeList defines model for StocktakeList.
+type StocktakeList struct {
+	Items []StocktakeSummary `json:"items"`
+}
+
+// StocktakeReason Lý do lệch (FN-17 B2): Hao hụt tự nhiên, Hư hỏng do mưa, Đếm sai khi nhập, Khác
+type StocktakeReason string
+
+// StocktakeStatus Nháp, Đã lưu
+type StocktakeStatus string
+
+// StocktakeSummary defines model for StocktakeSummary.
+type StocktakeSummary struct {
+	Code         string             `json:"code"`
+	CountedCount int                `json:"countedCount"`
+	CountedOn    openapi_types.Date `json:"countedOn"`
+	DiffCount    int                `json:"diffCount"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// Status Nháp, Đã lưu
+	Status StocktakeStatus `json:"status"`
+}
+
 // SuggestedMaterial defines model for SuggestedMaterial.
 type SuggestedMaterial struct {
 	MaterialId   openapi_types.UUID `json:"materialId"`
@@ -2338,6 +3051,35 @@ type SuggestedMaterial struct {
 	// QtyPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
 	QtyPerHa Quantity `json:"qtyPerHa"`
 	Unit     string   `json:"unit"`
+}
+
+// Team defines model for Team.
+type Team struct {
+	Id        openapi_types.UUID `json:"id"`
+	Leader    *StaffRef          `json:"leader"`
+	Members   []StaffRef         `json:"members"`
+	Name      string             `json:"name"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+}
+
+// TeamInput defines model for TeamInput.
+type TeamInput struct {
+	// Id Bắt buộc khi tạo
+	Id        *openapi_types.UUID  `json:"id,omitempty"`
+	LeaderId  *openapi_types.UUID  `json:"leaderId"`
+	MemberIds []openapi_types.UUID `json:"memberIds"`
+	Name      string               `json:"name"`
+}
+
+// TeamList defines model for TeamList.
+type TeamList struct {
+	Items []Team `json:"items"`
+}
+
+// TeamRef defines model for TeamRef.
+type TeamRef struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
 }
 
 // Terms defines model for Terms.
@@ -2855,6 +3597,206 @@ type HtxProfileAcceptTermsParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// InventoryOverviewParams defines parameters for InventoryOverview.
+type InventoryOverviewParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// InventoryConsumptionParams defines parameters for InventoryConsumption.
+type InventoryConsumptionParams struct {
+	PlanId openapi_types.UUID `form:"planId" json:"planId"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// InventoryStaffDebtParams defines parameters for InventoryStaffDebt.
+type InventoryStaffDebtParams struct {
+	StaffId openapi_types.UUID `form:"staffId" json:"staffId"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// IssueListParams defines parameters for IssueList.
+type IssueListParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// Purpose Bỏ trống là tất cả
+	Purpose  *IssuePurpose `form:"purpose,omitempty" json:"purpose,omitempty"`
+	Page     *int          `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int          `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// IssueCreateParams defines parameters for IssueCreate.
+type IssueCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// IssueGetParams defines parameters for IssueGet.
+type IssueGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// IssueCancelParams defines parameters for IssueCancel.
+type IssueCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// IssueAddPaymentParams defines parameters for IssueAddPayment.
+type IssueAddPaymentParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventorySetMinimumParams defines parameters for InventorySetMinimum.
+type InventorySetMinimumParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventoryPlanOptionsParams defines parameters for InventoryPlanOptions.
+type InventoryPlanOptionsParams struct {
+	// IncludeClosed Gồm cả kế hoạch đã chốt (báo cáo tiêu thụ)
+	IncludeClosed *bool `form:"includeClosed,omitempty" json:"includeClosed,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptPhotoUploadUrlParams defines parameters for ReceiptPhotoUploadUrl.
+type ReceiptPhotoUploadUrlParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptPhotoUploadedParams defines parameters for ReceiptPhotoUploaded.
+type ReceiptPhotoUploadedParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptListParams defines parameters for ReceiptList.
+type ReceiptListParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// Source Bỏ trống là tất cả
+	Source   *ReceiptTab `form:"source,omitempty" json:"source,omitempty"`
+	Page     *int        `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int        `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptCreateParams defines parameters for ReceiptCreate.
+type ReceiptCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReceiptGetParams defines parameters for ReceiptGet.
+type ReceiptGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptUpdateParams defines parameters for ReceiptUpdate.
+type ReceiptUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReceiptCancelParams defines parameters for ReceiptCancel.
+type ReceiptCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReceiptAddPhotoParams defines parameters for ReceiptAddPhoto.
+type ReceiptAddPhotoParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventoryStaffOptionsParams defines parameters for InventoryStaffOptions.
+type InventoryStaffOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StocktakeListParams defines parameters for StocktakeList.
+type StocktakeListParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StocktakeCreateParams defines parameters for StocktakeCreate.
+type StocktakeCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StocktakeGetParams defines parameters for StocktakeGet.
+type StocktakeGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StocktakeSaveParams defines parameters for StocktakeSave.
+type StocktakeSaveParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventorySuppliersParams defines parameters for InventorySuppliers.
+type InventorySuppliersParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
 // MeHomeParams defines parameters for MeHome.
 type MeHomeParams struct {
 	// XHtxId Id HTX đang làm việc
@@ -3013,19 +3955,49 @@ type StaffListParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Status Bỏ trống là tất cả
-	Status   *StaffListParamsStatus `form:"status,omitempty" json:"status,omitempty"`
-	Page     *int                   `form:"page,omitempty" json:"page,omitempty"`
-	PageSize *int                   `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Status *RecordStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Hamlet Lọc theo ấp
+	Hamlet   *string `form:"hamlet,omitempty" json:"hamlet,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 }
 
-// StaffListParamsStatus defines parameters for StaffList.
-type StaffListParamsStatus string
-
 // StaffCreateParams defines parameters for StaffCreate.
 type StaffCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StaffParcelOptionsParams defines parameters for StaffParcelOptions.
+type StaffParcelOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StaffTeamsParams defines parameters for StaffTeams.
+type StaffTeamsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StaffCreateTeamParams defines parameters for StaffCreateTeam.
+type StaffCreateTeamParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StaffUpdateTeamParams defines parameters for StaffUpdateTeam.
+type StaffUpdateTeamParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 
@@ -3037,6 +4009,24 @@ type StaffCreateParams struct {
 type StaffGetParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StaffUpdateParams defines parameters for StaffUpdate.
+type StaffUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StaffSetStatusParams defines parameters for StaffSetStatus.
+type StaffSetStatusParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
 // WeatherDayParams defines parameters for WeatherDay.
@@ -3218,6 +4208,42 @@ type HtxProfileSaveJSONRequestBody = HtxProfileInput
 // HtxProfileAcceptTermsJSONRequestBody defines body for HtxProfileAcceptTerms for application/json ContentType.
 type HtxProfileAcceptTermsJSONRequestBody = AcceptTermsInput
 
+// IssueCreateJSONRequestBody defines body for IssueCreate for application/json ContentType.
+type IssueCreateJSONRequestBody = IssueInput
+
+// IssueCancelJSONRequestBody defines body for IssueCancel for application/json ContentType.
+type IssueCancelJSONRequestBody = CancelInput
+
+// IssueAddPaymentJSONRequestBody defines body for IssueAddPayment for application/json ContentType.
+type IssueAddPaymentJSONRequestBody = PaymentInput
+
+// InventorySetMinimumJSONRequestBody defines body for InventorySetMinimum for application/json ContentType.
+type InventorySetMinimumJSONRequestBody = MinStockInput
+
+// ReceiptPhotoUploadUrlJSONRequestBody defines body for ReceiptPhotoUploadUrl for application/json ContentType.
+type ReceiptPhotoUploadUrlJSONRequestBody = ReasonInput
+
+// ReceiptPhotoUploadedJSONRequestBody defines body for ReceiptPhotoUploaded for application/json ContentType.
+type ReceiptPhotoUploadedJSONRequestBody = ReasonInput
+
+// ReceiptCreateJSONRequestBody defines body for ReceiptCreate for application/json ContentType.
+type ReceiptCreateJSONRequestBody = ReceiptInput
+
+// ReceiptUpdateJSONRequestBody defines body for ReceiptUpdate for application/json ContentType.
+type ReceiptUpdateJSONRequestBody = ReceiptInput
+
+// ReceiptCancelJSONRequestBody defines body for ReceiptCancel for application/json ContentType.
+type ReceiptCancelJSONRequestBody = CancelInput
+
+// ReceiptAddPhotoJSONRequestBody defines body for ReceiptAddPhoto for application/json ContentType.
+type ReceiptAddPhotoJSONRequestBody = PhotoInput
+
+// StocktakeCreateJSONRequestBody defines body for StocktakeCreate for application/json ContentType.
+type StocktakeCreateJSONRequestBody = StocktakeCreate
+
+// StocktakeSaveJSONRequestBody defines body for StocktakeSave for application/json ContentType.
+type StocktakeSaveJSONRequestBody = StocktakeInput
+
 // MeSetLastRoleJSONRequestBody defines body for MeSetLastRole for application/json ContentType.
 type MeSetLastRoleJSONRequestBody = LastRoleInput
 
@@ -3243,4 +4269,16 @@ type PlanRemoveJSONRequestBody = ReasonInput
 type PlanSendProcessFeedbackJSONRequestBody = ProcessFeedbackInput
 
 // StaffCreateJSONRequestBody defines body for StaffCreate for application/json ContentType.
-type StaffCreateJSONRequestBody = CreateStaffProfile
+type StaffCreateJSONRequestBody = StaffInput
+
+// StaffCreateTeamJSONRequestBody defines body for StaffCreateTeam for application/json ContentType.
+type StaffCreateTeamJSONRequestBody = TeamInput
+
+// StaffUpdateTeamJSONRequestBody defines body for StaffUpdateTeam for application/json ContentType.
+type StaffUpdateTeamJSONRequestBody = TeamInput
+
+// StaffUpdateJSONRequestBody defines body for StaffUpdate for application/json ContentType.
+type StaffUpdateJSONRequestBody = StaffInput
+
+// StaffSetStatusJSONRequestBody defines body for StaffSetStatus for application/json ContentType.
+type StaffSetStatusJSONRequestBody = StatusInput

@@ -5,11 +5,18 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { PlanStatus } from './planStatus';
+import type { PlanStepOption } from './planStepOption';
+import type { Quantity } from './quantity';
+import type { SeasonKind } from './seasonKind';
 
-export type StaffListStatus = typeof StaffListStatus[keyof typeof StaffListStatus];
-
-
-export const StaffListStatus = {
-  active: 'active',
-  inactive: 'inactive',
-} as const;
+export interface PlanOption {
+  id: string;
+  cropName: string;
+  varietyName: string;
+  seasonKind: SeasonKind;
+  seasonYear: number;
+  areaHa: Quantity;
+  status: PlanStatus;
+  steps: PlanStepOption[];
+}

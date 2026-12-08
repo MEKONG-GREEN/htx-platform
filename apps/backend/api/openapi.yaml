@@ -14,6 +14,9 @@ tags:
   - name: auth
   - name: admin
   - name: staff
+    description: Hồ sơ Cán bộ HTX, thửa phụ trách, tổ (FN-13), module staff
+  - name: inventory
+    description: Kho vật tư, phiếu nhập, phiếu xuất, kiểm kê, công nợ vật tư (FN-17, FN-18, FN-19), module inventory
   - name: admin-htx
     description: HTX và module, chỉ Admin nền tảng (FN-06)
   - name: admin-accounts
@@ -229,7 +232,7 @@ paths:
     get:
       operationId: Staff_list
       tags: [staff]
-      description: 'Quyền: module staff, mức view. Hồ sơ Cán bộ HTX (FN-13); SĐT, CCCD trả dạng đã che.'
+      description: 'Quyền: module Cán bộ HTX, Xem. HoXaVien (FN-13 B2): mã, họ tên, ấp, SĐT che giữa, diện tích phụ trách; tab trạng thái; lọc ấp; tìm theo mã, tên, CCCD, SĐT.'
       security:
         - bearer: []
       parameters:
@@ -243,8 +246,12 @@ paths:
           in: query
           description: Bỏ trống là tất cả
           schema:
+            $ref: '#/components/schemas/RecordStatus'
+        - name: hamlet
+          in: query
+          description: Lọc theo ấp
+          schema:
             type: string
-            enum: [active, inactive]
         - name: page
           in: query
           schema:
@@ -260,7 +267,7 @@ paths:
             default: 20
       responses:
         '200':
-          description: Một trang hồ sơ Cán bộ HTX, sắp theo mã
+          description: Kết quả
           content:
             application/json:
               schema:
@@ -268,7 +275,7 @@ paths:
     post:
       operationId: Staff_create
       tags: [staff]
-      description: 'Quyền: module staff, mức edit. Gửi lại cùng Idempotency-Key thì nhận lại đúng response cũ.'
+      description: 'Quyền: module Cán bộ HTX, Nhập. ThemHo (FN-13 B3, B4): id do máy tạo; CCCD, SĐT duy nhất trong HTX (AC-01). Thửa đang có cán bộ khác phụ trách trả PARCEL_ASSIGNED (details là danh sách thửa) trừ khi transferParcels = true (G5-04).'
       security:
         - bearer: []
       parameters:
@@ -279,36 +286,685 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateStaffProfile'
+              $ref: '#/components/schemas/StaffInput'
       responses:
         '201':
-          description: Hồ sơ vừa tạo
+          description: Kết quả
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StaffProfile'
-  /v1/staff/{id}:
+  /v1/staff/parcel-options:
     get:
-      operationId: Staff_get
+      operationId: Staff_parcelOptions
       tags: [staff]
-      description: 'Quyền: module staff, mức view. Hồ sơ của HTX khác trả 404.'
+      description: 'Quyền: module Cán bộ HTX, Xem. Thửa đang dùng của HTX kèm cán bộ đang phụ trách (G5-04).'
       security:
         - bearer: []
       parameters:
         - $ref: '#/components/parameters/HtxId'
-        - name: id
-          in: path
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffParcelOptionList'
+  /v1/staff/teams:
+    get:
+      operationId: Staff_teams
+      tags: [staff]
+      description: 'Quyền: module Cán bộ HTX, Xem. Danh sách tổ: tên, tổ trưởng, thành viên (FN-13 luồng phụ, G5-05).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamList'
+    post:
+      operationId: Staff_createTeam
+      tags: [staff]
+      description: 'Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX (G5-05). Tổ trưởng tự là thành viên.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+  /v1/staff/teams/{id}:
+    put:
+      operationId: Staff_updateTeam
+      tags: [staff]
+      description: 'Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX (G5-05).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+  /v1/staff/{id}:
+    get:
+      operationId: Staff_get
+      tags: [staff]
+      description: 'Quyền: module Cán bộ HTX, Xem. ChiTietHo: SĐT, CCCD đầy đủ, ghi nhật ký truy cập (BR-04). Hồ sơ của HTX khác trả 404.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffProfile'
+    put:
+      operationId: Staff_update
+      tags: [staff]
+      description: 'Quyền: module Cán bộ HTX, Nhập. SuaHo. Chỉ Quản lý HTX đổi CCCD, SĐT của người khác (BR-07, G5-20).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffProfile'
+  /v1/staff/{id}/status:
+    post:
+      operationId: Staff_setStatus
+      tags: [staff]
+      description: 'Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX. "Ngừng làm việc": giữ lịch sử, bỏ thửa đang phụ trách, khóa tài khoản liên kết (BR-02).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffProfile'
+  /v1/inventory:
+    get:
+      operationId: Inventory_overview
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. TonVatTu (FN-17 B1): tồn từng vật tư so với mức tối thiểu, số phiếu tháng này, lần kiểm kê cuối.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryOverview'
+  /v1/inventory/minimums/{id}:
+    put:
+      operationId: Inventory_setMinimum
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. Mức tối thiểu riêng của HTX cho vật tư {id} (BR-02, G5-15); minQty null là dùng mức của danh mục.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MinStockInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+  /v1/inventory/suppliers:
+    get:
+      operationId: Inventory_suppliers
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. Nhà cung cấp trong danh bạ đối tác của HTX (FN-18 B2).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Q'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerList'
+  /v1/inventory/staff-options:
+    get:
+      operationId: Inventory_staffOptions
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. Cán bộ HTX đang làm việc để chọn người nhận, người mua ở phiếu mới (FN-13 AC-02).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOptionList'
+  /v1/inventory/plan-options:
+    get:
+      operationId: Inventory_planOptions
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. Kế hoạch kèm bước quy trình và định mức vật tư = lượng/ha × diện tích kế hoạch (FN-19 B3). Mặc định bỏ kế hoạch đã chốt.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: includeClosed
+          in: query
+          description: Gồm cả kế hoạch đã chốt (báo cáo tiêu thụ)
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanOptionList'
+  /v1/inventory/consumption:
+    get:
+      operationId: Inventory_consumption
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. BCTieuThu (FN-17 B4, BR-04, G5-08): mỗi vật tư 3 số tách riêng Định mức / Đã xuất / Ghi trong nhật ký, không cảnh báo chênh lệch.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: planId
+          in: query
           required: true
           schema:
             type: string
             format: uuid
       responses:
         '200':
-          description: Hồ sơ Cán bộ HTX
+          description: Kết quả
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StaffProfile'
+                $ref: '#/components/schemas/Consumption'
+  /v1/inventory/receipts:
+    get:
+      operationId: Receipt_list
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. DSPhieuNhap (FN-18 B1): tìm theo số phiếu, nhà cung cấp; tab Tất cả / Mua / Được cấp.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Q'
+        - name: source
+          in: query
+          description: Bỏ trống là tất cả
+          schema:
+            $ref: '#/components/schemas/ReceiptTab'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptList'
+    post:
+      operationId: Receipt_create
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. "Lưu phiếu nhập" (FN-18 B2, B3): số PN-yyyy-xxxx tự sinh, tồn tăng đúng từng vật tư (AC-01); hàng quá hạn không nhập được (AC-02).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+  /v1/inventory/receipts/{id}:
+    get:
+      operationId: Receipt_get
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. Chi tiết phiếu nhập, ảnh hóa đơn.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+    put:
+      operationId: Receipt_update
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. SuaPhieuNhap: bắt buộc "Vì sao sửa?" (reason), tính lại tồn bằng dòng đảo; làm tồn âm thì STOCK_NEGATIVE.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+  /v1/inventory/receipts/{id}/cancel:
+    post:
+      operationId: Receipt_cancel
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. "Hủy phiếu": tồn trừ lại số đã nhập bằng dòng đảo, không xóa (BR-04); làm tồn âm thì STOCK_NEGATIVE.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+  /v1/inventory/receipts/{id}/photos:
+    post:
+      operationId: Receipt_addPhoto
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. Khai báo ảnh hóa đơn (tối đa 5, G5-13), id do máy tạo; tải tệp qua upload-url.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptPhoto'
+  /v1/inventory/receipt-photos/{id}/upload-url:
+    post:
+      operationId: Receipt_photoUploadUrl
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. Link ký sẵn để PUT ảnh JPEG lên kho ảnh.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptPhotoUpload'
+  /v1/inventory/receipt-photos/{id}/uploaded:
+    post:
+      operationId: Receipt_photoUploaded
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. Báo ảnh đã lên kho (server kiểm tệp).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptPhoto'
+  /v1/inventory/issues:
+    get:
+      operationId: Issue_list
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. DSPhieuXuat (FN-19 B1): tìm theo số phiếu, kế hoạch, cán bộ; tab theo mục đích.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Q'
+        - name: purpose
+          in: query
+          description: Bỏ trống là tất cả
+          schema:
+            $ref: '#/components/schemas/IssuePurpose'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueList'
+    post:
+      operationId: Issue_create
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. "Xuất kho" (FN-19 B2–B4): không xuất quá tồn (AC-01, BR-01); số PX-yyyy-xxxx tự sinh. Bán cho cán bộ: thành tiền = số lượng × giá bán, Ghi nợ thì cộng công nợ (BR-02, BR-03).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+  /v1/inventory/issues/{id}:
+    get:
+      operationId: Issue_get
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. Chi tiết phiếu xuất.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+  /v1/inventory/issues/{id}/cancel:
+    post:
+      operationId: Issue_cancel
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. "Hủy phiếu": hoàn tồn bằng dòng đảo, không xóa.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+  /v1/inventory/issues/{id}/payments:
+    post:
+      operationId: Issue_addPayment
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. "Ghi đã thu" cho phiếu bán Ghi nợ, thu đủ hoặc một phần (FN-13 BR-03, G5-06).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+  /v1/inventory/debts:
+    get:
+      operationId: Inventory_staffDebt
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. Công nợ vật tư của một Cán bộ HTX = tổng phiếu bán Ghi nợ − đã thu (FN-13 BR-03); phiếu dịch vụ cộng ở G6.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: staffId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDebt'
+  /v1/inventory/stocktakes:
+    get:
+      operationId: Stocktake_list
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. Lịch sử kiểm kê (FN-17 luồng phụ).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StocktakeList'
+    post:
+      operationId: Stocktake_create
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. Mở phiếu kiểm kê Nháp gồm mọi vật tư đã từng có trong kho (G5-14); đang có phiếu Nháp thì trả phiếu đó.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StocktakeCreate'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stocktake'
+  /v1/inventory/stocktakes/{id}:
+    get:
+      operationId: Stocktake_get
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Xem. Phiếu Nháp hiện tồn hệ thống hiện tại; phiếu Đã lưu hiện số lúc lưu.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stocktake'
+    put:
+      operationId: Stocktake_save
+      tags: [inventory]
+      description: 'Quyền: module Kho vật tư, Nhập. save = false là "Lưu tạm"; save = true là "Lưu số kiểm kê": dòng lệch thiếu lý do thì chặn (AC-02), mỗi dòng lệch tạo một điều chỉnh, tồn bằng số thực tế (AC-01, BR-03). Đã lưu không sửa (BR-06).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StocktakeInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stocktake'
   /v1/admin/htx:
     get:
       operationId: AdminHtx_list
@@ -4001,6 +4657,11 @@ components:
         - WEATHER_UNAVAILABLE
         - PLAN_CLOSED
         - PHOTO_STORAGE_UNAVAILABLE
+        - PARCEL_ASSIGNED
+        - STOCK_NEGATIVE
+        - STOCKTAKE_REQUIRED
+        - STOCKTAKE_SAVED
+        - DOCUMENT_CANCELLED
         - INTERNAL_ERROR
     ApiError:
       type: object
@@ -4224,65 +4885,56 @@ components:
           maxItems: 1
           items:
             $ref: '#/components/schemas/Membership'
-    DecimalHa:
+    SignedQuantity:
       type: string
-      pattern: ^\d+(\.\d{1,4})?$
-      description: Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
-    CreateStaffProfile:
+      description: Số có dấu, tối đa 3 chữ số thập phân, dạng chuỗi (lệch kiểm kê)
+      pattern: ^-?\d{1,11}(\.\d{1,3})?$
+    StaffInput:
       type: object
-      required: [id, fullName]
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: UUID tạo trên máy (offline-first)
-        fullName:
-          type: string
-          minLength: 1
-          maxLength: 120
-        phone:
-          type: string
-        nationalId:
-          type: string
-          pattern: ^\d{12}$
-          description: CCCD 12 số, duy nhất trong HTX
-        hamlet:
-          type: string
-          maxLength: 120
-          description: Ấp
-        cropAreaHa:
-          $ref: '#/components/schemas/DecimalHa'
-        livestockAreaHa:
-          $ref: '#/components/schemas/DecimalHa'
-        joinedOn:
-          type: string
-          format: date
-          description: Ngày vào HTX
-    StaffProfile:
-      type: object
-      description: Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
-      required:
-        [
-          id,
-          htxId,
-          code,
-          fullName,
-          phone,
-          nationalId,
-          hamlet,
-          cropAreaHa,
-          livestockAreaHa,
-          joinedOn,
-          userId,
-          status,
-          createdAt,
-        ]
+      required: [fullName, parcelIds]
       additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
-        htxId:
+          description: Bắt buộc khi tạo (UUID tạo trên máy)
+        fullName:
+          type: string
+          maxLength: 120
+        contactPerson:
+          type: string
+          maxLength: 120
+        phone:
+          type: string
+          description: SĐT 10 số; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+        nationalId:
+          type: string
+          description: CCCD 12 số, duy nhất trong HTX (BR-01)
+        hamlet:
+          type: string
+          maxLength: 120
+        cropAreaHa:
+          $ref: '#/components/schemas/Quantity'
+        livestockAreaHa:
+          $ref: '#/components/schemas/Quantity'
+        joinedOn:
+          type: string
+          format: date
+        parcelIds:
+          type: array
+          description: Thửa phụ trách (không bắt buộc, G5-04)
+          items:
+            type: string
+            format: uuid
+        transferParcels:
+          type: boolean
+          description: Chuyển thửa đang do cán bộ khác phụ trách sang cán bộ này
+    StaffSummary:
+      type: object
+      required: [id, code, fullName, hamlet, phone, cropAreaHa, livestockAreaHa, status]
+      additionalProperties: false
+      properties:
+        id:
           type: string
           format: uuid
         code:
@@ -4290,41 +4942,748 @@ components:
           description: Mã CB-xxxx do server cấp
         fullName:
           type: string
+        hamlet:
+          type: string
+          nullable: true
         phone:
           type: string
           nullable: true
-          description: Che giữa trong danh sách
+          description: Đã che giữa (BR-04)
+        cropAreaHa:
+          type: string
+          nullable: true
+        livestockAreaHa:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/RecordStatus'
+    StaffProfileList:
+      type: object
+      required:
+        [items, total, page, pageSize, allCount, activeCount, inactiveCount, hamlets, declaredCount]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffSummary'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        allCount:
+          type: integer
+        activeCount:
+          type: integer
+        inactiveCount:
+          type: integer
+        hamlets:
+          type: array
+          description: Các ấp đã có trong hồ sơ (bộ lọc ấp)
+          items:
+            type: string
+        declaredCount:
+          type: integer
+          nullable: true
+          description: Số nông hộ HTX khai báo (FN-12, HoXaVienTrong)
+    StaffRef:
+      type: object
+      required: [id, code, fullName, status]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        fullName:
+          type: string
+        status:
+          $ref: '#/components/schemas/RecordStatus'
+    StaffParcel:
+      type: object
+      required: [id, code, name, areaHa, fromOn]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        fromOn:
+          type: string
+          format: date
+    StaffPlan:
+      type: object
+      required: [id, cropName, varietyName, seasonKind, seasonYear, status]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        cropName:
+          type: string
+        varietyName:
+          type: string
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        status:
+          $ref: '#/components/schemas/PlanStatus'
+    StaffProfile:
+      type: object
+      description: Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
+      required:
+        [
+          id,
+          code,
+          fullName,
+          contactPerson,
+          phone,
+          nationalId,
+          hamlet,
+          cropAreaHa,
+          livestockAreaHa,
+          joinedOn,
+          status,
+          hasAccount,
+          parcels,
+          teams,
+          plans,
+          seasonCount,
+          createdAt,
+          createdByName,
+          canEditIdentity,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        fullName:
+          type: string
+        contactPerson:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
         nationalId:
           type: string
           nullable: true
-          description: CCCD, che trong danh sách
         hamlet:
           type: string
           nullable: true
         cropAreaHa:
+          type: string
           nullable: true
-          allOf:
-            - $ref: '#/components/schemas/DecimalHa'
         livestockAreaHa:
+          type: string
           nullable: true
-          allOf:
-            - $ref: '#/components/schemas/DecimalHa'
         joinedOn:
           type: string
           format: date
           nullable: true
-        userId:
-          type: string
-          format: uuid
-          nullable: true
-          description: Tài khoản đăng nhập liên kết, nếu có
         status:
-          type: string
-          enum: [active, inactive]
+          $ref: '#/components/schemas/RecordStatus'
+        hasAccount:
+          type: boolean
+          description: Có tài khoản đăng nhập liên kết (G5-19)
+        parcels:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffParcel'
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRef'
+        plans:
+          type: array
+          description: Kế hoạch trên thửa đang phụ trách
+          items:
+            $ref: '#/components/schemas/StaffPlan'
+        seasonCount:
+          type: integer
+          description: Số vụ có kế hoạch trên thửa đang phụ trách
         createdAt:
           type: string
           format: date-time
-    StaffProfileList:
+        createdByName:
+          type: string
+          nullable: true
+        canEditIdentity:
+          type: boolean
+          description: Người đang xem được sửa SĐT, CCCD (BR-07, G5-20)
+    StaffParcelOption:
+      type: object
+      required: [id, code, name, hamlet, areaHa, staffId, staffName]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        hamlet:
+          type: string
+          nullable: true
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        staffId:
+          type: string
+          format: uuid
+          nullable: true
+        staffName:
+          type: string
+          nullable: true
+    StaffParcelOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffParcelOption'
+    ParcelAssigned:
+      type: object
+      description: details của PARCEL_ASSIGNED
+      required: [parcelId, parcelName, staffName]
+      additionalProperties: false
+      properties:
+        parcelId:
+          type: string
+          format: uuid
+        parcelName:
+          type: string
+        staffName:
+          type: string
+    TeamRef:
+      type: object
+      required: [id, name]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    Team:
+      type: object
+      required: [id, name, leader, members, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        leader:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/StaffRef'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffRef'
+        updatedAt:
+          type: string
+          format: date-time
+    TeamList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Team'
+    TeamInput:
+      type: object
+      required: [name, memberIds]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Bắt buộc khi tạo
+        name:
+          type: string
+          maxLength: 120
+        leaderId:
+          type: string
+          format: uuid
+          nullable: true
+        memberIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    StockSource:
+      type: string
+      description: 'Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ'
+      enum: [purchase, supplied, support]
+    ReceiptTab:
+      type: string
+      description: 'Tab DSPhieuNhap: Mua; Được cấp (Mekong Green cấp và Hỗ trợ)'
+      enum: [purchase, supplied]
+    IssuePurpose:
+      type: string
+      description: 'Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho cán bộ HTX, Khác'
+      enum: [plan, sale, other]
+    PaymentStatus:
+      type: string
+      description: Đã thu, Ghi nợ
+      enum: [paid, debt]
+    StocktakeStatus:
+      type: string
+      description: Nháp, Đã lưu
+      enum: [draft, saved]
+    StocktakeReason:
+      type: string
+      description: 'Lý do lệch (FN-17 B2): Hao hụt tự nhiên, Hư hỏng do mưa, Đếm sai khi nhập, Khác'
+      enum: [natural_loss, rain_damage, miscount, other]
+    PartnerKind:
+      type: string
+      description: Nhà cung cấp, Đơn vị mua
+      enum: [supplier, buyer]
+    StockItem:
+      type: object
+      required: [materialId, name, group, unit, qty, minQty, minCustom, low]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        group:
+          $ref: '#/components/schemas/MaterialGroup'
+        unit:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        minQty:
+          type: string
+          nullable: true
+          description: Mức tối thiểu đang áp dụng
+        minCustom:
+          type: boolean
+          description: Mức tối thiểu riêng của HTX (không phải mức danh mục)
+        low:
+          type: boolean
+          description: Sắp hết khi tồn < mức tối thiểu (BR-02)
+    InventoryOverview:
+      type: object
+      required:
+        [
+          warehouseName,
+          materialCount,
+          lowCount,
+          receiptsThisMonth,
+          issuesThisMonth,
+          lastStocktakeOn,
+          draftStocktakeId,
+          items,
+        ]
+      additionalProperties: false
+      properties:
+        warehouseName:
+          type: string
+        materialCount:
+          type: integer
+        lowCount:
+          type: integer
+        receiptsThisMonth:
+          type: integer
+        issuesThisMonth:
+          type: integer
+        lastStocktakeOn:
+          type: string
+          format: date
+          nullable: true
+        draftStocktakeId:
+          type: string
+          format: uuid
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockItem'
+    MinStockInput:
+      type: object
+      required: [minQty]
+      additionalProperties: false
+      properties:
+        minQty:
+          type: string
+          nullable: true
+          description: null là "Dùng mức của danh mục"
+    Partner:
+      type: object
+      required: [id, code, kind, name, phone, email, address]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        kind:
+          $ref: '#/components/schemas/PartnerKind'
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+    PartnerList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Partner'
+    StaffOption:
+      type: object
+      required: [id, code, fullName, hamlet]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        fullName:
+          type: string
+        hamlet:
+          type: string
+          nullable: true
+    StaffOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffOption'
+    PlanStepMaterial:
+      type: object
+      required: [materialId, materialName, unit, qtyPerHa, norm]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+        unit:
+          type: string
+        qtyPerHa:
+          $ref: '#/components/schemas/Quantity'
+        norm:
+          $ref: '#/components/schemas/Quantity'
+    PlanStepOption:
+      type: object
+      required: [id, position, name, dueOn, materials]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        name:
+          type: string
+        dueOn:
+          type: string
+          format: date
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanStepMaterial'
+    PlanOption:
+      type: object
+      required: [id, cropName, varietyName, seasonKind, seasonYear, areaHa, status, steps]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        cropName:
+          type: string
+        varietyName:
+          type: string
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        status:
+          $ref: '#/components/schemas/PlanStatus'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanStepOption'
+    PlanOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanOption'
+    ConsumptionItem:
+      type: object
+      required: [materialId, materialName, unit, norm, issued, diary]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+        unit:
+          type: string
+        norm:
+          $ref: '#/components/schemas/Quantity'
+        issued:
+          $ref: '#/components/schemas/Quantity'
+        diary:
+          $ref: '#/components/schemas/Quantity'
+    Consumption:
+      type: object
+      required: [plan, items]
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanOption'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsumptionItem'
+    ReceiptLineInput:
+      type: object
+      required: [materialId, qty]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+        unitPrice:
+          type: string
+          description: Đơn giá (đồng); bắt buộc với nguồn Mua (G5-11)
+        lotNo:
+          type: string
+          maxLength: 50
+        expiry:
+          type: string
+          description: Hạn sử dụng tháng/năm dạng yyyy-MM, không bắt buộc (G5-12)
+    ReceiptInput:
+      type: object
+      required: [receivedOn, source, lines]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Bắt buộc khi tạo (UUID tạo trên máy)
+        receivedOn:
+          type: string
+          format: date
+        source:
+          $ref: '#/components/schemas/StockSource'
+        supplierId:
+          type: string
+          format: uuid
+          description: Nhà cung cấp trong danh bạ
+        supplierName:
+          type: string
+          maxLength: 200
+          description: Gõ mới thì lưu vào danh bạ đối tác
+        note:
+          type: string
+          maxLength: 1000
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptLineInput'
+        reason:
+          type: string
+          maxLength: 500
+          description: '"Vì sao sửa?", bắt buộc khi sửa'
+    ReceiptLine:
+      type: object
+      required: [id, materialId, materialName, unit, qty, unitPrice, amount, lotNo, expiry]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+        unit:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        unitPrice:
+          $ref: '#/components/schemas/Money'
+        amount:
+          $ref: '#/components/schemas/Money'
+        lotNo:
+          type: string
+          nullable: true
+        expiry:
+          type: string
+          nullable: true
+          description: yyyy-MM
+    ReceiptPhoto:
+      type: object
+      required: [id, uploaded, url]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        uploaded:
+          type: boolean
+        url:
+          type: string
+          nullable: true
+          description: Link xem ảnh (ký sẵn, hết hạn sau 1 giờ)
+    ReceiptPhotoUpload:
+      type: object
+      required: [photo, uploadUrl, expiresAt]
+      additionalProperties: false
+      properties:
+        photo:
+          $ref: '#/components/schemas/ReceiptPhoto'
+        uploadUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    Receipt:
+      type: object
+      required:
+        [
+          id,
+          code,
+          receivedOn,
+          source,
+          supplierId,
+          supplierName,
+          total,
+          note,
+          lines,
+          photos,
+          cancelled,
+          cancelReason,
+          createdByName,
+          createdAt,
+          stock,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: PN-yyyy-xxxx
+        receivedOn:
+          type: string
+          format: date
+        source:
+          $ref: '#/components/schemas/StockSource'
+        supplierId:
+          type: string
+          format: uuid
+          nullable: true
+        supplierName:
+          type: string
+          nullable: true
+        total:
+          $ref: '#/components/schemas/Money'
+        note:
+          type: string
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptLine'
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptPhoto'
+        cancelled:
+          type: boolean
+        cancelReason:
+          type: string
+          nullable: true
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        stock:
+          type: array
+          description: Tồn hiện tại của các vật tư trong phiếu (màn lưu xong)
+          items:
+            $ref: '#/components/schemas/StockItem'
+    ReceiptSummary:
+      type: object
+      required: [id, code, receivedOn, source, supplierName, materials, total, cancelled]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        receivedOn:
+          type: string
+          format: date
+        source:
+          $ref: '#/components/schemas/StockSource'
+        supplierName:
+          type: string
+          nullable: true
+        materials:
+          type: array
+          items:
+            type: string
+        total:
+          $ref: '#/components/schemas/Money'
+        cancelled:
+          type: boolean
+    ReceiptList:
       type: object
       required: [items, total, page, pageSize]
       additionalProperties: false
@@ -4332,13 +5691,435 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/StaffProfile'
+            $ref: '#/components/schemas/ReceiptSummary'
         total:
           type: integer
         page:
           type: integer
         pageSize:
           type: integer
+    CancelInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+    IssueLineInput:
+      type: object
+      required: [materialId, qty]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+        unitPrice:
+          type: string
+          description: Giá bán (đồng), bắt buộc khi bán cho cán bộ HTX
+    IssueInput:
+      type: object
+      required: [issuedOn, purpose, lines]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID tạo trên máy
+        issuedOn:
+          type: string
+          format: date
+        purpose:
+          $ref: '#/components/schemas/IssuePurpose'
+        planId:
+          type: string
+          format: uuid
+          description: Bắt buộc khi Dùng cho kế hoạch
+        stepId:
+          type: string
+          format: uuid
+          description: Bước quy trình của kế hoạch
+        staffId:
+          type: string
+          format: uuid
+          description: Người nhận (cho kế hoạch, khác) hoặc cán bộ mua (bán)
+        reason:
+          type: string
+          maxLength: 500
+          description: Lý do xuất, bắt buộc với mục đích Khác (G5-09)
+        payment:
+          $ref: '#/components/schemas/PaymentStatus'
+        note:
+          type: string
+          maxLength: 1000
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueLineInput'
+    IssueLine:
+      type: object
+      required: [id, materialId, materialName, unit, qty, unitPrice, amount]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+        unit:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        unitPrice:
+          type: string
+          nullable: true
+        amount:
+          type: string
+          nullable: true
+    Issue:
+      type: object
+      required:
+        [
+          id,
+          code,
+          issuedOn,
+          purpose,
+          planId,
+          planName,
+          stepId,
+          stepName,
+          staffId,
+          staffName,
+          reason,
+          payment,
+          total,
+          paid,
+          remaining,
+          note,
+          lines,
+          cancelled,
+          cancelReason,
+          createdByName,
+          createdAt,
+          stock,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: PX-yyyy-xxxx
+        issuedOn:
+          type: string
+          format: date
+        purpose:
+          $ref: '#/components/schemas/IssuePurpose'
+        planId:
+          type: string
+          format: uuid
+          nullable: true
+        planName:
+          type: string
+          nullable: true
+        stepId:
+          type: string
+          format: uuid
+          nullable: true
+        stepName:
+          type: string
+          nullable: true
+        staffId:
+          type: string
+          format: uuid
+        staffName:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        payment:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PaymentStatus'
+        total:
+          type: string
+          nullable: true
+          description: Thành tiền (phiếu bán)
+        paid:
+          type: string
+          nullable: true
+          description: Đã thu (phiếu bán)
+        remaining:
+          type: string
+          nullable: true
+          description: Còn nợ (phiếu bán Ghi nợ)
+        note:
+          type: string
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueLine'
+        cancelled:
+          type: boolean
+        cancelReason:
+          type: string
+          nullable: true
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        stock:
+          type: array
+          description: Tồn còn lại của các vật tư trong phiếu (PhieuXuatXong)
+          items:
+            $ref: '#/components/schemas/StockItem'
+    IssueSummary:
+      type: object
+      required: [id, code, issuedOn, purpose, target, stepName, lines, total, cancelled]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        issuedOn:
+          type: string
+          format: date
+        purpose:
+          $ref: '#/components/schemas/IssuePurpose'
+        target:
+          type: string
+          description: Kế hoạch (cho kế hoạch) hoặc cán bộ HTX (bán, khác)
+        stepName:
+          type: string
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueLine'
+        total:
+          type: string
+          nullable: true
+        cancelled:
+          type: boolean
+    IssueList:
+      type: object
+      required: [items, total, page, pageSize]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueSummary'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+    PaymentInput:
+      type: object
+      required: [id, amount, paidOn]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          description: Số tiền đã thu (đồng)
+        paidOn:
+          type: string
+          format: date
+    DebtItem:
+      type: object
+      required: [issueId, code, issuedOn, total, paid, remaining]
+      additionalProperties: false
+      properties:
+        issueId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        issuedOn:
+          type: string
+          format: date
+        total:
+          $ref: '#/components/schemas/Money'
+        paid:
+          $ref: '#/components/schemas/Money'
+        remaining:
+          $ref: '#/components/schemas/Money'
+    StaffDebt:
+      type: object
+      required: [staffId, remaining, items]
+      additionalProperties: false
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        remaining:
+          $ref: '#/components/schemas/Money'
+        items:
+          type: array
+          description: Phiếu bán Ghi nợ còn hiệu lực, mới nhất trước
+          items:
+            $ref: '#/components/schemas/DebtItem'
+    StocktakeCreate:
+      type: object
+      required: [id, countedOn]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        countedOn:
+          type: string
+          format: date
+    StocktakeLineInput:
+      type: object
+      required: [materialId]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        actualQty:
+          type: string
+          nullable: true
+          description: Số thực tế; bỏ trống là chưa đếm
+        reason:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/StocktakeReason'
+        note:
+          type: string
+          maxLength: 500
+    StocktakeInput:
+      type: object
+      required: [countedOn, save, lines]
+      additionalProperties: false
+      properties:
+        countedOn:
+          type: string
+          format: date
+        save:
+          type: boolean
+          description: false là "Lưu tạm", true là "Lưu số kiểm kê"
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StocktakeLineInput'
+    StocktakeLine:
+      type: object
+      required: [materialId, materialName, unit, systemQty, actualQty, diff, reason, note]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+        unit:
+          type: string
+        systemQty:
+          $ref: '#/components/schemas/Quantity'
+        actualQty:
+          type: string
+          nullable: true
+        diff:
+          type: string
+          nullable: true
+          description: Lệch = thực tế − hệ thống (BR-03)
+        reason:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/StocktakeReason'
+        note:
+          type: string
+          nullable: true
+    Stocktake:
+      type: object
+      required:
+        [
+          id,
+          code,
+          countedOn,
+          status,
+          lines,
+          countedCount,
+          diffCount,
+          savedAt,
+          savedByName,
+          createdByName,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: KK-yyyy-xxxx
+        countedOn:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/StocktakeStatus'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StocktakeLine'
+        countedCount:
+          type: integer
+        diffCount:
+          type: integer
+        savedAt:
+          type: string
+          format: date-time
+          nullable: true
+        savedByName:
+          type: string
+          nullable: true
+        createdByName:
+          type: string
+    StocktakeSummary:
+      type: object
+      required: [id, code, countedOn, status, countedCount, diffCount]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        countedOn:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/StocktakeStatus'
+        countedCount:
+          type: integer
+        diffCount:
+          type: integer
+    StocktakeList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StocktakeSummary'
     PublicLot:
       type: object
       description: Dữ liệu công khai của lô hàng cho trang QR /t/[code] (chưa có endpoint)

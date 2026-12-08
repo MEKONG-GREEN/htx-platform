@@ -5,39 +5,44 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
-import type { DecimalHa } from './decimalHa';
-import type { StaffProfileStatus } from './staffProfileStatus';
+import type { RecordStatus } from './recordStatus';
+import type { StaffParcel } from './staffParcel';
+import type { StaffPlan } from './staffPlan';
+import type { TeamRef } from './teamRef';
 
 /**
  * Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
  */
 export interface StaffProfile {
   id: string;
-  htxId: string;
-  /** Mã CB-xxxx do server cấp */
   code: string;
   fullName: string;
-  /**
-     * Che giữa trong danh sách
-     * @nullable
-     */
+  /** @nullable */
+  contactPerson: string | null;
+  /** @nullable */
   phone: string | null;
-  /**
-     * CCCD, che trong danh sách
-     * @nullable
-     */
+  /** @nullable */
   nationalId: string | null;
   /** @nullable */
   hamlet: string | null;
-  cropAreaHa: DecimalHa | null;
-  livestockAreaHa: DecimalHa | null;
+  /** @nullable */
+  cropAreaHa: string | null;
+  /** @nullable */
+  livestockAreaHa: string | null;
   /** @nullable */
   joinedOn: string | null;
-  /**
-     * Tài khoản đăng nhập liên kết, nếu có
-     * @nullable
-     */
-  userId: string | null;
-  status: StaffProfileStatus;
+  status: RecordStatus;
+  /** Có tài khoản đăng nhập liên kết (G5-19) */
+  hasAccount: boolean;
+  parcels: StaffParcel[];
+  teams: TeamRef[];
+  /** Kế hoạch trên thửa đang phụ trách */
+  plans: StaffPlan[];
+  /** Số vụ có kế hoạch trên thửa đang phụ trách */
+  seasonCount: number;
   createdAt: string;
+  /** @nullable */
+  createdByName: string | null;
+  /** Người đang xem được sửa SĐT, CCCD (BR-07, G5-20) */
+  canEditIdentity: boolean;
 }

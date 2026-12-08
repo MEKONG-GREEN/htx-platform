@@ -28,6 +28,11 @@ const (
 	CodeWeatherUnavailable      ErrorCode = "WEATHER_UNAVAILABLE"
 	CodePlanClosed              ErrorCode = "PLAN_CLOSED"
 	CodePhotoStorageUnavailable ErrorCode = "PHOTO_STORAGE_UNAVAILABLE"
+	CodeParcelAssigned          ErrorCode = "PARCEL_ASSIGNED"
+	CodeStockNegative           ErrorCode = "STOCK_NEGATIVE"
+	CodeStocktakeRequired       ErrorCode = "STOCKTAKE_REQUIRED"
+	CodeStocktakeSaved          ErrorCode = "STOCKTAKE_SAVED"
+	CodeDocumentCancelled       ErrorCode = "DOCUMENT_CANCELLED"
 	CodeInternalError           ErrorCode = "INTERNAL_ERROR"
 )
 
@@ -52,6 +57,11 @@ var errorStatus = map[ErrorCode]int{
 	CodeWeatherUnavailable:      503,
 	CodePlanClosed:              409,
 	CodePhotoStorageUnavailable: 503,
+	CodeParcelAssigned:          409,
+	CodeStockNegative:           409,
+	CodeStocktakeRequired:       409,
+	CodeStocktakeSaved:          409,
+	CodeDocumentCancelled:       409,
 	CodeInternalError:           500,
 }
 
@@ -76,12 +86,17 @@ var errorMessage = map[ErrorCode]string{
 	CodeWeatherUnavailable:      "Chưa lấy được dữ liệu thời tiết",
 	CodePlanClosed:              "Kế hoạch đã chốt nên chỉ xem được; Quản lý HTX sửa qua phiếu điều chỉnh",
 	CodePhotoStorageUnavailable: "Chưa lưu được ảnh, vui lòng thử lại sau",
+	CodeParcelAssigned:          "Thửa đã có cán bộ khác phụ trách",
+	CodeStockNegative:           "Vật tư của phiếu này đã xuất nên hủy hoặc sửa sẽ làm tồn kho âm",
+	CodeStocktakeRequired:       "Vụ chưa có lần kiểm kê kho nào đã lưu. Kiểm kê kho trước khi chốt vụ.",
+	CodeStocktakeSaved:          "Phiếu kiểm kê đã lưu không sửa được; sai thì lập phiếu kiểm kê mới",
+	CodeDocumentCancelled:       "Phiếu đã hủy",
 	CodeInternalError:           "Có lỗi xảy ra, vui lòng thử lại",
 }
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeParcelAssigned, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.
@@ -363,6 +378,30 @@ func (v HarvestMode) Valid() bool {
 	return false
 }
 
+// IssuePurpose là giá trị của enum issuePurpose (danh mục dùng chung, ADR 0010).
+type IssuePurpose string
+
+// Giá trị của IssuePurpose, theo thứ tự hiển thị.
+const (
+	IssuePurposePlan  IssuePurpose = "plan"
+	IssuePurposeSale  IssuePurpose = "sale"
+	IssuePurposeOther IssuePurpose = "other"
+)
+
+// IssuePurposeValues trả mọi giá trị của IssuePurpose theo thứ tự hiển thị.
+func IssuePurposeValues() []IssuePurpose {
+	return []IssuePurpose{IssuePurposePlan, IssuePurposeSale, IssuePurposeOther}
+}
+
+// Valid cho biết v có trong IssuePurpose.
+func (v IssuePurpose) Valid() bool {
+	switch v {
+	case IssuePurposePlan, IssuePurposeSale, IssuePurposeOther:
+		return true
+	}
+	return false
+}
+
 // MachineSource là giá trị của enum machineSource (danh mục dùng chung, ADR 0010).
 type MachineSource string
 
@@ -435,6 +474,52 @@ func NotificationTypeValues() []NotificationType {
 func (v NotificationType) Valid() bool {
 	switch v {
 	case NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult:
+		return true
+	}
+	return false
+}
+
+// PartnerKind là giá trị của enum partnerKind (danh mục dùng chung, ADR 0010).
+type PartnerKind string
+
+// Giá trị của PartnerKind, theo thứ tự hiển thị.
+const (
+	PartnerKindSupplier PartnerKind = "supplier"
+	PartnerKindBuyer    PartnerKind = "buyer"
+)
+
+// PartnerKindValues trả mọi giá trị của PartnerKind theo thứ tự hiển thị.
+func PartnerKindValues() []PartnerKind {
+	return []PartnerKind{PartnerKindSupplier, PartnerKindBuyer}
+}
+
+// Valid cho biết v có trong PartnerKind.
+func (v PartnerKind) Valid() bool {
+	switch v {
+	case PartnerKindSupplier, PartnerKindBuyer:
+		return true
+	}
+	return false
+}
+
+// PaymentStatus là giá trị của enum paymentStatus (danh mục dùng chung, ADR 0010).
+type PaymentStatus string
+
+// Giá trị của PaymentStatus, theo thứ tự hiển thị.
+const (
+	PaymentStatusPaid PaymentStatus = "paid"
+	PaymentStatusDebt PaymentStatus = "debt"
+)
+
+// PaymentStatusValues trả mọi giá trị của PaymentStatus theo thứ tự hiển thị.
+func PaymentStatusValues() []PaymentStatus {
+	return []PaymentStatus{PaymentStatusPaid, PaymentStatusDebt}
+}
+
+// Valid cho biết v có trong PaymentStatus.
+func (v PaymentStatus) Valid() bool {
+	switch v {
+	case PaymentStatusPaid, PaymentStatusDebt:
 		return true
 	}
 	return false
@@ -563,6 +648,78 @@ func (v SeasonStatus) Valid() bool {
 	return false
 }
 
+// StockSource là giá trị của enum stockSource (danh mục dùng chung, ADR 0010).
+type StockSource string
+
+// Giá trị của StockSource, theo thứ tự hiển thị.
+const (
+	StockSourcePurchase StockSource = "purchase"
+	StockSourceSupplied StockSource = "supplied"
+	StockSourceSupport  StockSource = "support"
+)
+
+// StockSourceValues trả mọi giá trị của StockSource theo thứ tự hiển thị.
+func StockSourceValues() []StockSource {
+	return []StockSource{StockSourcePurchase, StockSourceSupplied, StockSourceSupport}
+}
+
+// Valid cho biết v có trong StockSource.
+func (v StockSource) Valid() bool {
+	switch v {
+	case StockSourcePurchase, StockSourceSupplied, StockSourceSupport:
+		return true
+	}
+	return false
+}
+
+// StocktakeReason là giá trị của enum stocktakeReason (danh mục dùng chung, ADR 0010).
+type StocktakeReason string
+
+// Giá trị của StocktakeReason, theo thứ tự hiển thị.
+const (
+	StocktakeReasonNaturalLoss StocktakeReason = "natural_loss"
+	StocktakeReasonRainDamage  StocktakeReason = "rain_damage"
+	StocktakeReasonMiscount    StocktakeReason = "miscount"
+	StocktakeReasonOther       StocktakeReason = "other"
+)
+
+// StocktakeReasonValues trả mọi giá trị của StocktakeReason theo thứ tự hiển thị.
+func StocktakeReasonValues() []StocktakeReason {
+	return []StocktakeReason{StocktakeReasonNaturalLoss, StocktakeReasonRainDamage, StocktakeReasonMiscount, StocktakeReasonOther}
+}
+
+// Valid cho biết v có trong StocktakeReason.
+func (v StocktakeReason) Valid() bool {
+	switch v {
+	case StocktakeReasonNaturalLoss, StocktakeReasonRainDamage, StocktakeReasonMiscount, StocktakeReasonOther:
+		return true
+	}
+	return false
+}
+
+// StocktakeStatus là giá trị của enum stocktakeStatus (danh mục dùng chung, ADR 0010).
+type StocktakeStatus string
+
+// Giá trị của StocktakeStatus, theo thứ tự hiển thị.
+const (
+	StocktakeStatusDraft StocktakeStatus = "draft"
+	StocktakeStatusSaved StocktakeStatus = "saved"
+)
+
+// StocktakeStatusValues trả mọi giá trị của StocktakeStatus theo thứ tự hiển thị.
+func StocktakeStatusValues() []StocktakeStatus {
+	return []StocktakeStatus{StocktakeStatusDraft, StocktakeStatusSaved}
+}
+
+// Valid cho biết v có trong StocktakeStatus.
+func (v StocktakeStatus) Valid() bool {
+	switch v {
+	case StocktakeStatusDraft, StocktakeStatusSaved:
+		return true
+	}
+	return false
+}
+
 // WorkUnit là giá trị của enum workUnit (danh mục dùng chung, ADR 0010).
 type WorkUnit string
 
@@ -621,14 +778,20 @@ func Enums() map[string][]string {
 		"diaryStepStatus":  {"pending", "confirmed"},
 		"farmingStage":     {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
 		"harvestMode":      {"single", "multiple"},
+		"issuePurpose":     {"plan", "sale", "other"},
 		"machineSource":    {"own", "rented", "staff"},
 		"materialGroup":    {"fertilizer", "pesticide", "seed", "fuel", "collection"},
 		"notificationType": {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result"},
+		"partnerKind":      {"supplier", "buyer"},
+		"paymentStatus":    {"paid", "debt"},
 		"planStatus":       {"draft", "in_progress", "closed"},
 		"processStatus":    {"draft", "active", "closed"},
 		"seasonKind":       {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
 		"seasonPlanStatus": {"not_planned", "draft", "planned", "running", "closed"},
 		"seasonStatus":     {"upcoming", "running", "closed"},
+		"stockSource":      {"purchase", "supplied", "support"},
+		"stocktakeReason":  {"natural_loss", "rain_damage", "miscount", "other"},
+		"stocktakeStatus":  {"draft", "saved"},
 		"workUnit":         {"ha", "machine_hour", "ton"},
 		"yieldUnit":        {"ton", "kg", "fruit", "bunch"},
 	}

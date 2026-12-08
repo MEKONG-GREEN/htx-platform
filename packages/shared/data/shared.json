@@ -83,7 +83,13 @@
     "planStatus": ["draft", "in_progress", "closed"],
     "seasonPlanStatus": ["not_planned", "draft", "planned", "running", "closed"],
     "machineSource": ["own", "rented", "staff"],
-    "diaryStepStatus": ["pending", "confirmed"]
+    "diaryStepStatus": ["pending", "confirmed"],
+    "stockSource": ["purchase", "supplied", "support"],
+    "issuePurpose": ["plan", "sale", "other"],
+    "paymentStatus": ["paid", "debt"],
+    "stocktakeStatus": ["draft", "saved"],
+    "stocktakeReason": ["natural_loss", "rain_damage", "miscount", "other"],
+    "partnerKind": ["supplier", "buyer"]
   },
   "errors": [
     {
@@ -185,6 +191,31 @@
       "code": "PHOTO_STORAGE_UNAVAILABLE",
       "status": 503,
       "message": "Chưa lưu được ảnh, vui lòng thử lại sau"
+    },
+    {
+      "code": "PARCEL_ASSIGNED",
+      "status": 409,
+      "message": "Thửa đã có cán bộ khác phụ trách"
+    },
+    {
+      "code": "STOCK_NEGATIVE",
+      "status": 409,
+      "message": "Vật tư của phiếu này đã xuất nên hủy hoặc sửa sẽ làm tồn kho âm"
+    },
+    {
+      "code": "STOCKTAKE_REQUIRED",
+      "status": 409,
+      "message": "Vụ chưa có lần kiểm kê kho nào đã lưu. Kiểm kê kho trước khi chốt vụ."
+    },
+    {
+      "code": "STOCKTAKE_SAVED",
+      "status": 409,
+      "message": "Phiếu kiểm kê đã lưu không sửa được; sai thì lập phiếu kiểm kê mới"
+    },
+    {
+      "code": "DOCUMENT_CANCELLED",
+      "status": 409,
+      "message": "Phiếu đã hủy"
     },
     {
       "code": "INTERNAL_ERROR",

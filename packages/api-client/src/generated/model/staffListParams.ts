@@ -5,13 +5,15 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
-import type { StaffListStatus } from './staffListStatus';
+import type { RecordStatus } from './recordStatus';
 
 export type StaffListParams = {
   /** Tìm theo mã, họ tên, CCCD, SĐT */
   q?: string;
   /** Bỏ trống là tất cả */
-  status?: StaffListStatus;
+  status?: RecordStatus;
+  /** Lọc theo ấp */
+  hamlet?: string;
   /** @minimum 1 */
   page?: number;
   /**

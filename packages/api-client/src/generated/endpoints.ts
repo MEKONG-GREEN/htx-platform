@@ -35,16 +35,17 @@ import type {
   ByproductPrice,
   ByproductPriceInput,
   ByproductPriceList,
+  CancelInput,
   CatalogListMachineTypesParams,
   CatalogListProcessesParams,
   CatalogListVarietiesParams,
   ChangePasswordRequest,
   ConfirmResult,
   ConfirmSteps,
+  Consumption,
   CreateParcel,
   CreateProcess,
   CreateSeasonYear,
-  CreateStaffProfile,
   Crop,
   CropInput,
   CropList,
@@ -67,6 +68,15 @@ import type {
   HtxProfileInput,
   HtxProfileListParcelsParams,
   HtxSeasonInput,
+  InventoryConsumptionParams,
+  InventoryOverview,
+  InventoryPlanOptionsParams,
+  InventoryStaffDebtParams,
+  InventorySuppliersParams,
+  Issue,
+  IssueInput,
+  IssueList,
+  IssueListParams,
   LandAreaHistory,
   LandFree,
   LandType,
@@ -83,14 +93,17 @@ import type {
   MaterialInput,
   MaterialList,
   Membership,
+  MinStockInput,
   NotificationList,
   NotificationListParams,
   OtpSettingHistory,
   Parcel,
   ParcelInput,
   ParcelList,
+  PartnerList,
   PasswordResult,
   PasswordResults,
+  PaymentInput,
   PhotoInput,
   PhotoUpload,
   PlanCopySourcesParams,
@@ -98,6 +111,7 @@ import type {
   PlanDetailList,
   PlanInput,
   PlanLandFreeParams,
+  PlanOptionList,
   PlanParcelOptionList,
   PlanParcelOptionsParams,
   PlanProcessOptionList,
@@ -111,6 +125,12 @@ import type {
   ProcessFeedbackInput,
   ProcessList,
   ReasonInput,
+  Receipt,
+  ReceiptInput,
+  ReceiptList,
+  ReceiptListParams,
+  ReceiptPhoto,
+  ReceiptPhotoUpload,
   RefreshRequest,
   Removed,
   ResetPasswordRequest,
@@ -119,10 +139,22 @@ import type {
   Season,
   SeasonList,
   SetOtpEnabledRequest,
+  StaffDebt,
+  StaffInput,
   StaffListParams,
+  StaffOptionList,
+  StaffParcelOptionList,
   StaffProfile,
   StaffProfileList,
   StatusInput,
+  StockItem,
+  Stocktake,
+  StocktakeCreate,
+  StocktakeInput,
+  StocktakeList,
+  Team,
+  TeamInput,
+  TeamList,
   Terms,
   UnreadCount,
   UpdateDiaryStep,
@@ -575,7 +607,7 @@ export const getStaffListUrl = (params?: StaffListParams,) => {
 }
 
 /**
- * Quyền: module staff, mức view. Hồ sơ Cán bộ HTX (FN-13); SĐT, CCCD trả dạng đã che.
+ * Quyền: module Cán bộ HTX, Xem. HoXaVien (FN-13 B2): mã, họ tên, ấp, SĐT che giữa, diện tích phụ trách; tab trạng thái; lọc ấp; tìm theo mã, tên, CCCD, SĐT.
  */
 export const staffList = async (params?: StaffListParams, options?: Parameters<typeof htxFetch>[1]): Promise<staffListResponse> => {
 
@@ -611,16 +643,161 @@ export const getStaffCreateUrl = () => {
 }
 
 /**
- * Quyền: module staff, mức edit. Gửi lại cùng Idempotency-Key thì nhận lại đúng response cũ.
+ * Quyền: module Cán bộ HTX, Nhập. ThemHo (FN-13 B3, B4): id do máy tạo; CCCD, SĐT duy nhất trong HTX (AC-01). Thửa đang có cán bộ khác phụ trách trả PARCEL_ASSIGNED (details là danh sách thửa) trừ khi transferParcels = true (G5-04).
  */
-export const staffCreate = async (createStaffProfile: CreateStaffProfile, options?: Parameters<typeof htxFetch>[1]): Promise<staffCreateResponse> => {
+export const staffCreate = async (staffInput: StaffInput, options?: Parameters<typeof htxFetch>[1]): Promise<staffCreateResponse> => {
 
   return htxFetch<staffCreateResponse>(getStaffCreateUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createStaffProfile)
+    body: JSON.stringify(staffInput)
+  }
+);}
+
+
+
+export type staffParcelOptionsResponse200 = {
+  data: StaffParcelOptionList
+  status: 200
+}
+
+export type staffParcelOptionsResponseSuccess = (staffParcelOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type staffParcelOptionsResponse = (staffParcelOptionsResponseSuccess)
+
+export const getStaffParcelOptionsUrl = () => {
+
+
+
+
+  return `/v1/staff/parcel-options`
+}
+
+/**
+ * Quyền: module Cán bộ HTX, Xem. Thửa đang dùng của HTX kèm cán bộ đang phụ trách (G5-04).
+ */
+export const staffParcelOptions = async ( options?: Parameters<typeof htxFetch>[1]): Promise<staffParcelOptionsResponse> => {
+
+  return htxFetch<staffParcelOptionsResponse>(getStaffParcelOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type staffTeamsResponse200 = {
+  data: TeamList
+  status: 200
+}
+
+export type staffTeamsResponseSuccess = (staffTeamsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type staffTeamsResponse = (staffTeamsResponseSuccess)
+
+export const getStaffTeamsUrl = () => {
+
+
+
+
+  return `/v1/staff/teams`
+}
+
+/**
+ * Quyền: module Cán bộ HTX, Xem. Danh sách tổ: tên, tổ trưởng, thành viên (FN-13 luồng phụ, G5-05).
+ */
+export const staffTeams = async ( options?: Parameters<typeof htxFetch>[1]): Promise<staffTeamsResponse> => {
+
+  return htxFetch<staffTeamsResponse>(getStaffTeamsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type staffCreateTeamResponse201 = {
+  data: Team
+  status: 201
+}
+
+export type staffCreateTeamResponseSuccess = (staffCreateTeamResponse201) & {
+  headers: Headers;
+};
+;
+
+export type staffCreateTeamResponse = (staffCreateTeamResponseSuccess)
+
+export const getStaffCreateTeamUrl = () => {
+
+
+
+
+  return `/v1/staff/teams`
+}
+
+/**
+ * Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX (G5-05). Tổ trưởng tự là thành viên.
+ */
+export const staffCreateTeam = async (teamInput: TeamInput, options?: Parameters<typeof htxFetch>[1]): Promise<staffCreateTeamResponse> => {
+
+  return htxFetch<staffCreateTeamResponse>(getStaffCreateTeamUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(teamInput)
+  }
+);}
+
+
+
+export type staffUpdateTeamResponse200 = {
+  data: Team
+  status: 200
+}
+
+export type staffUpdateTeamResponseSuccess = (staffUpdateTeamResponse200) & {
+  headers: Headers;
+};
+;
+
+export type staffUpdateTeamResponse = (staffUpdateTeamResponseSuccess)
+
+export const getStaffUpdateTeamUrl = (id: string,) => {
+
+
+
+
+  return `/v1/staff/teams/${id}`
+}
+
+/**
+ * Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX (G5-05).
+ */
+export const staffUpdateTeam = async (id: string,
+    teamInput: TeamInput, options?: Parameters<typeof htxFetch>[1]): Promise<staffUpdateTeamResponse> => {
+
+  return htxFetch<staffUpdateTeamResponse>(getStaffUpdateTeamUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(teamInput)
   }
 );}
 
@@ -647,7 +824,7 @@ export const getStaffGetUrl = (id: string,) => {
 }
 
 /**
- * Quyền: module staff, mức view. Hồ sơ của HTX khác trả 404.
+ * Quyền: module Cán bộ HTX, Xem. ChiTietHo: SĐT, CCCD đầy đủ, ghi nhật ký truy cập (BR-04). Hồ sơ của HTX khác trả 404.
  */
 export const staffGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<staffGetResponse> => {
 
@@ -657,6 +834,995 @@ export const staffGet = async (id: string, options?: Parameters<typeof htxFetch>
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type staffUpdateResponse200 = {
+  data: StaffProfile
+  status: 200
+}
+
+export type staffUpdateResponseSuccess = (staffUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type staffUpdateResponse = (staffUpdateResponseSuccess)
+
+export const getStaffUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/staff/${id}`
+}
+
+/**
+ * Quyền: module Cán bộ HTX, Nhập. SuaHo. Chỉ Quản lý HTX đổi CCCD, SĐT của người khác (BR-07, G5-20).
+ */
+export const staffUpdate = async (id: string,
+    staffInput: StaffInput, options?: Parameters<typeof htxFetch>[1]): Promise<staffUpdateResponse> => {
+
+  return htxFetch<staffUpdateResponse>(getStaffUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(staffInput)
+  }
+);}
+
+
+
+export type staffSetStatusResponse200 = {
+  data: StaffProfile
+  status: 200
+}
+
+export type staffSetStatusResponseSuccess = (staffSetStatusResponse200) & {
+  headers: Headers;
+};
+;
+
+export type staffSetStatusResponse = (staffSetStatusResponseSuccess)
+
+export const getStaffSetStatusUrl = (id: string,) => {
+
+
+
+
+  return `/v1/staff/${id}/status`
+}
+
+/**
+ * Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX. "Ngừng làm việc": giữ lịch sử, bỏ thửa đang phụ trách, khóa tài khoản liên kết (BR-02).
+ */
+export const staffSetStatus = async (id: string,
+    statusInput: StatusInput, options?: Parameters<typeof htxFetch>[1]): Promise<staffSetStatusResponse> => {
+
+  return htxFetch<staffSetStatusResponse>(getStaffSetStatusUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(statusInput)
+  }
+);}
+
+
+
+export type inventoryOverviewResponse200 = {
+  data: InventoryOverview
+  status: 200
+}
+
+export type inventoryOverviewResponseSuccess = (inventoryOverviewResponse200) & {
+  headers: Headers;
+};
+;
+
+export type inventoryOverviewResponse = (inventoryOverviewResponseSuccess)
+
+export const getInventoryOverviewUrl = () => {
+
+
+
+
+  return `/v1/inventory`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. TonVatTu (FN-17 B1): tồn từng vật tư so với mức tối thiểu, số phiếu tháng này, lần kiểm kê cuối.
+ */
+export const inventoryOverview = async ( options?: Parameters<typeof htxFetch>[1]): Promise<inventoryOverviewResponse> => {
+
+  return htxFetch<inventoryOverviewResponse>(getInventoryOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type inventorySetMinimumResponse200 = {
+  data: StockItem
+  status: 200
+}
+
+export type inventorySetMinimumResponseSuccess = (inventorySetMinimumResponse200) & {
+  headers: Headers;
+};
+;
+
+export type inventorySetMinimumResponse = (inventorySetMinimumResponseSuccess)
+
+export const getInventorySetMinimumUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/minimums/${id}`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. Mức tối thiểu riêng của HTX cho vật tư {id} (BR-02, G5-15); minQty null là dùng mức của danh mục.
+ */
+export const inventorySetMinimum = async (id: string,
+    minStockInput: MinStockInput, options?: Parameters<typeof htxFetch>[1]): Promise<inventorySetMinimumResponse> => {
+
+  return htxFetch<inventorySetMinimumResponse>(getInventorySetMinimumUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(minStockInput)
+  }
+);}
+
+
+
+export type inventorySuppliersResponse200 = {
+  data: PartnerList
+  status: 200
+}
+
+export type inventorySuppliersResponseSuccess = (inventorySuppliersResponse200) & {
+  headers: Headers;
+};
+;
+
+export type inventorySuppliersResponse = (inventorySuppliersResponseSuccess)
+
+export const getInventorySuppliersUrl = (params?: InventorySuppliersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/inventory/suppliers?${stringifiedParams}` : `/v1/inventory/suppliers`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. Nhà cung cấp trong danh bạ đối tác của HTX (FN-18 B2).
+ */
+export const inventorySuppliers = async (params?: InventorySuppliersParams, options?: Parameters<typeof htxFetch>[1]): Promise<inventorySuppliersResponse> => {
+
+  return htxFetch<inventorySuppliersResponse>(getInventorySuppliersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type inventoryStaffOptionsResponse200 = {
+  data: StaffOptionList
+  status: 200
+}
+
+export type inventoryStaffOptionsResponseSuccess = (inventoryStaffOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type inventoryStaffOptionsResponse = (inventoryStaffOptionsResponseSuccess)
+
+export const getInventoryStaffOptionsUrl = () => {
+
+
+
+
+  return `/v1/inventory/staff-options`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. Cán bộ HTX đang làm việc để chọn người nhận, người mua ở phiếu mới (FN-13 AC-02).
+ */
+export const inventoryStaffOptions = async ( options?: Parameters<typeof htxFetch>[1]): Promise<inventoryStaffOptionsResponse> => {
+
+  return htxFetch<inventoryStaffOptionsResponse>(getInventoryStaffOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type inventoryPlanOptionsResponse200 = {
+  data: PlanOptionList
+  status: 200
+}
+
+export type inventoryPlanOptionsResponseSuccess = (inventoryPlanOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type inventoryPlanOptionsResponse = (inventoryPlanOptionsResponseSuccess)
+
+export const getInventoryPlanOptionsUrl = (params?: InventoryPlanOptionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/inventory/plan-options?${stringifiedParams}` : `/v1/inventory/plan-options`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. Kế hoạch kèm bước quy trình và định mức vật tư = lượng/ha × diện tích kế hoạch (FN-19 B3). Mặc định bỏ kế hoạch đã chốt.
+ */
+export const inventoryPlanOptions = async (params?: InventoryPlanOptionsParams, options?: Parameters<typeof htxFetch>[1]): Promise<inventoryPlanOptionsResponse> => {
+
+  return htxFetch<inventoryPlanOptionsResponse>(getInventoryPlanOptionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type inventoryConsumptionResponse200 = {
+  data: Consumption
+  status: 200
+}
+
+export type inventoryConsumptionResponseSuccess = (inventoryConsumptionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type inventoryConsumptionResponse = (inventoryConsumptionResponseSuccess)
+
+export const getInventoryConsumptionUrl = (params: InventoryConsumptionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/inventory/consumption?${stringifiedParams}` : `/v1/inventory/consumption`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. BCTieuThu (FN-17 B4, BR-04, G5-08): mỗi vật tư 3 số tách riêng Định mức / Đã xuất / Ghi trong nhật ký, không cảnh báo chênh lệch.
+ */
+export const inventoryConsumption = async (params: InventoryConsumptionParams, options?: Parameters<typeof htxFetch>[1]): Promise<inventoryConsumptionResponse> => {
+
+  return htxFetch<inventoryConsumptionResponse>(getInventoryConsumptionUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type receiptListResponse200 = {
+  data: ReceiptList
+  status: 200
+}
+
+export type receiptListResponseSuccess = (receiptListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type receiptListResponse = (receiptListResponseSuccess)
+
+export const getReceiptListUrl = (params?: ReceiptListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/inventory/receipts?${stringifiedParams}` : `/v1/inventory/receipts`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. DSPhieuNhap (FN-18 B1): tìm theo số phiếu, nhà cung cấp; tab Tất cả / Mua / Được cấp.
+ */
+export const receiptList = async (params?: ReceiptListParams, options?: Parameters<typeof htxFetch>[1]): Promise<receiptListResponse> => {
+
+  return htxFetch<receiptListResponse>(getReceiptListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type receiptCreateResponse201 = {
+  data: Receipt
+  status: 201
+}
+
+export type receiptCreateResponseSuccess = (receiptCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type receiptCreateResponse = (receiptCreateResponseSuccess)
+
+export const getReceiptCreateUrl = () => {
+
+
+
+
+  return `/v1/inventory/receipts`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. "Lưu phiếu nhập" (FN-18 B2, B3): số PN-yyyy-xxxx tự sinh, tồn tăng đúng từng vật tư (AC-01); hàng quá hạn không nhập được (AC-02).
+ */
+export const receiptCreate = async (receiptInput: ReceiptInput, options?: Parameters<typeof htxFetch>[1]): Promise<receiptCreateResponse> => {
+
+  return htxFetch<receiptCreateResponse>(getReceiptCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(receiptInput)
+  }
+);}
+
+
+
+export type receiptGetResponse200 = {
+  data: Receipt
+  status: 200
+}
+
+export type receiptGetResponseSuccess = (receiptGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type receiptGetResponse = (receiptGetResponseSuccess)
+
+export const getReceiptGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/receipts/${id}`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. Chi tiết phiếu nhập, ảnh hóa đơn.
+ */
+export const receiptGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<receiptGetResponse> => {
+
+  return htxFetch<receiptGetResponse>(getReceiptGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type receiptUpdateResponse200 = {
+  data: Receipt
+  status: 200
+}
+
+export type receiptUpdateResponseSuccess = (receiptUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type receiptUpdateResponse = (receiptUpdateResponseSuccess)
+
+export const getReceiptUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/receipts/${id}`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. SuaPhieuNhap: bắt buộc "Vì sao sửa?" (reason), tính lại tồn bằng dòng đảo; làm tồn âm thì STOCK_NEGATIVE.
+ */
+export const receiptUpdate = async (id: string,
+    receiptInput: ReceiptInput, options?: Parameters<typeof htxFetch>[1]): Promise<receiptUpdateResponse> => {
+
+  return htxFetch<receiptUpdateResponse>(getReceiptUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(receiptInput)
+  }
+);}
+
+
+
+export type receiptCancelResponse200 = {
+  data: Receipt
+  status: 200
+}
+
+export type receiptCancelResponseSuccess = (receiptCancelResponse200) & {
+  headers: Headers;
+};
+;
+
+export type receiptCancelResponse = (receiptCancelResponseSuccess)
+
+export const getReceiptCancelUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/receipts/${id}/cancel`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. "Hủy phiếu": tồn trừ lại số đã nhập bằng dòng đảo, không xóa (BR-04); làm tồn âm thì STOCK_NEGATIVE.
+ */
+export const receiptCancel = async (id: string,
+    cancelInput: CancelInput, options?: Parameters<typeof htxFetch>[1]): Promise<receiptCancelResponse> => {
+
+  return htxFetch<receiptCancelResponse>(getReceiptCancelUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancelInput)
+  }
+);}
+
+
+
+export type receiptAddPhotoResponse201 = {
+  data: ReceiptPhoto
+  status: 201
+}
+
+export type receiptAddPhotoResponseSuccess = (receiptAddPhotoResponse201) & {
+  headers: Headers;
+};
+;
+
+export type receiptAddPhotoResponse = (receiptAddPhotoResponseSuccess)
+
+export const getReceiptAddPhotoUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/receipts/${id}/photos`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. Khai báo ảnh hóa đơn (tối đa 5, G5-13), id do máy tạo; tải tệp qua upload-url.
+ */
+export const receiptAddPhoto = async (id: string,
+    photoInput: PhotoInput, options?: Parameters<typeof htxFetch>[1]): Promise<receiptAddPhotoResponse> => {
+
+  return htxFetch<receiptAddPhotoResponse>(getReceiptAddPhotoUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(photoInput)
+  }
+);}
+
+
+
+export type receiptPhotoUploadUrlResponse200 = {
+  data: ReceiptPhotoUpload
+  status: 200
+}
+
+export type receiptPhotoUploadUrlResponseSuccess = (receiptPhotoUploadUrlResponse200) & {
+  headers: Headers;
+};
+;
+
+export type receiptPhotoUploadUrlResponse = (receiptPhotoUploadUrlResponseSuccess)
+
+export const getReceiptPhotoUploadUrlUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/receipt-photos/${id}/upload-url`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. Link ký sẵn để PUT ảnh JPEG lên kho ảnh.
+ */
+export const receiptPhotoUploadUrl = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<receiptPhotoUploadUrlResponse> => {
+
+  return htxFetch<receiptPhotoUploadUrlResponse>(getReceiptPhotoUploadUrlUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type receiptPhotoUploadedResponse200 = {
+  data: ReceiptPhoto
+  status: 200
+}
+
+export type receiptPhotoUploadedResponseSuccess = (receiptPhotoUploadedResponse200) & {
+  headers: Headers;
+};
+;
+
+export type receiptPhotoUploadedResponse = (receiptPhotoUploadedResponseSuccess)
+
+export const getReceiptPhotoUploadedUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/receipt-photos/${id}/uploaded`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. Báo ảnh đã lên kho (server kiểm tệp).
+ */
+export const receiptPhotoUploaded = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<receiptPhotoUploadedResponse> => {
+
+  return htxFetch<receiptPhotoUploadedResponse>(getReceiptPhotoUploadedUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type issueListResponse200 = {
+  data: IssueList
+  status: 200
+}
+
+export type issueListResponseSuccess = (issueListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type issueListResponse = (issueListResponseSuccess)
+
+export const getIssueListUrl = (params?: IssueListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/inventory/issues?${stringifiedParams}` : `/v1/inventory/issues`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. DSPhieuXuat (FN-19 B1): tìm theo số phiếu, kế hoạch, cán bộ; tab theo mục đích.
+ */
+export const issueList = async (params?: IssueListParams, options?: Parameters<typeof htxFetch>[1]): Promise<issueListResponse> => {
+
+  return htxFetch<issueListResponse>(getIssueListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type issueCreateResponse201 = {
+  data: Issue
+  status: 201
+}
+
+export type issueCreateResponseSuccess = (issueCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type issueCreateResponse = (issueCreateResponseSuccess)
+
+export const getIssueCreateUrl = () => {
+
+
+
+
+  return `/v1/inventory/issues`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. "Xuất kho" (FN-19 B2–B4): không xuất quá tồn (AC-01, BR-01); số PX-yyyy-xxxx tự sinh. Bán cho cán bộ: thành tiền = số lượng × giá bán, Ghi nợ thì cộng công nợ (BR-02, BR-03).
+ */
+export const issueCreate = async (issueInput: IssueInput, options?: Parameters<typeof htxFetch>[1]): Promise<issueCreateResponse> => {
+
+  return htxFetch<issueCreateResponse>(getIssueCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(issueInput)
+  }
+);}
+
+
+
+export type issueGetResponse200 = {
+  data: Issue
+  status: 200
+}
+
+export type issueGetResponseSuccess = (issueGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type issueGetResponse = (issueGetResponseSuccess)
+
+export const getIssueGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/issues/${id}`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. Chi tiết phiếu xuất.
+ */
+export const issueGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<issueGetResponse> => {
+
+  return htxFetch<issueGetResponse>(getIssueGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type issueCancelResponse200 = {
+  data: Issue
+  status: 200
+}
+
+export type issueCancelResponseSuccess = (issueCancelResponse200) & {
+  headers: Headers;
+};
+;
+
+export type issueCancelResponse = (issueCancelResponseSuccess)
+
+export const getIssueCancelUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/issues/${id}/cancel`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. "Hủy phiếu": hoàn tồn bằng dòng đảo, không xóa.
+ */
+export const issueCancel = async (id: string,
+    cancelInput: CancelInput, options?: Parameters<typeof htxFetch>[1]): Promise<issueCancelResponse> => {
+
+  return htxFetch<issueCancelResponse>(getIssueCancelUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancelInput)
+  }
+);}
+
+
+
+export type issueAddPaymentResponse201 = {
+  data: Issue
+  status: 201
+}
+
+export type issueAddPaymentResponseSuccess = (issueAddPaymentResponse201) & {
+  headers: Headers;
+};
+;
+
+export type issueAddPaymentResponse = (issueAddPaymentResponseSuccess)
+
+export const getIssueAddPaymentUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/issues/${id}/payments`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. "Ghi đã thu" cho phiếu bán Ghi nợ, thu đủ hoặc một phần (FN-13 BR-03, G5-06).
+ */
+export const issueAddPayment = async (id: string,
+    paymentInput: PaymentInput, options?: Parameters<typeof htxFetch>[1]): Promise<issueAddPaymentResponse> => {
+
+  return htxFetch<issueAddPaymentResponse>(getIssueAddPaymentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(paymentInput)
+  }
+);}
+
+
+
+export type inventoryStaffDebtResponse200 = {
+  data: StaffDebt
+  status: 200
+}
+
+export type inventoryStaffDebtResponseSuccess = (inventoryStaffDebtResponse200) & {
+  headers: Headers;
+};
+;
+
+export type inventoryStaffDebtResponse = (inventoryStaffDebtResponseSuccess)
+
+export const getInventoryStaffDebtUrl = (params: InventoryStaffDebtParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/inventory/debts?${stringifiedParams}` : `/v1/inventory/debts`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. Công nợ vật tư của một Cán bộ HTX = tổng phiếu bán Ghi nợ − đã thu (FN-13 BR-03); phiếu dịch vụ cộng ở G6.
+ */
+export const inventoryStaffDebt = async (params: InventoryStaffDebtParams, options?: Parameters<typeof htxFetch>[1]): Promise<inventoryStaffDebtResponse> => {
+
+  return htxFetch<inventoryStaffDebtResponse>(getInventoryStaffDebtUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type stocktakeListResponse200 = {
+  data: StocktakeList
+  status: 200
+}
+
+export type stocktakeListResponseSuccess = (stocktakeListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type stocktakeListResponse = (stocktakeListResponseSuccess)
+
+export const getStocktakeListUrl = () => {
+
+
+
+
+  return `/v1/inventory/stocktakes`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. Lịch sử kiểm kê (FN-17 luồng phụ).
+ */
+export const stocktakeList = async ( options?: Parameters<typeof htxFetch>[1]): Promise<stocktakeListResponse> => {
+
+  return htxFetch<stocktakeListResponse>(getStocktakeListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type stocktakeCreateResponse201 = {
+  data: Stocktake
+  status: 201
+}
+
+export type stocktakeCreateResponseSuccess = (stocktakeCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type stocktakeCreateResponse = (stocktakeCreateResponseSuccess)
+
+export const getStocktakeCreateUrl = () => {
+
+
+
+
+  return `/v1/inventory/stocktakes`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. Mở phiếu kiểm kê Nháp gồm mọi vật tư đã từng có trong kho (G5-14); đang có phiếu Nháp thì trả phiếu đó.
+ */
+export const stocktakeCreate = async (stocktakeCreateBody: StocktakeCreate, options?: Parameters<typeof htxFetch>[1]): Promise<stocktakeCreateResponse> => {
+
+  return htxFetch<stocktakeCreateResponse>(getStocktakeCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(stocktakeCreateBody)
+  }
+);}
+
+
+
+export type stocktakeGetResponse200 = {
+  data: Stocktake
+  status: 200
+}
+
+export type stocktakeGetResponseSuccess = (stocktakeGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type stocktakeGetResponse = (stocktakeGetResponseSuccess)
+
+export const getStocktakeGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/stocktakes/${id}`
+}
+
+/**
+ * Quyền: module Kho vật tư, Xem. Phiếu Nháp hiện tồn hệ thống hiện tại; phiếu Đã lưu hiện số lúc lưu.
+ */
+export const stocktakeGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<stocktakeGetResponse> => {
+
+  return htxFetch<stocktakeGetResponse>(getStocktakeGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type stocktakeSaveResponse200 = {
+  data: Stocktake
+  status: 200
+}
+
+export type stocktakeSaveResponseSuccess = (stocktakeSaveResponse200) & {
+  headers: Headers;
+};
+;
+
+export type stocktakeSaveResponse = (stocktakeSaveResponseSuccess)
+
+export const getStocktakeSaveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/inventory/stocktakes/${id}`
+}
+
+/**
+ * Quyền: module Kho vật tư, Nhập. save = false là "Lưu tạm"; save = true là "Lưu số kiểm kê": dòng lệch thiếu lý do thì chặn (AC-02), mỗi dòng lệch tạo một điều chỉnh, tồn bằng số thực tế (AC-01, BR-03). Đã lưu không sửa (BR-06).
+ */
+export const stocktakeSave = async (id: string,
+    stocktakeInput: StocktakeInput, options?: Parameters<typeof htxFetch>[1]): Promise<stocktakeSaveResponse> => {
+
+  return htxFetch<stocktakeSaveResponse>(getStocktakeSaveUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(stocktakeInput)
   }
 );}
 

@@ -6,10 +6,8 @@
  * OpenAPI spec version: 1
  */
 
-export type StaffProfileStatus = typeof StaffProfileStatus[keyof typeof StaffProfileStatus];
-
-
-export const StaffProfileStatus = {
-  active: 'active',
-  inactive: 'inactive',
-} as const;
+/**
+ * Số có dấu, tối đa 3 chữ số thập phân, dạng chuỗi (lệch kiểm kê)
+ * @pattern ^-?\d{1,11}(\.\d{1,3})?$
+ */
+export type SignedQuantity = string;

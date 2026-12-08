@@ -5,9 +5,8 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { PlanOption } from './planOption';
 
-/**
- * Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
- * @pattern ^\d+(\.\d{1,4})?$
- */
-export type DecimalHa = string;
+export interface PlanOptionList {
+  items: PlanOption[];
+}
