@@ -50,18 +50,15 @@ func (e Activation) Valid() bool {
 
 // Defines values for CropGroup.
 const (
-	CropGroupFruit      CropGroup = "fruit"
-	CropGroupIndustrial CropGroup = "industrial"
-	CropGroupRice       CropGroup = "rice"
-	CropGroupVegetable  CropGroup = "vegetable"
+	CropGroupFruit     CropGroup = "fruit"
+	CropGroupRice      CropGroup = "rice"
+	CropGroupVegetable CropGroup = "vegetable"
 )
 
 // Valid indicates whether the value is a known member of the CropGroup enum.
 func (e CropGroup) Valid() bool {
 	switch e {
 	case CropGroupFruit:
-		return true
-	case CropGroupIndustrial:
 		return true
 	case CropGroupRice:
 		return true
@@ -1484,11 +1481,10 @@ type Variety struct {
 
 // VarietyCounts defines model for VarietyCounts.
 type VarietyCounts struct {
-	All        int `json:"all"`
-	Fruit      int `json:"fruit"`
-	Industrial int `json:"industrial"`
-	Rice       int `json:"rice"`
-	Vegetable  int `json:"vegetable"`
+	All       int `json:"all"`
+	Fruit     int `json:"fruit"`
+	Rice      int `json:"rice"`
+	Vegetable int `json:"vegetable"`
 }
 
 // VarietyInput defines model for VarietyInput.

@@ -274,7 +274,6 @@ export const vi = {
       rice: 'Lúa',
       vegetable: 'Hoa màu',
       fruit: 'Cây ăn trái',
-      industrial: 'Cây công nghiệp',
     } satisfies Record<CropGroup, string>,
     cropLifecycle: { short: 'Ngắn ngày', perennial: 'Lâu năm' } satisfies Record<
       CropLifecycle,
@@ -292,7 +291,7 @@ export const vi = {
       closed: 'Đã đóng',
     } satisfies Record<SeasonStatus, string>,
     harvestMode: { single: 'Một lần', multiple: 'Nhiều đợt' } satisfies Record<HarvestMode, string>,
-    yieldUnit: { ton: 'Tấn', kg: 'Kg', fruit: 'Trái', bunch: 'Buồng' } satisfies Record<
+    yieldUnit: { ton: 'Tấn', kg: 'Kg', fruit: 'Trái', bunch: 'Bó' } satisfies Record<
       YieldUnit,
       string
     >,

@@ -54,7 +54,7 @@
     "other": {}
   },
   "enums": {
-    "cropGroup": ["rice", "vegetable", "fruit", "industrial"],
+    "cropGroup": ["rice", "vegetable", "fruit"],
     "cropLifecycle": ["short", "perennial"],
     "seasonKind": ["winter_spring", "summer_autumn", "autumn_winter", "whole_year"],
     "seasonStatus": ["upcoming", "running", "closed"],

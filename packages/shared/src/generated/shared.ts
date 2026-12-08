@@ -34,7 +34,7 @@ export const DEFAULT_PERMISSIONS_DATA = {
 } as const;
 
 export const ENUMS = {
-  cropGroup: ['rice', 'vegetable', 'fruit', 'industrial'],
+  cropGroup: ['rice', 'vegetable', 'fruit'],
   cropLifecycle: ['short', 'perennial'],
   deliveryPoint: ['field', 'collection_point', 'htx_warehouse'],
   farmingStage: ['land_prep', 'planting', 'care_spraying', 'irrigation', 'harvest', 'post_harvest'],

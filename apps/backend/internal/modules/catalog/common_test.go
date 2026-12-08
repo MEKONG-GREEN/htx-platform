@@ -21,9 +21,9 @@ func TestCheckNoOverlap(t *testing.T) {
 	if _, msg, ok := checkNoOverlap(defaults.Seasons); !ok {
 		t.Fatalf("khung mặc định bị báo chồng: %s", msg)
 	}
-	// Mùa Cả năm trùm cả năm, không tính chồng (FN-01).
+	// Mùa Cả năm 01/11 – 31/10 năm sau (Q-28), không tính chồng (FN-01).
 	for _, s := range defaults.Seasons {
-		if s.Kind == api.SeasonKindWholeYear && (s.StartsOn != d(2026, 11, 15) || s.EndsOn != d(2027, 11, 30)) {
+		if s.Kind == api.SeasonKindWholeYear && (s.StartsOn != d(2026, 11, 1) || s.EndsOn != d(2027, 10, 31)) {
 			t.Errorf("Cả năm: %+v", s)
 		}
 	}

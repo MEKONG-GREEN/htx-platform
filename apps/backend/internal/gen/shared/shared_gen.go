@@ -209,21 +209,20 @@ type CropGroup string
 
 // Giá trị của CropGroup, theo thứ tự hiển thị.
 const (
-	CropGroupRice       CropGroup = "rice"
-	CropGroupVegetable  CropGroup = "vegetable"
-	CropGroupFruit      CropGroup = "fruit"
-	CropGroupIndustrial CropGroup = "industrial"
+	CropGroupRice      CropGroup = "rice"
+	CropGroupVegetable CropGroup = "vegetable"
+	CropGroupFruit     CropGroup = "fruit"
 )
 
 // CropGroupValues trả mọi giá trị của CropGroup theo thứ tự hiển thị.
 func CropGroupValues() []CropGroup {
-	return []CropGroup{CropGroupRice, CropGroupVegetable, CropGroupFruit, CropGroupIndustrial}
+	return []CropGroup{CropGroupRice, CropGroupVegetable, CropGroupFruit}
 }
 
 // Valid cho biết v có trong CropGroup.
 func (v CropGroup) Valid() bool {
 	switch v {
-	case CropGroupRice, CropGroupVegetable, CropGroupFruit, CropGroupIndustrial:
+	case CropGroupRice, CropGroupVegetable, CropGroupFruit:
 		return true
 	}
 	return false
@@ -477,7 +476,7 @@ func (v YieldUnit) Valid() bool {
 // Enums trả mọi enum danh mục theo tên (cho test hợp đồng API).
 func Enums() map[string][]string {
 	return map[string][]string{
-		"cropGroup":     {"rice", "vegetable", "fruit", "industrial"},
+		"cropGroup":     {"rice", "vegetable", "fruit"},
 		"cropLifecycle": {"short", "perennial"},
 		"deliveryPoint": {"field", "collection_point", "htx_warehouse"},
 		"farmingStage":  {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},

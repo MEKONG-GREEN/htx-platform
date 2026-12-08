@@ -11,5 +11,4 @@ export interface VarietyCounts {
   rice: number;
   vegetable: number;
   fruit: number;
-  industrial: number;
 }

@@ -1517,7 +1517,7 @@ components:
     CropGroup:
       type: string
       description: 'Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)'
-      enum: [rice, vegetable, fruit, industrial]
+      enum: [rice, vegetable, fruit]
     CropLifecycle:
       type: string
       description: Loại cây ngắn ngày / lâu năm (FN-02 B2)
@@ -1769,7 +1769,7 @@ components:
           format: date-time
     VarietyCounts:
       type: object
-      required: [all, rice, vegetable, fruit, industrial]
+      required: [all, rice, vegetable, fruit]
       additionalProperties: false
       properties:
         all:
@@ -1779,8 +1779,6 @@ components:
         vegetable:
           type: integer
         fruit:
-          type: integer
-        industrial:
           type: integer
     VarietyList:
       type: object

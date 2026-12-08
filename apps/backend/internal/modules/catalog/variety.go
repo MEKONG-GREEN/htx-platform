@@ -175,7 +175,7 @@ func (s *service) ListVarieties(ctx context.Context, f VarietyFilter) (api.Varie
 func (r *repository) listCrops(ctx context.Context) ([]api.Crop, error) {
 	rows, err := r.pool.Query(ctx, `
 SELECT id, name, crop_group, hidden FROM crop
-ORDER BY array_position(ARRAY['rice','vegetable','fruit','industrial'], crop_group), name`)
+ORDER BY array_position(ARRAY['rice','vegetable','fruit'], crop_group), name`)
 	if err != nil {
 		return nil, fmt.Errorf("catalog: đọc cây trồng: %w", err)
 	}
@@ -322,14 +322,14 @@ WHERE (NOT $1 OR (NOT v.hidden AND NOT c.hidden))
   AND ($2 = '' OR v.name ILIKE $2 OR c.name ILIKE $2)`
 	if err := r.pool.QueryRow(ctx, `
 SELECT count(*), count(*) FILTER (WHERE c.crop_group = 'rice'), count(*) FILTER (WHERE c.crop_group = 'vegetable'),
-       count(*) FILTER (WHERE c.crop_group = 'fruit'), count(*) FILTER (WHERE c.crop_group = 'industrial')
+       count(*) FILTER (WHERE c.crop_group = 'fruit')
 FROM variety v JOIN crop c ON c.id = v.crop_id`+where, f.VisibleOnly, like).Scan(
-		&out.Counts.All, &out.Counts.Rice, &out.Counts.Vegetable, &out.Counts.Fruit, &out.Counts.Industrial); err != nil {
+		&out.Counts.All, &out.Counts.Rice, &out.Counts.Vegetable, &out.Counts.Fruit); err != nil {
 		return out, fmt.Errorf("catalog: đếm giống: %w", err)
 	}
 	out.Total = out.Counts.All
 	if group != nil {
-		out.Total = map[string]int{"rice": out.Counts.Rice, "vegetable": out.Counts.Vegetable, "fruit": out.Counts.Fruit, "industrial": out.Counts.Industrial}[*group]
+		out.Total = map[string]int{"rice": out.Counts.Rice, "vegetable": out.Counts.Vegetable, "fruit": out.Counts.Fruit}[*group]
 	}
 	limit := size
 	if limit == 0 {

@@ -16,5 +16,4 @@ export const CropGroup = {
   rice: 'rice',
   vegetable: 'vegetable',
   fruit: 'fruit',
-  industrial: 'industrial',
 } as const;

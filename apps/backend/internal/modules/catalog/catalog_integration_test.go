@@ -211,6 +211,13 @@ func TestOnlyActivePlatformAdminWrites(t *testing.T) {
 	if got := e.auditCount("crop.create"); got != 1 {
 		t.Errorf("audit crop.create = %d", got)
 	}
+	// Q-17: chỉ 3 nhóm cây Lúa, Hoa màu, Cây ăn trái (WebGiong); API và DB đều chặn nhóm khác.
+	if errs := e.invalid(http.MethodPost, "/v1/admin/catalog/crops", map[string]string{"name": "Mía", "cropGroup": "industrial"}); errs["cropGroup"] == "" {
+		t.Errorf("nhóm cây industrial vẫn nhận: %v", errs)
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE crop SET crop_group = 'industrial'`); err == nil {
+		t.Error("DB nhận nhóm cây industrial")
+	}
 }
 
 // FN-01: mỗi năm đủ 3 mùa và Cả năm; ba mùa trong năm không chồng ngày; đóng mùa thì HTX không chọn được.

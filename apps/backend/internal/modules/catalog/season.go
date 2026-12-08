@@ -34,8 +34,7 @@ func date(y int, m time.Month, d int) openapi_types.Date {
 // SeasonDefaults trả khung ngày chuẩn của năm sản xuất year ("year – year+1").
 //
 // Khung 3 mùa theo năm lấy từ thiết kế (WebMuaVu): Đông Xuân 15/11 – 15/03, Hè Thu 01/04 – 31/07, Thu Đông
-// 15/08 – 30/11. BRD chưa ghi khung ngày của mùa "Cả năm"; tạm điền từ ngày đầu Đông Xuân tới ngày cuối Thu Đông,
-// Admin sửa được (docs/OPEN_QUESTIONS.md).
+// 15/08 – 30/11. Mùa "Cả năm" mặc định 01/11 – 31/10 năm sau (Q-28, chốt 08/12). Admin sửa được.
 func (s *service) SeasonDefaults(year int) (api.CreateSeasonYear, error) {
 	if year < 2000 || year > 2100 {
 		return api.CreateSeasonYear{}, invalidField("year", "Năm phải từ 2000 đến 2100")
@@ -44,7 +43,7 @@ func (s *service) SeasonDefaults(year int) (api.CreateSeasonYear, error) {
 		{Kind: api.SeasonKindWinterSpring, StartsOn: date(year, time.November, 15), EndsOn: date(year+1, time.March, 15)},
 		{Kind: api.SeasonKindSummerAutumn, StartsOn: date(year+1, time.April, 1), EndsOn: date(year+1, time.July, 31)},
 		{Kind: api.SeasonKindAutumnWinter, StartsOn: date(year+1, time.August, 15), EndsOn: date(year+1, time.November, 30)},
-		{Kind: api.SeasonKindWholeYear, StartsOn: date(year, time.November, 15), EndsOn: date(year+1, time.November, 30)},
+		{Kind: api.SeasonKindWholeYear, StartsOn: date(year, time.November, 1), EndsOn: date(year+1, time.October, 31)},
 	}}, nil
 }
 
