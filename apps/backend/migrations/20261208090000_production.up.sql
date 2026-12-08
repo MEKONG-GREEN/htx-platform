@@ -56,6 +56,8 @@ CREATE TABLE "plan" (
     "closed_by" UUID,
     "skipped_steps" INTEGER,
     "harvest_finished_at" TIMESTAMPTZ(3),
+    -- Bấm "Kết thúc thu hoạch" (G4-16): cây thu một lần thu thiếu diện tích vẫn giữ trạng thái đã kết thúc.
+    "harvest_finished_manual" BOOLEAN NOT NULL DEFAULT false,
     "adjusted_after_close" BOOLEAN NOT NULL DEFAULT false,
     "created_by" UUID NOT NULL,
     "created_at" TIMESTAMPTZ(3) NOT NULL,

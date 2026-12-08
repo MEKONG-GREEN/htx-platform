@@ -113,6 +113,7 @@ type planRow struct {
 	closedAt                 *time.Time
 	skippedSteps             *int
 	harvestFinishedAt        *time.Time
+	harvestFinishedManual    bool
 	batchCount               int
 }
 
@@ -121,6 +122,7 @@ SELECT p.id, p.season_id, p.season_kind, p.season_year, p.crop_id, p.crop_name, 
        p.land_type_id, p.land_type_name, p.area_ha::text, p.starts_on, p.ends_on, p.process_id, p.process_code,
        p.process_version, p.expected_yield::text, p.yield_unit, p.harvest_mode, p.intercrop, p.status,
        p.adjusted_after_close, p.occupied_from, p.occupied_to, p.closed_at, p.skipped_steps, p.harvest_finished_at,
+       p.harvest_finished_manual,
        (SELECT count(*) FROM diary_step d WHERE d.plan_id = p.id),
        (SELECT count(*) FROM diary_step d WHERE d.plan_id = p.id AND d.status = 'confirmed'),
        (SELECT count(*) FROM diary_step d WHERE d.plan_id = p.id AND d.status = 'pending' AND d.due_on <= $2),
@@ -138,7 +140,7 @@ func scanPlan(row pgx.Row) (planRow, error) {
 	err := row.Scan(&p.Id, &p.SeasonId, &kind, &p.SeasonYear, &p.CropId, &p.CropName, &p.CropGroup, &p.VarietyId, &p.VarietyName,
 		&p.LandTypeId, &p.LandTypeName, &area, &starts, &ends, &p.ProcessId, &p.ProcessCode,
 		&p.ProcessVersion, &expected, &unit, &mode, &p.Intercrop, &status,
-		&p.AdjustedAfterClose, &p.occupiedFrom, &p.occupiedTo, &p.closedAt, &p.skippedSteps, &p.harvestFinishedAt,
+		&p.AdjustedAfterClose, &p.occupiedFrom, &p.occupiedTo, &p.closedAt, &p.skippedSteps, &p.harvestFinishedAt, &p.harvestFinishedManual,
 		&p.StepCount, &p.DoneCount, &p.DueCount, &p.batchCount)
 	if err != nil {
 		return p, err

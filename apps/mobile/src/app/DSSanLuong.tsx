@@ -50,7 +50,7 @@ function PlanList() {
   );
 }
 
-/** Các đợt thu của một kế hoạch, tổng sản lượng; "+ Ghi sản lượng ngày", "Kết thúc thu hoạch" cho giống thu nhiều đợt (G4-10). */
+/** Các đợt thu của một kế hoạch, tổng sản lượng; "+ Ghi sản lượng ngày", "Kết thúc thu hoạch" (G4-10, G4-16). */
 function PlanHarvest({ planId }: { planId: string }) {
   const q = useHarvest(planId);
   const home = useHome();
@@ -89,7 +89,7 @@ function PlanHarvest({ planId }: { planId: string }) {
                 router.push({ pathname: '/KhaiBaoSanLuong', params: { planId: p.id } })
               }
             />
-            {p.harvestMode === 'multiple' && items.length > 0 ? (
+            {items.length > 0 ? (
               <GhostButton title={vi.harvest.finish} onPress={askFinish} />
             ) : null}
           </View>

@@ -4692,7 +4692,7 @@ export const getHarvestFinishUrl = (id: string,) => {
 }
 
 /**
- * Quyền: module Nhật ký, sản lượng, Nhập. "Kết thúc thu hoạch" của giống thu nhiều đợt (BR-02, G4-10).
+ * Quyền: module Nhật ký, sản lượng, Nhập. "Kết thúc thu hoạch" (BR-02, G4-10); cây thu một lần mất mùa một phần cũng đóng được (G4-16).
  */
 export const harvestFinish = async (id: string,
     reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<harvestFinishResponse> => {

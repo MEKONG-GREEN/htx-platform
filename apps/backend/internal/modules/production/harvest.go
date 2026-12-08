@@ -210,8 +210,8 @@ func (s *service) syncHarvest(ctx context.Context, tx pgx.Tx, htxID, actor uuid.
 	full := area.Cmp(rat(p.AreaHa)) >= 0
 	switch {
 	case full && p.harvestFinishedAt == nil:
-		return s.repo.finishHarvest(ctx, tx, htxID, actor, p.Id, now)
-	case !full && p.harvestFinishedAt != nil:
+		return s.repo.finishHarvest(ctx, tx, htxID, actor, p.Id, false, now)
+	case !full && p.harvestFinishedAt != nil && !p.harvestFinishedManual:
 		return s.repo.reopenHarvest(ctx, tx, htxID, actor, p.Id, now)
 	}
 	return nil
@@ -301,7 +301,8 @@ func (s *service) DeleteHarvest(ctx context.Context, htxID uuid.UUID, actor Acto
 	return s.overview(ctx, s.repo.pool, htxID, planID)
 }
 
-// FinishHarvest là "Kết thúc thu hoạch" của cây thu nhiều đợt (FN-16 B4, BR-02, AC-03; G4-10).
+// FinishHarvest là "Kết thúc thu hoạch" (FN-16 B4, BR-02, AC-03; G4-10). Cây thu một lần mất mùa một phần cũng đóng
+// được bằng nút này (G4-16, Diệu chốt 08/12); sau đó sửa, xóa đợt thu không tự mở lại bước Thu hoạch.
 func (s *service) FinishHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, planID uuid.UUID) (api.HarvestOverview, error) {
 	today, now := vnToday(s.now()), s.now()
 	err := s.repo.inTx(ctx, func(tx pgx.Tx) error {
@@ -314,12 +315,10 @@ func (s *service) FinishHarvest(ctx context.Context, htxID uuid.UUID, actor Acto
 			return apperr.New(shared.CodePlanClosed)
 		case p.harvestFinishedAt != nil:
 			return nil
-		case p.HarvestMode == api.HarvestModeSingle:
-			return httpx.InvalidField("planId", "Cây thu một lần tự kết thúc khi thu đủ diện tích kế hoạch")
 		case p.batchCount == 0:
 			return httpx.InvalidField("planId", "Chưa có đợt thu nào")
 		}
-		if err := s.repo.finishHarvest(ctx, tx, htxID, actor.ID, planID, now); err != nil {
+		if err := s.repo.finishHarvest(ctx, tx, htxID, actor.ID, planID, true, now); err != nil {
 			return err
 		}
 		return audit(ctx, tx, htxID, actor.ID, "harvest.finish", "plan", planID, nil, nil, now)
@@ -460,7 +459,7 @@ WHERE htx_id = $1 AND id = $2`, htxID, id, now, actor, adjusted); err != nil {
 }
 
 // finishHarvest xác nhận bước Thu hoạch: ngày làm là ngày thu cuối, diện tích là tổng diện tích đã thu (nếu có).
-func (r *repository) finishHarvest(ctx context.Context, tx pgx.Tx, htxID, actor, planID uuid.UUID, now time.Time) error {
+func (r *repository) finishHarvest(ctx context.Context, tx pgx.Tx, htxID, actor, planID uuid.UUID, manual bool, now time.Time) error {
 	if _, err := tx.Exec(ctx, `
 UPDATE diary_step d SET status = 'confirmed', confirmed_by = $3, confirmed_at = $4, updated_by = $3, updated_at = $4,
   done_on = (SELECT max(harvested_on) FROM harvest_batch b WHERE b.plan_id = d.plan_id AND b.deleted_at IS NULL),
@@ -468,7 +467,8 @@ UPDATE diary_step d SET status = 'confirmed', confirmed_by = $3, confirmed_at = 
 WHERE d.htx_id = $1 AND d.plan_id = $2 AND d.is_harvest`, htxID, planID, actor, now); err != nil {
 		return fmt.Errorf("production: hoàn thành bước Thu hoạch: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE plan SET harvest_finished_at = $3 WHERE htx_id = $1 AND id = $2`, htxID, planID, now); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE plan SET harvest_finished_at = $3, harvest_finished_manual = $4 WHERE htx_id = $1 AND id = $2`,
+		htxID, planID, now, manual); err != nil {
 		return fmt.Errorf("production: kết thúc thu hoạch: %w", err)
 	}
 	return r.syncStatus(ctx, tx, htxID, planID)
@@ -481,7 +481,7 @@ UPDATE diary_step SET status = 'pending', done_on = NULL, area_ha = NULL, confir
 WHERE htx_id = $1 AND plan_id = $2 AND is_harvest`, htxID, planID, actor, now); err != nil {
 		return fmt.Errorf("production: mở lại bước Thu hoạch: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE plan SET harvest_finished_at = NULL WHERE htx_id = $1 AND id = $2`, htxID, planID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE plan SET harvest_finished_at = NULL, harvest_finished_manual = false WHERE htx_id = $1 AND id = $2`, htxID, planID); err != nil {
 		return fmt.Errorf("production: mở lại thu hoạch: %w", err)
 	}
 	return r.syncStatus(ctx, tx, htxID, planID)

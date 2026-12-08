@@ -856,8 +856,15 @@ func TestHarvest(t *testing.T) {
 	if got := e.invalid(write(http.MethodPost, "/v1/harvests", e.sA, htxA, batch(mango.Plan.Id, "2027-02-21", "", "10")))["planId"]; got != "Kế hoạch đã kết thúc thu hoạch" {
 		t.Errorf("ghi sau khi kết thúc: %q", got)
 	}
-	if got := e.invalid(write(http.MethodPost, "/v1/harvests/plans/"+rice.Plan.Id.String()+"/finish", e.sA, htxA, api.ReasonInput{}))["planId"]; got != "Cây thu một lần tự kết thúc khi thu đủ diện tích kế hoạch" {
-		t.Errorf("kết thúc tay với lúa: %q", got)
+	// G4-16: lúa thu một lần mất mùa một phần (25/60 ha) vẫn đóng được bằng Kết thúc thu hoạch; sửa đợt sau đó không mở lại.
+	e.ok(write(http.MethodPost, "/v1/harvests/plans/"+rice.Plan.Id.String()+"/finish", e.sA, htxA, api.ReasonInput{}), http.StatusOK, &ov)
+	if h := e.steps(rice.Plan.Id)[17]; !ov.Finished || h.Status != api.DiaryStepStatusConfirmed || *h.AreaHa != "25" {
+		t.Errorf("kết thúc tay với lúa thu thiếu: %+v, bước %+v", ov, h)
+	}
+	b1.Quantity = "82"
+	e.ok(write(http.MethodPut, "/v1/harvests/"+b1.Id.String(), e.sA, htxA, b1), http.StatusOK, &ov)
+	if !ov.Finished || e.steps(rice.Plan.Id)[17].Status != api.DiaryStepStatusConfirmed {
+		t.Errorf("sửa đợt sau Kết thúc thu hoạch mở lại bước: %+v", ov)
 	}
 
 	// Kế hoạch đã chốt: Cán bộ HTX không sửa, xóa đợt thu (FN-14 AC-04).
