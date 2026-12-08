@@ -75,19 +75,6 @@ function Shell({
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={vi.home.notifications}
-            onPress={() => router.push('/ThongBao')}
-            style={styles.heroBtn}
-          >
-            <Text style={styles.heroBtnText}>🔔</Text>
-            {home.unreadNotifications > 0 ? (
-              <View style={styles.dot}>
-                <Text style={styles.dotText}>{home.unreadNotifications}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
             onPress={() => router.push('/ChonVaiTro')}
             style={styles.heroAccount}
           >
@@ -276,26 +263,6 @@ const styles = StyleSheet.create({
   },
   heroDate: { color: color.sidebarText, fontSize: fontSize.small, fontFamily: fonts.regular },
   heroName: { color: color.textOnPrimary, fontSize: 21, fontFamily: fonts.heavy },
-  heroBtn: {
-    width: size.touchTarget,
-    height: size.touchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroBtnText: { fontSize: fontSize.title },
-  dot: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
-    minWidth: 18,
-    height: 18,
-    borderRadius: radius.pill,
-    backgroundColor: color.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  dotText: { color: color.textOnPrimary, fontSize: 11, fontFamily: fonts.bold },
   heroAccount: {
     minHeight: size.touchTarget,
     justifyContent: 'center',
