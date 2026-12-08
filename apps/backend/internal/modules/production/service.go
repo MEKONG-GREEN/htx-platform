@@ -1,0 +1,63 @@
+package production
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+)
+
+// Actor là người thao tác và vai trò: Quản lý HTX được chốt vụ và lập phiếu điều chỉnh (FN-14 BR-07).
+type Actor struct {
+	ID      uuid.UUID
+	Manager bool
+}
+
+// Service là nghiệp vụ sản xuất. htxID đã qua access.Guard (module plan hoặc diary).
+type Service interface {
+	// FN-14 Kế hoạch sản xuất.
+	Year(ctx context.Context, htxID uuid.UUID, year *int) (api.PlanYear, error)
+	Season(ctx context.Context, htxID, seasonID uuid.UUID) (api.PlanSeasonDetail, error)
+	SaveSeason(ctx context.Context, htxID uuid.UUID, actor Actor, seasonID uuid.UUID, in api.HtxSeasonInput) (api.PlanSeasonSummary, error)
+	LandFree(ctx context.Context, htxID, seasonID, landTypeID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.LandFree, error)
+	ParcelOptions(ctx context.Context, htxID, seasonID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.PlanParcelOptionList, error)
+	ProcessOptions(ctx context.Context, varietyID uuid.UUID) (api.PlanProcessOptionList, error)
+	ProcessOption(ctx context.Context, id uuid.UUID) (api.ProcessDetail, error)
+	CopySources(ctx context.Context, htxID, seasonID uuid.UUID) (api.PlanDetailList, error)
+	CreatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, in api.PlanInput) (api.PlanDetail, error)
+	GetPlan(ctx context.Context, htxID, id uuid.UUID) (api.PlanDetail, error)
+	UpdatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.PlanInput) (api.PlanDetail, error)
+	RemovePlan(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID) (api.Removed, error)
+	ClosePlan(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID) (api.PlanDetail, error)
+	SendFeedback(ctx context.Context, htxID uuid.UUID, actor Actor, in api.ProcessFeedbackInput) (api.Removed, error)
+
+	// FN-15 Nhật ký sản xuất.
+	DiarySeasons(ctx context.Context, htxID uuid.UUID, year *int) (api.DiarySeasonList, error)
+	DiaryPlans(ctx context.Context, htxID, seasonID uuid.UUID) (api.PlanSummaryList, error)
+	Steps(ctx context.Context, htxID, planID uuid.UUID) (api.DiaryStepList, error)
+	Confirm(ctx context.Context, htxID uuid.UUID, actor Actor, in api.ConfirmSteps) (api.ConfirmResult, error)
+	Step(ctx context.Context, htxID, id uuid.UUID) (api.DiaryStepDetail, error)
+	UpdateStep(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.UpdateDiaryStep) (api.DiaryStep, error)
+	Unconfirm(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, reason *string) (api.DiaryStep, error)
+	AddPhoto(ctx context.Context, htxID uuid.UUID, actor Actor, stepID uuid.UUID, in api.PhotoInput) (api.DiaryPhoto, error)
+	PhotoUploadURL(ctx context.Context, htxID, id uuid.UUID) (api.PhotoUpload, error)
+	PhotoUploaded(ctx context.Context, htxID, id uuid.UUID) (api.DiaryPhoto, error)
+
+	// FN-16 Sản lượng thu hoạch.
+	HarvestPlans(ctx context.Context, htxID uuid.UUID) (api.PlanSummaryList, error)
+	Harvest(ctx context.Context, htxID, planID uuid.UUID) (api.HarvestOverview, error)
+	CreateHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, in api.HarvestInput) (api.HarvestOverview, error)
+	UpdateHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.HarvestInput) (api.HarvestOverview, error)
+	DeleteHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, reason *string) (api.HarvestOverview, error)
+	FinishHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, planID uuid.UUID) (api.HarvestOverview, error)
+}
+
+type service struct {
+	repo  *repository
+	cat   Catalog
+	htx   Htx
+	store Storage
+	now   func() time.Time
+}

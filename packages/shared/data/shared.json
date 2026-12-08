@@ -79,7 +79,11 @@
       "process_version",
       "admin_review",
       "link_result"
-    ]
+    ],
+    "planStatus": ["draft", "in_progress", "closed"],
+    "seasonPlanStatus": ["not_planned", "draft", "planned", "running", "closed"],
+    "machineSource": ["own", "rented", "staff"],
+    "diaryStepStatus": ["pending", "confirmed"]
   },
   "errors": [
     {
@@ -171,6 +175,16 @@
       "code": "WEATHER_UNAVAILABLE",
       "status": 503,
       "message": "Chưa lấy được dữ liệu thời tiết"
+    },
+    {
+      "code": "PLAN_CLOSED",
+      "status": 409,
+      "message": "Kế hoạch đã chốt nên chỉ xem được; Quản lý HTX sửa qua phiếu điều chỉnh"
+    },
+    {
+      "code": "PHOTO_STORAGE_UNAVAILABLE",
+      "status": 503,
+      "message": "Chưa lưu được ảnh, vui lòng thử lại sau"
     },
     {
       "code": "INTERNAL_ERROR",

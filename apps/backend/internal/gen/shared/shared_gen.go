@@ -8,74 +8,80 @@ type ErrorCode string
 
 // Mã lỗi.
 const (
-	CodeValidationFailed       ErrorCode = "VALIDATION_FAILED"
-	CodeUnauthenticated        ErrorCode = "UNAUTHENTICATED"
-	CodeInvalidCredentials     ErrorCode = "INVALID_CREDENTIALS"
-	CodeAccountLocked          ErrorCode = "ACCOUNT_LOCKED"
-	CodeForbidden              ErrorCode = "FORBIDDEN"
-	CodeModuleDisabled         ErrorCode = "MODULE_DISABLED"
-	CodeNotFound               ErrorCode = "NOT_FOUND"
-	CodeConflict               ErrorCode = "CONFLICT"
-	CodeIdempotencyKeyRequired ErrorCode = "IDEMPOTENCY_KEY_REQUIRED"
-	CodePasswordChangeRequired ErrorCode = "PASSWORD_CHANGE_REQUIRED"
-	CodeOtpInvalid             ErrorCode = "OTP_INVALID"
-	CodeOtpDisabled            ErrorCode = "OTP_DISABLED"
-	CodeEmailUnavailable       ErrorCode = "EMAIL_UNAVAILABLE"
-	CodeAreaExceedsHtxLand     ErrorCode = "AREA_EXCEEDS_HTX_LAND"
-	CodeLastManager            ErrorCode = "LAST_MANAGER"
-	CodeTermsNotAccepted       ErrorCode = "TERMS_NOT_ACCEPTED"
-	CodeHqLocationRequired     ErrorCode = "HQ_LOCATION_REQUIRED"
-	CodeWeatherUnavailable     ErrorCode = "WEATHER_UNAVAILABLE"
-	CodeInternalError          ErrorCode = "INTERNAL_ERROR"
+	CodeValidationFailed        ErrorCode = "VALIDATION_FAILED"
+	CodeUnauthenticated         ErrorCode = "UNAUTHENTICATED"
+	CodeInvalidCredentials      ErrorCode = "INVALID_CREDENTIALS"
+	CodeAccountLocked           ErrorCode = "ACCOUNT_LOCKED"
+	CodeForbidden               ErrorCode = "FORBIDDEN"
+	CodeModuleDisabled          ErrorCode = "MODULE_DISABLED"
+	CodeNotFound                ErrorCode = "NOT_FOUND"
+	CodeConflict                ErrorCode = "CONFLICT"
+	CodeIdempotencyKeyRequired  ErrorCode = "IDEMPOTENCY_KEY_REQUIRED"
+	CodePasswordChangeRequired  ErrorCode = "PASSWORD_CHANGE_REQUIRED"
+	CodeOtpInvalid              ErrorCode = "OTP_INVALID"
+	CodeOtpDisabled             ErrorCode = "OTP_DISABLED"
+	CodeEmailUnavailable        ErrorCode = "EMAIL_UNAVAILABLE"
+	CodeAreaExceedsHtxLand      ErrorCode = "AREA_EXCEEDS_HTX_LAND"
+	CodeLastManager             ErrorCode = "LAST_MANAGER"
+	CodeTermsNotAccepted        ErrorCode = "TERMS_NOT_ACCEPTED"
+	CodeHqLocationRequired      ErrorCode = "HQ_LOCATION_REQUIRED"
+	CodeWeatherUnavailable      ErrorCode = "WEATHER_UNAVAILABLE"
+	CodePlanClosed              ErrorCode = "PLAN_CLOSED"
+	CodePhotoStorageUnavailable ErrorCode = "PHOTO_STORAGE_UNAVAILABLE"
+	CodeInternalError           ErrorCode = "INTERNAL_ERROR"
 )
 
 var errorStatus = map[ErrorCode]int{
-	CodeValidationFailed:       400,
-	CodeUnauthenticated:        401,
-	CodeInvalidCredentials:     401,
-	CodeAccountLocked:          423,
-	CodeForbidden:              403,
-	CodeModuleDisabled:         403,
-	CodeNotFound:               404,
-	CodeConflict:               409,
-	CodeIdempotencyKeyRequired: 400,
-	CodePasswordChangeRequired: 403,
-	CodeOtpInvalid:             400,
-	CodeOtpDisabled:            403,
-	CodeEmailUnavailable:       503,
-	CodeAreaExceedsHtxLand:     422,
-	CodeLastManager:            409,
-	CodeTermsNotAccepted:       403,
-	CodeHqLocationRequired:     422,
-	CodeWeatherUnavailable:     503,
-	CodeInternalError:          500,
+	CodeValidationFailed:        400,
+	CodeUnauthenticated:         401,
+	CodeInvalidCredentials:      401,
+	CodeAccountLocked:           423,
+	CodeForbidden:               403,
+	CodeModuleDisabled:          403,
+	CodeNotFound:                404,
+	CodeConflict:                409,
+	CodeIdempotencyKeyRequired:  400,
+	CodePasswordChangeRequired:  403,
+	CodeOtpInvalid:              400,
+	CodeOtpDisabled:             403,
+	CodeEmailUnavailable:        503,
+	CodeAreaExceedsHtxLand:      422,
+	CodeLastManager:             409,
+	CodeTermsNotAccepted:        403,
+	CodeHqLocationRequired:      422,
+	CodeWeatherUnavailable:      503,
+	CodePlanClosed:              409,
+	CodePhotoStorageUnavailable: 503,
+	CodeInternalError:           500,
 }
 
 var errorMessage = map[ErrorCode]string{
-	CodeValidationFailed:       "Dữ liệu chưa hợp lệ",
-	CodeUnauthenticated:        "Phiên đăng nhập đã hết, vui lòng đăng nhập lại",
-	CodeInvalidCredentials:     "Sai tài khoản hoặc mật khẩu",
-	CodeAccountLocked:          "Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút",
-	CodeForbidden:              "Bạn không có quyền thực hiện thao tác này",
-	CodeModuleDisabled:         "HTX chưa bật module này",
-	CodeNotFound:               "Không tìm thấy dữ liệu",
-	CodeConflict:               "Dữ liệu đã thay đổi, vui lòng tải lại",
-	CodeIdempotencyKeyRequired: "Thiếu mã chống gửi trùng (Idempotency-Key)",
-	CodePasswordChangeRequired: "Bạn cần đặt mật khẩu mới trước khi tiếp tục",
-	CodeOtpInvalid:             "Mã xác nhận không đúng hoặc đã hết hạn",
-	CodeOtpDisabled:            "Liên hệ quản trị viên để đặt lại mật khẩu",
-	CodeEmailUnavailable:       "Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu",
-	CodeAreaExceedsHtxLand:     "Diện tích vượt quá diện tích đất của HTX",
-	CodeLastManager:            "HTX cần ít nhất một Quản lý HTX đang hoạt động",
-	CodeTermsNotAccepted:       "HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu",
-	CodeHqLocationRequired:     "HTX chưa có vị trí trụ sở nên chưa xem được thời tiết",
-	CodeWeatherUnavailable:     "Chưa lấy được dữ liệu thời tiết",
-	CodeInternalError:          "Có lỗi xảy ra, vui lòng thử lại",
+	CodeValidationFailed:        "Dữ liệu chưa hợp lệ",
+	CodeUnauthenticated:         "Phiên đăng nhập đã hết, vui lòng đăng nhập lại",
+	CodeInvalidCredentials:      "Sai tài khoản hoặc mật khẩu",
+	CodeAccountLocked:           "Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút",
+	CodeForbidden:               "Bạn không có quyền thực hiện thao tác này",
+	CodeModuleDisabled:          "HTX chưa bật module này",
+	CodeNotFound:                "Không tìm thấy dữ liệu",
+	CodeConflict:                "Dữ liệu đã thay đổi, vui lòng tải lại",
+	CodeIdempotencyKeyRequired:  "Thiếu mã chống gửi trùng (Idempotency-Key)",
+	CodePasswordChangeRequired:  "Bạn cần đặt mật khẩu mới trước khi tiếp tục",
+	CodeOtpInvalid:              "Mã xác nhận không đúng hoặc đã hết hạn",
+	CodeOtpDisabled:             "Liên hệ quản trị viên để đặt lại mật khẩu",
+	CodeEmailUnavailable:        "Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu",
+	CodeAreaExceedsHtxLand:      "Diện tích vượt quá diện tích đất của HTX",
+	CodeLastManager:             "HTX cần ít nhất một Quản lý HTX đang hoạt động",
+	CodeTermsNotAccepted:        "HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu",
+	CodeHqLocationRequired:      "HTX chưa có vị trí trụ sở nên chưa xem được thời tiết",
+	CodeWeatherUnavailable:      "Chưa lấy được dữ liệu thời tiết",
+	CodePlanClosed:              "Kế hoạch đã chốt nên chỉ xem được; Quản lý HTX sửa qua phiếu điều chỉnh",
+	CodePhotoStorageUnavailable: "Chưa lưu được ảnh, vui lòng thử lại sau",
+	CodeInternalError:           "Có lỗi xảy ra, vui lòng thử lại",
 }
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.
@@ -284,6 +290,29 @@ func (v DeliveryPoint) Valid() bool {
 	return false
 }
 
+// DiaryStepStatus là giá trị của enum diaryStepStatus (danh mục dùng chung, ADR 0010).
+type DiaryStepStatus string
+
+// Giá trị của DiaryStepStatus, theo thứ tự hiển thị.
+const (
+	DiaryStepStatusPending   DiaryStepStatus = "pending"
+	DiaryStepStatusConfirmed DiaryStepStatus = "confirmed"
+)
+
+// DiaryStepStatusValues trả mọi giá trị của DiaryStepStatus theo thứ tự hiển thị.
+func DiaryStepStatusValues() []DiaryStepStatus {
+	return []DiaryStepStatus{DiaryStepStatusPending, DiaryStepStatusConfirmed}
+}
+
+// Valid cho biết v có trong DiaryStepStatus.
+func (v DiaryStepStatus) Valid() bool {
+	switch v {
+	case DiaryStepStatusPending, DiaryStepStatusConfirmed:
+		return true
+	}
+	return false
+}
+
 // FarmingStage là giá trị của enum farmingStage (danh mục dùng chung, ADR 0010).
 type FarmingStage string
 
@@ -329,6 +358,30 @@ func HarvestModeValues() []HarvestMode {
 func (v HarvestMode) Valid() bool {
 	switch v {
 	case HarvestModeSingle, HarvestModeMultiple:
+		return true
+	}
+	return false
+}
+
+// MachineSource là giá trị của enum machineSource (danh mục dùng chung, ADR 0010).
+type MachineSource string
+
+// Giá trị của MachineSource, theo thứ tự hiển thị.
+const (
+	MachineSourceOwn    MachineSource = "own"
+	MachineSourceRented MachineSource = "rented"
+	MachineSourceStaff  MachineSource = "staff"
+)
+
+// MachineSourceValues trả mọi giá trị của MachineSource theo thứ tự hiển thị.
+func MachineSourceValues() []MachineSource {
+	return []MachineSource{MachineSourceOwn, MachineSourceRented, MachineSourceStaff}
+}
+
+// Valid cho biết v có trong MachineSource.
+func (v MachineSource) Valid() bool {
+	switch v {
+	case MachineSourceOwn, MachineSourceRented, MachineSourceStaff:
 		return true
 	}
 	return false
@@ -387,6 +440,30 @@ func (v NotificationType) Valid() bool {
 	return false
 }
 
+// PlanStatus là giá trị của enum planStatus (danh mục dùng chung, ADR 0010).
+type PlanStatus string
+
+// Giá trị của PlanStatus, theo thứ tự hiển thị.
+const (
+	PlanStatusDraft      PlanStatus = "draft"
+	PlanStatusInProgress PlanStatus = "in_progress"
+	PlanStatusClosed     PlanStatus = "closed"
+)
+
+// PlanStatusValues trả mọi giá trị của PlanStatus theo thứ tự hiển thị.
+func PlanStatusValues() []PlanStatus {
+	return []PlanStatus{PlanStatusDraft, PlanStatusInProgress, PlanStatusClosed}
+}
+
+// Valid cho biết v có trong PlanStatus.
+func (v PlanStatus) Valid() bool {
+	switch v {
+	case PlanStatusDraft, PlanStatusInProgress, PlanStatusClosed:
+		return true
+	}
+	return false
+}
+
 // ProcessStatus là giá trị của enum processStatus (danh mục dùng chung, ADR 0010).
 type ProcessStatus string
 
@@ -431,6 +508,32 @@ func SeasonKindValues() []SeasonKind {
 func (v SeasonKind) Valid() bool {
 	switch v {
 	case SeasonKindWinterSpring, SeasonKindSummerAutumn, SeasonKindAutumnWinter, SeasonKindWholeYear:
+		return true
+	}
+	return false
+}
+
+// SeasonPlanStatus là giá trị của enum seasonPlanStatus (danh mục dùng chung, ADR 0010).
+type SeasonPlanStatus string
+
+// Giá trị của SeasonPlanStatus, theo thứ tự hiển thị.
+const (
+	SeasonPlanStatusNotPlanned SeasonPlanStatus = "not_planned"
+	SeasonPlanStatusDraft      SeasonPlanStatus = "draft"
+	SeasonPlanStatusPlanned    SeasonPlanStatus = "planned"
+	SeasonPlanStatusRunning    SeasonPlanStatus = "running"
+	SeasonPlanStatusClosed     SeasonPlanStatus = "closed"
+)
+
+// SeasonPlanStatusValues trả mọi giá trị của SeasonPlanStatus theo thứ tự hiển thị.
+func SeasonPlanStatusValues() []SeasonPlanStatus {
+	return []SeasonPlanStatus{SeasonPlanStatusNotPlanned, SeasonPlanStatusDraft, SeasonPlanStatusPlanned, SeasonPlanStatusRunning, SeasonPlanStatusClosed}
+}
+
+// Valid cho biết v có trong SeasonPlanStatus.
+func (v SeasonPlanStatus) Valid() bool {
+	switch v {
+	case SeasonPlanStatusNotPlanned, SeasonPlanStatusDraft, SeasonPlanStatusPlanned, SeasonPlanStatusRunning, SeasonPlanStatusClosed:
 		return true
 	}
 	return false
@@ -515,12 +618,16 @@ func Enums() map[string][]string {
 		"cropGroup":        {"rice", "vegetable", "fruit"},
 		"cropLifecycle":    {"short", "perennial"},
 		"deliveryPoint":    {"field", "collection_point", "htx_warehouse"},
+		"diaryStepStatus":  {"pending", "confirmed"},
 		"farmingStage":     {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
 		"harvestMode":      {"single", "multiple"},
+		"machineSource":    {"own", "rented", "staff"},
 		"materialGroup":    {"fertilizer", "pesticide", "seed", "fuel", "collection"},
 		"notificationType": {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result"},
+		"planStatus":       {"draft", "in_progress", "closed"},
 		"processStatus":    {"draft", "active", "closed"},
 		"seasonKind":       {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
+		"seasonPlanStatus": {"not_planned", "draft", "planned", "running", "closed"},
 		"seasonStatus":     {"upcoming", "running", "closed"},
 		"workUnit":         {"ha", "machine_hour", "ton"},
 		"yieldUnit":        {"ton", "kg", "fruit", "bunch"},

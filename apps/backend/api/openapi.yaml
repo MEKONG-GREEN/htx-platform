@@ -30,6 +30,10 @@ tags:
     description: Thông báo của người dùng (FN-28)
   - name: weather
     description: Lịch thời tiết theo vị trí trụ sở HTX (FN-29)
+  - name: plan
+    description: Kế hoạch sản xuất (FN-14), module plan
+  - name: diary
+    description: Nhật ký sản xuất và sản lượng thu hoạch (FN-15, FN-16), module diary
 paths:
   /health:
     get:
@@ -1926,6 +1930,716 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LandTypeList'
+  /v1/plans:
+    get:
+      operationId: Plan_year
+      tags: [plan]
+      description: 'Quyền: module Kế hoạch sản xuất, Xem. KeHoachNam: mùa vụ của năm sản xuất kèm trạng thái lập kế hoạch của HTX, dòng thời gian theo cây (FN-14 B1).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: year
+          in: query
+          description: Năm sản xuất (năm bắt đầu, "2026 – 2027" là 2026); bỏ trống là năm có mùa vụ đang chạy hoặc gần nhất
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Kế hoạch sản xuất năm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanYear'
+    post:
+      operationId: Plan_create
+      tags: [plan]
+      description: >-
+        Quyền: module Kế hoạch sản xuất, Nhập. Lưu kế hoạch (KHBuoc3 "Lưu kế hoạch"): kiểm đất còn trống (AC-01),
+        thửa chồng thời gian (AC-05), sinh N bước nhật ký theo bản quy trình đang dùng (AC-02). id do máy tạo.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanInput'
+      responses:
+        '201':
+          description: Kế hoạch vừa lưu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetail'
+  /v1/plans/seasons/{id}:
+    get:
+      operationId: Plan_season
+      tags: [plan]
+      description: 'Quyền: module Kế hoạch sản xuất, Xem. TaoVuKeHoach: "Đã xếp x / tổng ha" và các kế hoạch của mùa vụ.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kế hoạch mùa vụ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanSeasonDetail'
+    put:
+      operationId: Plan_saveSeason
+      tags: [plan]
+      description: >-
+        Quyền: module Kế hoạch sản xuất, Nhập. KHBuoc1: ngày bắt đầu, kết thúc vụ của HTX (G4-03). Mùa vụ phải
+        chưa đóng.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HtxSeasonInput'
+      responses:
+        '200':
+          description: Mùa vụ của HTX sau khi lưu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanSeasonSummary'
+  /v1/plans/land-free:
+    get:
+      operationId: Plan_landFree
+      tags: [plan]
+      description: >-
+        Quyền: module Kế hoạch sản xuất, Xem. "Đất … còn trống" (BR-02): diện tích loại đất đã khai trừ các kế hoạch
+        cùng loại chồng thời gian; mùa Cả năm chiếm cả khung vụ.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: seasonId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: landTypeId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: excludePlanId
+          in: query
+          description: Kế hoạch đang sửa, không tính vào phần đã xếp
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Đất còn trống
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandFree'
+  /v1/plans/parcel-options:
+    get:
+      operationId: Plan_parcelOptions
+      tags: [plan]
+      description: >-
+        Quyền: module Kế hoạch sản xuất, Xem. Thửa đang dùng của HTX để chọn ở KHBuoc2 (G4-01), kèm kế hoạch khác
+        đang chiếm thửa trong khoảng thời gian (BR-03).
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: seasonId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: excludePlanId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Thửa để chọn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanParcelOptionList'
+  /v1/plans/process-options:
+    get:
+      operationId: Plan_processOptions
+      tags: [plan]
+      description: >-
+        Quyền: module Kế hoạch sản xuất, Xem. KHBuoc3: quy trình Đang dùng Admin soạn cho cây của giống, quy trình
+        riêng của giống đánh dấu gợi ý (FN-14 B4).
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: varietyId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Quy trình để chọn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanProcessOptionList'
+  /v1/plans/process-options/{id}:
+    get:
+      operationId: Plan_processOption
+      tags: [plan]
+      description: 'Quyền: module Kế hoạch sản xuất, Xem. ChonQuyTrinh: giai đoạn và bước của bản đang dùng.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Bản quy trình đang dùng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessDetail'
+  /v1/plans/copy-sources:
+    get:
+      operationId: Plan_copySources
+      tags: [plan]
+      description: >-
+        Quyền: module Kế hoạch sản xuất, Xem. "Chép từ cùng vụ năm trước" (G4-13): kế hoạch cùng loại mùa của năm
+        sản xuất trước.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: seasonId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Kế hoạch năm trước
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetailList'
+  /v1/plans/{id}:
+    get:
+      operationId: Plan_get
+      tags: [plan]
+      description: 'Quyền: module Kế hoạch sản xuất, Xem. Kế hoạch của HTX khác trả 404.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kế hoạch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetail'
+    put:
+      operationId: Plan_update
+      tags: [plan]
+      description: >-
+        Quyền: module Kế hoạch sản xuất, Nhập. SuaVuKeHoach. Kế hoạch đã có bước nhật ký xác nhận chỉ sửa được thời
+        gian (AC-03); kế hoạch đã chốt không sửa được.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanInput'
+      responses:
+        '200':
+          description: Kế hoạch sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetail'
+  /v1/plans/{id}/remove:
+    post:
+      operationId: Plan_remove
+      tags: [plan]
+      description: 'Quyền: module Kế hoạch sản xuất, Nhập. "Bỏ khỏi kế hoạch": chỉ khi chưa có bước nhật ký nào xác nhận.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kế hoạch đã bỏ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Removed'
+  /v1/plans/{id}/close:
+    post:
+      operationId: Plan_close
+      tags: [plan]
+      description: >-
+        Quyền: Quản lý HTX (BR-07). "Chốt vụ": khóa nhật ký, sản lượng của kế hoạch; ghi số bước đến hạn chưa xác
+        nhận (bỏ trống). App hỏi lại trước khi gọi.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kế hoạch đã chốt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetail'
+  /v1/process-feedback:
+    post:
+      operationId: Plan_sendProcessFeedback
+      tags: [plan]
+      description: 'Quyền: module Kế hoạch sản xuất, Nhập. ChonQuyTrinh "Gửi góp ý" cho Admin (G4-12).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessFeedbackInput'
+      responses:
+        '201':
+          description: Góp ý đã gửi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Removed'
+  /v1/diary/seasons:
+    get:
+      operationId: Diary_seasons
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Xem. NKNam: vụ có kế hoạch của năm, số việc đến hạn / sắp tới / đã xác nhận (FN-15 B1).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: year
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Vụ của năm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiarySeasonList'
+  /v1/diary/plans:
+    get:
+      operationId: Diary_plans
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Xem. NKCay: kế hoạch (giống) của vụ kèm tiến độ (FN-15 B2).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: seasonId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Kế hoạch của vụ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanSummaryList'
+  /v1/diary/plans/{id}/steps:
+    get:
+      operationId: Diary_steps
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Xem. NKVu: các bước theo giai đoạn (FN-15 B3).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Bước nhật ký của kế hoạch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryStepList'
+  /v1/diary/confirmations:
+    post:
+      operationId: Diary_confirm
+      tags: [diary]
+      description: >-
+        Quyền: module Nhật ký, sản lượng, Nhập. "Xác nhận đã làm" một hoặc nhiều bước cùng ngày làm (AC-01). Bước bắt
+        buộc ảnh chưa có ảnh thì chặn (AC-02). Vật tư chỉ ghi nhận, không đổi tồn kho (AC-03). Chạy được offline:
+        gửi lại cùng Idempotency-Key không tạo trùng (AC-05).
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmSteps'
+      responses:
+        '200':
+          description: Kết quả xác nhận
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmResult'
+  /v1/diary/steps/{id}:
+    get:
+      operationId: Diary_step
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Xem. NKChiTiet: bước kèm ảnh (link xem có hạn).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Bước nhật ký
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryStepDetail'
+    put:
+      operationId: Diary_updateStep
+      tags: [diary]
+      description: >-
+        Quyền: module Nhật ký, sản lượng, Nhập. SuaNhatKy. Kế hoạch đã chốt: chỉ Quản lý HTX sửa, bắt buộc lý do
+        (phiếu điều chỉnh, FN-14 AC-04).
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDiaryStep'
+      responses:
+        '200':
+          description: Bước sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryStep'
+  /v1/diary/steps/{id}/unconfirm:
+    post:
+      operationId: Diary_unconfirm
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Nhập. "Bỏ xác nhận": bước quay lại danh sách cần làm.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Bước sau khi bỏ xác nhận
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryStep'
+  /v1/diary/steps/{id}/photos:
+    post:
+      operationId: Diary_addPhoto
+      tags: [diary]
+      description: >-
+        Quyền: module Nhật ký, sản lượng, Nhập. Khai báo ảnh của bước (id do máy tạo, tối đa 5 ảnh) và nhận link tải
+        lên có hạn. Ảnh đã khai báo tính cho bước bắt buộc ảnh kể cả khi tệp chưa lên kho (chạy offline).
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoInput'
+      responses:
+        '201':
+          description: Ảnh đã khai báo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryPhoto'
+  /v1/diary/photos/{id}/upload-url:
+    post:
+      operationId: Diary_photoUploadUrl
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Nhập. Link PUT tệp ảnh lên kho, hết hạn sau 15 phút.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Link tải lên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoUpload'
+  /v1/diary/photos/{id}/uploaded:
+    post:
+      operationId: Diary_photoUploaded
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Nhập. Báo tệp đã lên kho; server kiểm tệp có trên kho.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Ảnh
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryPhoto'
+  /v1/harvests/plans:
+    get:
+      operationId: Harvest_plans
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Xem. Kế hoạch đã tới bước Thu hoạch hoặc đã có đợt thu (DSSanLuong).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kế hoạch ghi được sản lượng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanSummaryList'
+  /v1/harvests/plans/{id}:
+    get:
+      operationId: Harvest_overview
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Xem. Đợt thu của kế hoạch, đã thu, tổng đến nay (FN-16 B1, AC-01).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Sản lượng của kế hoạch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarvestOverview'
+  /v1/harvests/plans/{id}/finish:
+    post:
+      operationId: Harvest_finish
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Nhập. "Kết thúc thu hoạch" của giống thu nhiều đợt (BR-02, G4-10).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Sản lượng của kế hoạch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarvestOverview'
+  /v1/harvests:
+    post:
+      operationId: Harvest_create
+      tags: [diary]
+      description: >-
+        Quyền: module Nhật ký, sản lượng, Nhập. "Lưu sản lượng" một đợt (id do máy tạo, chạy offline). Giống thu một
+        lần: tổng diện tích thu không vượt diện tích kế hoạch, thu đủ thì bước Thu hoạch tự xác nhận (AC-02). Độ ẩm
+        chỉ với lúa (AC-04).
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HarvestInput'
+      responses:
+        '201':
+          description: Sản lượng của kế hoạch sau khi ghi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarvestOverview'
+  /v1/harvests/{id}:
+    put:
+      operationId: Harvest_update
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Nhập. SuaSanLuong. Kế hoạch đã chốt: chỉ Quản lý HTX, bắt buộc lý do.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HarvestInput'
+      responses:
+        '200':
+          description: Sản lượng của kế hoạch sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarvestOverview'
+  /v1/harvests/{id}/delete:
+    post:
+      operationId: Harvest_delete
+      tags: [diary]
+      description: 'Quyền: module Nhật ký, sản lượng, Nhập. "Xóa sản lượng ngày này" (chỉ khi ghi nhầm).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Sản lượng của kế hoạch sau khi xóa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarvestOverview'
 components:
   securitySchemes:
     bearer:
@@ -3285,6 +3999,8 @@ components:
         - TERMS_NOT_ACCEPTED
         - HQ_LOCATION_REQUIRED
         - WEATHER_UNAVAILABLE
+        - PLAN_CLOSED
+        - PHOTO_STORAGE_UNAVAILABLE
         - INTERNAL_ERROR
     ApiError:
       type: object
@@ -4219,3 +4935,858 @@ components:
           format: date-time
         stale:
           type: boolean
+    PlanStatus:
+      type: string
+      description: 'Trạng thái kế hoạch (FN-14 BR-06): Nháp, Đang thực hiện, Đã chốt'
+      enum: [draft, in_progress, closed]
+    SeasonPlanStatus:
+      type: string
+      description: >-
+        Trạng thái lập kế hoạch của mùa vụ (G4-06): Chưa lập (chưa có kế hoạch), Nháp (đã chọn khung vụ, chưa lưu
+        kế hoạch), Đã lập (có kế hoạch, chưa bắt đầu), Đang làm (có kế hoạch Đang thực hiện), Đã chốt (mọi kế hoạch đã
+        chốt)
+      enum: [not_planned, draft, planned, running, closed]
+    MachineSource:
+      type: string
+      description: 'Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của cán bộ'
+      enum: [own, rented, staff]
+    DiaryStepStatus:
+      type: string
+      enum: [pending, confirmed]
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          description: Lý do của phiếu điều chỉnh, bắt buộc khi kế hoạch đã chốt (FN-14 BR-06)
+    Removed:
+      type: object
+      required: [id]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+    HtxSeasonInput:
+      type: object
+      required: [startsOn, endsOn]
+      additionalProperties: false
+      properties:
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+    PlanSeasonSummary:
+      type: object
+      required:
+        [
+          seasonId,
+          year,
+          kind,
+          standardStartsOn,
+          standardEndsOn,
+          seasonClosed,
+          status,
+          planCount,
+          cropCount,
+          usedHa,
+        ]
+      additionalProperties: false
+      properties:
+        seasonId:
+          type: string
+          format: uuid
+        year:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/SeasonKind'
+        standardStartsOn:
+          type: string
+          format: date
+          description: Khung chuẩn Admin
+        standardEndsOn:
+          type: string
+          format: date
+        startsOn:
+          type: string
+          format: date
+          description: Khung vụ HTX chọn ở Bước 1; không có khi chưa chọn
+        endsOn:
+          type: string
+          format: date
+        seasonClosed:
+          type: boolean
+          description: Admin đã đóng mùa vụ, không lập thêm kế hoạch
+        status:
+          $ref: '#/components/schemas/SeasonPlanStatus'
+        planCount:
+          type: integer
+        cropCount:
+          type: integer
+        usedHa:
+          $ref: '#/components/schemas/Quantity'
+    PlanSummary:
+      type: object
+      required:
+        [
+          id,
+          seasonId,
+          seasonKind,
+          seasonYear,
+          cropId,
+          cropName,
+          cropGroup,
+          varietyId,
+          varietyName,
+          landTypeId,
+          landTypeName,
+          areaHa,
+          startsOn,
+          endsOn,
+          processId,
+          processCode,
+          processVersion,
+          expectedYield,
+          yieldUnit,
+          harvestMode,
+          intercrop,
+          status,
+          stepCount,
+          doneCount,
+          dueCount,
+          adjustedAfterClose,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        seasonId:
+          type: string
+          format: uuid
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        cropId:
+          type: string
+          format: uuid
+        cropName:
+          type: string
+        cropGroup:
+          type: string
+          description: Nhóm cây lúc lưu kế hoạch (rice, vegetable, fruit, industrial)
+        varietyId:
+          type: string
+          format: uuid
+        varietyName:
+          type: string
+        landTypeId:
+          type: string
+          format: uuid
+        landTypeName:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        startsOn:
+          type: string
+          format: date
+          description: Lịch gieo trồng từ ngày; ngày dự kiến của nhật ký tính từ ngày này
+        endsOn:
+          type: string
+          format: date
+        processId:
+          type: string
+          format: uuid
+        processCode:
+          type: string
+        processVersion:
+          type: integer
+        expectedYield:
+          $ref: '#/components/schemas/Quantity'
+        yieldUnit:
+          $ref: '#/components/schemas/YieldUnit'
+        harvestMode:
+          $ref: '#/components/schemas/HarvestMode'
+        intercrop:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/PlanStatus'
+        stepCount:
+          type: integer
+        doneCount:
+          type: integer
+        dueCount:
+          type: integer
+          description: Bước đến hạn chưa xác nhận (FN-15 BR-01)
+        adjustedAfterClose:
+          type: boolean
+    PlanSummaryList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanSummary'
+    PlanYear:
+      type: object
+      required: [year, years, landTotalHa, seasons, plans]
+      additionalProperties: false
+      properties:
+        year:
+          type: integer
+        years:
+          type: array
+          items:
+            type: integer
+        landTotalHa:
+          $ref: '#/components/schemas/Quantity'
+        seasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanSeasonSummary'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanSummary'
+    PlanSeasonDetail:
+      type: object
+      required: [season, landTotalHa, plans]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/PlanSeasonSummary'
+        landTotalHa:
+          $ref: '#/components/schemas/Quantity'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanSummary'
+    LandFree:
+      type: object
+      required: [landTypeId, landTypeName, declaredHa, usedHa, freeHa]
+      additionalProperties: false
+      properties:
+        landTypeId:
+          type: string
+          format: uuid
+        landTypeName:
+          type: string
+        declaredHa:
+          $ref: '#/components/schemas/Quantity'
+        usedHa:
+          $ref: '#/components/schemas/Quantity'
+        freeHa:
+          $ref: '#/components/schemas/Quantity'
+    PlanParcelOption:
+      type: object
+      required: [id, code, name, landTypeId, landTypeName, areaHa]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        landTypeId:
+          type: string
+          format: uuid
+        landTypeName:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        busyWith:
+          type: string
+          description: Kế hoạch khác đang chiếm thửa trong khoảng thời gian (ví dụ "Lúa · OM18"); không có là thửa trống
+    PlanParcelOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanParcelOption'
+    PlanProcessOption:
+      type: object
+      required: [id, code, version, stageCount, stepCount, publishedAt, suggested]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        version:
+          type: integer
+        varietyId:
+          type: string
+          format: uuid
+        varietyName:
+          type: string
+        stageCount:
+          type: integer
+        stepCount:
+          type: integer
+        publishedAt:
+          type: string
+          format: date-time
+        suggested:
+          type: boolean
+          description: Quy trình riêng của giống đã chọn ("Gợi ý theo giống")
+        stepNames:
+          type: array
+          items:
+            type: string
+    PlanProcessOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanProcessOption'
+    PlanParcelInput:
+      type: object
+      required: [parcelId, areaHa]
+      additionalProperties: false
+      properties:
+        parcelId:
+          type: string
+          format: uuid
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+    PlanInput:
+      type: object
+      required:
+        [seasonId, varietyId, processId, parcels, startsOn, endsOn, expectedYield, intercrop]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Bắt buộc khi tạo (UUID tạo trên máy)
+        seasonId:
+          type: string
+          format: uuid
+        varietyId:
+          type: string
+          format: uuid
+        processId:
+          type: string
+          format: uuid
+          description: Quy trình Đang dùng của cây; lưu bản đang dùng lúc lưu (BR-04)
+        parcels:
+          type: array
+          description: Thửa trồng và diện tích trồng trên thửa; diện tích kế hoạch là tổng (G4-01)
+          items:
+            $ref: '#/components/schemas/PlanParcelInput'
+        startsOn:
+          type: string
+          format: date
+          description: Lịch gieo trồng từ ngày
+        endsOn:
+          type: string
+          format: date
+        expectedYield:
+          $ref: '#/components/schemas/Quantity'
+        intercrop:
+          type: boolean
+          description: Xen canh (BR-03)
+        copiedFromId:
+          type: string
+          format: uuid
+    PlanParcel:
+      type: object
+      required: [parcelId, code, name, areaHa]
+      additionalProperties: false
+      properties:
+        parcelId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+    PlanDetail:
+      type: object
+      required: [plan, parcels, landFree, hasDiary, harvestFinished]
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanSummary'
+        parcels:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanParcel'
+        landFree:
+          $ref: '#/components/schemas/LandFree'
+        hasDiary:
+          type: boolean
+          description: Đã có bước nhật ký xác nhận; chỉ sửa được thời gian (AC-03)
+        harvestFinished:
+          type: boolean
+        closedAt:
+          type: string
+          format: date-time
+        skippedSteps:
+          type: integer
+          description: Số bước đến hạn chưa xác nhận lúc chốt vụ
+        nextStep:
+          $ref: '#/components/schemas/DiaryStep'
+    PlanDetailList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanDetail'
+    ProcessFeedbackInput:
+      type: object
+      required: [processId, version, content]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        processId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        content:
+          type: string
+          maxLength: 2000
+    DiarySeason:
+      type: object
+      required: [season, dueCount, upcomingCount, confirmedCount]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/PlanSeasonSummary'
+        dueCount:
+          type: integer
+        upcomingCount:
+          type: integer
+        confirmedCount:
+          type: integer
+    DiarySeasonList:
+      type: object
+      required: [year, years, items]
+      additionalProperties: false
+      properties:
+        year:
+          type: integer
+        years:
+          type: array
+          items:
+            type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiarySeason'
+    SuggestedMaterial:
+      type: object
+      required: [materialId, materialName, unit, qtyPerHa]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+        unit:
+          type: string
+        qtyPerHa:
+          $ref: '#/components/schemas/Quantity'
+    MaterialUse:
+      type: object
+      required: [materialId, qty]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+          description: Chỉ có trong response
+        unit:
+          type: string
+          description: Chỉ có trong response
+        qty:
+          $ref: '#/components/schemas/Quantity'
+    MachineUseInput:
+      type: object
+      required: [machineTypeId, machineCount, source, workload]
+      additionalProperties: false
+      properties:
+        machineTypeId:
+          type: string
+          format: uuid
+        machineCount:
+          type: integer
+        source:
+          $ref: '#/components/schemas/MachineSource'
+        workload:
+          $ref: '#/components/schemas/Quantity'
+    MachineUse:
+      type: object
+      required: [machineTypeId, machineTypeName, workUnit, machineCount, source, workload]
+      additionalProperties: false
+      properties:
+        machineTypeId:
+          type: string
+          format: uuid
+        machineTypeName:
+          type: string
+        workUnit:
+          $ref: '#/components/schemas/WorkUnit'
+        machineCount:
+          type: integer
+        source:
+          $ref: '#/components/schemas/MachineSource'
+        workload:
+          $ref: '#/components/schemas/Quantity'
+    DiaryStep:
+      type: object
+      required:
+        [
+          id,
+          planId,
+          position,
+          stageName,
+          name,
+          guide,
+          dueOn,
+          photoRequired,
+          suggestedMaterials,
+          isHarvest,
+          status,
+          deviation,
+          materials,
+          machines,
+          photoCount,
+          adjustedAfterClose,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          description: Số bước (1..N)
+        stageName:
+          type: string
+        name:
+          type: string
+        guide:
+          type: string
+        dueOn:
+          type: string
+          format: date
+        photoRequired:
+          type: boolean
+        machineTypeId:
+          type: string
+          format: uuid
+        machineTypeName:
+          type: string
+        suggestedMaterials:
+          type: array
+          items:
+            $ref: '#/components/schemas/SuggestedMaterial'
+        isHarvest:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/DiaryStepStatus'
+        doneOn:
+          type: string
+          format: date
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        deviation:
+          type: boolean
+          description: Có thay đổi so với quy trình (BR-02 "Làm khác quy trình")
+        note:
+          type: string
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaterialUse'
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineUse'
+        photoCount:
+          type: integer
+        confirmedByName:
+          type: string
+        confirmedAt:
+          type: string
+          format: date-time
+        adjustedAfterClose:
+          type: boolean
+    DiaryStepList:
+      type: object
+      required: [plan, steps]
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanSummary'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiaryStep'
+    DiaryPhoto:
+      type: object
+      required: [id, stepId, uploaded]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        stepId:
+          type: string
+          format: uuid
+        takenAt:
+          type: string
+          format: date-time
+        lat:
+          type: string
+        lng:
+          type: string
+        uploaded:
+          type: boolean
+        url:
+          type: string
+          description: Link xem có hạn; chỉ có khi tệp đã lên kho
+    DiaryStepDetail:
+      type: object
+      required: [plan, step, photos]
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanSummary'
+        step:
+          $ref: '#/components/schemas/DiaryStep'
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiaryPhoto'
+    DiaryWorkInput:
+      type: object
+      required: [stepId, areaHa, materials, machines, deviation]
+      additionalProperties: false
+      properties:
+        stepId:
+          type: string
+          format: uuid
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaterialUse'
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineUseInput'
+        deviation:
+          type: boolean
+        note:
+          type: string
+          maxLength: 1000
+    ConfirmSteps:
+      type: object
+      required: [doneOn, items]
+      additionalProperties: false
+      properties:
+        doneOn:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiaryWorkInput'
+    ConfirmResult:
+      type: object
+      required: [plan, steps]
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanSummary'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiaryStep'
+        nextStep:
+          $ref: '#/components/schemas/DiaryStep'
+    UpdateDiaryStep:
+      type: object
+      required: [doneOn, areaHa, materials, machines, deviation]
+      additionalProperties: false
+      properties:
+        doneOn:
+          type: string
+          format: date
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaterialUse'
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineUseInput'
+        deviation:
+          type: boolean
+        note:
+          type: string
+          maxLength: 1000
+        reason:
+          type: string
+          maxLength: 500
+    PhotoInput:
+      type: object
+      required: [id]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        takenAt:
+          type: string
+          format: date-time
+        lat:
+          type: string
+        lng:
+          type: string
+    PhotoUpload:
+      type: object
+      required: [photo, uploadUrl, expiresAt]
+      additionalProperties: false
+      properties:
+        photo:
+          $ref: '#/components/schemas/DiaryPhoto'
+        uploadUrl:
+          type: string
+          description: Gửi PUT nội dung ảnh JPEG tới link này
+        expiresAt:
+          type: string
+          format: date-time
+    HarvestBatch:
+      type: object
+      required:
+        [
+          id,
+          planId,
+          harvestedOn,
+          quantity,
+          unit,
+          machines,
+          createdByName,
+          createdAt,
+          adjustedAfterClose,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        harvestedOn:
+          type: string
+          format: date
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        unit:
+          $ref: '#/components/schemas/YieldUnit'
+        moisturePct:
+          type: string
+          description: Độ ẩm %, chỉ với lúa
+        note:
+          type: string
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineUse'
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        adjustedAfterClose:
+          type: boolean
+    HarvestInput:
+      type: object
+      required: [harvestedOn, quantity, machines]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Bắt buộc khi tạo (UUID tạo trên máy)
+        planId:
+          type: string
+          format: uuid
+          description: Bắt buộc khi tạo
+        harvestedOn:
+          type: string
+          format: date
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        moisturePct:
+          type: string
+          description: Độ ẩm %, chỉ với lúa, không bắt buộc (G4-09)
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineUseInput'
+        note:
+          type: string
+          maxLength: 1000
+        reason:
+          type: string
+          maxLength: 500
+    HarvestOverview:
+      type: object
+      required: [plan, harvestedHa, totalQuantity, finished, items]
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanSummary'
+        harvestedHa:
+          $ref: '#/components/schemas/Quantity'
+        totalQuantity:
+          $ref: '#/components/schemas/Quantity'
+        finished:
+          type: boolean
+          description: Bước Thu hoạch đã hoàn thành
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HarvestBatch'

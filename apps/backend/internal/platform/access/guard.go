@@ -17,6 +17,7 @@ const HtxHeader = "X-Htx-Id"
 const (
 	htxIDKey = "access.htx_id"
 	levelKey = "access.level"
+	roleKey  = "access.role"
 )
 
 // Guard kiểm phân quyền 3 lớp.
@@ -39,6 +40,9 @@ func (g *Guard) Require(module shared.ModuleKey, need shared.PermissionLevel) gi
 		facts, err := g.repo.loadFacts(c.Request.Context(), htxID, userID, module)
 		if err != nil {
 			return "", "", false, err
+		}
+		if facts.Member != nil {
+			c.Set(roleKey, facts.Member.Role)
 		}
 		level, code, ok := Decide(facts, need)
 		return level, code, ok, nil
@@ -124,6 +128,16 @@ func Level(c *gin.Context) shared.PermissionLevel {
 		}
 	}
 	return shared.LevelNone
+}
+
+// IsManager cho biết người dùng là Quản lý HTX của HTX đã qua Require (chốt vụ, phiếu điều chỉnh: FN-14 BR-07).
+func IsManager(c *gin.Context) bool {
+	if v, ok := c.Get(roleKey); ok {
+		if r, ok := v.(shared.Role); ok {
+			return r == shared.RoleManager
+		}
+	}
+	return false
 }
 
 // RequirePlatformAdmin là middleware cho route quản trị nền tảng (danh mục dùng chung, ADR 0010): gắn sau

@@ -37,12 +37,16 @@ export const ENUMS = {
   cropGroup: ['rice', 'vegetable', 'fruit'],
   cropLifecycle: ['short', 'perennial'],
   deliveryPoint: ['field', 'collection_point', 'htx_warehouse'],
+  diaryStepStatus: ['pending', 'confirmed'],
   farmingStage: ['land_prep', 'planting', 'care_spraying', 'irrigation', 'harvest', 'post_harvest'],
   harvestMode: ['single', 'multiple'],
+  machineSource: ['own', 'rented', 'staff'],
   materialGroup: ['fertilizer', 'pesticide', 'seed', 'fuel', 'collection'],
   notificationType: ['task_due', 'task_overdue', 'crop_calendar', 'process_version', 'admin_review', 'link_result'],
+  planStatus: ['draft', 'in_progress', 'closed'],
   processStatus: ['draft', 'active', 'closed'],
   seasonKind: ['winter_spring', 'summer_autumn', 'autumn_winter', 'whole_year'],
+  seasonPlanStatus: ['not_planned', 'draft', 'planned', 'running', 'closed'],
   seasonStatus: ['upcoming', 'running', 'closed'],
   workUnit: ['ha', 'machine_hour', 'ton'],
   yieldUnit: ['ton', 'kg', 'fruit', 'bunch'],
@@ -67,6 +71,8 @@ export const ERROR_CODES = [
   'TERMS_NOT_ACCEPTED',
   'HQ_LOCATION_REQUIRED',
   'WEATHER_UNAVAILABLE',
+  'PLAN_CLOSED',
+  'PHOTO_STORAGE_UNAVAILABLE',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -89,6 +95,8 @@ export const ERROR_STATUS = {
   TERMS_NOT_ACCEPTED: 403,
   HQ_LOCATION_REQUIRED: 422,
   WEATHER_UNAVAILABLE: 503,
+  PLAN_CLOSED: 409,
+  PHOTO_STORAGE_UNAVAILABLE: 503,
   INTERNAL_ERROR: 500,
 } as const;
 
@@ -111,5 +119,7 @@ export const ERROR_MESSAGES_VI = {
   TERMS_NOT_ACCEPTED: 'HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu',
   HQ_LOCATION_REQUIRED: 'HTX chưa có vị trí trụ sở nên chưa xem được thời tiết',
   WEATHER_UNAVAILABLE: 'Chưa lấy được dữ liệu thời tiết',
+  PLAN_CLOSED: 'Kế hoạch đã chốt nên chỉ xem được; Quản lý HTX sửa qua phiếu điều chỉnh',
+  PHOTO_STORAGE_UNAVAILABLE: 'Chưa lưu được ảnh, vui lòng thử lại sau',
   INTERNAL_ERROR: 'Có lỗi xảy ra, vui lòng thử lại',
 } as const;
