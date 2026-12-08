@@ -26,8 +26,10 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/health"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/home"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/staff"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/weather"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/access"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
@@ -142,10 +144,22 @@ func run() error {
 	} else {
 		logger.Warn("chưa cấu hình S3_ENDPOINT: ảnh nhật ký chỉ khai báo, tải lên trả PHOTO_STORAGE_UNAVAILABLE")
 	}
-	production.New(production.Deps{Pool: pool, Catalog: catalogHandler.Service(), Htx: htxHandler.Service(), Storage: photos}).
-		Register(router, requireUser, production.Guards{
-			PlanView: guard.Require(shared.ModulePlan, shared.LevelView), PlanEdit: guard.Require(shared.ModulePlan, shared.LevelEdit),
-			DiaryView: guard.Require(shared.ModuleDiary, shared.LevelView), DiaryEdit: guard.Require(shared.ModuleDiary, shared.LevelEdit),
+	productionHandler := production.New(production.Deps{Pool: pool, Catalog: catalogHandler.Service(), Htx: htxHandler.Service(),
+		Storage: photos, Stocktakes: inventory.StocktakeChecker(pool)})
+	productionHandler.Register(router, requireUser, production.Guards{
+		PlanView: guard.Require(shared.ModulePlan, shared.LevelView), PlanEdit: guard.Require(shared.ModulePlan, shared.LevelEdit),
+		DiaryView: guard.Require(shared.ModuleDiary, shared.LevelView), DiaryEdit: guard.Require(shared.ModuleDiary, shared.LevelEdit),
+		Idempotency: idem,
+	})
+	// Cán bộ HTX (FN-13) và kho vật tư (FN-17..19); ảnh hóa đơn dùng chung kho ảnh.
+	staffHandler := staff.New(staff.Deps{Pool: pool, Htx: htxHandler.Service(), Plans: productionHandler.Service()})
+	staffHandler.Register(router, requireUser, staff.Guards{
+		View: guard.Require(shared.ModuleStaff, shared.LevelView), Edit: guard.Require(shared.ModuleStaff, shared.LevelEdit), Idempotency: idem,
+	})
+	inventory.New(inventory.Deps{Pool: pool, Catalog: catalogHandler.Service(), Htx: htxHandler.Service(), Staff: staffHandler.Service(),
+		Plans: productionHandler.Service(), Storage: photos}).
+		Register(router, requireUser, inventory.Guards{
+			View: guard.Require(shared.ModuleInventory, shared.LevelView), Edit: guard.Require(shared.ModuleInventory, shared.LevelEdit),
 			Idempotency: idem,
 		})
 

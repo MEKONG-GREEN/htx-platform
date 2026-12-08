@@ -28,6 +28,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/access"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
@@ -182,7 +183,8 @@ func setup(t *testing.T) *env {
 	cat := catalog.New(pool, nowFn)
 	cat.Register(r, requireUser, requireAdmin)
 	h := htx.New(pool, nowFn, cat.Service())
-	production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Storage: store, Now: nowFn}).
+	production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Storage: store, Now: nowFn,
+		Stocktakes: inventory.StocktakeChecker(pool)}).
 		Register(r, requireUser, production.Guards{
 			PlanView: guard.Require(shared.ModulePlan, shared.LevelView), PlanEdit: guard.Require(shared.ModulePlan, shared.LevelEdit),
 			DiaryView: guard.Require(shared.ModuleDiary, shared.LevelView), DiaryEdit: guard.Require(shared.ModuleDiary, shared.LevelEdit),
@@ -409,6 +411,21 @@ func (e *env) steps(planID uuid.UUID) []api.DiaryStep {
 
 func work(stepID uuid.UUID, area string) api.DiaryWorkInput {
 	return api.DiaryWorkInput{StepId: stepID, AreaHa: area, Materials: []api.MaterialUse{}, Machines: []api.MachineUseInput{}}
+}
+
+// stocktake thêm một phiếu kiểm kê của HTX A (FN-17 BR-05: chốt vụ cần kiểm kê đã lưu).
+func (e *env) stocktake(on, status string) {
+	e.t.Helper()
+	id := uuid.Must(uuid.NewV7())
+	var savedAt any
+	if status == "saved" {
+		savedAt = now
+	}
+	if _, err := e.pool.Exec(context.Background(), `
+INSERT INTO stocktake (id, htx_id, code, counted_on, status, saved_at, created_by, created_at, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, now(), $7, now())`, id, htxA, "KK-"+id.String(), on, status, savedAt, managerA); err != nil {
+		e.t.Fatal(err)
+	}
 }
 
 func (e *env) count(sql string, args ...any) int {
@@ -648,8 +665,9 @@ func TestDiary(t *testing.T) {
 	if mat := res.Steps[1].Materials; len(mat) != 1 || mat[0].Qty != "3000" || *mat[0].Unit != "kg" {
 		t.Errorf("vật tư sử dụng: %+v", mat)
 	}
-	if n := e.count(`SELECT count(*) FROM information_schema.tables WHERE table_name ~ '^(stock|inventory|issue_slip)'`); n != 0 {
-		t.Errorf("đã có bảng kho: thêm kiểm tồn kho không đổi cho AC-03")
+	// FN-15 BR-03, AC-03: vật tư ghi trong nhật ký không đổi tồn kho.
+	if n := e.count(`SELECT count(*) FROM stock_movement WHERE htx_id = $1`, htxA); n != 0 {
+		t.Errorf("nhật ký làm đổi tồn kho: %d biến động", n)
 	}
 
 	// Sửa nội dung, bỏ xác nhận (BR-05: lưu lịch sử giá trị cũ – mới; AC-03 không đổi tồn kho).
@@ -711,6 +729,10 @@ func TestClosePlan(t *testing.T) {
 
 	closePath := "/v1/plans/" + plan.Plan.Id.String() + "/close"
 	e.fail(write(http.MethodPost, closePath, e.sA, htxA, api.ReasonInput{}), http.StatusForbidden, shared.CodeForbidden)
+	// FN-17 BR-05 (G5-16): vụ chưa có lần kiểm kê đã lưu thì chưa chốt được; phiếu Nháp không tính.
+	e.stocktake("2026-12-05", "draft")
+	e.fail(write(http.MethodPost, closePath, e.mA, htxA, api.ReasonInput{}), http.StatusConflict, shared.CodeStocktakeRequired)
+	e.stocktake("2026-12-06", "saved")
 	var closed api.PlanDetail
 	e.ok(write(http.MethodPost, closePath, e.mA, htxA, api.ReasonInput{}), http.StatusOK, &closed)
 	// Bước 2–4 đến hạn chưa xác nhận: ghi nhận 3 bước bỏ trống.
@@ -868,6 +890,7 @@ func TestHarvest(t *testing.T) {
 	}
 
 	// Kế hoạch đã chốt: Cán bộ HTX không sửa, xóa đợt thu (FN-14 AC-04).
+	e.stocktake("2026-12-06", "saved")
 	e.ok(write(http.MethodPost, "/v1/plans/"+mango.Plan.Id.String()+"/close", e.mA, htxA, api.ReasonInput{}), http.StatusOK, nil)
 	e.fail(write(http.MethodPut, "/v1/harvests/"+m1.Id.String(), e.sA, htxA, m1), http.StatusConflict, shared.CodePlanClosed)
 	e.fail(write(http.MethodPost, "/v1/harvests/"+m1.Id.String()+"/delete", e.sA, htxA, api.ReasonInput{}), http.StatusConflict, shared.CodePlanClosed)

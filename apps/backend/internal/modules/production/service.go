@@ -52,12 +52,19 @@ type Service interface {
 	UpdateHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.HarvestInput) (api.HarvestOverview, error)
 	DeleteHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, reason *string) (api.HarvestOverview, error)
 	FinishHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, planID uuid.UUID) (api.HarvestOverview, error)
+
+	// Cho module khác (G5): kho vật tư, Cán bộ HTX.
+	MaterialPlans(ctx context.Context, htxID uuid.UUID, includeClosed bool) ([]api.PlanOption, error)
+	MaterialPlan(ctx context.Context, htxID, planID uuid.UUID) (api.PlanOption, error)
+	DiaryMaterials(ctx context.Context, htxID, planID uuid.UUID) (map[uuid.UUID]DiaryMaterial, error)
+	PlansOnParcels(ctx context.Context, htxID uuid.UUID, parcelIDs []uuid.UUID) ([]api.StaffPlan, error)
 }
 
 type service struct {
-	repo  *repository
-	cat   Catalog
-	htx   Htx
-	store Storage
-	now   func() time.Time
+	repo       *repository
+	cat        Catalog
+	htx        Htx
+	store      Storage
+	stocktakes StocktakeChecker
+	now        func() time.Time
 }

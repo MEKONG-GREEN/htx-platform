@@ -43,19 +43,24 @@ type Storage interface {
 }
 
 // Deps là phụ thuộc của module. Storage nil là chưa cấu hình kho ảnh: khai báo ảnh vẫn được (xác nhận offline
-// không bị chặn), lấy link tải lên trả PHOTO_STORAGE_UNAVAILABLE. Now nil là time.Now.
+// không bị chặn), lấy link tải lên trả PHOTO_STORAGE_UNAVAILABLE. Stocktakes bắt buộc: chốt vụ cần một lần kiểm kê kho
+// đã lưu (FN-17 BR-05). Now nil là time.Now.
 type Deps struct {
-	Pool    *pgxpool.Pool
-	Catalog Catalog
-	Htx     Htx
-	Storage Storage
-	Now     func() time.Time
+	Pool       *pgxpool.Pool
+	Catalog    Catalog
+	Htx        Htx
+	Storage    Storage
+	Stocktakes StocktakeChecker
+	Now        func() time.Time
 }
 
 // New dựng module.
 func New(d Deps) *Handler {
+	if d.Stocktakes == nil {
+		panic("production.New: thiếu Stocktakes")
+	}
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	return &Handler{svc: &service{repo: &repository{pool: d.Pool}, cat: d.Catalog, htx: d.Htx, store: d.Storage, now: d.Now}}
+	return &Handler{svc: &service{repo: &repository{pool: d.Pool}, cat: d.Catalog, htx: d.Htx, store: d.Storage, stocktakes: d.Stocktakes, now: d.Now}}
 }

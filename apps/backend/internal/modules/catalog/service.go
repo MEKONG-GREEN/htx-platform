@@ -30,6 +30,7 @@ type Service interface {
 
 	// FN-03 Vật tư, loại máy.
 	ListMaterials(ctx context.Context, f MaterialFilter) (api.MaterialList, error)
+	MaterialsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]api.Material, error)
 	CreateMaterial(ctx context.Context, actor uuid.UUID, in api.MaterialInput) (api.Material, error)
 	UpdateMaterial(ctx context.Context, actor, id uuid.UUID, in api.MaterialInput) (api.Material, error)
 	SetMaterialHidden(ctx context.Context, actor, id uuid.UUID, hidden bool) (api.Material, error)

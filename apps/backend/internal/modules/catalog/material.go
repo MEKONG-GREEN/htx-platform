@@ -92,6 +92,30 @@ func (s *service) ListMaterials(ctx context.Context, f MaterialFilter) (api.Mate
 	return s.repo.listMaterials(ctx, f, pg, size)
 }
 
+// MaterialsByID trả vật tư theo id, kể cả vật tư đã ẩn (phiếu kho cũ vẫn hiện tên, FN-03 BR-01). Id không có thì bỏ qua.
+func (s *service) MaterialsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]api.Material, error) {
+	out := map[uuid.UUID]api.Material{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.repo.pool.Query(ctx, materialSelect+` WHERE id = ANY($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: đọc vật tư: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		m, err := scanMaterial(rows)
+		if err != nil {
+			return nil, fmt.Errorf("catalog: đọc vật tư: %w", err)
+		}
+		out[m.Id] = m
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("catalog: đọc vật tư: %w", err)
+	}
+	return out, nil
+}
+
 type machineTypeValues struct {
 	name     string
 	stage    api.FarmingStage

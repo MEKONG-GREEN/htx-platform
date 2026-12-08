@@ -650,6 +650,9 @@ func (s *service) ClosePlan(ctx context.Context, htxID uuid.UUID, actor Actor, i
 		if p.Status == api.PlanStatusClosed {
 			return apperr.New(shared.CodePlanClosed)
 		}
+		if err := s.requireStocktake(ctx, tx, htxID, p.SeasonId, today); err != nil {
+			return err
+		}
 		if err := s.repo.closePlan(ctx, tx, htxID, actor.ID, id, p.DueCount, now); err != nil {
 			return err
 		}
