@@ -164,6 +164,14 @@ func (s *service) ListProvinces(ctx context.Context) (api.AdmUnitList, error) {
 	return api.AdmUnitList{Items: items}, nil
 }
 
+func (s *service) ListCommunes(ctx context.Context, provinceCode string) (api.AdmUnitList, error) {
+	items, err := s.repo.listCommunes(ctx, provinceCode, today(s.now()))
+	if err != nil {
+		return api.AdmUnitList{}, err
+	}
+	return api.AdmUnitList{Items: items}, nil
+}
+
 // --- repository ---
 
 const paramCols = `id, unit_weight_min_kg::text, unit_weight_max_kg::text, avg_kg_per_unit::text, equivalence_pct::text,
@@ -380,6 +388,25 @@ ORDER BY p.effective_on DESC, b.name, a.name, p.delivery_point`, byproductID, pr
 	}
 	if out == nil {
 		out = []api.ByproductPrice{}
+	}
+	return out, nil
+}
+
+// listCommunes trả xã/phường còn hiệu lực ngày day của một tỉnh.
+func (r *repository) listCommunes(ctx context.Context, provinceCode string, day time.Time) ([]api.AdmUnit, error) {
+	rows, err := r.pool.Query(ctx, `
+SELECT code, name FROM adm_unit
+WHERE level = 'commune' AND parent_code = $1 AND (expired_on IS NULL OR expired_on > $2) ORDER BY name`, provinceCode, day)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: đọc xã: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.AdmUnit, error) {
+		var a api.AdmUnit
+		err := row.Scan(&a.Code, &a.Name)
+		return a, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("catalog: đọc xã: %w", err)
 	}
 	return out, nil
 }

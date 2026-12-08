@@ -12,6 +12,7 @@
     "linking",
     "report"
   ],
+  "coreModules": ["plan", "diary", "inventory"],
   "permissionLevels": ["none", "view", "edit"],
   "roles": ["manager", "staff"],
   "positions": ["accountant", "storekeeper", "technician", "machinery", "other"],
@@ -130,6 +131,11 @@
       "code": "AREA_EXCEEDS_HTX_LAND",
       "status": 422,
       "message": "Diện tích vượt quá diện tích đất của HTX"
+    },
+    {
+      "code": "LAST_MANAGER",
+      "status": 409,
+      "message": "HTX cần ít nhất một Quản lý HTX đang hoạt động"
     },
     {
       "code": "INTERNAL_ERROR",

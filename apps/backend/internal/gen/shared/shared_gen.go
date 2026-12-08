@@ -22,6 +22,7 @@ const (
 	CodeOtpDisabled            ErrorCode = "OTP_DISABLED"
 	CodeEmailUnavailable       ErrorCode = "EMAIL_UNAVAILABLE"
 	CodeAreaExceedsHtxLand     ErrorCode = "AREA_EXCEEDS_HTX_LAND"
+	CodeLastManager            ErrorCode = "LAST_MANAGER"
 	CodeInternalError          ErrorCode = "INTERNAL_ERROR"
 )
 
@@ -40,6 +41,7 @@ var errorStatus = map[ErrorCode]int{
 	CodeOtpDisabled:            403,
 	CodeEmailUnavailable:       503,
 	CodeAreaExceedsHtxLand:     422,
+	CodeLastManager:            409,
 	CodeInternalError:          500,
 }
 
@@ -58,12 +60,13 @@ var errorMessage = map[ErrorCode]string{
 	CodeOtpDisabled:            "Liên hệ quản trị viên để đặt lại mật khẩu",
 	CodeEmailUnavailable:       "Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu",
 	CodeAreaExceedsHtxLand:     "Diện tích vượt quá diện tích đất của HTX",
+	CodeLastManager:            "HTX cần ít nhất một Quản lý HTX đang hoạt động",
 	CodeInternalError:          "Có lỗi xảy ra, vui lòng thử lại",
 }
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.
@@ -102,6 +105,20 @@ const (
 // Modules trả mọi module theo thứ tự hiển thị.
 func Modules() []ModuleKey {
 	return []ModuleKey{ModulePlan, ModuleDiary, ModuleStaff, ModuleInventory, ModuleService, ModuleSales, ModuleQr, ModuleTask, ModuleLinking, ModuleReport}
+}
+
+// CoreModules trả module lõi luôn bật với mọi HTX, không tắt được (BRD FN-06 BR-06).
+func CoreModules() []ModuleKey {
+	return []ModuleKey{ModulePlan, ModuleDiary, ModuleInventory}
+}
+
+// IsCore cho biết module là module lõi.
+func (m ModuleKey) IsCore() bool {
+	switch m {
+	case ModulePlan, ModuleDiary, ModuleInventory:
+		return true
+	}
+	return false
 }
 
 // PermissionLevel là quyền của người dùng trên một module; edit bao gồm view.

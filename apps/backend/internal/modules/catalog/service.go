@@ -48,6 +48,8 @@ type Service interface {
 	ListByproductPrices(ctx context.Context, byproductID *uuid.UUID, provinceCode *string) (api.ByproductPriceList, error)
 	CreateByproductPrice(ctx context.Context, actor uuid.UUID, in api.ByproductPriceInput) (api.ByproductPrice, error)
 	ListProvinces(ctx context.Context) (api.AdmUnitList, error)
+	// ListCommunes trả xã/phường còn hiệu lực của tỉnh (địa chỉ HTX, FN-06 BR-07); tỉnh lạ trả danh sách rỗng.
+	ListCommunes(ctx context.Context, provinceCode string) (api.AdmUnitList, error)
 
 	// FN-05 Quy trình canh tác.
 	ListProcesses(ctx context.Context, f ProcessFilter) (api.ProcessList, error)

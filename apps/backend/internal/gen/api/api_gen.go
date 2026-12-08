@@ -9,6 +9,45 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccountRole.
+const (
+	AccountRoleAdmin   AccountRole = "admin"
+	AccountRoleManager AccountRole = "manager"
+	AccountRoleStaff   AccountRole = "staff"
+)
+
+// Valid indicates whether the value is a known member of the AccountRole enum.
+func (e AccountRole) Valid() bool {
+	switch e {
+	case AccountRoleAdmin:
+		return true
+	case AccountRoleManager:
+		return true
+	case AccountRoleStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Activation.
+const (
+	ActivationAdminSet Activation = "admin_set"
+	ActivationEmail    Activation = "email"
+)
+
+// Valid indicates whether the value is a known member of the Activation enum.
+func (e Activation) Valid() bool {
+	switch e {
+	case ActivationAdminSet:
+		return true
+	case ActivationEmail:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CropGroup.
 const (
 	CropGroupFruit      CropGroup = "fruit"
@@ -82,6 +121,7 @@ const (
 	ErrorCodeIDEMPOTENCYKEYREQUIRED ErrorCode = "IDEMPOTENCY_KEY_REQUIRED"
 	ErrorCodeINTERNALERROR          ErrorCode = "INTERNAL_ERROR"
 	ErrorCodeINVALIDCREDENTIALS     ErrorCode = "INVALID_CREDENTIALS"
+	ErrorCodeLASTMANAGER            ErrorCode = "LAST_MANAGER"
 	ErrorCodeMODULEDISABLED         ErrorCode = "MODULE_DISABLED"
 	ErrorCodeNOTFOUND               ErrorCode = "NOT_FOUND"
 	ErrorCodeOTPDISABLED            ErrorCode = "OTP_DISABLED"
@@ -109,6 +149,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeINTERNALERROR:
 		return true
 	case ErrorCodeINVALIDCREDENTIALS:
+		return true
+	case ErrorCodeLASTMANAGER:
 		return true
 	case ErrorCodeMODULEDISABLED:
 		return true
@@ -333,6 +375,24 @@ func (e ProcessStatus) Valid() bool {
 	}
 }
 
+// Defines values for RecordStatus.
+const (
+	RecordStatusActive   RecordStatus = "active"
+	RecordStatusInactive RecordStatus = "inactive"
+)
+
+// Valid indicates whether the value is a known member of the RecordStatus enum.
+func (e RecordStatus) Valid() bool {
+	switch e {
+	case RecordStatusActive:
+		return true
+	case RecordStatusInactive:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleManager Role = "manager"
@@ -476,6 +536,99 @@ func (e StaffListParamsStatus) Valid() bool {
 		return false
 	}
 }
+
+// Account defines model for Account.
+type Account struct {
+	Activation *Activation `json:"activation"`
+
+	// ActivationEmailFailed Lần gửi email mật khẩu tạm gần nhất thất bại; Admin gửi lại
+	ActivationEmailFailed bool      `json:"activationEmailFailed"`
+	CreatedAt             time.Time `json:"createdAt"`
+
+	// EffectivePermissions Quyền thực tế (bỏ module HTX tắt; Quản lý HTX có Nhập mọi module đã bật)
+	EffectivePermissions PermissionGrants    `json:"effectivePermissions"`
+	Email                *string             `json:"email"`
+	FullName             string              `json:"fullName"`
+	HtxId                *openapi_types.UUID `json:"htxId"`
+	HtxName              *string             `json:"htxName"`
+	Id                   openapi_types.UUID  `json:"id"`
+	LastLoginAt          *time.Time          `json:"lastLoginAt"`
+	MustChangePassword   bool                `json:"mustChangePassword"`
+
+	// Permissions Quyền cấp cho Cán bộ HTX theo module (FN-07 B3); module không có khóa là Không
+	Permissions PermissionGrants `json:"permissions"`
+	Phone       string           `json:"phone"`
+	Position    *Position        `json:"position"`
+
+	// Role admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+	Role AccountRole `json:"role"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status    RecordStatus `json:"status"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+}
+
+// AccountCreated defines model for AccountCreated.
+type AccountCreated struct {
+	Account Account `json:"account"`
+
+	// EmailSent Công tắc OTP Bật và email mật khẩu tạm đã gửi được; false khi Bật thì Admin gửi lại
+	EmailSent bool `json:"emailSent"`
+
+	// Password Mật khẩu Admin đặt hoặc hệ thống tạo khi công tắc OTP Tắt; chỉ trả một lần (BR-06)
+	Password *string `json:"password"`
+}
+
+// AccountInput defines model for AccountInput.
+type AccountInput struct {
+	// Email Bắt buộc khi công tắc OTP Bật
+	Email    *string `json:"email"`
+	FullName string  `json:"fullName"`
+
+	// HtxId Bắt buộc với manager, staff; bỏ trống với admin
+	HtxId *openapi_types.UUID `json:"htxId"`
+
+	// Password Chỉ khi công tắc OTP Tắt; bỏ trống thì hệ thống tạo ngẫu nhiên. Ít nhất 8 ký tự, có chữ và số
+	Password *string `json:"password"`
+
+	// Permissions Chỉ với staff. Bỏ trống thì gán quyền gợi ý theo chức vụ (FN-08 B4); chỉ module HTX đã bật
+	Permissions *PermissionGrants `json:"permissions"`
+
+	// Phone 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+	Phone    Phone10   `json:"phone"`
+	Position *Position `json:"position"`
+
+	// Role admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+	Role AccountRole `json:"role"`
+}
+
+// AccountList defines model for AccountList.
+type AccountList struct {
+	Counts   StatusCounts `json:"counts"`
+	Items    []Account    `json:"items"`
+	Page     int          `json:"page"`
+	PageSize int          `json:"pageSize"`
+	Total    int          `json:"total"`
+}
+
+// AccountRole admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+type AccountRole string
+
+// AccountUpdate defines model for AccountUpdate.
+type AccountUpdate struct {
+	Email    *string `json:"email"`
+	FullName string  `json:"fullName"`
+
+	// Permissions Chỉ với staff; bỏ trống thì giữ quyền đang có
+	Permissions *PermissionGrants `json:"permissions"`
+	Position    *Position         `json:"position"`
+
+	// Role admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+	Role AccountRole `json:"role"`
+}
+
+// Activation Cách kích hoạt (FN-08 B1). email là gửi mật khẩu tạm qua email; admin_set là Admin đặt mật khẩu
+type Activation string
 
 // AdmUnit defines model for AdmUnit.
 type AdmUnit struct {
@@ -751,6 +904,87 @@ type HealthStatus struct {
 // HealthStatusStatus defines model for HealthStatus.Status.
 type HealthStatusStatus string
 
+// HtxDetail defines model for HtxDetail.
+type HtxDetail struct {
+	// ActiveManagerCount Số Quản lý HTX đang hoạt động; 0 thì cần thêm Quản lý HTX (Mục IV.5)
+	ActiveManagerCount int `json:"activeManagerCount"`
+
+	// Address Địa chỉ đầy đủ để hiển thị
+	Address        string             `json:"address"`
+	CommuneCode    *string            `json:"communeCode"`
+	CommuneName    *string            `json:"communeName"`
+	CreatedAt      time.Time          `json:"createdAt"`
+	EnabledModules []ModuleKey        `json:"enabledModules"`
+	Hamlet         *string            `json:"hamlet"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// LegacyAddress Địa chỉ gõ tự do của HTX tạo trước G2; sửa HTX thì phải chọn tỉnh, xã
+	LegacyAddress       *string `json:"legacyAddress"`
+	Name                string  `json:"name"`
+	ProvinceCode        *string `json:"provinceCode"`
+	ProvinceName        *string `json:"provinceName"`
+	RegistrationNo      string  `json:"registrationNo"`
+	Representative      *string `json:"representative"`
+	RepresentativePhone *string `json:"representativePhone"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status        RecordStatus `json:"status"`
+	StreetAddress *string      `json:"streetAddress"`
+	UpdatedAt     time.Time    `json:"updatedAt"`
+	UserCount     int          `json:"userCount"`
+}
+
+// HtxInput defines model for HtxInput.
+type HtxInput struct {
+	// CommuneCode Mã xã/phường thuộc tỉnh đã chọn
+	CommuneCode string `json:"communeCode"`
+
+	// Hamlet Ấp, gõ thêm
+	Hamlet *string `json:"hamlet"`
+
+	// Modules Module bật; module lõi luôn bật dù có gửi hay không
+	Modules []ModuleKey `json:"modules"`
+	Name    string      `json:"name"`
+
+	// ProvinceCode Mã tỉnh ĐVHC 2025 còn hiệu lực
+	ProvinceCode string `json:"provinceCode"`
+
+	// RegistrationNo Số ĐKKD, duy nhất trong hệ thống (BR-01)
+	RegistrationNo string `json:"registrationNo"`
+	Representative string `json:"representative"`
+
+	// RepresentativePhone 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+	RepresentativePhone Phone10 `json:"representativePhone"`
+
+	// StreetAddress Số nhà, gõ thêm
+	StreetAddress *string `json:"streetAddress"`
+}
+
+// HtxList defines model for HtxList.
+type HtxList struct {
+	Counts   StatusCounts `json:"counts"`
+	Items    []HtxSummary `json:"items"`
+	Page     int          `json:"page"`
+	PageSize int          `json:"pageSize"`
+	Total    int          `json:"total"`
+}
+
+// HtxSummary defines model for HtxSummary.
+type HtxSummary struct {
+	// Address Địa bàn để hiển thị (xã, tỉnh; HTX tạo trước G2 là địa chỉ gõ tự do)
+	Address        string             `json:"address"`
+	EnabledModules []ModuleKey        `json:"enabledModules"`
+	Id             openapi_types.UUID `json:"id"`
+	Name           string             `json:"name"`
+	RegistrationNo string             `json:"registrationNo"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
+
+	// UserCount Số tài khoản của HTX (kể cả đã khóa); 0 thì hiện nhãn "Chưa có người dùng" (BR-05)
+	UserCount int `json:"userCount"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	// DeviceId Mỗi máy một id để thu hồi phiên theo máy
@@ -880,8 +1114,45 @@ type Money = string
 // NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
 type NewPassword = string
 
+// OtpSettingChange defines model for OtpSettingChange.
+type OtpSettingChange struct {
+	ChangedAt time.Time `json:"changedAt"`
+
+	// ChangedBy Họ tên Admin đã đổi
+	ChangedBy *string `json:"changedBy"`
+	Enabled   bool    `json:"enabled"`
+	Reason    *string `json:"reason"`
+}
+
+// OtpSettingHistory defines model for OtpSettingHistory.
+type OtpSettingHistory struct {
+	Items []OtpSettingChange `json:"items"`
+}
+
+// PasswordResult defines model for PasswordResult.
+type PasswordResult struct {
+	AccountId openapi_types.UUID `json:"accountId"`
+	EmailSent bool               `json:"emailSent"`
+	FullName  string             `json:"fullName"`
+
+	// Password Chỉ khi công tắc OTP Tắt; chỉ trả một lần
+	Password *string `json:"password"`
+	Phone    string  `json:"phone"`
+}
+
+// PasswordResults defines model for PasswordResults.
+type PasswordResults struct {
+	Items []PasswordResult `json:"items"`
+}
+
+// PermissionGrants Quyền cấp cho Cán bộ HTX theo module (FN-07 B3); module không có khóa là Không
+type PermissionGrants map[string]PermissionLevel
+
 // PermissionLevel defines model for PermissionLevel.
 type PermissionLevel string
+
+// Phone10 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+type Phone10 = string
 
 // Position Chức vụ của Cán bộ HTX, chỉ dùng để gợi ý quyền mặc định
 type Position string
@@ -1004,6 +1275,9 @@ type PublicLot struct {
 // Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
 type Quantity = string
 
+// RecordStatus active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+type RecordStatus string
+
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken"`
@@ -1014,6 +1288,14 @@ type ResetPasswordRequest struct {
 	// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
 	NewPassword NewPassword `json:"newPassword"`
 	ResetToken  string      `json:"resetToken"`
+}
+
+// ResetPasswordsInput defines model for ResetPasswordsInput.
+type ResetPasswordsInput struct {
+	AccountIds []openapi_types.UUID `json:"accountIds"`
+
+	// Password Chỉ khi công tắc OTP Tắt; bỏ trống thì tạo ngẫu nhiên từng tài khoản
+	Password *string `json:"password"`
 }
 
 // Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
@@ -1073,6 +1355,9 @@ type SetOtpEnabledRequest struct {
 
 	// Reason Lý do đổi, ghi vào audit_log
 	Reason string `json:"reason"`
+
+	// RequirePasswordChange Khi bật lại: bắt đổi mật khẩu ở lần đăng nhập tới cho các tài khoản Admin đặt mật khẩu lúc Tắt (FN-08 luồng phụ)
+	RequirePasswordChange *bool `json:"requirePasswordChange,omitempty"`
 }
 
 // StaffProfile Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
@@ -1108,6 +1393,19 @@ type StaffProfileList struct {
 	Page     int            `json:"page"`
 	PageSize int            `json:"pageSize"`
 	Total    int            `json:"total"`
+}
+
+// StatusCounts defines model for StatusCounts.
+type StatusCounts struct {
+	Active   int `json:"active"`
+	All      int `json:"all"`
+	Inactive int `json:"inactive"`
+}
+
+// StatusInput defines model for StatusInput.
+type StatusInput struct {
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
 }
 
 // UpdateSeason defines model for UpdateSeason.
@@ -1229,6 +1527,20 @@ type PageSize = int
 // Q defines model for Q.
 type Q = string
 
+// AdminAccountsListParams defines parameters for AdminAccountsList.
+type AdminAccountsListParams struct {
+	HtxId *openapi_types.UUID `form:"htxId,omitempty" json:"htxId,omitempty"`
+	Role  *AccountRole        `form:"role,omitempty" json:"role,omitempty"`
+
+	// Status Bỏ trống là tất cả
+	Status *RecordStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Q Tìm theo họ tên, SĐT, email
+	Q        *string   `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
 // AdminCatalogListByproductPricesParams defines parameters for AdminCatalogListByproductPrices.
 type AdminCatalogListByproductPricesParams struct {
 	ByproductId  *openapi_types.UUID `form:"byproductId,omitempty" json:"byproductId,omitempty"`
@@ -1285,6 +1597,17 @@ type AdminCatalogListVarietiesParams struct {
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// AdminHtxListParams defines parameters for AdminHtxList.
+type AdminHtxListParams struct {
+	// Status Bỏ trống là tất cả
+	Status *RecordStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
 // CatalogListMachineTypesParams defines parameters for CatalogListMachineTypes.
 type CatalogListMachineTypesParams struct {
 	CropGroup *CropGroup `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
@@ -1331,6 +1654,18 @@ type StaffGetParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 }
+
+// AdminAccountsCreateJSONRequestBody defines body for AdminAccountsCreate for application/json ContentType.
+type AdminAccountsCreateJSONRequestBody = AccountInput
+
+// AdminAccountsResetPasswordJSONRequestBody defines body for AdminAccountsResetPassword for application/json ContentType.
+type AdminAccountsResetPasswordJSONRequestBody = ResetPasswordsInput
+
+// AdminAccountsUpdateJSONRequestBody defines body for AdminAccountsUpdate for application/json ContentType.
+type AdminAccountsUpdateJSONRequestBody = AccountUpdate
+
+// AdminAccountsSetStatusJSONRequestBody defines body for AdminAccountsSetStatus for application/json ContentType.
+type AdminAccountsSetStatusJSONRequestBody = StatusInput
 
 // AdminCatalogCreateByproductPriceJSONRequestBody defines body for AdminCatalogCreateByproductPrice for application/json ContentType.
 type AdminCatalogCreateByproductPriceJSONRequestBody = ByproductPriceInput
@@ -1388,6 +1723,15 @@ type AdminCatalogUpdateVarietyJSONRequestBody = VarietyInput
 
 // AdminCatalogSetVarietyVisibilityJSONRequestBody defines body for AdminCatalogSetVarietyVisibility for application/json ContentType.
 type AdminCatalogSetVarietyVisibilityJSONRequestBody = Visibility
+
+// AdminHtxCreateJSONRequestBody defines body for AdminHtxCreate for application/json ContentType.
+type AdminHtxCreateJSONRequestBody = HtxInput
+
+// AdminHtxUpdateJSONRequestBody defines body for AdminHtxUpdate for application/json ContentType.
+type AdminHtxUpdateJSONRequestBody = HtxInput
+
+// AdminHtxSetStatusJSONRequestBody defines body for AdminHtxSetStatus for application/json ContentType.
+type AdminHtxSetStatusJSONRequestBody = StatusInput
 
 // AdminSetOtpEnabledJSONRequestBody defines body for AdminSetOtpEnabled for application/json ContentType.
 type AdminSetOtpEnabledJSONRequestBody = SetOtpEnabledRequest

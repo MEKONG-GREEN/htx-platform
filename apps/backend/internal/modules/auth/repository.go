@@ -84,6 +84,14 @@ func (r *repository) resetFailedLogins(ctx context.Context, id uuid.UUID, now ti
 	return nil
 }
 
+// recordLogin lưu thời điểm đăng nhập gần nhất (FN-08 B1, danh sách tài khoản của Admin).
+func (r *repository) recordLogin(ctx context.Context, id uuid.UUID, now time.Time) error {
+	if _, err := r.pool.Exec(ctx, `UPDATE "user" SET last_login_at = $2 WHERE id = $1`, id, now); err != nil {
+		return fmt.Errorf("auth: ghi đăng nhập gần nhất: %w", err)
+	}
+	return nil
+}
+
 type sessionRecord struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
@@ -346,8 +354,9 @@ func (r *repository) otpEnabled(ctx context.Context) (bool, error) {
 	return on, nil
 }
 
-// setOtpEnabled đổi công tắc nếu adminID là Admin đang hoạt động; ghi audit_log trong cùng transaction.
-func (r *repository) setOtpEnabled(ctx context.Context, adminID uuid.UUID, enabled bool, reason string, now time.Time) (ok bool, err error) {
+// setOtpEnabled đổi công tắc nếu adminID là Admin đang hoạt động; ghi audit_log trong cùng transaction. Bật lại kèm
+// requireChange thì tài khoản Admin đặt mật khẩu (lúc Tắt) phải đổi mật khẩu ở lần đăng nhập tới (FN-08 luồng phụ).
+func (r *repository) setOtpEnabled(ctx context.Context, adminID uuid.UUID, enabled, requireChange bool, reason string, now time.Time) (ok bool, err error) {
 	err = r.inTx(ctx, func(tx pgx.Tx) error {
 		var isAdmin bool
 		if err := tx.QueryRow(ctx,
@@ -371,6 +380,13 @@ VALUES (NULL, $1, 'setting.otp_enabled', 'system_setting', 'otp_enabled', $2,
         jsonb_build_object('otpEnabled', $3::boolean), jsonb_build_object('otpEnabled', $4::boolean), $5)`,
 			adminID, reason, before, enabled, now); err != nil {
 			return fmt.Errorf("auth: ghi audit_log: %w", err)
+		}
+		if enabled && requireChange {
+			if _, err := tx.Exec(ctx, `
+UPDATE "user" SET must_change_password = true, updated_at = $1, updated_by = $2
+WHERE activation = 'admin_set' AND NOT must_change_password`, now, adminID); err != nil {
+				return fmt.Errorf("auth: bắt đổi mật khẩu: %w", err)
+			}
 		}
 		ok = true
 		return nil

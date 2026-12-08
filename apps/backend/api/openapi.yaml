@@ -14,6 +14,10 @@ tags:
   - name: auth
   - name: admin
   - name: staff
+  - name: admin-htx
+    description: HTX và module, chỉ Admin nền tảng (FN-06)
+  - name: admin-accounts
+    description: Tài khoản, người dùng của HTX và quyền module, chỉ Admin nền tảng (FN-07, FN-08)
   - name: catalog-admin
     description: Danh mục dùng chung, chỉ Admin nền tảng (ADR 0010)
   - name: catalog
@@ -293,6 +297,307 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StaffProfile'
+  /v1/admin/htx:
+    get:
+      operationId: AdminHtx_list
+      tags: [admin-htx]
+      description: 'Quyền: Admin nền tảng. Danh sách HTX (FN-06 B1): tên, số ĐKKD, địa bàn, module đang bật, số người dùng, trạng thái.'
+      security:
+        - bearer: []
+      parameters:
+        - name: status
+          in: query
+          description: Bỏ trống là tất cả
+          schema:
+            $ref: '#/components/schemas/RecordStatus'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Một trang HTX sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxList'
+    post:
+      operationId: AdminHtx_create
+      tags: [admin-htx]
+      description: >-
+        Quyền: Admin nền tảng. Tạo HTX (FN-06 B2). 3 module lõi luôn bật dù không gửi lên (BR-06).
+        Trùng số ĐKKD, thiếu địa chỉ, xã không thuộc tỉnh, SĐT đại diện không đủ 10 số trả VALIDATION_FAILED.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HtxInput'
+      responses:
+        '201':
+          description: HTX vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxDetail'
+  /v1/admin/htx/{id}:
+    get:
+      operationId: AdminHtx_get
+      tags: [admin-htx]
+      description: 'Quyền: Admin nền tảng. Hồ sơ HTX và module đang bật (FN-06 B4).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Hồ sơ HTX
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxDetail'
+    put:
+      operationId: AdminHtx_update
+      tags: [admin-htx]
+      description: >-
+        Quyền: Admin nền tảng. Sửa HTX và đổi module bật (FN-06 luồng phụ). Tắt module thì người dùng mất quyền module
+        đó ngay, dữ liệu cũ giữ nguyên (BR-03); module lõi không tắt được.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HtxInput'
+      responses:
+        '200':
+          description: HTX sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxDetail'
+  /v1/admin/htx/{id}/status:
+    put:
+      operationId: AdminHtx_setStatus
+      tags: [admin-htx]
+      description: 'Quyền: Admin nền tảng. Ngừng hoạt động hoặc hoạt động lại; HTX không xóa (BR-04). HTX ngừng thì người dùng của HTX không vào được dữ liệu HTX.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+      responses:
+        '200':
+          description: HTX sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxDetail'
+  /v1/admin/accounts:
+    get:
+      operationId: AdminAccounts_list
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Danh sách tài khoản (FN-08 B1); lọc theo htxId là tab Người dùng của HTX (FN-07 B1).
+      security:
+        - bearer: []
+      parameters:
+        - name: htxId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/AccountRole'
+        - name: status
+          in: query
+          description: Bỏ trống là tất cả
+          schema:
+            $ref: '#/components/schemas/RecordStatus'
+        - name: q
+          in: query
+          description: Tìm theo họ tên, SĐT, email
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Một trang tài khoản sắp theo họ tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountList'
+    post:
+      operationId: AdminAccounts_create
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Tạo tài khoản (FN-07 B2–B5, FN-08 B2–B3). Công tắc OTP Bật: gửi mật khẩu tạm qua email,
+        lần đầu đăng nhập phải đổi. Tắt: dùng mật khẩu Admin nhập hoặc hệ thống tạo, trả một lần trong response.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountInput'
+      responses:
+        '201':
+          description: Tài khoản vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountCreated'
+  /v1/admin/accounts/reset-password:
+    post:
+      operationId: AdminAccounts_resetPassword
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Đặt lại mật khẩu cho một hoặc nhiều tài khoản (FN-08 luồng phụ). Công tắc OTP Bật: gửi
+        mật khẩu tạm qua email. Tắt: dùng mật khẩu Admin nhập (chung cho các tài khoản đã chọn) hoặc tạo ngẫu nhiên
+        từng tài khoản. Mọi phiên đăng nhập cũ bị thu hồi.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordsInput'
+      responses:
+        '200':
+          description: Kết quả từng tài khoản; mật khẩu chỉ trả một lần (BR-06)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResults'
+  /v1/admin/accounts/{id}:
+    get:
+      operationId: AdminAccounts_get
+      tags: [admin-accounts]
+      description: 'Quyền: Admin nền tảng.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Tài khoản
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+    put:
+      operationId: AdminAccounts_update
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Sửa họ tên, email, vai trò trong HTX, chức vụ, quyền module (FN-07 luồng phụ, FN-08 luồng
+        phụ). Không đổi SĐT, HTX, không đổi giữa Admin và vai trò HTX. Hạ Quản lý HTX đang hoạt động cuối cùng trả LAST_MANAGER.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountUpdate'
+      responses:
+        '200':
+          description: Tài khoản sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /v1/admin/accounts/{id}/status:
+    put:
+      operationId: AdminAccounts_setStatus
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Khóa hoặc mở khóa (FN-07 BR-04, FN-08 BR-02). Khóa thì không đăng nhập được, mọi phiên
+        bị thu hồi, dữ liệu đã nhập giữ nguyên. Khóa Quản lý HTX đang hoạt động cuối cùng trả LAST_MANAGER; Admin không tự khóa mình.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+      responses:
+        '200':
+          description: Tài khoản sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /v1/admin/accounts/{id}/resend-activation:
+    post:
+      operationId: AdminAccounts_resendActivation
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Gửi lại email mật khẩu tạm (FN-07 ngoại lệ "gửi email thất bại"): tạo mật khẩu tạm mới,
+        bắt đổi ở lần đăng nhập tới. Công tắc OTP Tắt trả OTP_DISABLED; tài khoản không có email trả VALIDATION_FAILED.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả gửi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResult'
+  /v1/admin/settings/otp/history:
+    get:
+      operationId: AdminSettings_otpHistory
+      tags: [admin]
+      description: 'Quyền: Admin nền tảng. Lịch sử bật/tắt công tắc OTP: người, thời điểm, lý do (FN-08 BR-04), mới nhất trước.'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Lịch sử đổi công tắc
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpSettingHistory'
+  /v1/admin/catalog/provinces/{code}/communes:
+    get:
+      operationId: AdminCatalog_listCommunes
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Xã/phường còn hiệu lực của một tỉnh (ĐVHC 2025), để chọn địa chỉ HTX (FN-06 BR-07).'
+      security:
+        - bearer: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Xã/phường sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmUnitList'
   /v1/admin/catalog/seasons:
     get:
       operationId: AdminCatalog_listSeasons
@@ -1934,6 +2239,397 @@ components:
         updatedAt:
           type: string
           format: date-time
+    RecordStatus:
+      type: string
+      description: active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+      enum: [active, inactive]
+    StatusInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/RecordStatus'
+    Phone10:
+      type: string
+      description: 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+    HtxInput:
+      type: object
+      required: [name, registrationNo, representative, representativePhone, provinceCode, communeCode, modules]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        registrationNo:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Số ĐKKD, duy nhất trong hệ thống (BR-01)
+        representative:
+          type: string
+          minLength: 1
+          maxLength: 200
+        representativePhone:
+          $ref: '#/components/schemas/Phone10'
+        provinceCode:
+          type: string
+          description: Mã tỉnh ĐVHC 2025 còn hiệu lực
+        communeCode:
+          type: string
+          description: Mã xã/phường thuộc tỉnh đã chọn
+        hamlet:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: Ấp, gõ thêm
+        streetAddress:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: Số nhà, gõ thêm
+        modules:
+          type: array
+          description: Module bật; module lõi luôn bật dù có gửi hay không
+          items:
+            $ref: '#/components/schemas/ModuleKey'
+    HtxSummary:
+      type: object
+      required: [id, name, registrationNo, address, enabledModules, userCount, status]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        registrationNo:
+          type: string
+        address:
+          type: string
+          description: Địa bàn để hiển thị (xã, tỉnh; HTX tạo trước G2 là địa chỉ gõ tự do)
+        enabledModules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleKey'
+        userCount:
+          type: integer
+          description: Số tài khoản của HTX (kể cả đã khóa); 0 thì hiện nhãn "Chưa có người dùng" (BR-05)
+        status:
+          $ref: '#/components/schemas/RecordStatus'
+    HtxDetail:
+      type: object
+      required: [id, name, registrationNo, representative, representativePhone, provinceCode, provinceName, communeCode,
+        communeName, hamlet, streetAddress, legacyAddress, address, enabledModules, userCount, activeManagerCount, status,
+        createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        registrationNo:
+          type: string
+        representative:
+          type: string
+          nullable: true
+        representativePhone:
+          type: string
+          nullable: true
+        provinceCode:
+          type: string
+          nullable: true
+        provinceName:
+          type: string
+          nullable: true
+        communeCode:
+          type: string
+          nullable: true
+        communeName:
+          type: string
+          nullable: true
+        hamlet:
+          type: string
+          nullable: true
+        streetAddress:
+          type: string
+          nullable: true
+        legacyAddress:
+          type: string
+          nullable: true
+          description: Địa chỉ gõ tự do của HTX tạo trước G2; sửa HTX thì phải chọn tỉnh, xã
+        address:
+          type: string
+          description: Địa chỉ đầy đủ để hiển thị
+        enabledModules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleKey'
+        userCount:
+          type: integer
+        activeManagerCount:
+          type: integer
+          description: Số Quản lý HTX đang hoạt động; 0 thì cần thêm Quản lý HTX (Mục IV.5)
+        status:
+          $ref: '#/components/schemas/RecordStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    StatusCounts:
+      type: object
+      required: [all, active, inactive]
+      additionalProperties: false
+      properties:
+        all:
+          type: integer
+        active:
+          type: integer
+        inactive:
+          type: integer
+    HtxList:
+      type: object
+      required: [items, total, page, pageSize, counts]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HtxSummary'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/StatusCounts'
+    AccountRole:
+      type: string
+      description: admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+      enum: [admin, manager, staff]
+    Activation:
+      type: string
+      description: Cách kích hoạt (FN-08 B1). email là gửi mật khẩu tạm qua email; admin_set là Admin đặt mật khẩu
+      enum: [email, admin_set]
+    PermissionGrants:
+      type: object
+      description: Quyền cấp cho Cán bộ HTX theo module (FN-07 B3); module không có khóa là Không
+      additionalProperties:
+        $ref: '#/components/schemas/PermissionLevel'
+    AccountInput:
+      type: object
+      required: [fullName, phone, role]
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        phone:
+          $ref: '#/components/schemas/Phone10'
+        email:
+          type: string
+          nullable: true
+          description: Bắt buộc khi công tắc OTP Bật
+        role:
+          $ref: '#/components/schemas/AccountRole'
+        htxId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Bắt buộc với manager, staff; bỏ trống với admin
+        position:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Position'
+        permissions:
+          nullable: true
+          description: Chỉ với staff. Bỏ trống thì gán quyền gợi ý theo chức vụ (FN-08 B4); chỉ module HTX đã bật
+          allOf:
+            - $ref: '#/components/schemas/PermissionGrants'
+        password:
+          type: string
+          nullable: true
+          description: Chỉ khi công tắc OTP Tắt; bỏ trống thì hệ thống tạo ngẫu nhiên. Ít nhất 8 ký tự, có chữ và số
+    AccountUpdate:
+      type: object
+      required: [fullName, role]
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        email:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/AccountRole'
+        position:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Position'
+        permissions:
+          nullable: true
+          description: Chỉ với staff; bỏ trống thì giữ quyền đang có
+          allOf:
+            - $ref: '#/components/schemas/PermissionGrants'
+    Account:
+      type: object
+      required: [id, fullName, phone, email, role, htxId, htxName, position, permissions, effectivePermissions, status,
+        activation, activationEmailFailed, mustChangePassword, lastLoginAt, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/AccountRole'
+        htxId:
+          type: string
+          format: uuid
+          nullable: true
+        htxName:
+          type: string
+          nullable: true
+        position:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Position'
+        permissions:
+          $ref: '#/components/schemas/PermissionGrants'
+        effectivePermissions:
+          description: Quyền thực tế (bỏ module HTX tắt; Quản lý HTX có Nhập mọi module đã bật)
+          allOf:
+            - $ref: '#/components/schemas/PermissionGrants'
+        status:
+          $ref: '#/components/schemas/RecordStatus'
+        activation:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Activation'
+        activationEmailFailed:
+          type: boolean
+          description: Lần gửi email mật khẩu tạm gần nhất thất bại; Admin gửi lại
+        mustChangePassword:
+          type: boolean
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AccountList:
+      type: object
+      required: [items, total, page, pageSize, counts]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/StatusCounts'
+    AccountCreated:
+      type: object
+      required: [account, password, emailSent]
+      additionalProperties: false
+      properties:
+        account:
+          $ref: '#/components/schemas/Account'
+        password:
+          type: string
+          nullable: true
+          description: Mật khẩu Admin đặt hoặc hệ thống tạo khi công tắc OTP Tắt; chỉ trả một lần (BR-06)
+        emailSent:
+          type: boolean
+          description: Công tắc OTP Bật và email mật khẩu tạm đã gửi được; false khi Bật thì Admin gửi lại
+    ResetPasswordsInput:
+      type: object
+      required: [accountIds]
+      properties:
+        accountIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        password:
+          type: string
+          nullable: true
+          description: Chỉ khi công tắc OTP Tắt; bỏ trống thì tạo ngẫu nhiên từng tài khoản
+    PasswordResult:
+      type: object
+      required: [accountId, fullName, phone, password, emailSent]
+      additionalProperties: false
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        phone:
+          type: string
+        password:
+          type: string
+          nullable: true
+          description: Chỉ khi công tắc OTP Tắt; chỉ trả một lần
+        emailSent:
+          type: boolean
+    PasswordResults:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PasswordResult'
+    OtpSettingChange:
+      type: object
+      required: [enabled, reason, changedBy, changedAt]
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+        changedBy:
+          type: string
+          nullable: true
+          description: Họ tên Admin đã đổi
+        changedAt:
+          type: string
+          format: date-time
+    OtpSettingHistory:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OtpSettingChange'
     ErrorCode:
       type: string
       enum:
@@ -1951,6 +2647,7 @@ components:
         - OTP_DISABLED
         - EMAIL_UNAVAILABLE
         - AREA_EXCEEDS_HTX_LAND
+        - LAST_MANAGER
         - INTERNAL_ERROR
     ApiError:
       type: object
@@ -2141,6 +2838,10 @@ components:
           minLength: 1
           maxLength: 500
           description: Lý do đổi, ghi vào audit_log
+        requirePasswordChange:
+          type: boolean
+          description: >-
+            Khi bật lại: bắt đổi mật khẩu ở lần đăng nhập tới cho các tài khoản Admin đặt mật khẩu lúc Tắt (FN-08 luồng phụ)
     LoginResponse:
       type: object
       required: [accessToken, refreshToken, expiresIn, user, memberships]

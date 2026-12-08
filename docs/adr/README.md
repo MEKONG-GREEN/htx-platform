@@ -15,3 +15,4 @@ Không sửa ADR đã chấp nhận; đổi ý thì viết ADR mới và đánh 
 | [0008](0008-tai-khoan-vai-tro-theo-brd.md) | Tài khoản, vai trò, module Cán bộ HTX theo BRD v1.8 | Chấp nhận                                    |
 | [0009](0009-so-lai-lo-theo-phieu-nhap.md)  | Sổ lãi lỗ theo phiếu nhập, không giá vốn            | Chấp nhận                                    |
 | [0010](0010-danh-muc-dung-chung.md)        | Danh mục dùng chung không thuộc HTX nào             | Chấp nhận                                    |
+| [0011](0011-quan-tri-htx-va-tai-khoan.md)  | Admin quản lý HTX và tài khoản                      | Đề xuất                                      |

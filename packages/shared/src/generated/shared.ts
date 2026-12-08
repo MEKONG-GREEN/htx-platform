@@ -3,6 +3,8 @@
 
 export const MODULES = ['plan', 'diary', 'staff', 'inventory', 'service', 'sales', 'qr', 'task', 'linking', 'report'] as const;
 
+export const CORE_MODULES = ['plan', 'diary', 'inventory'] as const;
+
 export const PERMISSION_LEVELS = ['none', 'view', 'edit'] as const;
 
 export const ROLES = ['manager', 'staff'] as const;
@@ -46,6 +48,7 @@ export const ERROR_CODES = [
   'OTP_DISABLED',
   'EMAIL_UNAVAILABLE',
   'AREA_EXCEEDS_HTX_LAND',
+  'LAST_MANAGER',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -64,6 +67,7 @@ export const ERROR_STATUS = {
   OTP_DISABLED: 403,
   EMAIL_UNAVAILABLE: 503,
   AREA_EXCEEDS_HTX_LAND: 422,
+  LAST_MANAGER: 409,
   INTERNAL_ERROR: 500,
 } as const;
 
@@ -82,5 +86,6 @@ export const ERROR_MESSAGES_VI = {
   OTP_DISABLED: 'Liên hệ quản trị viên để đặt lại mật khẩu',
   EMAIL_UNAVAILABLE: 'Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu',
   AREA_EXCEEDS_HTX_LAND: 'Diện tích vượt quá diện tích đất của HTX',
+  LAST_MANAGER: 'HTX cần ít nhất một Quản lý HTX đang hoạt động',
   INTERNAL_ERROR: 'Có lỗi xảy ra, vui lòng thử lại',
 } as const;

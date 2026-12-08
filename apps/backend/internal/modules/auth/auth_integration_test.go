@@ -142,7 +142,7 @@ func setup(t *testing.T) *env {
 	}
 	probe.GET("/staff", guard.Require(shared.ModuleStaff, shared.LevelView), reply)
 	probe.POST("/staff", guard.Require(shared.ModuleStaff, shared.LevelEdit), reply)
-	probe.GET("/inventory", guard.Require(shared.ModuleInventory, shared.LevelView), reply)
+	probe.GET("/sales", guard.Require(shared.ModuleSales, shared.LevelView), reply)
 	return &env{t: t, pool: pool, router: r, mailer: mailer}
 }
 
@@ -160,9 +160,9 @@ func seed(t *testing.T, pool *pgxpool.Pool) {
 	}
 	exec(`INSERT INTO htx (id, name, registration_no, address, updated_at) VALUES
 	  ($1, 'HTX Thử A', 'DK-A', 'Ấp 1', now()), ($2, 'HTX Thử B', 'DK-B', 'Ấp 2', now())`, htxA, htxB)
-	// HTX A bật staff, plan; tắt inventory. HTX B bật staff.
+	// HTX A bật staff, plan; tắt sales. HTX B bật staff.
 	exec(`INSERT INTO htx_module (htx_id, module, enabled, updated_at) VALUES
-	  ($1, 'staff', true, now()), ($1, 'plan', true, now()), ($1, 'inventory', false, now()),
+	  ($1, 'staff', true, now()), ($1, 'plan', true, now()), ($1, 'sales', false, now()),
 	  ($2, 'staff', true, now())`, htxA, htxB)
 	user := func(p person, name string, platformAdmin, mustChange bool) {
 		var email *string
@@ -186,7 +186,7 @@ func seed(t *testing.T, pool *pgxpool.Pool) {
 		}
 	}
 	member(managerA, htxA, "manager", nil, nil)
-	member(staffA, htxA, "staff", ptr("technician"), map[string]string{"staff": "view", "inventory": "edit", "plan": "none"})
+	member(staffA, htxA, "staff", ptr("technician"), map[string]string{"staff": "view", "sales": "edit", "plan": "none"})
 	member(managerB, htxB, "manager", nil, nil)
 	member(tempUser, htxA, "staff", ptr("other"), map[string]string{"staff": "edit"})
 }
@@ -273,12 +273,17 @@ func TestLoginReturnsRoleAndEffectivePermissions(t *testing.T) {
 	}
 
 	staff := e.login(staffA.phone, password).Memberships[0]
-	// Cán bộ: theo quyền cấp (module staff Xem); inventory cấp edit nhưng HTX tắt module nên không có; plan none thì không có khóa.
+	// Cán bộ: theo quyền cấp (module staff Xem); sales cấp edit nhưng HTX tắt module nên không có; plan none thì không có khóa.
 	if staff.Position == nil || *staff.Position != api.PositionTechnician {
 		t.Errorf("chức vụ = %v", staff.Position)
 	}
 	if staff.Role != api.RoleStaff || len(staff.Permissions) != 1 || staff.Permissions["staff"] != "view" {
 		t.Errorf("membership cán bộ = %+v", staff)
+	}
+
+	var last *time.Time
+	if err := e.pool.QueryRow(context.Background(), `SELECT last_login_at FROM "user" WHERE id = $1`, managerA.id).Scan(&last); err != nil || last == nil {
+		t.Errorf("chưa ghi đăng nhập gần nhất: %v %v", last, err)
 	}
 
 	adm := e.login(admin.phone, password)
@@ -407,8 +412,8 @@ func TestAccessCrossHtx(t *testing.T) {
 	e.expect(e.do(http.MethodGet, "/v1/probe/staff", mA, &unknown, nil), http.StatusForbidden, shared.CodeForbidden)
 
 	// Lớp 2: HTX tắt module thì cả quản lý cũng không vào được.
-	e.expect(e.do(http.MethodGet, "/v1/probe/inventory", mA, &htxA, nil), http.StatusForbidden, shared.CodeModuleDisabled)
-	e.expect(e.do(http.MethodGet, "/v1/probe/inventory", sA, &htxA, nil), http.StatusForbidden, shared.CodeModuleDisabled)
+	e.expect(e.do(http.MethodGet, "/v1/probe/sales", mA, &htxA, nil), http.StatusForbidden, shared.CodeModuleDisabled)
+	e.expect(e.do(http.MethodGet, "/v1/probe/sales", sA, &htxA, nil), http.StatusForbidden, shared.CodeModuleDisabled)
 
 	// Lớp 3: cán bộ chỉ Xem thì đọc được, không ghi được; quản lý ghi được.
 	r := e.do(http.MethodGet, "/v1/probe/staff", sA, &htxA, nil)
@@ -656,5 +661,16 @@ func TestOtpSwitch(t *testing.T) {
 	if err := e.pool.QueryRow(context.Background(),
 		`SELECT reason FROM audit_log WHERE action = 'setting.otp_enabled' AND user_id = $1`, admin.id).Scan(&reason); err != nil || reason != "Cho HTX dùng thử" {
 		t.Errorf("audit_log = %q, %v", reason, err)
+	}
+	// Bật lại kèm "Yêu cầu đổi mật khẩu ở lần đăng nhập tới": chỉ tài khoản Admin đặt mật khẩu lúc Tắt (FN-08 luồng phụ).
+	if _, err := e.pool.Exec(context.Background(), `UPDATE "user" SET activation = 'admin_set' WHERE id = $1`, staffA.id); err != nil {
+		t.Fatal(err)
+	}
+	e.expect(set(adm, api.SetOtpEnabledRequest{Enabled: true, Reason: "Hết dùng thử", RequirePasswordChange: ptr(true)}), http.StatusOK, "")
+	var staffMust, managerMust bool
+	if err := e.pool.QueryRow(context.Background(), `
+SELECT (SELECT must_change_password FROM "user" WHERE id = $1), (SELECT must_change_password FROM "user" WHERE id = $2)`,
+		staffA.id, managerA.id).Scan(&staffMust, &managerMust); err != nil || !staffMust || managerMust {
+		t.Errorf("bắt đổi mật khẩu: cán bộ %v, quản lý %v, %v", staffMust, managerMust, err)
 	}
 }

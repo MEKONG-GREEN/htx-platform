@@ -85,7 +85,7 @@ func validation(fields ...api.FieldError) error {
 func (s *service) Login(ctx context.Context, req api.LoginRequest) (api.LoginResponse, error) {
 	var bad []api.FieldError
 	phone := normalizePhone(req.Phone)
-	if !phoneRe.MatchString(phone) {
+	if !platformauth.ValidPhone(phone) {
 		bad = append(bad, api.FieldError{Path: "phone", Message: "Số điện thoại phải đủ 10 số"})
 	}
 	if req.Password == "" {
@@ -106,6 +106,9 @@ func (s *service) Login(ctx context.Context, req api.LoginRequest) (api.LoginRes
 		return api.LoginResponse{}, apperr.New(shared.CodeInvalidCredentials)
 	}
 	if err := s.checkPassword(ctx, u, req.Password, now); err != nil {
+		return api.LoginResponse{}, err
+	}
+	if err := s.repo.recordLogin(ctx, u.ID, now); err != nil {
 		return api.LoginResponse{}, err
 	}
 	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), now)
@@ -412,7 +415,8 @@ func (s *service) SetOtpEnabled(ctx context.Context, adminID uuid.UUID, req api.
 	if reason == "" || utf8.RuneCountInString(reason) > 500 {
 		return api.AuthSettings{}, validation(api.FieldError{Path: "reason", Message: "Nhập lý do (tối đa 500 ký tự)"})
 	}
-	ok, err := s.repo.setOtpEnabled(ctx, adminID, req.Enabled, reason, s.now())
+	requireChange := req.RequirePasswordChange != nil && *req.RequirePasswordChange
+	ok, err := s.repo.setOtpEnabled(ctx, adminID, req.Enabled, requireChange, reason, s.now())
 	if err != nil {
 		return api.AuthSettings{}, err
 	}

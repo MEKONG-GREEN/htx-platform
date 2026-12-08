@@ -63,6 +63,7 @@ func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerF
 	a.GET("/byproduct-prices", h.listByproductPrices)
 	a.POST("/byproduct-prices", h.createByproductPrice)
 	a.GET("/provinces", h.listProvinces)
+	a.GET("/provinces/:code/communes", h.listCommunes)
 
 	a.GET("/processes", h.listProcesses(false))
 	a.POST("/processes", h.createProcess)
@@ -447,6 +448,11 @@ func (h *Handler) createByproductPrice(c *gin.Context) {
 
 func (h *Handler) listProvinces(c *gin.Context) {
 	res, err := h.svc.ListProvinces(c.Request.Context())
+	respond(c, http.StatusOK, res, err)
+}
+
+func (h *Handler) listCommunes(c *gin.Context) {
+	res, err := h.svc.ListCommunes(c.Request.Context(), c.Param("code"))
 	respond(c, http.StatusOK, res, err)
 }
 

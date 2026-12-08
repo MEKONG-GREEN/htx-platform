@@ -28,6 +28,7 @@ type errorDef struct {
 type data struct {
 	Comment            string                       `json:"$comment"`
 	Modules            []string                     `json:"modules"`
+	CoreModules        []string                     `json:"coreModules"`
 	PermissionLevels   []string                     `json:"permissionLevels"`
 	Roles              []string                     `json:"roles"`
 	Positions          []string                     `json:"positions"`
@@ -91,6 +92,12 @@ func parse(raw []byte) (data, error) {
 	var errs []error
 	modules := checkKeys("modules", d.Modules, keyRe, &errs)
 	levels := checkKeys("permissionLevels", d.PermissionLevels, keyRe, &errs)
+	checkKeys("coreModules", d.CoreModules, keyRe, &errs)
+	for _, m := range d.CoreModules {
+		if !modules[m] {
+			errs = append(errs, fmt.Errorf("coreModules: module %q chưa khai báo", m))
+		}
+	}
 	checkKeys("roles", d.Roles, keyRe, &errs)
 	positions := checkKeys("positions", d.Positions, keyRe, &errs)
 	for _, p := range d.Positions {
@@ -253,6 +260,20 @@ func Modules() []ModuleKey {
 	return []ModuleKey{ {{- range $i, $m := .Modules}}{{if $i}}, {{end}}Module{{goName $m}}{{end -}} }
 }
 
+// CoreModules trả module lõi luôn bật với mọi HTX, không tắt được (BRD FN-06 BR-06).
+func CoreModules() []ModuleKey {
+	return []ModuleKey{ {{- range $i, $m := .CoreModules}}{{if $i}}, {{end}}Module{{goName $m}}{{end -}} }
+}
+
+// IsCore cho biết module là module lõi.
+func (m ModuleKey) IsCore() bool {
+	switch m {
+	case {{range $i, $m := .CoreModules}}{{if $i}}, {{end}}Module{{goName $m}}{{end}}:
+		return true
+	}
+	return false
+}
+
 // PermissionLevel là quyền của người dùng trên một module; edit bao gồm view.
 type PermissionLevel string
 
@@ -347,6 +368,8 @@ var tsTmpl = template.Must(template.New("ts").Funcs(funcs).Parse(`// ` + header 
 // Sinh lại: ` + "`go generate ./...`" + ` trong apps/backend.
 
 export const MODULES = [{{range $i, $m := .Modules}}{{if $i}}, {{end}}{{ts $m}}{{end}}] as const;
+
+export const CORE_MODULES = [{{range $i, $m := .CoreModules}}{{if $i}}, {{end}}{{ts $m}}{{end}}] as const;
 
 export const PERMISSION_LEVELS = [{{range $i, $l := .PermissionLevels}}{{if $i}}, {{end}}{{ts $l}}{{end}}] as const;
 
