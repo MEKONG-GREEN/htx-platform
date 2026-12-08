@@ -5,6 +5,7 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { ContractPayment } from './contractPayment';
 import type { ContractProduct } from './contractProduct';
 import type { ContractStatus } from './contractStatus';
 import type { Money } from './money';
@@ -12,6 +13,9 @@ import type { Quantity } from './quantity';
 import type { SeasonKind } from './seasonKind';
 
 export interface Contract {
+  paid: Money;
+  /** Các lần ghi đã thu, mới trước (chỉ có ở chi tiết hợp đồng) */
+  payments: ContractPayment[];
   id: string;
   code: string;
   buyerPartnerId?: string;

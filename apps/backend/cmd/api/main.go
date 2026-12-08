@@ -32,6 +32,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/qr"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/report"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/sales"
 	servicemod "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/service"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/staff"
@@ -201,6 +202,10 @@ func run() error {
 		View: guard.Require(shared.ModuleQr, shared.LevelView), Edit: guard.Require(shared.ModuleQr, shared.LevelEdit), Idempotency: idem,
 	})
 	qrHandler.RegisterPublic(router)
+	// Báo cáo HTX (FN-30): chỉ đọc; "Gửi nhắc lại" tạo thông báo cho Cán bộ HTX.
+	report.New(report.Deps{Pool: pool, Seasons: productionHandler.Service(), Straw: salesHandler.Service(),
+		Staff: staffHandler.Service(), Notify: notifications.Service()}).
+		Register(router, requireUser, report.Guards{View: guard.Require(shared.ModuleReport, shared.LevelView), Idempotency: idem})
 	// Công việc (FN-25): người nhận việc không cần quyền module (RequireModuleMember); job nhắc hạn, quá hạn (G7-10).
 	taskHandler := task.New(task.Deps{Pool: pool, Staff: staffHandler.Service(), Plans: productionHandler.Service(),
 		Notify: notifications.Service(), Storage: photos, Logger: logger})

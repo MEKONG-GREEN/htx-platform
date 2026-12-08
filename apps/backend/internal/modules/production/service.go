@@ -60,6 +60,9 @@ type Service interface {
 	PlansOnParcels(ctx context.Context, htxID uuid.UUID, parcelIDs []uuid.UUID) ([]api.StaffPlan, error)
 	// CurrentSeason: vụ đang chạy theo hôm nay (G6-20), nil khi không có.
 	CurrentSeason(ctx context.Context, htxID uuid.UUID) (*api.SeasonWindow, error)
+	// G8 báo cáo: khung một vụ của HTX; danh sách vụ có kế hoạch cộng vụ đang chạy (mới nhất trước).
+	SeasonWindow(ctx context.Context, htxID, seasonID uuid.UUID) (api.SeasonWindow, error)
+	ReportSeasons(ctx context.Context, htxID uuid.UUID) (api.ReportSeasons, error)
 	// G6: kế hoạch và sản lượng cho hợp đồng bán, thu gom; nhật ký đã xác nhận cho trang truy xuất QR.
 	SalesPlans(ctx context.Context, htxID uuid.UUID) ([]SalesPlan, error)
 	SalesPlan(ctx context.Context, htxID, id uuid.UUID) (SalesPlan, error)

@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -1157,4 +1158,71 @@ func TestRecentSalePrices(t *testing.T) {
 	if got, err = e.svc.RecentPrices(ctx, htxB); err != nil || len(got) != 0 {
 		t.Fatalf("HTX B thấy giá HTX A: %+v %v", got, err)
 	}
+}
+
+// G8-15: "Ghi đã thu" của hợp đồng: chỉ hợp đồng Đã ký / Hoàn thành, không thu quá giá trị, gửi trùng không ghi trùng,
+// HTX khác không ghi được, Cán bộ HTX chỉ xem không ghi được.
+func TestContractPayment(t *testing.T) {
+	e := setup(t)
+	c := e.createContract(e.mA, "10")
+	path := "/v1/sales/contracts/" + c.Id.String() + "/payments"
+	pay := func(amount string) api.PaymentInput {
+		return api.PaymentInput{Id: uuid.Must(uuid.NewV7()), Amount: amount, PaidOn: d("2026-12-05")}
+	}
+	if c.Paid != "0" || len(c.Payments) != 0 {
+		t.Fatalf("hợp đồng mới phải chưa thu: %+v", c)
+	}
+	// Chờ ký chưa ghi thu được.
+	e.fail(write(http.MethodPost, path, e.mA, htxA, pay("1000")), http.StatusConflict, shared.CodeContractStatus)
+	if _, err := e.pool.Exec(context.Background(), `
+UPDATE sales_contract SET status = 'signed', seller_signed_at = now(), buyer_signed_at = now(), effective_on = '2026-12-01'
+WHERE id = $1`, c.Id); err != nil {
+		t.Fatal(err)
+	}
+	total := atoi(t, c.Amount)
+	errs := e.invalid(write(http.MethodPost, path, e.mA, htxA, pay(strconv.FormatInt(total+1, 10))))
+	if errs["amount"] != "Số tiền lớn hơn số khách còn nợ" {
+		t.Fatalf("thu quá giá trị: %v", errs)
+	}
+	if errs := e.invalid(write(http.MethodPost, path, e.mA, htxA, pay("0"))); errs["amount"] == "" {
+		t.Fatalf("số tiền 0 phải lỗi: %v", errs)
+	}
+	future := pay("1000")
+	future.PaidOn = d("2026-12-09")
+	if errs := e.invalid(write(http.MethodPost, path, e.mA, htxA, future)); errs["paidOn"] == "" {
+		t.Fatalf("ngày thu sau hôm nay phải lỗi: %v", errs)
+	}
+	// Quyền: HTX khác không thấy hợp đồng; Cán bộ HTX có quyền Nhập ghi được (G8-15).
+	e.fail(write(http.MethodPost, path, e.mB, htxB, pay("1000")), http.StatusNotFound, shared.CodeNotFound)
+	first := pay("1000000")
+	q := write(http.MethodPost, path, e.sA, htxA, first)
+	var got api.Contract
+	e.ok(q, http.StatusCreated, &got)
+	e.ok(q, http.StatusCreated, nil) // gửi lại cùng Idempotency-Key: không ghi trùng
+	if got.Paid != "1000000" || len(got.Payments) != 1 || got.Payments[0].Amount != "1000000" {
+		t.Fatalf("đã thu: %+v", got)
+	}
+	if n := e.count(`SELECT count(*) FROM contract_payment WHERE contract_id = $1`, c.Id); n != 1 {
+		t.Fatalf("số khoản thu %d", n)
+	}
+	if n := e.count(`SELECT count(*) FROM audit_log WHERE action = 'contract.payment' AND entity_id = $1`, c.Id); n != 1 {
+		t.Fatalf("audit_log %d", n)
+	}
+	// Trùng id khoản thu với key khác: xung đột.
+	e.fail(write(http.MethodPost, path, e.mA, htxA, first), http.StatusConflict, shared.CodeConflict)
+	rest := strconv.FormatInt(total-1000000, 10)
+	e.ok(write(http.MethodPost, path, e.mA, htxA, pay(rest)), http.StatusCreated, &got)
+	if got.Paid != c.Amount {
+		t.Fatalf("thu đủ: %+v", got)
+	}
+	e.invalid(write(http.MethodPost, path, e.mA, htxA, pay("1")))
+}
+
+func atoi(t *testing.T, s string) int64 {
+	t.Helper()
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }

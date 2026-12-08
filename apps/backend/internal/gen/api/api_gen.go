@@ -2131,8 +2131,14 @@ type Contract struct {
 	LinkExpiresAt        *time.Time          `json:"linkExpiresAt,omitempty"`
 
 	// LinkSentAt Lần gửi link ký (hoặc link xác nhận hủy) gần nhất còn hiệu lực
-	LinkSentAt *time.Time         `json:"linkSentAt,omitempty"`
-	PlanId     openapi_types.UUID `json:"planId"`
+	LinkSentAt *time.Time `json:"linkSentAt,omitempty"`
+
+	// Paid Số tiền nguyên đồng, dạng chuỗi
+	Paid Money `json:"paid"`
+
+	// Payments Các lần ghi đã thu, mới trước (chỉ có ở chi tiết hợp đồng)
+	Payments []ContractPayment  `json:"payments"`
+	PlanId   openapi_types.UUID `json:"planId"`
 
 	// PlanName Cây giống của kế hoạch, ví dụ "Lúa OM18"
 	PlanName string `json:"planName"`
@@ -2208,6 +2214,15 @@ type ContractList struct {
 	Page     int            `json:"page"`
 	PageSize int            `json:"pageSize"`
 	Total    int            `json:"total"`
+}
+
+// ContractPayment defines model for ContractPayment.
+type ContractPayment struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount    Money              `json:"amount"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	PaidOn    openapi_types.Date `json:"paidOn"`
 }
 
 // ContractProduct Hàng bán theo hợp đồng (G6-10): sản phẩm chính của kế hoạch (đ/kg) hoặc rơm cuộn (đ/cuộn)
@@ -2346,6 +2361,15 @@ type DebtKind string
 // DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
 type DeliveryPoint string
 
+// DiaryOverdue defines model for DiaryOverdue.
+type DiaryOverdue struct {
+	MaxDays int `json:"maxDays"`
+
+	// Staff Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+	Staff ReportStaffRef `json:"staff"`
+	Steps int            `json:"steps"`
+}
+
 // DiaryPhoto defines model for DiaryPhoto.
 type DiaryPhoto struct {
 	Id       openapi_types.UUID `json:"id"`
@@ -2357,6 +2381,33 @@ type DiaryPhoto struct {
 
 	// Url Link xem có hạn; chỉ có khi tệp đã lên kho
 	Url *string `json:"url,omitempty"`
+}
+
+// DiaryPlanRow defines model for DiaryPlanRow.
+type DiaryPlanRow struct {
+	Confirmed   int                `json:"confirmed"`
+	CropName    string             `json:"cropName"`
+	Due         int                `json:"due"`
+	PlanId      openapi_types.UUID `json:"planId"`
+	VarietyName string             `json:"varietyName"`
+}
+
+// DiaryReport defines model for DiaryReport.
+type DiaryReport struct {
+	AsOf    openapi_types.Date `json:"asOf"`
+	ByPlan  []DiaryPlanRow     `json:"byPlan"`
+	ByStaff []DiaryStaffRow    `json:"byStaff"`
+
+	// Due Số bước đến hạn (hạn ≤ hôm nay)
+	Due     int `json:"due"`
+	Late    int `json:"late"`
+	Missing int `json:"missing"`
+	OnTime  int `json:"onTime"`
+
+	// Overdue Cán bộ có bước quá 7 ngày chưa xác nhận
+	Overdue []DiaryOverdue `json:"overdue"`
+	Season  SeasonWindow   `json:"season"`
+	Weeks   []DiaryWeek    `json:"weeks"`
 }
 
 // DiarySeason defines model for DiarySeason.
@@ -2372,6 +2423,16 @@ type DiarySeasonList struct {
 	Items []DiarySeason `json:"items"`
 	Year  int           `json:"year"`
 	Years []int         `json:"years"`
+}
+
+// DiaryStaffRow defines model for DiaryStaffRow.
+type DiaryStaffRow struct {
+	Late    int `json:"late"`
+	Missing int `json:"missing"`
+	OnTime  int `json:"onTime"`
+
+	// Staff Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+	Staff ReportStaffRef `json:"staff"`
 }
 
 // DiaryStep defines model for DiaryStep.
@@ -2422,6 +2483,13 @@ type DiaryStepList struct {
 
 // DiaryStepStatus defines model for DiaryStepStatus.
 type DiaryStepStatus string
+
+// DiaryWeek defines model for DiaryWeek.
+type DiaryWeek struct {
+	Due       int                `json:"due"`
+	OnTime    int                `json:"onTime"`
+	WeekStart openapi_types.Date `json:"weekStart"`
+}
 
 // DiaryWorkInput defines model for DiaryWorkInput.
 type DiaryWorkInput struct {
@@ -2906,6 +2974,51 @@ type LastRoleInput struct {
 	HtxId openapi_types.UUID `json:"htxId"`
 }
 
+// LedgerHistory defines model for LedgerHistory.
+type LedgerHistory struct {
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind SeasonKind `json:"kind"`
+
+	// ProfitPerHa Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+	ProfitPerHa SignedMoney        `json:"profitPerHa"`
+	SeasonId    openapi_types.UUID `json:"seasonId"`
+	Year        int                `json:"year"`
+}
+
+// LedgerReport defines model for LedgerReport.
+type LedgerReport struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// AvgPrice Số tiền nguyên đồng, dạng chuỗi
+	AvgPrice *Money `json:"avgPrice,omitempty"`
+
+	// History 4 vụ gần nhất tới vụ đang xem
+	History []LedgerHistory `json:"history"`
+
+	// MainKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	MainKg *Quantity `json:"mainKg,omitempty"`
+
+	// MaterialCost Số tiền nguyên đồng, dạng chuỗi
+	MaterialCost Money `json:"materialCost"`
+
+	// Production Sản lượng thành viên khai báo (đợt thu) theo đơn vị
+	Production []UnitQuantity `json:"production"`
+
+	// Profit Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+	Profit SignedMoney `json:"profit"`
+
+	// ProfitPerHa Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+	ProfitPerHa SignedMoney `json:"profitPerHa"`
+
+	// SalesRevenue Số tiền nguyên đồng, dạng chuỗi
+	SalesRevenue Money        `json:"salesRevenue"`
+	Season       SeasonWindow `json:"season"`
+
+	// ServiceCost Số tiền nguyên đồng, dạng chuỗi
+	ServiceCost Money `json:"serviceCost"`
+}
+
 // Link defines model for Link.
 type Link struct {
 	Actions        LinkActions `json:"actions"`
@@ -3270,6 +3383,18 @@ type MaterialList struct {
 	Total    int        `json:"total"`
 }
 
+// MaterialPerHa defines model for MaterialPerHa.
+type MaterialPerHa struct {
+	// FertilizerKgPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	FertilizerKgPerHa Quantity `json:"fertilizerKgPerHa"`
+
+	// SeedKgPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SeedKgPerHa Quantity `json:"seedKgPerHa"`
+
+	// Staff Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+	Staff ReportStaffRef `json:"staff"`
+}
+
 // MaterialUse defines model for MaterialUse.
 type MaterialUse struct {
 	MaterialId openapi_types.UUID `json:"materialId"`
@@ -3282,6 +3407,31 @@ type MaterialUse struct {
 
 	// Unit Chỉ có trong response
 	Unit *string `json:"unit,omitempty"`
+}
+
+// MechanizationMachine defines model for MechanizationMachine.
+type MechanizationMachine struct {
+	MachineTypeId openapi_types.UUID `json:"machineTypeId"`
+	Name          string             `json:"name"`
+	Own           int                `json:"own"`
+	Rented        int                `json:"rented"`
+	Staff         int                `json:"staff"`
+	Uses          int                `json:"uses"`
+	Workloads     []Workload         `json:"workloads"`
+}
+
+// MechanizationReport defines model for MechanizationReport.
+type MechanizationReport struct {
+	ByCrop    []NamedCount           `json:"byCrop"`
+	ByMachine []MechanizationMachine `json:"byMachine"`
+
+	// ByStage Khâu canh tác = giai đoạn của bước quy trình; đợt thu tính vào khâu Thu hoạch
+	ByStage []NamedCount `json:"byStage"`
+	Own     int          `json:"own"`
+	Rented  int          `json:"rented"`
+	Season  SeasonWindow `json:"season"`
+	Staff   int          `json:"staff"`
+	Uses    int          `json:"uses"`
 }
 
 // Membership HTX của tài khoản. Mỗi tài khoản thuộc tối đa một HTX (ADR 0008).
@@ -3323,6 +3473,26 @@ type ModuleKey string
 
 // Money Số tiền nguyên đồng, dạng chuỗi
 type Money = string
+
+// MonthAmount defines model for MonthAmount.
+type MonthAmount struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money `json:"amount"`
+	Month  int   `json:"month"`
+}
+
+// NamedAmount defines model for NamedAmount.
+type NamedAmount struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money  `json:"amount"`
+	Name   string `json:"name"`
+}
+
+// NamedCount defines model for NamedCount.
+type NamedCount struct {
+	Count int    `json:"count"`
+	Name  string `json:"name"`
+}
 
 // NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
 type NewPassword = string
@@ -4177,6 +4347,19 @@ type Removed struct {
 	Id openapi_types.UUID `json:"id"`
 }
 
+// ReportSeasons defines model for ReportSeasons.
+type ReportSeasons struct {
+	// CurrentId Vụ mặc định của báo cáo
+	CurrentId *openapi_types.UUID `json:"currentId,omitempty"`
+	Items     []SeasonWindow      `json:"items"`
+}
+
+// ReportStaffRef Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+type ReportStaffRef struct {
+	Name    *string             `json:"name,omitempty"`
+	StaffId *openapi_types.UUID `json:"staffId,omitempty"`
+}
+
 // ResetPasswordRequest defines model for ResetPasswordRequest.
 type ResetPasswordRequest struct {
 	// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
@@ -4194,6 +4377,39 @@ type ResetPasswordsInput struct {
 
 // Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
 type Role string
+
+// SalesCustomer defines model for SalesCustomer.
+type SalesCustomer struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount    Money `json:"amount"`
+	Contracts int   `json:"contracts"`
+
+	// Debt Số tiền nguyên đồng, dạng chuỗi
+	Debt Money  `json:"debt"`
+	Name string `json:"name"`
+}
+
+// SalesReport defines model for SalesReport.
+type SalesReport struct {
+	ByMonth   []MonthAmount `json:"byMonth"`
+	ByProduct []NamedAmount `json:"byProduct"`
+
+	// Collected Số tiền nguyên đồng, dạng chuỗi
+	Collected Money           `json:"collected"`
+	Customers []SalesCustomer `json:"customers"`
+
+	// Debt Số tiền nguyên đồng, dạng chuỗi
+	Debt Money `json:"debt"`
+
+	// Revenue Số tiền nguyên đồng, dạng chuỗi
+	Revenue Money         `json:"revenue"`
+	Season  *SeasonWindow `json:"season,omitempty"`
+
+	// Seasons Tab vụ của năm đang xem
+	Seasons []SeasonWindow `json:"seasons"`
+	Year    *int           `json:"year,omitempty"`
+	Years   []int          `json:"years"`
+}
 
 // SaveProcessContent defines model for SaveProcessContent.
 type SaveProcessContent struct {
@@ -4243,6 +4459,51 @@ type SeasonList struct {
 // SeasonPlanStatus Trạng thái lập kế hoạch của mùa vụ (G4-06): Chưa lập (chưa có kế hoạch), Nháp (đã chọn khung vụ, chưa lưu kế hoạch), Đã lập (có kế hoạch, chưa bắt đầu), Đang làm (có kế hoạch Đang thực hiện), Đã chốt (mọi kế hoạch đã chốt)
 type SeasonPlanStatus string
 
+// SeasonStatsReport defines model for SeasonStatsReport.
+type SeasonStatsReport struct {
+	ByStaff []SeasonStatsStaff `json:"byStaff"`
+
+	// FertilizerKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	FertilizerKg    Quantity       `json:"fertilizerKg"`
+	FertilizerKinds int            `json:"fertilizerKinds"`
+	Harvest         []UnitQuantity `json:"harvest"`
+
+	// HarvestedHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	HarvestedHa Quantity `json:"harvestedHa"`
+
+	// PlanHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PlanHa Quantity     `json:"planHa"`
+	Season SeasonWindow `json:"season"`
+
+	// SeedKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SeedKg    Quantity  `json:"seedKg"`
+	SeedKinds int       `json:"seedKinds"`
+	Seeds     []SeedUse `json:"seeds"`
+
+	// StrawExpectedTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawExpectedTon Quantity `json:"strawExpectedTon"`
+
+	// StrawTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawTon Quantity `json:"strawTon"`
+}
+
+// SeasonStatsStaff defines model for SeasonStatsStaff.
+type SeasonStatsStaff struct {
+	// FertilizerKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	FertilizerKg Quantity       `json:"fertilizerKg"`
+	Harvest      []UnitQuantity `json:"harvest"`
+	Harvested    bool           `json:"harvested"`
+
+	// SeedKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SeedKg Quantity `json:"seedKg"`
+
+	// Staff Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+	Staff ReportStaffRef `json:"staff"`
+
+	// StrawTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawTon Quantity `json:"strawTon"`
+}
+
 // SeasonStatus Sắp tới, Đang chạy (tính theo ngày), Đã đóng (Admin đóng) (FN-01 B1)
 type SeasonStatus string
 
@@ -4255,6 +4516,15 @@ type SeasonWindow struct {
 	SeasonId openapi_types.UUID `json:"seasonId"`
 	StartsOn openapi_types.Date `json:"startsOn"`
 	Year     int                `json:"year"`
+}
+
+// SeedUse defines model for SeedUse.
+type SeedUse struct {
+	Name string `json:"name"`
+
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+	Unit     string   `json:"unit"`
 }
 
 // SellerSignInput defines model for SellerSignInput.
@@ -4428,8 +4698,63 @@ type Signature struct {
 	Strokes [][][]float64 `json:"strokes"`
 }
 
+// SignedMoney Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+type SignedMoney = string
+
 // SignedQuantity Số có dấu, tối đa 3 chữ số thập phân, dạng chuỗi (lệch kiểm kê)
 type SignedQuantity = string
+
+// SowingPoint defines model for SowingPoint.
+type SowingPoint struct {
+	// ActualHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ActualHa *Quantity          `json:"actualHa,omitempty"`
+	Date     openapi_types.Date `json:"date"`
+
+	// PlanHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PlanHa Quantity `json:"planHa"`
+}
+
+// SowingRemindInput defines model for SowingRemindInput.
+type SowingRemindInput struct {
+	SeasonId openapi_types.UUID `json:"seasonId"`
+}
+
+// SowingRemindResult defines model for SowingRemindResult.
+type SowingRemindResult struct {
+	// Sent Số Cán bộ HTX được nhắc (đã có tài khoản, chưa nhắc hôm nay)
+	Sent int `json:"sent"`
+}
+
+// SowingReport defines model for SowingReport.
+type SowingReport struct {
+	AsOf    openapi_types.Date `json:"asOf"`
+	ByStaff []SowingStaff      `json:"byStaff"`
+
+	// PlanHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PlanHa Quantity `json:"planHa"`
+
+	// Points Cộng dồn theo ngày; actualHa chỉ có tới hôm nay
+	Points []SowingPoint `json:"points"`
+	Season SeasonWindow  `json:"season"`
+
+	// SownHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SownHa Quantity `json:"sownHa"`
+
+	// SownYesterdayHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SownYesterdayHa Quantity `json:"sownYesterdayHa"`
+}
+
+// SowingStaff defines model for SowingStaff.
+type SowingStaff struct {
+	// PlanHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PlanHa Quantity `json:"planHa"`
+
+	// SownHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SownHa Quantity `json:"sownHa"`
+
+	// Staff Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+	Staff ReportStaffRef `json:"staff"`
+}
 
 // StaffDebt defines model for StaffDebt.
 type StaffDebt struct {
@@ -4727,6 +5052,48 @@ type StocktakeSummary struct {
 	Status StocktakeStatus `json:"status"`
 }
 
+// StrawReport defines model for StrawReport.
+type StrawReport struct {
+	// ActualTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ActualTon     Quantity     `json:"actualTon"`
+	BatchesFailed int          `json:"batchesFailed"`
+	BatchesPassed int          `json:"batchesPassed"`
+	ByStaff       []StrawStaff `json:"byStaff"`
+	ExpectedRolls int          `json:"expectedRolls"`
+
+	// ExpectedTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ExpectedTon Quantity `json:"expectedTon"`
+
+	// KgPerRoll Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	KgPerRoll     *Quantity    `json:"kgPerRoll,omitempty"`
+	ReceivedRolls int          `json:"receivedRolls"`
+	Samples       int          `json:"samples"`
+	SamplesPassed int          `json:"samplesPassed"`
+	Season        SeasonWindow `json:"season"`
+
+	// Weeks 8 tuần gần nhất, theo ngày nhập kho (bước 6)
+	Weeks []StrawWeek `json:"weeks"`
+}
+
+// StrawStaff defines model for StrawStaff.
+type StrawStaff struct {
+	// ActualTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ActualTon Quantity `json:"actualTon"`
+
+	// ExpectedTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ExpectedTon Quantity `json:"expectedTon"`
+
+	// Staff Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+	Staff ReportStaffRef `json:"staff"`
+}
+
+// StrawWeek defines model for StrawWeek.
+type StrawWeek struct {
+	// Ton Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Ton       Quantity           `json:"ton"`
+	WeekStart openapi_types.Date `json:"weekStart"`
+}
+
 // SuggestedMaterial defines model for SuggestedMaterial.
 type SuggestedMaterial struct {
 	MaterialId   openapi_types.UUID `json:"materialId"`
@@ -5000,6 +5367,15 @@ type TraceStep struct {
 
 	// Photos Link xem ảnh có hạn
 	Photos []string `json:"photos"`
+}
+
+// UnitQuantity defines model for UnitQuantity.
+type UnitQuantity struct {
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+
+	// Unit Đơn vị sản lượng của giống (FN-02 B2)
+	Unit YieldUnit `json:"unit"`
 }
 
 // UnreadCount defines model for UnreadCount.
@@ -5291,6 +5667,61 @@ type WeighSampleInput struct {
 // WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
 type WorkUnit string
 
+// Workload defines model for Workload.
+type Workload struct {
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+
+	// Unit Đơn vị đo công việc của loại máy (FN-03 B3)
+	Unit WorkUnit `json:"unit"`
+}
+
+// YieldHistory defines model for YieldHistory.
+type YieldHistory struct {
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind SeasonKind `json:"kind"`
+
+	// PerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PerHa    Quantity           `json:"perHa"`
+	SeasonId openapi_types.UUID `json:"seasonId"`
+
+	// Unit Đơn vị sản lượng của giống (FN-02 B2)
+	Unit YieldUnit `json:"unit"`
+	Year int       `json:"year"`
+}
+
+// YieldReport defines model for YieldReport.
+type YieldReport struct {
+	// History 5 vụ gần nhất có sản lượng, tới vụ đang xem
+	History []YieldHistory `json:"history"`
+
+	// Items Năng suất theo Cán bộ HTX phụ trách, mỗi đơn vị một dòng
+	Items []YieldRow `json:"items"`
+
+	// Materials Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch; dòng không có staff là cả HTX
+	Materials []MaterialPerHa `json:"materials"`
+	Season    SeasonWindow    `json:"season"`
+	Totals    []YieldRow      `json:"totals"`
+}
+
+// YieldRow defines model for YieldRow.
+type YieldRow struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// PerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PerHa Quantity `json:"perHa"`
+
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+
+	// Staff Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+	Staff *ReportStaffRef `json:"staff,omitempty"`
+
+	// Unit Đơn vị sản lượng của giống (FN-02 B2)
+	Unit YieldUnit `json:"unit"`
+}
+
 // YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
 type YieldUnit string
 
@@ -5311,6 +5742,15 @@ type PageSize = int
 
 // Q defines model for Q.
 type Q = string
+
+// ReportSeason defines model for ReportSeason.
+type ReportSeason = openapi_types.UUID
+
+// ReportStaff defines model for ReportStaff.
+type ReportStaff = openapi_types.UUID
+
+// ReportVariety defines model for ReportVariety.
+type ReportVariety = openapi_types.UUID
 
 // AdminAccountsListParams defines parameters for AdminAccountsList.
 type AdminAccountsListParams struct {
@@ -6036,6 +6476,127 @@ type QrCreateParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ReportDiaryParams defines parameters for ReportDiary.
+type ReportDiaryParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// StaffId Lọc theo Cán bộ HTX phụ trách
+	StaffId *ReportStaff `form:"staffId,omitempty" json:"staffId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportExportParams defines parameters for ReportExport.
+type ReportExportParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportLedgerParams defines parameters for ReportLedger.
+type ReportLedgerParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportMechanizationParams defines parameters for ReportMechanization.
+type ReportMechanizationParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSalesParams defines parameters for ReportSales.
+type ReportSalesParams struct {
+	// Year Bỏ trống cả year và seasonId là năm nay
+	Year     *int                `form:"year,omitempty" json:"year,omitempty"`
+	SeasonId *openapi_types.UUID `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSeasonStatsParams defines parameters for ReportSeasonStats.
+type ReportSeasonStatsParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSeasonsParams defines parameters for ReportSeasons.
+type ReportSeasonsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSowingParams defines parameters for ReportSowing.
+type ReportSowingParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// StaffId Lọc theo Cán bộ HTX phụ trách
+	StaffId *ReportStaff `form:"staffId,omitempty" json:"staffId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSowingRemindParams defines parameters for ReportSowingRemind.
+type ReportSowingRemindParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReportStrawParams defines parameters for ReportStraw.
+type ReportStrawParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// StaffId Lọc theo Cán bộ HTX phụ trách
+	StaffId *ReportStaff `form:"staffId,omitempty" json:"staffId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportYieldParams defines parameters for ReportYield.
+type ReportYieldParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// StaffId Lọc theo Cán bộ HTX phụ trách
+	StaffId *ReportStaff `form:"staffId,omitempty" json:"staffId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
 // WeighBatchPhotoUploadUrlParams defines parameters for WeighBatchPhotoUploadUrl.
 type WeighBatchPhotoUploadUrlParams struct {
 	// XHtxId Id HTX đang làm việc
@@ -6135,6 +6696,15 @@ type ContractCancelParams struct {
 
 // ContractCompleteParams defines parameters for ContractComplete.
 type ContractCompleteParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ContractAddPaymentParams defines parameters for ContractAddPayment.
+type ContractAddPaymentParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 
@@ -6770,6 +7340,9 @@ type PublicContractSignJSONRequestBody = BuyerSignInput
 // QrCreateJSONRequestBody defines body for QrCreate for application/json ContentType.
 type QrCreateJSONRequestBody = ReasonInput
 
+// ReportSowingRemindJSONRequestBody defines body for ReportSowingRemind for application/json ContentType.
+type ReportSowingRemindJSONRequestBody = SowingRemindInput
+
 // WeighBatchPhotoUploadUrlJSONRequestBody defines body for WeighBatchPhotoUploadUrl for application/json ContentType.
 type WeighBatchPhotoUploadUrlJSONRequestBody = ReasonInput
 
@@ -6793,6 +7366,9 @@ type ContractCancelJSONRequestBody = CancelInput
 
 // ContractCompleteJSONRequestBody defines body for ContractComplete for application/json ContentType.
 type ContractCompleteJSONRequestBody = ReasonInput
+
+// ContractAddPaymentJSONRequestBody defines body for ContractAddPayment for application/json ContentType.
+type ContractAddPaymentJSONRequestBody = PaymentInput
 
 // ContractResendJSONRequestBody defines body for ContractResend for application/json ContentType.
 type ContractResendJSONRequestBody = ReasonInput

@@ -2,6 +2,7 @@ package production
 
 import (
 	"context"
+	"fmt"
 	"math/big"
 	"slices"
 	"time"
@@ -282,4 +283,80 @@ func (s *service) CurrentSeason(ctx context.Context, htxID uuid.UUID) (*api.Seas
 		}
 	}
 	return best, nil
+}
+
+// SeasonWindow trả khung một vụ của HTX (khung HTX chọn ở Bước 1, chưa chọn thì khung chuẩn Admin).
+func (s *service) SeasonWindow(ctx context.Context, htxID, seasonID uuid.UUID) (api.SeasonWindow, error) {
+	se, err := s.season(ctx, seasonID)
+	if err != nil {
+		return api.SeasonWindow{}, err
+	}
+	frames, err := s.repo.htxSeasons(ctx, s.repo.pool, htxID)
+	if err != nil {
+		return api.SeasonWindow{}, err
+	}
+	from, to := frame(se, frames)
+	return api.SeasonWindow{SeasonId: se.Id, Kind: se.Kind, Year: se.Year, StartsOn: date(from), EndsOn: date(to)}, nil
+}
+
+// ReportSeasons là chip chọn vụ của báo cáo (FN-30): vụ có kế hoạch của HTX và vụ đang chạy, mới nhất trước. Vụ mặc
+// định là vụ đang chạy, không có thì vụ gần nhất có kế hoạch.
+func (s *service) ReportSeasons(ctx context.Context, htxID uuid.UUID) (api.ReportSeasons, error) {
+	out := api.ReportSeasons{Items: []api.SeasonWindow{}}
+	rows, err := s.repo.pool.Query(ctx, `SELECT DISTINCT season_id FROM plan WHERE htx_id = $1`, htxID)
+	if err != nil {
+		return out, fmt.Errorf("production: đọc vụ có kế hoạch: %w", err)
+	}
+	used := map[uuid.UUID]bool{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return out, fmt.Errorf("production: đọc vụ có kế hoạch: %w", err)
+		}
+		used[id] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, fmt.Errorf("production: đọc vụ có kế hoạch: %w", err)
+	}
+	cur, err := s.CurrentSeason(ctx, htxID)
+	if err != nil {
+		return out, err
+	}
+	if cur != nil {
+		used[cur.SeasonId] = true
+	}
+	all, err := s.seasons(ctx, nil)
+	if err != nil {
+		return out, err
+	}
+	frames, err := s.repo.htxSeasons(ctx, s.repo.pool, htxID)
+	if err != nil {
+		return out, err
+	}
+	for _, se := range all {
+		if !used[se.Id] {
+			continue
+		}
+		from, to := frame(se, frames)
+		out.Items = append(out.Items, api.SeasonWindow{SeasonId: se.Id, Kind: se.Kind, Year: se.Year, StartsOn: date(from), EndsOn: date(to)})
+	}
+	slices.SortStableFunc(out.Items, func(a, b api.SeasonWindow) int { return b.StartsOn.Compare(a.StartsOn.Time) })
+	switch {
+	case cur != nil:
+		out.CurrentId = &cur.SeasonId
+	case len(out.Items) > 0:
+		today := vnToday(s.now())
+		for i := range out.Items {
+			if !out.Items[i].StartsOn.After(today) {
+				out.CurrentId = &out.Items[i].SeasonId
+				break
+			}
+		}
+		if out.CurrentId == nil {
+			out.CurrentId = &out.Items[len(out.Items)-1].SeasonId
+		}
+	}
+	return out, nil
 }

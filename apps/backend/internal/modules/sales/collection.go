@@ -483,3 +483,13 @@ UPDATE collection_ticket SET status = 'done', received_rolls = $3, updated_by = 
 	}
 	return s.Collection(ctx, htxID, id)
 }
+
+// StrawKgPerRoll là kg bình quân mỗi cuộn rơm theo thông số Phụ phẩm hiệu lực ngày on (FN-04), dùng cho báo cáo thu gom
+// khi vụ chưa có cuộn mẫu (G8-11).
+func (s *service) StrawKgPerRoll(ctx context.Context, on time.Time) (*string, error) {
+	p, err := s.strawSetup(ctx, on)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	return p.AvgKgPerUnit, nil
+}

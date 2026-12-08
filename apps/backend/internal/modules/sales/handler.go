@@ -60,6 +60,9 @@ func (h *Handler) Register(r gin.IRouter, requireUser gin.HandlerFunc, g Guards)
 	e.POST("/contracts/:id/complete", write(http.StatusOK, true, func(c *gin.Context, htxID uuid.UUID, a Actor, id uuid.UUID, _ api.ReasonInput) (api.Contract, error) {
 		return h.svc.CompleteContract(c.Request.Context(), htxID, a, id)
 	}))
+	e.POST("/contracts/:id/payments", write(http.StatusCreated, true, func(c *gin.Context, htxID uuid.UUID, a Actor, id uuid.UUID, in api.PaymentInput) (api.Contract, error) {
+		return h.svc.AddContractPayment(c.Request.Context(), htxID, a, id, in)
+	}))
 	e.POST("/contracts/:id/cancel", write(http.StatusOK, true, func(c *gin.Context, htxID uuid.UUID, a Actor, id uuid.UUID, in api.CancelInput) (api.Contract, error) {
 		return h.svc.CancelContract(c.Request.Context(), htxID, a, id, in)
 	}))

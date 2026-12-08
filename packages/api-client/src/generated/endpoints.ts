@@ -66,6 +66,7 @@ import type {
   CropList,
   DiaryPhoto,
   DiaryPlansParams,
+  DiaryReport,
   DiarySeasonList,
   DiarySeasonsParams,
   DiaryStep,
@@ -99,6 +100,7 @@ import type {
   LandTypeInput,
   LandTypeList,
   LastRoleInput,
+  LedgerReport,
   Link,
   LinkDecisionInput,
   LinkHtxOptionList,
@@ -118,6 +120,7 @@ import type {
   Material,
   MaterialInput,
   MaterialList,
+  MechanizationReport,
   Membership,
   MinStockInput,
   NotificationList,
@@ -166,13 +169,25 @@ import type {
   ReceiptPhotoUpload,
   RefreshRequest,
   Removed,
+  ReportDiaryParams,
+  ReportExportParams,
+  ReportLedgerParams,
+  ReportMechanizationParams,
+  ReportSalesParams,
+  ReportSeasonStatsParams,
+  ReportSeasons,
+  ReportSowingParams,
+  ReportStrawParams,
+  ReportYieldParams,
   ResetPasswordRequest,
   ResetPasswordsInput,
   SalesPartnersParams,
   SalesProductOptionsParams,
+  SalesReport,
   SaveProcessContent,
   Season,
   SeasonList,
+  SeasonStatsReport,
   SellerSignInput,
   ServiceInput,
   ServiceList,
@@ -182,6 +197,9 @@ import type {
   ServiceOptions,
   ServiceTicket,
   SetOtpEnabledRequest,
+  SowingRemindInput,
+  SowingRemindResult,
+  SowingReport,
   StaffDebt,
   StaffInput,
   StaffListParams,
@@ -196,6 +214,7 @@ import type {
   StocktakeCreate,
   StocktakeInput,
   StocktakeList,
+  StrawReport,
   Task,
   TaskInput,
   TaskList,
@@ -227,7 +246,8 @@ import type {
   WeighPhoto,
   WeighPhotoUpload,
   WeighReviewInput,
-  WeighSampleInput
+  WeighSampleInput,
+  YieldReport
 } from './model';
 
 import { htxFetch } from '../fetcher';
@@ -6740,6 +6760,43 @@ export const contractComplete = async (id: string,
 
 
 
+export type contractAddPaymentResponse201 = {
+  data: Contract
+  status: 201
+}
+
+export type contractAddPaymentResponseSuccess = (contractAddPaymentResponse201) & {
+  headers: Headers;
+};
+;
+
+export type contractAddPaymentResponse = (contractAddPaymentResponseSuccess)
+
+export const getContractAddPaymentUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/contracts/${id}/payments`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. "Ghi đã thu" (G8-15): hợp đồng Đã ký hoặc Hoàn thành; tổng đã thu không vượt giá trị hợp đồng; Còn nợ = giá trị − đã thu.
+ */
+export const contractAddPayment = async (id: string,
+    paymentInput: PaymentInput, options?: Parameters<typeof htxFetch>[1]): Promise<contractAddPaymentResponse> => {
+
+  return htxFetch<contractAddPaymentResponse>(getContractAddPaymentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(paymentInput)
+  }
+);}
+
+
+
 export type contractCancelResponse200 = {
   data: Contract
   status: 200
@@ -8612,5 +8669,464 @@ export const taskPhotoUploaded = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type reportSeasonsResponse200 = {
+  data: ReportSeasons
+  status: 200
+}
+
+export type reportSeasonsResponseSuccess = (reportSeasonsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportSeasonsResponse = (reportSeasonsResponseSuccess)
+
+export const getReportSeasonsUrl = () => {
+
+
+
+
+  return `/v1/reports/seasons`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. Chip chọn vụ của báo cáo (FN-30): vụ của HTX có kế hoạch, cộng vụ đang chạy; mới nhất trước.
+ */
+export const reportSeasons = async ( options?: Parameters<typeof htxFetch>[1]): Promise<reportSeasonsResponse> => {
+
+  return htxFetch<reportSeasonsResponse>(getReportSeasonsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportSowingResponse200 = {
+  data: SowingReport
+  status: 200
+}
+
+export type reportSowingResponseSuccess = (reportSowingResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportSowingResponse = (reportSowingResponseSuccess)
+
+export const getReportSowingUrl = (params?: ReportSowingParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/sowing?${stringifiedParams}` : `/v1/reports/sowing`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. DDXuongGiong (FN-30 B2, G8-01): kế hoạch tính đã xuống giống khi bước nhật ký đầu tiên được xác nhận; diện tích lấy diện tích của bước, không có thì diện tích kế hoạch.
+ */
+export const reportSowing = async (params?: ReportSowingParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportSowingResponse> => {
+
+  return htxFetch<reportSowingResponse>(getReportSowingUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportSowingRemindResponse200 = {
+  data: SowingRemindResult
+  status: 200
+}
+
+export type reportSowingRemindResponseSuccess = (reportSowingRemindResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportSowingRemindResponse = (reportSowingRemindResponseSuccess)
+
+export const getReportSowingRemindUrl = () => {
+
+
+
+
+  return `/v1/reports/sowing/remind`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. "Gửi nhắc lại" (FN-30 B2, G8-09): thông báo trong app cho Cán bộ HTX phụ trách thửa chưa xuống giống, mỗi người tối đa 1 lần/ngày.
+ */
+export const reportSowingRemind = async (sowingRemindInput: SowingRemindInput, options?: Parameters<typeof htxFetch>[1]): Promise<reportSowingRemindResponse> => {
+
+  return htxFetch<reportSowingRemindResponse>(getReportSowingRemindUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sowingRemindInput)
+  }
+);}
+
+
+
+export type reportDiaryResponse200 = {
+  data: DiaryReport
+  status: 200
+}
+
+export type reportDiaryResponseSuccess = (reportDiaryResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportDiaryResponse = (reportDiaryResponseSuccess)
+
+export const getReportDiaryUrl = (params?: ReportDiaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/diary?${stringifiedParams}` : `/v1/reports/diary`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. DDNhatKy (FN-30 B3): bước đến hạn (hạn ≤ hôm nay) đúng hạn / xong trễ / chưa ghi, theo kế hoạch, theo Cán bộ HTX phụ trách, xu hướng 8 tuần; bước quá 7 ngày chưa xác nhận.
+ */
+export const reportDiary = async (params?: ReportDiaryParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportDiaryResponse> => {
+
+  return htxFetch<reportDiaryResponse>(getReportDiaryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportYieldResponse200 = {
+  data: YieldReport
+  status: 200
+}
+
+export type reportYieldResponseSuccess = (reportYieldResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportYieldResponse = (reportYieldResponseSuccess)
+
+export const getReportYieldUrl = (params?: ReportYieldParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/yield?${stringifiedParams}` : `/v1/reports/yield`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. DDNangSuat (FN-30 B4): năng suất = sản lượng / diện tích kế hoạch theo đơn vị của giống, không so mức quy ước (BR-04, G8-02); qua 5 vụ gần nhất; vật tư ghi trong nhật ký trên 1 ha.
+ */
+export const reportYield = async (params?: ReportYieldParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportYieldResponse> => {
+
+  return htxFetch<reportYieldResponse>(getReportYieldUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportStrawResponse200 = {
+  data: StrawReport
+  status: 200
+}
+
+export type reportStrawResponseSuccess = (reportStrawResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportStrawResponse = (reportStrawResponseSuccess)
+
+export const getReportStrawUrl = (params?: ReportStrawParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/straw?${stringifiedParams}` : `/v1/reports/straw`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. DDThuGom (FN-30 B8, G8-11): tấn = số cuộn × khối lượng bình quân cuộn mẫu của vụ (chưa có cuộn mẫu thì theo danh mục Phụ phẩm); lô đạt / không đạt; % cuộn mẫu đạt; theo Cán bộ HTX; theo tuần nhập kho.
+ */
+export const reportStraw = async (params?: ReportStrawParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportStrawResponse> => {
+
+  return htxFetch<reportStrawResponse>(getReportStrawUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportSalesResponse200 = {
+  data: SalesReport
+  status: 200
+}
+
+export type reportSalesResponseSuccess = (reportSalesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportSalesResponse = (reportSalesResponseSuccess)
+
+export const getReportSalesUrl = (params?: ReportSalesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/sales?${stringifiedParams}` : `/v1/reports/sales`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. BCBanHang (FN-30 B6, AC-01): hợp đồng chưa hủy; theo năm (ngày tạo hợp đồng, giờ Việt Nam) hoặc theo vụ (kế hoạch của hợp đồng).
+ */
+export const reportSales = async (params?: ReportSalesParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportSalesResponse> => {
+
+  return htxFetch<reportSalesResponse>(getReportSalesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportLedgerResponse200 = {
+  data: LedgerReport
+  status: 200
+}
+
+export type reportLedgerResponseSuccess = (reportLedgerResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportLedgerResponse = (reportLedgerResponseSuccess)
+
+export const getReportLedgerUrl = (params?: ReportLedgerParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/ledger?${stringifiedParams}` : `/v1/reports/ledger`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. SoSachVu (FN-30 B7, BR-03, AC-02; G8-16 theo thiết kế): Thu = doanh thu hợp đồng chưa hủy của kế hoạch trong vụ; Chi = tiền phiếu nhập kho chưa hủy trong khung vụ + tiền phiếu dịch vụ (máy, ngày công) chưa hủy trong khung vụ; lãi/ha theo diện tích kế hoạch (không tính Xen canh).
+ */
+export const reportLedger = async (params?: ReportLedgerParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportLedgerResponse> => {
+
+  return htxFetch<reportLedgerResponse>(getReportLedgerUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportSeasonStatsResponse200 = {
+  data: SeasonStatsReport
+  status: 200
+}
+
+export type reportSeasonStatsResponseSuccess = (reportSeasonStatsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportSeasonStatsResponse = (reportSeasonStatsResponseSuccess)
+
+export const getReportSeasonStatsUrl = (params?: ReportSeasonStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/season-stats?${stringifiedParams}` : `/v1/reports/season-stats`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. ThongKeVu (FN-30 B9): giống, phân ghi trong nhật ký, sản lượng, rơm theo Cán bộ HTX phụ trách (BR-05).
+ */
+export const reportSeasonStats = async (params?: ReportSeasonStatsParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportSeasonStatsResponse> => {
+
+  return htxFetch<reportSeasonStatsResponse>(getReportSeasonStatsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportMechanizationResponse200 = {
+  data: MechanizationReport
+  status: 200
+}
+
+export type reportMechanizationResponseSuccess = (reportMechanizationResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportMechanizationResponse = (reportMechanizationResponseSuccess)
+
+export const getReportMechanizationUrl = (params?: ReportMechanizationParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/mechanization?${stringifiedParams}` : `/v1/reports/mechanization`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. Cơ giới hóa (FN-30 B10, AC-03): máy móc sử dụng trong bước nhật ký và đợt thu (chưa xóa) của kế hoạch trong vụ; theo loại máy, cây, khâu canh tác; nguồn máy HTX / thuê ngoài / của cán bộ.
+ */
+export const reportMechanization = async (params?: ReportMechanizationParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportMechanizationResponse> => {
+
+  return htxFetch<reportMechanizationResponse>(getReportMechanizationUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reportExportResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type reportExportResponseSuccess = (reportExportResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reportExportResponse = (reportExportResponseSuccess)
+
+export const getReportExportUrl = (params?: ReportExportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/reports/export?${stringifiedParams}` : `/v1/reports/export`
+}
+
+/**
+ * Quyền: module Báo cáo, Xem. "Xuất tất cả ra Excel" (FN-30): mỗi báo cáo một sheet, cùng số liệu với màn.
+ */
+export const reportExport = async (params?: ReportExportParams, options?: Parameters<typeof htxFetch>[1]): Promise<reportExportResponse> => {
+
+  return htxFetch<reportExportResponse>(getReportExportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}

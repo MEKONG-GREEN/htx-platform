@@ -31,6 +31,9 @@ type ListFilter struct {
 type Service interface {
 	// RecentPrices: giá hợp đồng đã ký gần nhất cho liên kết HTX (FN-26, G7-12).
 	RecentPrices(ctx context.Context, htxID uuid.UUID) ([]SalePrice, error)
+	// StrawKgPerRoll: kg bình quân mỗi cuộn rơm theo danh mục Phụ phẩm hiệu lực ngày on (báo cáo G8-11); nil là chưa khai.
+	StrawKgPerRoll(ctx context.Context, on time.Time) (*string, error)
+	AddContractPayment(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.PaymentInput) (api.Contract, error)
 	// FN-21 Hợp đồng bán.
 	Partners(ctx context.Context, htxID uuid.UUID, kind *api.PartnerKind, q *string) (api.PartnerList, error)
 	ProductOptions(ctx context.Context, htxID uuid.UUID, exclude *uuid.UUID) (api.ContractProductOptionList, error)

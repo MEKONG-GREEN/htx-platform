@@ -17,6 +17,8 @@ tags:
     description: Hồ sơ Cán bộ HTX, thửa phụ trách, tổ (FN-13), module staff
   - name: inventory
     description: Kho vật tư, phiếu nhập, phiếu xuất, kiểm kê, công nợ vật tư (FN-17, FN-18, FN-19), module inventory
+  - name: report
+    description: Báo cáo HTX (FN-30), module report
   - name: service
     description: Dịch vụ cho Cán bộ HTX và báo cáo máy móc (FN-20), module service
   - name: sales
@@ -3713,6 +3715,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Contract'
+  /v1/sales/contracts/{id}/payments:
+    post:
+      operationId: Contract_addPayment
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. "Ghi đã thu" (G8-15): hợp đồng Đã ký hoặc Hoàn thành; tổng đã thu không vượt giá trị hợp đồng; Còn nợ = giá trị − đã thu.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentInput'
+      responses:
+        '201':
+          description: Đã ghi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
   /v1/sales/contracts/{id}/cancel:
     post:
       operationId: Contract_cancel
@@ -4794,6 +4820,216 @@ paths:
               schema:
                 $ref: '#/components/schemas/TaskPhoto'
 
+  /v1/reports/seasons:
+    get:
+      operationId: Report_seasons
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. Chip chọn vụ của báo cáo (FN-30): vụ của HTX có kế hoạch, cộng vụ đang chạy; mới nhất trước.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSeasons'
+  /v1/reports/sowing:
+    get:
+      operationId: Report_sowing
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. DDXuongGiong (FN-30 B2, G8-01): kế hoạch tính đã xuống giống khi bước nhật ký đầu tiên được xác nhận; diện tích lấy diện tích của bước, không có thì diện tích kế hoạch.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+        - $ref: '#/components/parameters/ReportVariety'
+        - $ref: '#/components/parameters/ReportStaff'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SowingReport'
+  /v1/reports/sowing/remind:
+    post:
+      operationId: Report_sowingRemind
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. "Gửi nhắc lại" (FN-30 B2, G8-09): thông báo trong app cho Cán bộ HTX phụ trách thửa chưa xuống giống, mỗi người tối đa 1 lần/ngày.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SowingRemindInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SowingRemindResult'
+  /v1/reports/diary:
+    get:
+      operationId: Report_diary
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. DDNhatKy (FN-30 B3): bước đến hạn (hạn ≤ hôm nay) đúng hạn / xong trễ / chưa ghi, theo kế hoạch, theo Cán bộ HTX phụ trách, xu hướng 8 tuần; bước quá 7 ngày chưa xác nhận.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+        - $ref: '#/components/parameters/ReportVariety'
+        - $ref: '#/components/parameters/ReportStaff'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryReport'
+  /v1/reports/yield:
+    get:
+      operationId: Report_yield
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. DDNangSuat (FN-30 B4): năng suất = sản lượng / diện tích kế hoạch theo đơn vị của giống, không so mức quy ước (BR-04, G8-02); qua 5 vụ gần nhất; vật tư ghi trong nhật ký trên 1 ha.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+        - $ref: '#/components/parameters/ReportVariety'
+        - $ref: '#/components/parameters/ReportStaff'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YieldReport'
+  /v1/reports/straw:
+    get:
+      operationId: Report_straw
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. DDThuGom (FN-30 B8, G8-11): tấn = số cuộn × khối lượng bình quân cuộn mẫu của vụ (chưa có cuộn mẫu thì theo danh mục Phụ phẩm); lô đạt / không đạt; % cuộn mẫu đạt; theo Cán bộ HTX; theo tuần nhập kho.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+        - $ref: '#/components/parameters/ReportStaff'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StrawReport'
+  /v1/reports/sales:
+    get:
+      operationId: Report_sales
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. BCBanHang (FN-30 B6, AC-01): hợp đồng chưa hủy; theo năm (ngày tạo hợp đồng, giờ Việt Nam) hoặc theo vụ (kế hoạch của hợp đồng).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: year
+          in: query
+          description: Bỏ trống cả year và seasonId là năm nay
+          schema:
+            type: integer
+        - name: seasonId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesReport'
+  /v1/reports/ledger:
+    get:
+      operationId: Report_ledger
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. SoSachVu (FN-30 B7, BR-03, AC-02; G8-16 theo thiết kế): Thu = doanh thu hợp đồng chưa hủy của kế hoạch trong vụ; Chi = tiền phiếu nhập kho chưa hủy trong khung vụ + tiền phiếu dịch vụ (máy, ngày công) chưa hủy trong khung vụ; lãi/ha theo diện tích kế hoạch (không tính Xen canh).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerReport'
+  /v1/reports/season-stats:
+    get:
+      operationId: Report_seasonStats
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. ThongKeVu (FN-30 B9): giống, phân ghi trong nhật ký, sản lượng, rơm theo Cán bộ HTX phụ trách (BR-05).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeasonStatsReport'
+  /v1/reports/mechanization:
+    get:
+      operationId: Report_mechanization
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. Cơ giới hóa (FN-30 B10, AC-03): máy móc sử dụng trong bước nhật ký và đợt thu (chưa xóa) của kế hoạch trong vụ; theo loại máy, cây, khâu canh tác; nguồn máy HTX / thuê ngoài / của cán bộ.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+        - $ref: '#/components/parameters/ReportVariety'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MechanizationReport'
+  /v1/reports/export:
+    get:
+      operationId: Report_export
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. "Xuất tất cả ra Excel" (FN-30): mỗi báo cáo một sheet, cùng số liệu với màn.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+      responses:
+        '200':
+          description: File .xlsx
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
 components:
   securitySchemes:
     bearer:
@@ -4846,6 +5082,27 @@ components:
         minimum: 1
         maximum: 100
         default: 20
+    ReportSeason:
+      name: seasonId
+      in: query
+      description: Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+      schema:
+        type: string
+        format: uuid
+    ReportVariety:
+      name: varietyId
+      in: query
+      description: Lọc theo giống
+      schema:
+        type: string
+        format: uuid
+    ReportStaff:
+      name: staffId
+      in: query
+      description: Lọc theo Cán bộ HTX phụ trách
+      schema:
+        type: string
+        format: uuid
   schemas:
     CropGroup:
       type: string
@@ -9535,9 +9792,18 @@ components:
           hasQr,
           createdAt,
           createdByName,
+          paid,
+          payments,
         ]
       additionalProperties: false
       properties:
+        paid:
+          $ref: '#/components/schemas/Money'
+        payments:
+          type: array
+          description: Các lần ghi đã thu, mới trước (chỉ có ở chi tiết hợp đồng)
+          items:
+            $ref: '#/components/schemas/ContractPayment'
         id:
           type: string
           format: uuid
@@ -11217,3 +11483,617 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskPlanOption'
+    SignedMoney:
+      type: string
+      description: Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+      pattern: ^-?\d{1,15}$
+    ReportSeasons:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeasonWindow'
+        currentId:
+          type: string
+          format: uuid
+          description: Vụ mặc định của báo cáo
+    ReportStaffRef:
+      type: object
+      description: 'Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách'
+      additionalProperties: false
+      properties:
+        staffId:
+          type: string
+          format: uuid
+        name:
+          type: string
+    UnitQuantity:
+      type: object
+      required: [unit, quantity]
+      additionalProperties: false
+      properties:
+        unit:
+          $ref: '#/components/schemas/YieldUnit'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+    SowingPoint:
+      type: object
+      required: [date, planHa]
+      additionalProperties: false
+      properties:
+        date:
+          type: string
+          format: date
+        planHa:
+          $ref: '#/components/schemas/Quantity'
+        actualHa:
+          $ref: '#/components/schemas/Quantity'
+    SowingStaff:
+      type: object
+      required: [staff, planHa, sownHa]
+      additionalProperties: false
+      properties:
+        staff:
+          $ref: '#/components/schemas/ReportStaffRef'
+        planHa:
+          $ref: '#/components/schemas/Quantity'
+        sownHa:
+          $ref: '#/components/schemas/Quantity'
+    SowingReport:
+      type: object
+      required: [season, asOf, planHa, sownHa, sownYesterdayHa, points, byStaff]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        asOf:
+          type: string
+          format: date
+        planHa:
+          $ref: '#/components/schemas/Quantity'
+        sownHa:
+          $ref: '#/components/schemas/Quantity'
+        sownYesterdayHa:
+          $ref: '#/components/schemas/Quantity'
+        points:
+          type: array
+          description: Cộng dồn theo ngày; actualHa chỉ có tới hôm nay
+          items:
+            $ref: '#/components/schemas/SowingPoint'
+        byStaff:
+          type: array
+          items:
+            $ref: '#/components/schemas/SowingStaff'
+    SowingRemindInput:
+      type: object
+      required: [seasonId]
+      additionalProperties: false
+      properties:
+        seasonId:
+          type: string
+          format: uuid
+    SowingRemindResult:
+      type: object
+      required: [sent]
+      additionalProperties: false
+      properties:
+        sent:
+          type: integer
+          description: Số Cán bộ HTX được nhắc (đã có tài khoản, chưa nhắc hôm nay)
+    DiaryWeek:
+      type: object
+      required: [weekStart, due, onTime]
+      additionalProperties: false
+      properties:
+        weekStart:
+          type: string
+          format: date
+        due:
+          type: integer
+        onTime:
+          type: integer
+    DiaryPlanRow:
+      type: object
+      required: [planId, cropName, varietyName, due, confirmed]
+      additionalProperties: false
+      properties:
+        planId:
+          type: string
+          format: uuid
+        cropName:
+          type: string
+        varietyName:
+          type: string
+        due:
+          type: integer
+        confirmed:
+          type: integer
+    DiaryStaffRow:
+      type: object
+      required: [staff, onTime, late, missing]
+      additionalProperties: false
+      properties:
+        staff:
+          $ref: '#/components/schemas/ReportStaffRef'
+        onTime:
+          type: integer
+        late:
+          type: integer
+        missing:
+          type: integer
+    DiaryOverdue:
+      type: object
+      required: [staff, steps, maxDays]
+      additionalProperties: false
+      properties:
+        staff:
+          $ref: '#/components/schemas/ReportStaffRef'
+        steps:
+          type: integer
+        maxDays:
+          type: integer
+    DiaryReport:
+      type: object
+      required: [season, asOf, due, onTime, late, missing, weeks, byPlan, byStaff, overdue]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        asOf:
+          type: string
+          format: date
+        due:
+          type: integer
+          description: Số bước đến hạn (hạn ≤ hôm nay)
+        onTime:
+          type: integer
+        late:
+          type: integer
+        missing:
+          type: integer
+        weeks:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiaryWeek'
+        byPlan:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiaryPlanRow'
+        byStaff:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiaryStaffRow'
+        overdue:
+          type: array
+          description: Cán bộ có bước quá 7 ngày chưa xác nhận
+          items:
+            $ref: '#/components/schemas/DiaryOverdue'
+    YieldRow:
+      type: object
+      required: [unit, quantity, areaHa, perHa]
+      additionalProperties: false
+      properties:
+        staff:
+          $ref: '#/components/schemas/ReportStaffRef'
+        unit:
+          $ref: '#/components/schemas/YieldUnit'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        perHa:
+          $ref: '#/components/schemas/Quantity'
+    YieldHistory:
+      type: object
+      required: [seasonId, kind, year, unit, perHa]
+      additionalProperties: false
+      properties:
+        seasonId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/SeasonKind'
+        year:
+          type: integer
+        unit:
+          $ref: '#/components/schemas/YieldUnit'
+        perHa:
+          $ref: '#/components/schemas/Quantity'
+    MaterialPerHa:
+      type: object
+      required: [staff, seedKgPerHa, fertilizerKgPerHa]
+      additionalProperties: false
+      properties:
+        staff:
+          $ref: '#/components/schemas/ReportStaffRef'
+        seedKgPerHa:
+          $ref: '#/components/schemas/Quantity'
+        fertilizerKgPerHa:
+          $ref: '#/components/schemas/Quantity'
+    YieldReport:
+      type: object
+      required: [season, items, totals, history, materials]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        items:
+          type: array
+          description: Năng suất theo Cán bộ HTX phụ trách, mỗi đơn vị một dòng
+          items:
+            $ref: '#/components/schemas/YieldRow'
+        totals:
+          type: array
+          items:
+            $ref: '#/components/schemas/YieldRow'
+        history:
+          type: array
+          description: 5 vụ gần nhất có sản lượng, tới vụ đang xem
+          items:
+            $ref: '#/components/schemas/YieldHistory'
+        materials:
+          type: array
+          description: Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch; dòng không có staff là cả HTX
+          items:
+            $ref: '#/components/schemas/MaterialPerHa'
+    StrawStaff:
+      type: object
+      required: [staff, expectedTon, actualTon]
+      additionalProperties: false
+      properties:
+        staff:
+          $ref: '#/components/schemas/ReportStaffRef'
+        expectedTon:
+          $ref: '#/components/schemas/Quantity'
+        actualTon:
+          $ref: '#/components/schemas/Quantity'
+    StrawWeek:
+      type: object
+      required: [weekStart, ton]
+      additionalProperties: false
+      properties:
+        weekStart:
+          type: string
+          format: date
+        ton:
+          $ref: '#/components/schemas/Quantity'
+    StrawReport:
+      type: object
+      required:
+        [
+          season,
+          expectedRolls,
+          receivedRolls,
+          expectedTon,
+          actualTon,
+          batchesPassed,
+          batchesFailed,
+          samples,
+          samplesPassed,
+          byStaff,
+          weeks,
+        ]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        kgPerRoll:
+          $ref: '#/components/schemas/Quantity'
+        expectedRolls:
+          type: integer
+        receivedRolls:
+          type: integer
+        expectedTon:
+          $ref: '#/components/schemas/Quantity'
+        actualTon:
+          $ref: '#/components/schemas/Quantity'
+        batchesPassed:
+          type: integer
+        batchesFailed:
+          type: integer
+        samples:
+          type: integer
+        samplesPassed:
+          type: integer
+        byStaff:
+          type: array
+          items:
+            $ref: '#/components/schemas/StrawStaff'
+        weeks:
+          type: array
+          description: 8 tuần gần nhất, theo ngày nhập kho (bước 6)
+          items:
+            $ref: '#/components/schemas/StrawWeek'
+    NamedAmount:
+      type: object
+      required: [name, amount]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+    MonthAmount:
+      type: object
+      required: [month, amount]
+      additionalProperties: false
+      properties:
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+        amount:
+          $ref: '#/components/schemas/Money'
+    SalesCustomer:
+      type: object
+      required: [name, contracts, amount, debt]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        contracts:
+          type: integer
+        amount:
+          $ref: '#/components/schemas/Money'
+        debt:
+          $ref: '#/components/schemas/Money'
+    SalesReport:
+      type: object
+      required: [years, seasons, revenue, collected, debt, byProduct, byMonth, customers]
+      additionalProperties: false
+      properties:
+        year:
+          type: integer
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        years:
+          type: array
+          items:
+            type: integer
+        seasons:
+          type: array
+          description: Tab vụ của năm đang xem
+          items:
+            $ref: '#/components/schemas/SeasonWindow'
+        revenue:
+          $ref: '#/components/schemas/Money'
+        collected:
+          $ref: '#/components/schemas/Money'
+        debt:
+          $ref: '#/components/schemas/Money'
+        byProduct:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedAmount'
+        byMonth:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonthAmount'
+        customers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesCustomer'
+    LedgerHistory:
+      type: object
+      required: [seasonId, kind, year, profitPerHa]
+      additionalProperties: false
+      properties:
+        seasonId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/SeasonKind'
+        year:
+          type: integer
+        profitPerHa:
+          $ref: '#/components/schemas/SignedMoney'
+    LedgerReport:
+      type: object
+      required:
+        [
+          season,
+          salesRevenue,
+          materialCost,
+          serviceCost,
+          profit,
+          areaHa,
+          profitPerHa,
+          production,
+          history,
+        ]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        salesRevenue:
+          $ref: '#/components/schemas/Money'
+        materialCost:
+          $ref: '#/components/schemas/Money'
+        serviceCost:
+          $ref: '#/components/schemas/Money'
+        profit:
+          $ref: '#/components/schemas/SignedMoney'
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        profitPerHa:
+          $ref: '#/components/schemas/SignedMoney'
+        production:
+          type: array
+          description: Sản lượng thành viên khai báo (đợt thu) theo đơn vị
+          items:
+            $ref: '#/components/schemas/UnitQuantity'
+        mainKg:
+          $ref: '#/components/schemas/Quantity'
+        avgPrice:
+          $ref: '#/components/schemas/Money'
+        history:
+          type: array
+          description: 4 vụ gần nhất tới vụ đang xem
+          items:
+            $ref: '#/components/schemas/LedgerHistory'
+    SeedUse:
+      type: object
+      required: [name, unit, quantity]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        unit:
+          type: string
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+    SeasonStatsStaff:
+      type: object
+      required: [staff, seedKg, fertilizerKg, harvest, strawTon, harvested]
+      additionalProperties: false
+      properties:
+        staff:
+          $ref: '#/components/schemas/ReportStaffRef'
+        seedKg:
+          $ref: '#/components/schemas/Quantity'
+        fertilizerKg:
+          $ref: '#/components/schemas/Quantity'
+        harvest:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitQuantity'
+        strawTon:
+          $ref: '#/components/schemas/Quantity'
+        harvested:
+          type: boolean
+    SeasonStatsReport:
+      type: object
+      required:
+        [
+          season,
+          seedKg,
+          seedKinds,
+          fertilizerKg,
+          fertilizerKinds,
+          harvest,
+          harvestedHa,
+          planHa,
+          strawTon,
+          strawExpectedTon,
+          seeds,
+          byStaff,
+        ]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        seedKg:
+          $ref: '#/components/schemas/Quantity'
+        seedKinds:
+          type: integer
+        fertilizerKg:
+          $ref: '#/components/schemas/Quantity'
+        fertilizerKinds:
+          type: integer
+        harvest:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitQuantity'
+        harvestedHa:
+          $ref: '#/components/schemas/Quantity'
+        planHa:
+          $ref: '#/components/schemas/Quantity'
+        strawTon:
+          $ref: '#/components/schemas/Quantity'
+        strawExpectedTon:
+          $ref: '#/components/schemas/Quantity'
+        seeds:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeedUse'
+        byStaff:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeasonStatsStaff'
+    Workload:
+      type: object
+      required: [unit, quantity]
+      additionalProperties: false
+      properties:
+        unit:
+          $ref: '#/components/schemas/WorkUnit'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+    MechanizationMachine:
+      type: object
+      required: [machineTypeId, name, uses, own, rented, staff, workloads]
+      additionalProperties: false
+      properties:
+        machineTypeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        uses:
+          type: integer
+        own:
+          type: integer
+        rented:
+          type: integer
+        staff:
+          type: integer
+        workloads:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workload'
+    NamedCount:
+      type: object
+      required: [name, count]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+    MechanizationReport:
+      type: object
+      required: [season, uses, own, rented, staff, byMachine, byCrop, byStage]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        uses:
+          type: integer
+        own:
+          type: integer
+        rented:
+          type: integer
+        staff:
+          type: integer
+        byMachine:
+          type: array
+          items:
+            $ref: '#/components/schemas/MechanizationMachine'
+        byCrop:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedCount'
+        byStage:
+          type: array
+          description: Khâu canh tác = giai đoạn của bước quy trình; đợt thu tính vào khâu Thu hoạch
+          items:
+            $ref: '#/components/schemas/NamedCount'
+    ContractPayment:
+      type: object
+      required: [id, amount, paidOn, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/Money'
+        paidOn:
+          type: string
+          format: date
+        createdAt:
+          type: string
+          format: date-time

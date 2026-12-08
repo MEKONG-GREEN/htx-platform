@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/mail"
+	"strconv"
 	"strings"
 	"time"
 
@@ -350,7 +351,8 @@ SELECT c.id, c.code, c.buyer_partner_id, c.buyer_name, c.buyer_contact, c.buyer_
        c.plan_id, c.product, c.product_name, c.unit, c.qty::text, c.price, c.amount, c.deliver_from, c.deliver_to, c.status,
        c.seller_signature_key, c.seller_signer_name, c.seller_signed_at, c.buyer_signer_name, c.buyer_signed_at, c.effective_on,
        c.cancel_requested_at, c.cancel_reason, c.created_by, c.created_at, c.seller_signer_id,
-       l.created_at, l.expires_at
+       l.created_at, l.expires_at,
+       (SELECT COALESCE(sum(amount), 0) FROM contract_payment cp WHERE cp.htx_id = c.htx_id AND cp.contract_id = c.id)
 FROM sales_contract c
 LEFT JOIN LATERAL (SELECT created_at, expires_at FROM contract_link
                    WHERE htx_id = c.htx_id AND contract_id = c.id AND revoked_at IS NULL AND used_at IS NULL
@@ -363,6 +365,7 @@ type contractRow struct {
 	sellerSigKey   *string
 	cancelAt       *time.Time
 	price, amount  int64
+	paid           int64
 }
 
 func scanContract(row pgx.Row) (contractRow, error) {
@@ -377,13 +380,14 @@ func scanContract(row pgx.Row) (contractRow, error) {
 	err := row.Scan(&c.Id, &c.Code, &c.BuyerPartnerId, &c.BuyerName, &c.BuyerContact, &c.BuyerEmail, &c.DistributorPartnerId,
 		&c.DistributorName, &c.PlanId, &product, &c.ProductName, &c.Unit, &c.Qty, &c.price, &c.amount, &from, &to, &status,
 		&c.sellerSigKey, &c.SellerSignerName, &c.SellerSignedAt, &c.BuyerSignerName, &c.BuyerSignedAt, &eff, &c.cancelAt, &c.CancelReason,
-		&c.createdBy, &c.CreatedAt, &c.sellerSignerID, &c.LinkSentAt, &c.LinkExpiresAt)
+		&c.createdBy, &c.CreatedAt, &c.sellerSignerID, &c.LinkSentAt, &c.LinkExpiresAt, &c.paid)
 	if err != nil {
 		return c, err
 	}
 	c.Product, c.Status = api.ContractProduct(product), api.ContractStatus(status)
 	c.Qty = fmtQty(rat(c.Qty))
-	c.Price, c.Amount = money(c.price), money(c.amount)
+	c.Price, c.Amount, c.Paid = money(c.price), money(c.amount), money(c.paid)
+	c.Payments = []api.ContractPayment{}
 	c.DeliverFrom, c.DeliverTo = date(from), date(to)
 	if eff != nil {
 		d := date(*eff)
@@ -458,7 +462,79 @@ func (s *service) Contract(ctx context.Context, htxID, id uuid.UUID) (api.Contra
 	if err != nil {
 		return api.Contract{}, err
 	}
+	rows, err := s.repo.pool.Query(ctx, `
+SELECT id, amount, paid_on, created_at FROM contract_payment WHERE htx_id = $1 AND contract_id = $2
+ORDER BY paid_on DESC, created_at DESC`, htxID, id)
+	if err != nil {
+		return api.Contract{}, fmt.Errorf("sales: đọc khoản đã thu: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			p   api.ContractPayment
+			amt int64
+			on  time.Time
+		)
+		if err := rows.Scan(&p.Id, &amt, &on, &p.CreatedAt); err != nil {
+			return api.Contract{}, fmt.Errorf("sales: đọc khoản đã thu: %w", err)
+		}
+		p.Amount, p.PaidOn = money(amt), date(on)
+		out[0].Payments = append(out[0].Payments, p)
+	}
+	if err := rows.Err(); err != nil {
+		return api.Contract{}, fmt.Errorf("sales: đọc khoản đã thu: %w", err)
+	}
 	return out[0], nil
+}
+
+// AddContractPayment là "Ghi đã thu" của hợp đồng (G8-15): chỉ hợp đồng Đã ký hoặc Hoàn thành, không thu quá giá trị
+// còn lại; ghi trong transaction đã khóa hợp đồng kèm audit_log (tiền).
+func (s *service) AddContractPayment(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.PaymentInput) (api.Contract, error) {
+	var fe httpx.FieldErrors
+	if in.Id == uuid.Nil {
+		fe.Add("id", "Thiếu id")
+	}
+	amt, err := strconv.ParseInt(strings.TrimSpace(in.Amount), 10, 64)
+	if err != nil || amt <= 0 {
+		fe.Add("amount", "Số tiền phải lớn hơn 0")
+	}
+	if in.PaidOn.After(vnToday(s.now())) {
+		fe.Add("paidOn", "Ngày thu không được sau hôm nay")
+	}
+	if err := fe.Err(); err != nil {
+		return api.Contract{}, err
+	}
+	now := s.now()
+	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM contract_payment WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+			return fmt.Errorf("sales: kiểm khoản thu: %w", err)
+		}
+		if exists {
+			return apperr.New(shared.CodeConflict)
+		}
+		c, err := s.loadContract(ctx, tx, htxID, id, true)
+		if err != nil {
+			return err
+		}
+		if c.Status != api.ContractStatusSigned && c.Status != api.ContractStatusCompleted {
+			return apperr.New(shared.CodeContractStatus)
+		}
+		if amt > c.amount-c.paid {
+			return httpx.InvalidField("amount", "Số tiền lớn hơn số khách còn nợ")
+		}
+		if _, err := tx.Exec(ctx, `
+INSERT INTO contract_payment (id, htx_id, contract_id, amount, paid_on, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			in.Id, htxID, id, amt, day(in.PaidOn.Time), actor.ID, now); err != nil {
+			return fmt.Errorf("sales: ghi đã thu: %w", err)
+		}
+		return audit(ctx, tx, htxID, &actor.ID, "contract.payment", "sales_contract", id, nil, nil,
+			map[string]any{"paymentId": in.Id, "amount": amt, "paidOn": day(in.PaidOn.Time).Format(time.DateOnly)}, now)
+	})
+	if err != nil {
+		return api.Contract{}, err
+	}
+	return s.Contract(ctx, htxID, id)
 }
 
 func (s *service) Contracts(ctx context.Context, htxID uuid.UUID, f ListFilter, tab *api.ContractTab) (api.ContractList, error) {
