@@ -11,6 +11,8 @@ export interface Session {
   memberships: LoginResponse['memberships'];
   /** HTX đang làm việc, gửi theo header X-Htx-Id. */
   htxId: string | null;
+  /** Đã chọn vai trò ở màn ChonVaiTro (FN-11); mở lại app thì vào thẳng trang chủ. */
+  roleChosen: boolean;
 }
 
 let current: Session | null = null;
@@ -32,6 +34,7 @@ export async function saveSession(login: LoginResponse): Promise<Session> {
     user: login.user,
     memberships: login.memberships,
     htxId: keep ?? login.memberships[0]?.htxId ?? null,
+    roleChosen: keep != null && current?.roleChosen === true,
   };
   await SecureStore.setItemAsync(KEY, JSON.stringify(current));
   return current;
@@ -78,6 +81,15 @@ export async function signOut(): Promise<void> {
     ).catch(() => undefined);
   }
   await clearSession();
+}
+
+/** Ghi vai trò đã chọn (HTX làm việc) trên máy. */
+export async function setRoleChosen(htxId: string): Promise<Session | null> {
+  const session = await loadSession();
+  if (!session) return null;
+  current = { ...session, htxId, roleChosen: true };
+  await SecureStore.setItemAsync(KEY, JSON.stringify(current));
+  return current;
 }
 
 export const getAccessToken = () => current?.accessToken;

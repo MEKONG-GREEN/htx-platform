@@ -84,6 +84,8 @@ func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerF
 	p.GET("/machine-types", h.listMachineTypes(true))
 	p.GET("/byproducts", h.listByproducts(true))
 	p.GET("/land-types", h.listLandTypes(true))
+	p.GET("/provinces", h.listProvinces)
+	p.GET("/provinces/:code/communes", h.listCommunes)
 	p.GET("/processes", h.listProcesses(true))
 	p.GET("/processes/:id", h.getProcess(true))
 }

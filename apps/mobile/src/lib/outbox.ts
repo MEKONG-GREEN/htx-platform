@@ -111,3 +111,47 @@ export async function flush(): Promise<{ sent: number; failed: number }> {
   }
   return { sent, failed };
 }
+
+export type SubmitResult<T> = { status: 'sent'; data: T } | { status: 'queued' };
+
+/**
+ * Ghi qua outbox rồi gửi ngay mục đó để màn hình nhận kết quả (lưu xong, hoặc lỗi từng ô cần sửa):
+ *  - Gửi được: xóa khỏi hàng đợi, trả response.
+ *  - Lỗi 4xx (dữ liệu sai, không có quyền): xóa khỏi hàng đợi và ném ApiClientError để màn hiện lỗi; người dùng sửa
+ *    rồi gửi lại thành mục mới.
+ *  - Mất mạng, 5xx: giữ trong hàng đợi (flush() gửi lại cùng Idempotency-Key), trả 'queued'.
+ */
+export async function submit<T>(input: {
+  htxId: string;
+  method: OutboxItem['method'];
+  path: string;
+  body: unknown;
+}): Promise<SubmitResult<T>> {
+  const id = await enqueue(input);
+  const d = await db();
+  try {
+    const res = await htxFetch<{ data: T }>(input.path, {
+      method: input.method,
+      body: JSON.stringify(input.body),
+      headers: { 'Idempotency-Key': id, 'X-Htx-Id': input.htxId },
+    });
+    await d.runAsync('DELETE FROM outbox WHERE id = ?', id);
+    return { status: 'sent', data: res.data };
+  } catch (err) {
+    if (
+      err instanceof ApiClientError &&
+      err.status >= 400 &&
+      err.status < 500 &&
+      err.status !== 401
+    ) {
+      await d.runAsync('DELETE FROM outbox WHERE id = ?', id);
+      throw err;
+    }
+    await d.runAsync(
+      'UPDATE outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?',
+      err instanceof Error ? err.message : String(err),
+      id,
+    );
+    return { status: 'queued' };
+  }
+}

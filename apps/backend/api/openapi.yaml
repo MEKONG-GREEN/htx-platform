@@ -1878,6 +1878,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LandType'
+  /v1/catalog/provinces:
+    get:
+      operationId: Catalog_listProvinces
+      tags: [catalog]
+      description: 'Quyền: mọi tài khoản đã đăng nhập. Tỉnh, thành theo danh mục ĐVHC 2025 để Quản lý HTX chọn địa chỉ (FN-12 B2).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Tỉnh sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmUnitList'
+  /v1/catalog/provinces/{code}/communes:
+    get:
+      operationId: Catalog_listCommunes
+      tags: [catalog]
+      description: 'Quyền: mọi tài khoản đã đăng nhập. Xã/phường còn hiệu lực của một tỉnh (FN-12 B2).'
+      security:
+        - bearer: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Xã/phường sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmUnitList'
   /v1/catalog/land-types:
     get:
       operationId: Catalog_listLandTypes

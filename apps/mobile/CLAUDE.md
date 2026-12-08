@@ -8,4 +8,6 @@ Expo SDK 58 + Expo Router. Expo đổi API mỗi SDK: tra https://docs.expo.dev/
 - Ghi dữ liệu: `enqueue()` trong src/lib/outbox.ts, không gọi API ghi trực tiếp.
 - Token lưu trong SecureStore (src/lib/session.ts).
 - Màu, cỡ chữ, bo góc từ @htx/ui-tokens; vùng chạm tối thiểu `size.touchTarget` (44px), chữ tối thiểu 14px.
-- Kiểm tra: `pnpm --filter @htx/mobile typecheck` và `pnpm --filter @htx/mobile export:check` (bundle Metro).
+- Logic thuần (không import react-native) đặt trong src/logic, test bằng vitest: `pnpm --filter @htx/mobile test`.
+- Tên màn (file trong src/app, component) theo tên artboard thiết kế: Main, ChonVaiTro, TrangChu, KhaiBaoHTX…
+- Kiểm tra: `pnpm --filter @htx/mobile typecheck`, `pnpm --filter @htx/mobile test` và `pnpm --filter @htx/mobile export:check` (bundle Metro).

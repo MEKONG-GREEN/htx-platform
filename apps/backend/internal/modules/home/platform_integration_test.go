@@ -597,6 +597,13 @@ func TestLandTypeCatalog(t *testing.T) {
 	if len(pub.Items) != 3 || len(all.Items) != 4 {
 		t.Errorf("HTX thấy %d loại, Admin thấy %d", len(pub.Items), len(all.Items))
 	}
+	// Tỉnh, xã cho Quản lý HTX chọn địa chỉ (FN-12 B2).
+	var prov api.AdmUnitList
+	e.ok(req{method: http.MethodGet, path: "/v1/catalog/provinces", token: e.mA}, http.StatusOK, &prov)
+	e.ok(req{method: http.MethodGet, path: "/v1/catalog/provinces/92/communes", token: e.mA}, http.StatusOK, &prov)
+	if len(prov.Items) != 1 || prov.Items[0].Name != "Xã Thử" {
+		t.Errorf("xã: %+v", prov.Items)
+	}
 	// Loại đất ẩn không chọn được khi khai báo.
 	e.accept(e.mA, htxA)
 	got = e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(),

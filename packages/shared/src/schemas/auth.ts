@@ -23,6 +23,10 @@ export type RefreshRequest = z.infer<typeof RefreshRequestSchema>;
 export const MembershipSchema = z.object({
   htxId: z.uuid(),
   htxName: z.string(),
+  /** Số nông hộ HTX đã khai (FN-12), hiện ở ChonVaiTro. */
+  householdCount: z.number().int().nullable(),
+  /** Lần chọn vai trò gần nhất; có thì hiện nhãn "Lần trước" (FN-11 B1). */
+  lastSelectedAt: z.string().nullable(),
   role: z.enum(ROLES),
   /** Chức vụ; null với Quản lý HTX hoặc khi chưa chọn. */
   position: z.enum(POSITIONS).nullable(),

@@ -3536,6 +3536,78 @@ export const adminCatalogSetLandTypeVisibility = async (id: string,
 
 
 
+export type catalogListProvincesResponse200 = {
+  data: AdmUnitList
+  status: 200
+}
+
+export type catalogListProvincesResponseSuccess = (catalogListProvincesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogListProvincesResponse = (catalogListProvincesResponseSuccess)
+
+export const getCatalogListProvincesUrl = () => {
+
+
+
+
+  return `/v1/catalog/provinces`
+}
+
+/**
+ * Quyền: mọi tài khoản đã đăng nhập. Tỉnh, thành theo danh mục ĐVHC 2025 để Quản lý HTX chọn địa chỉ (FN-12 B2).
+ */
+export const catalogListProvinces = async ( options?: Parameters<typeof htxFetch>[1]): Promise<catalogListProvincesResponse> => {
+
+  return htxFetch<catalogListProvincesResponse>(getCatalogListProvincesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type catalogListCommunesResponse200 = {
+  data: AdmUnitList
+  status: 200
+}
+
+export type catalogListCommunesResponseSuccess = (catalogListCommunesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type catalogListCommunesResponse = (catalogListCommunesResponseSuccess)
+
+export const getCatalogListCommunesUrl = (code: string,) => {
+
+
+
+
+  return `/v1/catalog/provinces/${code}/communes`
+}
+
+/**
+ * Quyền: mọi tài khoản đã đăng nhập. Xã/phường còn hiệu lực của một tỉnh (FN-12 B2).
+ */
+export const catalogListCommunes = async (code: string, options?: Parameters<typeof htxFetch>[1]): Promise<catalogListCommunesResponse> => {
+
+  return htxFetch<catalogListCommunesResponse>(getCatalogListCommunesUrl(code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type catalogListLandTypesResponse200 = {
   data: LandTypeList
   status: 200

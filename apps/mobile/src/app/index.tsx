@@ -1,22 +1,22 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { color } from '@htx/ui-tokens';
+import { Loading } from '@/components/ui';
 import { loadSession } from '@/lib/session';
 
+type Target = '/Main' | '/DoiMatKhau' | '/ChonVaiTro' | '/TrangChu';
+
+/** Mở app: chưa đăng nhập → Main; mật khẩu tạm → DoiMatKhau (FN-09 AC-03); chưa chọn vai trò → ChonVaiTro. */
 export default function Index() {
-  const [target, setTarget] = useState<'/login' | '/home' | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
 
   useEffect(() => {
-    void loadSession().then((s) => setTarget(s ? '/home' : '/login'));
+    void loadSession().then((s) => {
+      if (!s) setTarget('/Main');
+      else if (s.user.mustChangePassword) setTarget('/DoiMatKhau');
+      else if (!s.roleChosen || !s.htxId) setTarget('/ChonVaiTro');
+      else setTarget('/TrangChu');
+    });
   }, []);
 
-  if (!target) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={color.primary} />
-      </View>
-    );
-  }
-  return <Redirect href={target} />;
+  return target ? <Redirect href={target} /> : <Loading />;
 }
