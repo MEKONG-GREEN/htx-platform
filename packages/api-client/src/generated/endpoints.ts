@@ -21,6 +21,15 @@ import type {
   AdminCatalogListSeasonsParams,
   AdminCatalogListVarietiesParams,
   AdminCatalogSeasonDefaultsParams,
+  AdminDashboard,
+  AdminDataCompletenessParams,
+  AdminDataDiaryGroupsParams,
+  AdminDataExportParams,
+  AdminDataFeedbackParams,
+  AdminDataTable,
+  AdminDataTableParams,
+  AdminDiaryGroups,
+  AdminDiaryStep,
   AdminHtxListParams,
   AdminLinkInput,
   AdminLinkList,
@@ -50,6 +59,7 @@ import type {
   CollectionListParams,
   CollectionOptions,
   CollectionTicket,
+  Completeness,
   ConfirmResult,
   ConfirmSteps,
   Consumption,
@@ -72,6 +82,8 @@ import type {
   DiaryStep,
   DiaryStepDetail,
   DiaryStepList,
+  Feedback,
+  FeedbackList,
   ForgotPasswordRequest,
   HarvestInput,
   HarvestOverview,
@@ -80,6 +92,7 @@ import type {
   HtxDetail,
   HtxInput,
   HtxList,
+  HtxOverview,
   HtxProfile,
   HtxProfileInput,
   HtxProfileListParcelsParams,
@@ -181,6 +194,8 @@ import type {
   ReportYieldParams,
   ResetPasswordRequest,
   ResetPasswordsInput,
+  ReviewRequest,
+  ReviewRequestInput,
   SalesPartnersParams,
   SalesProductOptionsParams,
   SalesReport,
@@ -9126,6 +9141,410 @@ export const reportExport = async (params?: ReportExportParams, options?: Parame
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataTableResponse200 = {
+  data: AdminDataTable
+  status: 200
+}
+
+export type adminDataTableResponseSuccess = (adminDataTableResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminDataTableResponse = (adminDataTableResponseSuccess)
+
+export const getAdminDataTableUrl = (section: 'plans' | 'diary' | 'contracts' | 'inventory' | 'services' | 'tasks' | 'staff',
+    params?: AdminDataTableParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/data/${section}?${stringifiedParams}` : `/v1/admin/data/${section}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Dữ liệu theo module mọi HTX (FN-31 B1, B2): chỉ xem. Bộ đếm tab tính sau bộ lọc (AC-02). SĐT, CCCD che (BR-03). Cột theo mục, giá trị dạng chuỗi; web định dạng theo kind.
+ */
+export const adminDataTable = async (section: 'plans' | 'diary' | 'contracts' | 'inventory' | 'services' | 'tasks' | 'staff',
+    params?: AdminDataTableParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataTableResponse> => {
+
+  return htxFetch<adminDataTableResponse>(getAdminDataTableUrl(section,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataExportResponse200ApplicationVndOpenxmlformatsOfficedocumentSpreadsheetmlSheet = {
+  data: Blob
+  status: 200
+}
+
+export type adminDataExportResponse200TextCsv = {
+  data: Blob
+  status: 200
+}
+
+export type adminDataExportResponseSuccess = (adminDataExportResponse200ApplicationVndOpenxmlformatsOfficedocumentSpreadsheetmlSheet | adminDataExportResponse200TextCsv) & {
+  headers: Headers;
+};
+;
+
+export type adminDataExportResponse = (adminDataExportResponseSuccess)
+
+export const getAdminDataExportUrl = (section: 'plans' | 'diary' | 'contracts' | 'inventory' | 'services' | 'tasks' | 'staff',
+    params: AdminDataExportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/data/${section}/export?${stringifiedParams}` : `/v1/admin/data/${section}/export`
+}
+
+/**
+ * Quyền: Admin nền tảng. format=xlsx: "Xuất Excel" theo bộ lọc và tab đang chọn. format=csv: "Xuất CSV" toàn bộ tab của mục theo mùa vụ (bỏ các bộ lọc khác), cột = cột trên màn + mã định danh, tiêu đề snake_case (G8-04, tạm thay Phụ lục A). Ghi nhật ký truy cập access.export (BR-03).
+ */
+export const adminDataExport = async (section: 'plans' | 'diary' | 'contracts' | 'inventory' | 'services' | 'tasks' | 'staff',
+    params: AdminDataExportParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataExportResponse> => {
+
+  return htxFetch<adminDataExportResponse>(getAdminDataExportUrl(section,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataDiaryGroupsResponse200 = {
+  data: AdminDiaryGroups
+  status: 200
+}
+
+export type adminDataDiaryGroupsResponseSuccess = (adminDataDiaryGroupsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminDataDiaryGroupsResponse = (adminDataDiaryGroupsResponseSuccess)
+
+export const getAdminDataDiaryGroupsUrl = (params?: AdminDataDiaryGroupsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/data/diary/groups?${stringifiedParams}` : `/v1/admin/data/diary/groups`
+}
+
+/**
+ * Quyền: Admin nền tảng. WebDLNhatKyHTX "Nhóm theo HTX" (FN-31 B3): mỗi HTX số bản ghi, số kế hoạch, bước đã xác nhận / đến hạn, % đúng lịch, số cần xem lại (làm khác quy trình hoặc thiếu ảnh bắt buộc). Cùng bộ lọc với bảng nhật ký.
+ */
+export const adminDataDiaryGroups = async (params?: AdminDataDiaryGroupsParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataDiaryGroupsResponse> => {
+
+  return htxFetch<adminDataDiaryGroupsResponse>(getAdminDataDiaryGroupsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataDiaryStepResponse200 = {
+  data: AdminDiaryStep
+  status: 200
+}
+
+export type adminDataDiaryStepResponseSuccess = (adminDataDiaryStepResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminDataDiaryStepResponse = (adminDataDiaryStepResponseSuccess)
+
+export const getAdminDataDiaryStepUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/data/diary/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. WebDLNhatKyCT (FN-31 B4): một bước nhật ký đã xác nhận, kèm các yêu cầu xem lại đã gửi (G8-08). Ghi nhật ký truy cập access.view (BR-03).
+ */
+export const adminDataDiaryStep = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataDiaryStepResponse> => {
+
+  return htxFetch<adminDataDiaryStepResponse>(getAdminDataDiaryStepUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataRequestReviewResponse201 = {
+  data: ReviewRequest
+  status: 201
+}
+
+export type adminDataRequestReviewResponseSuccess = (adminDataRequestReviewResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminDataRequestReviewResponse = (adminDataRequestReviewResponseSuccess)
+
+export const getAdminDataRequestReviewUrl = () => {
+
+
+
+
+  return `/v1/admin/data/reviews`
+}
+
+/**
+ * Quyền: Admin nền tảng. "Yêu cầu HTX xem lại" (FN-31 B5, G8-08): lưu yêu cầu, thông báo trong app và email cho mọi Quản lý HTX đang hoạt động của HTX sở hữu bản ghi. Admin không sửa dữ liệu HTX (BR-01).
+ */
+export const adminDataRequestReview = async (reviewRequestInput: ReviewRequestInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataRequestReviewResponse> => {
+
+  return htxFetch<adminDataRequestReviewResponse>(getAdminDataRequestReviewUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reviewRequestInput)
+  }
+);}
+
+
+
+export type adminDataCompletenessResponse200 = {
+  data: Completeness
+  status: 200
+}
+
+export type adminDataCompletenessResponseSuccess = (adminDataCompletenessResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminDataCompletenessResponse = (adminDataCompletenessResponseSuccess)
+
+export const getAdminDataCompletenessUrl = (params?: AdminDataCompletenessParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/completeness?${stringifiedParams}` : `/v1/admin/completeness`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tab "Mức độ đầy đủ dữ liệu" (FN-31 B6, BR-04, Mục IV.5, G8-07): mỗi HTX đang hoạt động một dòng, % = tổng điểm 7 hạng mục / 7; hạng mục 4, 5 tính theo tỷ lệ. Mặc định mùa vụ đang chạy.
+ */
+export const adminDataCompleteness = async (params?: AdminDataCompletenessParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataCompletenessResponse> => {
+
+  return htxFetch<adminDataCompletenessResponse>(getAdminDataCompletenessUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataDashboardResponse200 = {
+  data: AdminDashboard
+  status: 200
+}
+
+export type adminDataDashboardResponseSuccess = (adminDataDashboardResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminDataDashboardResponse = (adminDataDashboardResponseSuccess)
+
+export const getAdminDataDashboardUrl = () => {
+
+
+
+
+  return `/v1/admin/dashboard`
+}
+
+/**
+ * Quyền: Admin nền tảng. WebTongQuan (FN-32): thẻ chỉ số, % xuống giống theo HTX của mùa đang chạy (G8-01), 20 hoạt động gần nhất. Diện tích kế hoạch = tổng diện tích các kế hoạch của mọi HTX trong mùa (AC-01).
+ */
+export const adminDataDashboard = async ( options?: Parameters<typeof htxFetch>[1]): Promise<adminDataDashboardResponse> => {
+
+  return htxFetch<adminDataDashboardResponse>(getAdminDataDashboardUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataHtxOverviewResponse200 = {
+  data: HtxOverview
+  status: 200
+}
+
+export type adminDataHtxOverviewResponseSuccess = (adminDataHtxOverviewResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminDataHtxOverviewResponse = (adminDataHtxOverviewResponseSuccess)
+
+export const getAdminDataHtxOverviewUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/htx/${id}/overview`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tab Tổng quan của chi tiết HTX (WebHTXTongQuan): module đang bật, kế hoạch, nhật ký, kho vật tư của mùa đang chạy, tiến độ nhật ký theo kế hoạch, hoạt động gần đây của HTX.
+ */
+export const adminDataHtxOverview = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataHtxOverviewResponse> => {
+
+  return htxFetch<adminDataHtxOverviewResponse>(getAdminDataHtxOverviewUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataFeedbackResponse200 = {
+  data: FeedbackList
+  status: 200
+}
+
+export type adminDataFeedbackResponseSuccess = (adminDataFeedbackResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminDataFeedbackResponse = (adminDataFeedbackResponseSuccess)
+
+export const getAdminDataFeedbackUrl = (params?: AdminDataFeedbackParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/process-feedback?${stringifiedParams}` : `/v1/admin/process-feedback`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tab "Góp ý" ở Quy trình canh tác (G8-13): nội dung, người gửi, HTX, quy trình + bản, ngày, Mới/Đã xem; mới nhất trước.
+ */
+export const adminDataFeedback = async (params?: AdminDataFeedbackParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataFeedbackResponse> => {
+
+  return htxFetch<adminDataFeedbackResponse>(getAdminDataFeedbackUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminDataFeedbackSeenResponse200 = {
+  data: Feedback
+  status: 200
+}
+
+export type adminDataFeedbackSeenResponseSuccess = (adminDataFeedbackSeenResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminDataFeedbackSeenResponse = (adminDataFeedbackSeenResponseSuccess)
+
+export const getAdminDataFeedbackSeenUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/process-feedback/${id}/seen`
+}
+
+/**
+ * Quyền: Admin nền tảng. Mở một góp ý thì chuyển Mới → Đã xem (G8-13); gọi lại khi đã xem không đổi gì.
+ */
+export const adminDataFeedbackSeen = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminDataFeedbackSeenResponse> => {
+
+  return htxFetch<adminDataFeedbackSeenResponse>(getAdminDataFeedbackSeenUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

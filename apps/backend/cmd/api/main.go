@@ -22,6 +22,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/account"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/admindata"
 	authmodule "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/health"
@@ -227,6 +228,9 @@ func run() error {
 	})
 	account.New(account.Deps{Pool: pool, Htx: htxHandler.Service(), Links: linkingHandler.Service(), Mailer: mailer, Logger: logger}).
 		Register(router, requireUser, requireAdmin)
+	// Dữ liệu theo module mọi HTX (FN-31), bảng điều khiển (FN-32), góp ý quy trình: chỉ Admin nền tảng.
+	admindata.New(admindata.Deps{Pool: pool, Seasons: productionHandler.Service(), Notify: notifications.Service(), Mailer: mailer,
+		Files: photos, Logger: logger}).Register(router, requireUser, requireAdmin)
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
 	errc := make(chan error, 1)

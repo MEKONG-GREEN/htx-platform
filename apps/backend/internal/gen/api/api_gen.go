@@ -48,6 +48,75 @@ func (e Activation) Valid() bool {
 	}
 }
 
+// Defines values for AdminDataColumnKind.
+const (
+	AdminDataColumnKindCount  AdminDataColumnKind = "count"
+	AdminDataColumnKindDate   AdminDataColumnKind = "date"
+	AdminDataColumnKindMasked AdminDataColumnKind = "masked"
+	AdminDataColumnKindMoney  AdminDataColumnKind = "money"
+	AdminDataColumnKindQty    AdminDataColumnKind = "qty"
+	AdminDataColumnKindRatio  AdminDataColumnKind = "ratio"
+	AdminDataColumnKindStatus AdminDataColumnKind = "status"
+	AdminDataColumnKindText   AdminDataColumnKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the AdminDataColumnKind enum.
+func (e AdminDataColumnKind) Valid() bool {
+	switch e {
+	case AdminDataColumnKindCount:
+		return true
+	case AdminDataColumnKindDate:
+		return true
+	case AdminDataColumnKindMasked:
+		return true
+	case AdminDataColumnKindMoney:
+		return true
+	case AdminDataColumnKindQty:
+		return true
+	case AdminDataColumnKindRatio:
+		return true
+	case AdminDataColumnKindStatus:
+		return true
+	case AdminDataColumnKindText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminDataSectionKey.
+const (
+	AdminDataSectionKeyContracts AdminDataSectionKey = "contracts"
+	AdminDataSectionKeyDiary     AdminDataSectionKey = "diary"
+	AdminDataSectionKeyInventory AdminDataSectionKey = "inventory"
+	AdminDataSectionKeyPlans     AdminDataSectionKey = "plans"
+	AdminDataSectionKeyServices  AdminDataSectionKey = "services"
+	AdminDataSectionKeyStaff     AdminDataSectionKey = "staff"
+	AdminDataSectionKeyTasks     AdminDataSectionKey = "tasks"
+)
+
+// Valid indicates whether the value is a known member of the AdminDataSectionKey enum.
+func (e AdminDataSectionKey) Valid() bool {
+	switch e {
+	case AdminDataSectionKeyContracts:
+		return true
+	case AdminDataSectionKeyDiary:
+		return true
+	case AdminDataSectionKeyInventory:
+		return true
+	case AdminDataSectionKeyPlans:
+		return true
+	case AdminDataSectionKeyServices:
+		return true
+	case AdminDataSectionKeyStaff:
+		return true
+	case AdminDataSectionKeyTasks:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminLinkTab.
 const (
 	AdminLinkTabActive       AdminLinkTab = "active"
@@ -450,6 +519,24 @@ func (e FarmingStage) Valid() bool {
 	case FarmingStagePlanting:
 		return true
 	case FarmingStagePostHarvest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeedbackStatus.
+const (
+	FeedbackStatusNew  FeedbackStatus = "new"
+	FeedbackStatusSeen FeedbackStatus = "seen"
+)
+
+// Valid indicates whether the value is a known member of the FeedbackStatus enum.
+func (e FeedbackStatus) Valid() bool {
+	switch e {
+	case FeedbackStatusNew:
+		return true
+	case FeedbackStatusSeen:
 		return true
 	default:
 		return false
@@ -1077,6 +1164,45 @@ func (e RecordStatus) Valid() bool {
 	}
 }
 
+// Defines values for ReviewEntity.
+const (
+	ReviewEntityContract  ReviewEntity = "contract"
+	ReviewEntityDiaryStep ReviewEntity = "diary_step"
+	ReviewEntityHarvest   ReviewEntity = "harvest"
+	ReviewEntityIssue     ReviewEntity = "issue"
+	ReviewEntityPlan      ReviewEntity = "plan"
+	ReviewEntityReceipt   ReviewEntity = "receipt"
+	ReviewEntityService   ReviewEntity = "service"
+	ReviewEntityStaff     ReviewEntity = "staff"
+	ReviewEntityTask      ReviewEntity = "task"
+)
+
+// Valid indicates whether the value is a known member of the ReviewEntity enum.
+func (e ReviewEntity) Valid() bool {
+	switch e {
+	case ReviewEntityContract:
+		return true
+	case ReviewEntityDiaryStep:
+		return true
+	case ReviewEntityHarvest:
+		return true
+	case ReviewEntityIssue:
+		return true
+	case ReviewEntityPlan:
+		return true
+	case ReviewEntityReceipt:
+		return true
+	case ReviewEntityService:
+		return true
+	case ReviewEntityStaff:
+		return true
+	case ReviewEntityTask:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleManager Role = "manager"
@@ -1572,6 +1698,24 @@ func (e YieldUnit) Valid() bool {
 	}
 }
 
+// Defines values for AdminDataExportParamsFormat.
+const (
+	AdminDataExportParamsFormatCsv  AdminDataExportParamsFormat = "csv"
+	AdminDataExportParamsFormatXlsx AdminDataExportParamsFormat = "xlsx"
+)
+
+// Valid indicates whether the value is a known member of the AdminDataExportParamsFormat enum.
+func (e AdminDataExportParamsFormat) Valid() bool {
+	switch e {
+	case AdminDataExportParamsFormatCsv:
+		return true
+	case AdminDataExportParamsFormatXlsx:
+		return true
+	default:
+		return false
+	}
+}
+
 // AcceptTermsInput defines model for AcceptTermsInput.
 type AcceptTermsInput struct {
 	Version string `json:"version"`
@@ -1690,6 +1834,153 @@ type AdmUnitList struct {
 	Items []AdmUnit `json:"items"`
 }
 
+// AdminActivity defines model for AdminActivity.
+type AdminActivity struct {
+	// Action Mã hành động trong audit_log (vd plan.create, link.request, user.create, process.publish, season.create); web dịch qua vi.ts
+	Action   string              `json:"action"`
+	At       time.Time           `json:"at"`
+	Entity   string              `json:"entity"`
+	HtxId    *openapi_types.UUID `json:"htxId,omitempty"`
+	HtxName  *string             `json:"htxName,omitempty"`
+	UserName *string             `json:"userName,omitempty"`
+}
+
+// AdminDashboard defines model for AdminDashboard.
+type AdminDashboard struct {
+	// Accounts Tài khoản đang hoạt động
+	Accounts      int             `json:"accounts"`
+	Activities    []AdminActivity `json:"activities"`
+	AdminAccounts int             `json:"adminAccounts"`
+
+	// HtxAccounts Tài khoản có vai trò trong HTX
+	HtxAccounts     int `json:"htxAccounts"`
+	HtxNewThisMonth int `json:"htxNewThisMonth"`
+	HtxTotal        int `json:"htxTotal"`
+
+	// PendingLinks Liên kết chờ Admin duyệt
+	PendingLinks int              `json:"pendingLinks"`
+	PlanAreaHa   string           `json:"planAreaHa"`
+	Season       *AdminSeasonRef  `json:"season,omitempty"`
+	Sowing       []AdminSowingHtx `json:"sowing"`
+}
+
+// AdminDataColumn defines model for AdminDataColumn.
+type AdminDataColumn struct {
+	// Key Khóa cột snake_case, cũng là tiêu đề cột CSV
+	Key string `json:"key"`
+
+	// Kind Cách web định dạng ô: text; money (chuỗi số đồng); qty (số thập phân); date (yyyy-MM-dd); count (số nguyên); ratio ("x/y"); status (khóa trạng thái, web dịch qua vi.ts); masked (đã che)
+	Kind AdminDataColumnKind `json:"kind"`
+}
+
+// AdminDataColumnKind Cách web định dạng ô: text; money (chuỗi số đồng); qty (số thập phân); date (yyyy-MM-dd); count (số nguyên); ratio ("x/y"); status (khóa trạng thái, web dịch qua vi.ts); masked (đã che)
+type AdminDataColumnKind string
+
+// AdminDataRow defines model for AdminDataRow.
+type AdminDataRow struct {
+	// Cells Giá trị theo khóa cột; chuỗi rỗng là không có
+	Cells map[string]string  `json:"cells"`
+	HtxId openapi_types.UUID `json:"htxId"`
+	Id    openapi_types.UUID `json:"id"`
+}
+
+// AdminDataSectionKey 7 mục "Dữ liệu theo module" theo thiết kế (G8-06)
+type AdminDataSectionKey string
+
+// AdminDataTabCount defines model for AdminDataTabCount.
+type AdminDataTabCount struct {
+	Count int    `json:"count"`
+	Key   string `json:"key"`
+
+	// Label Chỉ có ở tab động (tab theo HTX của mục Cán bộ HTX) là tên HTX
+	Label *string `json:"label,omitempty"`
+}
+
+// AdminDataTable defines model for AdminDataTable.
+type AdminDataTable struct {
+	Columns []AdminDataColumn `json:"columns"`
+
+	// HtxEnabled "Chỉ xem · N / M HTX bật module": N
+	HtxEnabled int `json:"htxEnabled"`
+
+	// HtxTotal M = số HTX đang hoạt động
+	HtxTotal int `json:"htxTotal"`
+
+	// ModuleOffHtxIds HTX tắt module của mục; dòng của HTX này hiện nhãn "Module … tắt" (FN-31 ngoại lệ)
+	ModuleOffHtxIds []openapi_types.UUID `json:"moduleOffHtxIds"`
+	Page            int                  `json:"page"`
+	PageSize        int                  `json:"pageSize"`
+	Rows            []AdminDataRow       `json:"rows"`
+	Season          *AdminSeasonRef      `json:"season,omitempty"`
+
+	// Section 7 mục "Dữ liệu theo module" theo thiết kế (G8-06)
+	Section AdminDataSectionKey `json:"section"`
+	Tab     string              `json:"tab"`
+	Tabs    []AdminDataTabCount `json:"tabs"`
+
+	// Total Số dòng của tab sau lọc (bằng count của tab đang chọn)
+	Total int `json:"total"`
+}
+
+// AdminDiaryGroup defines model for AdminDiaryGroup.
+type AdminDiaryGroup struct {
+	// Confirmed Bước đến hạn đã xác nhận
+	Confirmed int `json:"confirmed"`
+
+	// Due Bước đến hạn (ngày dự kiến tới hôm nay)
+	Due        int                `json:"due"`
+	HtxId      openapi_types.UUID `json:"htxId"`
+	HtxName    string             `json:"htxName"`
+	NeedReview int                `json:"needReview"`
+
+	// OnTimePct % bước đã xác nhận làm không trễ ngày dự kiến
+	OnTimePct int `json:"onTimePct"`
+	Plans     int `json:"plans"`
+
+	// Records Bước đã xác nhận trong bộ lọc
+	Records int `json:"records"`
+}
+
+// AdminDiaryGroups defines model for AdminDiaryGroups.
+type AdminDiaryGroups struct {
+	Items  []AdminDiaryGroup `json:"items"`
+	Season *AdminSeasonRef   `json:"season,omitempty"`
+}
+
+// AdminDiaryStep defines model for AdminDiaryStep.
+type AdminDiaryStep struct {
+	AdjustedAfterClose bool       `json:"adjustedAfterClose"`
+	AreaHa             *string    `json:"areaHa,omitempty"`
+	ConfirmedAt        *time.Time `json:"confirmedAt,omitempty"`
+	ConfirmedByName    *string    `json:"confirmedByName,omitempty"`
+
+	// Deviation HTX chọn "Có thay đổi" (Làm khác quy trình)
+	Deviation bool                `json:"deviation"`
+	DoneOn    *openapi_types.Date `json:"doneOn,omitempty"`
+	DueOn     openapi_types.Date  `json:"dueOn"`
+
+	// Guide Nội dung theo quy trình
+	Guide     *string             `json:"guide,omitempty"`
+	HtxId     openapi_types.UUID  `json:"htxId"`
+	HtxName   string              `json:"htxName"`
+	Id        openapi_types.UUID  `json:"id"`
+	Machines  []AdminStepMachine  `json:"machines"`
+	Materials []AdminStepMaterial `json:"materials"`
+	Name      string              `json:"name"`
+
+	// Note Ghi chú khi làm khác
+	Note          *string            `json:"note,omitempty"`
+	PhotoRequired bool               `json:"photoRequired"`
+	Photos        []AdminStepPhoto   `json:"photos"`
+	PlanId        openapi_types.UUID `json:"planId"`
+
+	// PlanLabel Cây · giống
+	PlanLabel string          `json:"planLabel"`
+	Position  int             `json:"position"`
+	Reviews   []ReviewRequest `json:"reviews"`
+	StageName string          `json:"stageName"`
+}
+
 // AdminLinkCounts defines model for AdminLinkCounts.
 type AdminLinkCounts struct {
 	Active       int `json:"active"`
@@ -1724,6 +2015,51 @@ type AdminLinkList struct {
 
 // AdminLinkTab Tab màn Admin duyệt liên kết (FN-27): Chờ Admin, Chờ chủ HTX, Đang hiệu lực, Đã đóng
 type AdminLinkTab string
+
+// AdminSeasonRef defines model for AdminSeasonRef.
+type AdminSeasonRef struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind SeasonKind `json:"kind"`
+	Year int        `json:"year"`
+}
+
+// AdminSowingHtx defines model for AdminSowingHtx.
+type AdminSowingHtx struct {
+	HtxId   openapi_types.UUID `json:"htxId"`
+	HtxName string             `json:"htxName"`
+	Pct     int                `json:"pct"`
+	PlanHa  string             `json:"planHa"`
+	SownHa  string             `json:"sownHa"`
+}
+
+// AdminStepMachine defines model for AdminStepMachine.
+type AdminStepMachine struct {
+	Count int    `json:"count"`
+	Name  string `json:"name"`
+
+	// Source own | rented | staff (nguồn máy)
+	Source   string `json:"source"`
+	Unit     string `json:"unit"`
+	Workload string `json:"workload"`
+}
+
+// AdminStepMaterial defines model for AdminStepMaterial.
+type AdminStepMaterial struct {
+	Name string `json:"name"`
+	Qty  string `json:"qty"`
+	Unit string `json:"unit"`
+}
+
+// AdminStepPhoto defines model for AdminStepPhoto.
+type AdminStepPhoto struct {
+	Id      openapi_types.UUID `json:"id"`
+	TakenAt time.Time          `json:"takenAt"`
+
+	// Url Link xem ảnh có hạn; không có khi chưa cấu hình kho ảnh
+	Url *string `json:"url,omitempty"`
+}
 
 // ApiError defines model for ApiError.
 type ApiError struct {
@@ -2069,6 +2405,30 @@ type CollectionTicket struct {
 
 // CollectionVehicle Xe thu gom: Xe HTX, Thuê ngoài
 type CollectionVehicle string
+
+// Completeness defines model for Completeness.
+type Completeness struct {
+	Items  []CompletenessRow `json:"items"`
+	Season *AdminSeasonRef   `json:"season,omitempty"`
+}
+
+// CompletenessItem defines model for CompletenessItem.
+type CompletenessItem struct {
+	// Item Hạng mục theo Mục IV.5
+	Item int  `json:"item"`
+	Met  bool `json:"met"`
+
+	// Score Điểm 0–1 (2 chữ số thập phân); hạng mục 4, 5 theo tỷ lệ
+	Score string `json:"score"`
+}
+
+// CompletenessRow defines model for CompletenessRow.
+type CompletenessRow struct {
+	HtxId   openapi_types.UUID `json:"htxId"`
+	HtxName string             `json:"htxName"`
+	Items   []CompletenessItem `json:"items"`
+	Pct     int                `json:"pct"`
+}
 
 // ConfirmResult defines model for ConfirmResult.
 type ConfirmResult struct {
@@ -2508,6 +2868,30 @@ type ErrorCode string
 // FarmingStage Khâu canh tác của loại máy (FN-03 B3)
 type FarmingStage string
 
+// Feedback defines model for Feedback.
+type Feedback struct {
+	Content        string             `json:"content"`
+	CreatedAt      time.Time          `json:"createdAt"`
+	HtxId          openapi_types.UUID `json:"htxId"`
+	HtxName        string             `json:"htxName"`
+	Id             openapi_types.UUID `json:"id"`
+	ProcessCode    string             `json:"processCode"`
+	ProcessId      openapi_types.UUID `json:"processId"`
+	ProcessVersion int                `json:"processVersion"`
+	SenderName     string             `json:"senderName"`
+	Status         FeedbackStatus     `json:"status"`
+}
+
+// FeedbackList defines model for FeedbackList.
+type FeedbackList struct {
+	Items    []Feedback `json:"items"`
+	NewCount int        `json:"newCount"`
+	Total    int        `json:"total"`
+}
+
+// FeedbackStatus defines model for FeedbackStatus.
+type FeedbackStatus string
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	Message string `json:"message"`
@@ -2677,6 +3061,35 @@ type HtxList struct {
 	Page     int          `json:"page"`
 	PageSize int          `json:"pageSize"`
 	Total    int          `json:"total"`
+}
+
+// HtxOverview defines model for HtxOverview.
+type HtxOverview struct {
+	Activities []AdminActivity `json:"activities"`
+
+	// LowStock Số loại sắp hết (tồn ≤ mức tối thiểu)
+	LowStock int `json:"lowStock"`
+
+	// Materials Số loại vật tư còn tồn
+	Materials      int               `json:"materials"`
+	ModulesOn      int               `json:"modulesOn"`
+	ModulesTotal   int               `json:"modulesTotal"`
+	OnTimePct      int               `json:"onTimePct"`
+	PlanAreaHa     string            `json:"planAreaHa"`
+	Plans          int               `json:"plans"`
+	Progress       []HtxPlanProgress `json:"progress"`
+	Season         *AdminSeasonRef   `json:"season,omitempty"`
+	StepsConfirmed int               `json:"stepsConfirmed"`
+	StepsDue       int               `json:"stepsDue"`
+	Varieties      []string          `json:"varieties"`
+}
+
+// HtxPlanProgress defines model for HtxPlanProgress.
+type HtxPlanProgress struct {
+	Done   int                `json:"done"`
+	Label  string             `json:"label"`
+	PlanId openapi_types.UUID `json:"planId"`
+	Total  int                `json:"total"`
 }
 
 // HtxProfile defines model for HtxProfile.
@@ -4375,6 +4788,30 @@ type ResetPasswordsInput struct {
 	Password *string `json:"password"`
 }
 
+// ReviewEntity Loại bản ghi Admin yêu cầu xem lại
+type ReviewEntity string
+
+// ReviewRequest defines model for ReviewRequest.
+type ReviewRequest struct {
+	CreatedAt     time.Time `json:"createdAt"`
+	CreatedByName string    `json:"createdByName"`
+
+	// Entity Loại bản ghi Admin yêu cầu xem lại
+	Entity   ReviewEntity       `json:"entity"`
+	EntityId openapi_types.UUID `json:"entityId"`
+	HtxId    openapi_types.UUID `json:"htxId"`
+	Id       openapi_types.UUID `json:"id"`
+	Note     string             `json:"note"`
+}
+
+// ReviewRequestInput defines model for ReviewRequestInput.
+type ReviewRequestInput struct {
+	// Entity Loại bản ghi Admin yêu cầu xem lại
+	Entity   ReviewEntity       `json:"entity"`
+	EntityId openapi_types.UUID `json:"entityId"`
+	Note     string             `json:"note"`
+}
+
 // Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
 type Role string
 
@@ -5725,6 +6162,39 @@ type YieldRow struct {
 // YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
 type YieldUnit string
 
+// AdminDataCrop defines model for AdminDataCrop.
+type AdminDataCrop = openapi_types.UUID
+
+// AdminDataFlag defines model for AdminDataFlag.
+type AdminDataFlag = string
+
+// AdminDataFrom defines model for AdminDataFrom.
+type AdminDataFrom = openapi_types.Date
+
+// AdminDataGroup defines model for AdminDataGroup.
+type AdminDataGroup = string
+
+// AdminDataHtx defines model for AdminDataHtx.
+type AdminDataHtx = openapi_types.UUID
+
+// AdminDataPlan defines model for AdminDataPlan.
+type AdminDataPlan = openapi_types.UUID
+
+// AdminDataSearch defines model for AdminDataSearch.
+type AdminDataSearch = string
+
+// AdminDataSeason defines model for AdminDataSeason.
+type AdminDataSeason = openapi_types.UUID
+
+// AdminDataSection 7 mục "Dữ liệu theo module" theo thiết kế (G8-06)
+type AdminDataSection = AdminDataSectionKey
+
+// AdminDataTab defines model for AdminDataTab.
+type AdminDataTab = string
+
+// AdminDataTo defines model for AdminDataTo.
+type AdminDataTo = openapi_types.Date
+
 // HtxId defines model for HtxId.
 type HtxId = openapi_types.UUID
 
@@ -5822,6 +6292,103 @@ type AdminCatalogListVarietiesParams struct {
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// AdminDataCompletenessParams defines parameters for AdminDataCompleteness.
+type AdminDataCompletenessParams struct {
+	// SeasonId Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa
+	SeasonId *AdminDataSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+}
+
+// AdminDataDiaryGroupsParams defines parameters for AdminDataDiaryGroups.
+type AdminDataDiaryGroupsParams struct {
+	// HtxId "Đổi HTX": chỉ xem một HTX
+	HtxId *AdminDataHtx `form:"htxId,omitempty" json:"htxId,omitempty"`
+
+	// SeasonId Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa
+	SeasonId *AdminDataSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// PlanId Kế hoạch (Nhật ký)
+	PlanId *AdminDataPlan `form:"planId,omitempty" json:"planId,omitempty"`
+
+	// From Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm)
+	From *AdminDataFrom `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Đến ngày, tính cả ngày này
+	To *AdminDataTo `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// AdminDataTableParams defines parameters for AdminDataTable.
+type AdminDataTableParams struct {
+	// Tab Khóa tab của mục (xem AdminDataTable.tabs); bỏ trống là tab đầu
+	Tab *AdminDataTab `form:"tab,omitempty" json:"tab,omitempty"`
+
+	// HtxId "Đổi HTX": chỉ xem một HTX
+	HtxId *AdminDataHtx `form:"htxId,omitempty" json:"htxId,omitempty"`
+
+	// SeasonId Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa
+	SeasonId *AdminDataSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// CropId Cây trồng (Kế hoạch, Cán bộ HTX)
+	CropId *AdminDataCrop `form:"cropId,omitempty" json:"cropId,omitempty"`
+
+	// PlanId Kế hoạch (Nhật ký)
+	PlanId *AdminDataPlan `form:"planId,omitempty" json:"planId,omitempty"`
+
+	// Group Nhóm vật tư (Kho)
+	Group *AdminDataGroup `form:"group,omitempty" json:"group,omitempty"`
+
+	// Flag Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Cán bộ HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)
+	Flag *AdminDataFlag `form:"flag,omitempty" json:"flag,omitempty"`
+
+	// From Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm)
+	From *AdminDataFrom `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Đến ngày, tính cả ngày này
+	To *AdminDataTo `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q Tìm trong các cột chữ của dòng (không phân biệt hoa thường)
+	Q        *AdminDataSearch `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page            `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize        `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminDataExportParams defines parameters for AdminDataExport.
+type AdminDataExportParams struct {
+	Format AdminDataExportParamsFormat `form:"format" json:"format"`
+
+	// Tab Khóa tab của mục (xem AdminDataTable.tabs); bỏ trống là tab đầu
+	Tab *AdminDataTab `form:"tab,omitempty" json:"tab,omitempty"`
+
+	// HtxId "Đổi HTX": chỉ xem một HTX
+	HtxId *AdminDataHtx `form:"htxId,omitempty" json:"htxId,omitempty"`
+
+	// SeasonId Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa
+	SeasonId *AdminDataSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// CropId Cây trồng (Kế hoạch, Cán bộ HTX)
+	CropId *AdminDataCrop `form:"cropId,omitempty" json:"cropId,omitempty"`
+
+	// PlanId Kế hoạch (Nhật ký)
+	PlanId *AdminDataPlan `form:"planId,omitempty" json:"planId,omitempty"`
+
+	// Group Nhóm vật tư (Kho)
+	Group *AdminDataGroup `form:"group,omitempty" json:"group,omitempty"`
+
+	// Flag Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Cán bộ HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)
+	Flag *AdminDataFlag `form:"flag,omitempty" json:"flag,omitempty"`
+
+	// From Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm)
+	From *AdminDataFrom `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Đến ngày, tính cả ngày này
+	To *AdminDataTo `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q Tìm trong các cột chữ của dòng (không phân biệt hoa thường)
+	Q *AdminDataSearch `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// AdminDataExportParamsFormat defines parameters for AdminDataExport.
+type AdminDataExportParamsFormat string
+
 // AdminHtxListParams defines parameters for AdminHtxList.
 type AdminHtxListParams struct {
 	// Status Bỏ trống là tất cả
@@ -5839,6 +6406,13 @@ type AdminLinkListParams struct {
 	PageSize *PageSize     `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 	Q        *string       `form:"q,omitempty" json:"q,omitempty"`
 	Tab      *AdminLinkTab `form:"tab,omitempty" json:"tab,omitempty"`
+}
+
+// AdminDataFeedbackParams defines parameters for AdminDataFeedback.
+type AdminDataFeedbackParams struct {
+	Status   *FeedbackStatus `form:"status,omitempty" json:"status,omitempty"`
+	Page     *Page           `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize       `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
 // CatalogListMachineTypesParams defines parameters for CatalogListMachineTypes.
@@ -7174,6 +7748,9 @@ type AdminCatalogUpdateVarietyJSONRequestBody = VarietyInput
 
 // AdminCatalogSetVarietyVisibilityJSONRequestBody defines body for AdminCatalogSetVarietyVisibility for application/json ContentType.
 type AdminCatalogSetVarietyVisibilityJSONRequestBody = Visibility
+
+// AdminDataRequestReviewJSONRequestBody defines body for AdminDataRequestReview for application/json ContentType.
+type AdminDataRequestReviewJSONRequestBody = ReviewRequestInput
 
 // AdminHtxCreateJSONRequestBody defines body for AdminHtxCreate for application/json ContentType.
 type AdminHtxCreateJSONRequestBody = HtxInput

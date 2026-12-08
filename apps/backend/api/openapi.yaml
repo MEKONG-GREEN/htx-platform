@@ -29,6 +29,8 @@ tags:
     description: Giao việc (FN-25), module task
   - name: linking
     description: Liên kết dữ liệu HTX phía HTX (FN-26), module linking
+  - name: admin-data
+    description: Dữ liệu theo module mọi HTX (FN-31), bảng điều khiển (FN-32), góp ý quy trình, chỉ Admin nền tảng
   - name: admin-links
     description: Duyệt liên kết HTX (FN-27), quyền Admin
   - name: public
@@ -5030,6 +5032,210 @@ paths:
               schema:
                 type: string
                 format: binary
+  /v1/admin/data/{section}:
+    get:
+      operationId: AdminData_table
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. Dữ liệu theo module mọi HTX (FN-31 B1, B2): chỉ xem. Bộ đếm tab tính sau bộ lọc (AC-02). SĐT, CCCD che (BR-03). Cột theo mục, giá trị dạng chuỗi; web định dạng theo kind.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AdminDataSection'
+        - $ref: '#/components/parameters/AdminDataTab'
+        - $ref: '#/components/parameters/AdminDataHtx'
+        - $ref: '#/components/parameters/AdminDataSeason'
+        - $ref: '#/components/parameters/AdminDataCrop'
+        - $ref: '#/components/parameters/AdminDataPlan'
+        - $ref: '#/components/parameters/AdminDataGroup'
+        - $ref: '#/components/parameters/AdminDataFlag'
+        - $ref: '#/components/parameters/AdminDataFrom'
+        - $ref: '#/components/parameters/AdminDataTo'
+        - $ref: '#/components/parameters/AdminDataSearch'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Bảng dữ liệu của tab đang chọn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDataTable'
+  /v1/admin/data/{section}/export:
+    get:
+      operationId: AdminData_export
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. format=xlsx: "Xuất Excel" theo bộ lọc và tab đang chọn. format=csv: "Xuất CSV" toàn bộ tab của mục theo mùa vụ (bỏ các bộ lọc khác), cột = cột trên màn + mã định danh, tiêu đề snake_case (G8-04, tạm thay Phụ lục A). Ghi nhật ký truy cập access.export (BR-03).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AdminDataSection'
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [xlsx, csv]
+        - $ref: '#/components/parameters/AdminDataTab'
+        - $ref: '#/components/parameters/AdminDataHtx'
+        - $ref: '#/components/parameters/AdminDataSeason'
+        - $ref: '#/components/parameters/AdminDataCrop'
+        - $ref: '#/components/parameters/AdminDataPlan'
+        - $ref: '#/components/parameters/AdminDataGroup'
+        - $ref: '#/components/parameters/AdminDataFlag'
+        - $ref: '#/components/parameters/AdminDataFrom'
+        - $ref: '#/components/parameters/AdminDataTo'
+        - $ref: '#/components/parameters/AdminDataSearch'
+      responses:
+        '200':
+          description: Tệp .xlsx hoặc .csv (UTF-8 có BOM)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+  /v1/admin/data/diary/groups:
+    get:
+      operationId: AdminData_diaryGroups
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. WebDLNhatKyHTX "Nhóm theo HTX" (FN-31 B3): mỗi HTX số bản ghi, số kế hoạch, bước đã xác nhận / đến hạn, % đúng lịch, số cần xem lại (làm khác quy trình hoặc thiếu ảnh bắt buộc). Cùng bộ lọc với bảng nhật ký.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AdminDataHtx'
+        - $ref: '#/components/parameters/AdminDataSeason'
+        - $ref: '#/components/parameters/AdminDataPlan'
+        - $ref: '#/components/parameters/AdminDataFrom'
+        - $ref: '#/components/parameters/AdminDataTo'
+      responses:
+        '200':
+          description: Nhóm theo HTX
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDiaryGroups'
+  /v1/admin/data/diary/{id}:
+    get:
+      operationId: AdminData_diaryStep
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. WebDLNhatKyCT (FN-31 B4): một bước nhật ký đã xác nhận, kèm các yêu cầu xem lại đã gửi (G8-08). Ghi nhật ký truy cập access.view (BR-03).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Chi tiết bước
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDiaryStep'
+  /v1/admin/data/reviews:
+    post:
+      operationId: AdminData_requestReview
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. "Yêu cầu HTX xem lại" (FN-31 B5, G8-08): lưu yêu cầu, thông báo trong app và email cho mọi Quản lý HTX đang hoạt động của HTX sở hữu bản ghi. Admin không sửa dữ liệu HTX (BR-01).'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequestInput'
+      responses:
+        '201':
+          description: Đã gửi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewRequest'
+  /v1/admin/completeness:
+    get:
+      operationId: AdminData_completeness
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. Tab "Mức độ đầy đủ dữ liệu" (FN-31 B6, BR-04, Mục IV.5, G8-07): mỗi HTX đang hoạt động một dòng, % = tổng điểm 7 hạng mục / 7; hạng mục 4, 5 tính theo tỷ lệ. Mặc định mùa vụ đang chạy.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AdminDataSeason'
+      responses:
+        '200':
+          description: Mức độ đầy đủ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Completeness'
+  /v1/admin/dashboard:
+    get:
+      operationId: AdminData_dashboard
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. WebTongQuan (FN-32): thẻ chỉ số, % xuống giống theo HTX của mùa đang chạy (G8-01), 20 hoạt động gần nhất. Diện tích kế hoạch = tổng diện tích các kế hoạch của mọi HTX trong mùa (AC-01).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Số liệu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDashboard'
+  /v1/admin/htx/{id}/overview:
+    get:
+      operationId: AdminData_htxOverview
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. Tab Tổng quan của chi tiết HTX (WebHTXTongQuan): module đang bật, kế hoạch, nhật ký, kho vật tư của mùa đang chạy, tiến độ nhật ký theo kế hoạch, hoạt động gần đây của HTX.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Tổng quan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxOverview'
+  /v1/admin/process-feedback:
+    get:
+      operationId: AdminData_feedback
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. Tab "Góp ý" ở Quy trình canh tác (G8-13): nội dung, người gửi, HTX, quy trình + bản, ngày, Mới/Đã xem; mới nhất trước.'
+      security:
+        - bearer: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/FeedbackStatus'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Danh sách
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackList'
+  /v1/admin/process-feedback/{id}/seen:
+    post:
+      operationId: AdminData_feedbackSeen
+      tags: [admin-data]
+      description: 'Quyền: Admin nền tảng. Mở một góp ý thì chuyển Mới → Đã xem (G8-13); gọi lại khi đã xem không đổi gì.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Góp ý sau khi đánh dấu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
 components:
   securitySchemes:
     bearer:
@@ -5037,6 +5243,78 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    AdminDataSection:
+      name: section
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/AdminDataSectionKey'
+    AdminDataTab:
+      name: tab
+      in: query
+      description: Khóa tab của mục (xem AdminDataTable.tabs); bỏ trống là tab đầu
+      schema:
+        type: string
+    AdminDataHtx:
+      name: htxId
+      in: query
+      description: '"Đổi HTX": chỉ xem một HTX'
+      schema:
+        type: string
+        format: uuid
+    AdminDataSeason:
+      name: seasonId
+      in: query
+      description: Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa
+      schema:
+        type: string
+        format: uuid
+    AdminDataCrop:
+      name: cropId
+      in: query
+      description: Cây trồng (Kế hoạch, Cán bộ HTX)
+      schema:
+        type: string
+        format: uuid
+    AdminDataPlan:
+      name: planId
+      in: query
+      description: Kế hoạch (Nhật ký)
+      schema:
+        type: string
+        format: uuid
+    AdminDataGroup:
+      name: group
+      in: query
+      description: Nhóm vật tư (Kho)
+      schema:
+        type: string
+    AdminDataFlag:
+      name: flag
+      in: query
+      description: 'Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Cán bộ HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)'
+      schema:
+        type: string
+    AdminDataFrom:
+      name: from
+      in: query
+      description: Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm)
+      schema:
+        type: string
+        format: date
+    AdminDataTo:
+      name: to
+      in: query
+      description: Đến ngày, tính cả ngày này
+      schema:
+        type: string
+        format: date
+    AdminDataSearch:
+      name: q
+      in: query
+      description: Tìm trong các cột chữ của dòng (không phân biệt hoa thường)
+      schema:
+        type: string
     HtxId:
       name: X-Htx-Id
       in: header
@@ -12097,3 +12375,564 @@ components:
         createdAt:
           type: string
           format: date-time
+    AdminDataSectionKey:
+      type: string
+      description: 7 mục "Dữ liệu theo module" theo thiết kế (G8-06)
+      enum: [plans, diary, contracts, inventory, services, tasks, staff]
+    AdminDataColumnKind:
+      type: string
+      description: 'Cách web định dạng ô: text; money (chuỗi số đồng); qty (số thập phân); date (yyyy-MM-dd); count (số nguyên); ratio ("x/y"); status (khóa trạng thái, web dịch qua vi.ts); masked (đã che)'
+      enum: [text, money, qty, date, count, ratio, status, masked]
+    AdminDataColumn:
+      type: object
+      required: [key, kind]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          description: Khóa cột snake_case, cũng là tiêu đề cột CSV
+        kind:
+          $ref: '#/components/schemas/AdminDataColumnKind'
+    AdminDataTabCount:
+      type: object
+      required: [key, count]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+          description: Chỉ có ở tab động (tab theo HTX của mục Cán bộ HTX) là tên HTX
+        count:
+          type: integer
+    AdminDataRow:
+      type: object
+      required: [id, htxId, cells]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        htxId:
+          type: string
+          format: uuid
+        cells:
+          type: object
+          description: Giá trị theo khóa cột; chuỗi rỗng là không có
+          additionalProperties:
+            type: string
+    AdminDataTable:
+      type: object
+      required:
+        [
+          section,
+          tab,
+          columns,
+          tabs,
+          rows,
+          total,
+          page,
+          pageSize,
+          htxEnabled,
+          htxTotal,
+          moduleOffHtxIds,
+        ]
+      additionalProperties: false
+      properties:
+        section:
+          $ref: '#/components/schemas/AdminDataSectionKey'
+        tab:
+          type: string
+        season:
+          $ref: '#/components/schemas/AdminSeasonRef'
+        columns:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDataColumn'
+        tabs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDataTabCount'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDataRow'
+        total:
+          type: integer
+          description: Số dòng của tab sau lọc (bằng count của tab đang chọn)
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        htxEnabled:
+          type: integer
+          description: '"Chỉ xem · N / M HTX bật module": N'
+        htxTotal:
+          type: integer
+          description: M = số HTX đang hoạt động
+        moduleOffHtxIds:
+          type: array
+          description: HTX tắt module của mục; dòng của HTX này hiện nhãn "Module … tắt" (FN-31 ngoại lệ)
+          items:
+            type: string
+            format: uuid
+    AdminSeasonRef:
+      type: object
+      required: [id, kind, year]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/SeasonKind'
+        year:
+          type: integer
+    AdminDiaryGroup:
+      type: object
+      required: [htxId, htxName, records, plans, confirmed, due, onTimePct, needReview]
+      additionalProperties: false
+      properties:
+        htxId:
+          type: string
+          format: uuid
+        htxName:
+          type: string
+        records:
+          type: integer
+          description: Bước đã xác nhận trong bộ lọc
+        plans:
+          type: integer
+        confirmed:
+          type: integer
+          description: Bước đến hạn đã xác nhận
+        due:
+          type: integer
+          description: Bước đến hạn (ngày dự kiến tới hôm nay)
+        onTimePct:
+          type: integer
+          description: '% bước đã xác nhận làm không trễ ngày dự kiến'
+        needReview:
+          type: integer
+    AdminDiaryGroups:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/AdminSeasonRef'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDiaryGroup'
+    AdminStepMaterial:
+      type: object
+      required: [name, qty, unit]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        qty:
+          type: string
+        unit:
+          type: string
+    AdminStepMachine:
+      type: object
+      required: [name, source, workload, unit, count]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        source:
+          type: string
+          description: own | rented | staff (nguồn máy)
+        workload:
+          type: string
+        unit:
+          type: string
+        count:
+          type: integer
+    AdminStepPhoto:
+      type: object
+      required: [id, takenAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        takenAt:
+          type: string
+          format: date-time
+        url:
+          type: string
+          description: Link xem ảnh có hạn; không có khi chưa cấu hình kho ảnh
+    ReviewRequest:
+      type: object
+      required: [id, htxId, entity, entityId, note, createdByName, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        htxId:
+          type: string
+          format: uuid
+        entity:
+          $ref: '#/components/schemas/ReviewEntity'
+        entityId:
+          type: string
+          format: uuid
+        note:
+          type: string
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ReviewEntity:
+      type: string
+      description: Loại bản ghi Admin yêu cầu xem lại
+      enum: [plan, diary_step, harvest, contract, receipt, issue, service, task, staff]
+    ReviewRequestInput:
+      type: object
+      required: [entity, entityId, note]
+      additionalProperties: false
+      properties:
+        entity:
+          $ref: '#/components/schemas/ReviewEntity'
+        entityId:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 1000
+    AdminDiaryStep:
+      type: object
+      required:
+        [
+          id,
+          htxId,
+          htxName,
+          planId,
+          planLabel,
+          position,
+          stageName,
+          name,
+          dueOn,
+          photoRequired,
+          deviation,
+          adjustedAfterClose,
+          materials,
+          machines,
+          photos,
+          reviews,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        htxId:
+          type: string
+          format: uuid
+        htxName:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        planLabel:
+          type: string
+          description: Cây · giống
+        position:
+          type: integer
+        stageName:
+          type: string
+        name:
+          type: string
+        guide:
+          type: string
+          description: Nội dung theo quy trình
+        dueOn:
+          type: string
+          format: date
+        doneOn:
+          type: string
+          format: date
+        areaHa:
+          type: string
+        deviation:
+          type: boolean
+          description: HTX chọn "Có thay đổi" (Làm khác quy trình)
+        note:
+          type: string
+          description: Ghi chú khi làm khác
+        photoRequired:
+          type: boolean
+        adjustedAfterClose:
+          type: boolean
+        confirmedByName:
+          type: string
+        confirmedAt:
+          type: string
+          format: date-time
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminStepMaterial'
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminStepMachine'
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminStepPhoto'
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewRequest'
+    CompletenessItem:
+      type: object
+      required: [item, score, met]
+      additionalProperties: false
+      properties:
+        item:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: Hạng mục theo Mục IV.5
+        score:
+          type: string
+          description: Điểm 0–1 (2 chữ số thập phân); hạng mục 4, 5 theo tỷ lệ
+        met:
+          type: boolean
+    CompletenessRow:
+      type: object
+      required: [htxId, htxName, pct, items]
+      additionalProperties: false
+      properties:
+        htxId:
+          type: string
+          format: uuid
+        htxName:
+          type: string
+        pct:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompletenessItem'
+    Completeness:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/AdminSeasonRef'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompletenessRow'
+    AdminSowingHtx:
+      type: object
+      required: [htxId, htxName, planHa, sownHa, pct]
+      additionalProperties: false
+      properties:
+        htxId:
+          type: string
+          format: uuid
+        htxName:
+          type: string
+        planHa:
+          type: string
+        sownHa:
+          type: string
+        pct:
+          type: integer
+    AdminActivity:
+      type: object
+      required: [at, action, entity]
+      additionalProperties: false
+      properties:
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+          description: Mã hành động trong audit_log (vd plan.create, link.request, user.create, process.publish, season.create); web dịch qua vi.ts
+        entity:
+          type: string
+        htxId:
+          type: string
+          format: uuid
+        htxName:
+          type: string
+        userName:
+          type: string
+    AdminDashboard:
+      type: object
+      required:
+        [
+          htxTotal,
+          htxNewThisMonth,
+          accounts,
+          htxAccounts,
+          adminAccounts,
+          planAreaHa,
+          pendingLinks,
+          sowing,
+          activities,
+        ]
+      additionalProperties: false
+      properties:
+        htxTotal:
+          type: integer
+        htxNewThisMonth:
+          type: integer
+        accounts:
+          type: integer
+          description: Tài khoản đang hoạt động
+        htxAccounts:
+          type: integer
+          description: Tài khoản có vai trò trong HTX
+        adminAccounts:
+          type: integer
+        season:
+          $ref: '#/components/schemas/AdminSeasonRef'
+        planAreaHa:
+          type: string
+        pendingLinks:
+          type: integer
+          description: Liên kết chờ Admin duyệt
+        sowing:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminSowingHtx'
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminActivity'
+    HtxPlanProgress:
+      type: object
+      required: [planId, label, done, total]
+      additionalProperties: false
+      properties:
+        planId:
+          type: string
+          format: uuid
+        label:
+          type: string
+        done:
+          type: integer
+        total:
+          type: integer
+    HtxOverview:
+      type: object
+      required:
+        [
+          modulesOn,
+          modulesTotal,
+          plans,
+          planAreaHa,
+          varieties,
+          stepsConfirmed,
+          stepsDue,
+          onTimePct,
+          materials,
+          lowStock,
+          progress,
+          activities,
+        ]
+      additionalProperties: false
+      properties:
+        modulesOn:
+          type: integer
+        modulesTotal:
+          type: integer
+        season:
+          $ref: '#/components/schemas/AdminSeasonRef'
+        plans:
+          type: integer
+        planAreaHa:
+          type: string
+        varieties:
+          type: array
+          items:
+            type: string
+        stepsConfirmed:
+          type: integer
+        stepsDue:
+          type: integer
+        onTimePct:
+          type: integer
+        materials:
+          type: integer
+          description: Số loại vật tư còn tồn
+        lowStock:
+          type: integer
+          description: Số loại sắp hết (tồn ≤ mức tối thiểu)
+        progress:
+          type: array
+          items:
+            $ref: '#/components/schemas/HtxPlanProgress'
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminActivity'
+    FeedbackStatus:
+      type: string
+      enum: [new, seen]
+    Feedback:
+      type: object
+      required:
+        [
+          id,
+          content,
+          senderName,
+          htxId,
+          htxName,
+          processId,
+          processCode,
+          processVersion,
+          createdAt,
+          status,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        content:
+          type: string
+        senderName:
+          type: string
+        htxId:
+          type: string
+          format: uuid
+        htxName:
+          type: string
+        processId:
+          type: string
+          format: uuid
+        processCode:
+          type: string
+        processVersion:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/FeedbackStatus'
+    FeedbackList:
+      type: object
+      required: [items, total, newCount]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Feedback'
+        total:
+          type: integer
+        newCount:
+          type: integer
