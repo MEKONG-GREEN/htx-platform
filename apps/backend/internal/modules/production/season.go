@@ -1,0 +1,259 @@
+package production
+
+import (
+	"context"
+	"math/big"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
+)
+
+// Kế hoạch sản xuất năm (FN-14 B1) và khung vụ HTX (B2 Bước 1).
+
+// pickYear chọn năm sản xuất: năm yêu cầu, không có thì năm chứa hôm nay, không có thì năm mới nhất.
+func pickYear(all []api.Season, year *int, today time.Time) (int, []int) {
+	years := []int{}
+	cur := 0
+	for _, se := range all {
+		if !slices.Contains(years, se.Year) {
+			years = append(years, se.Year)
+		}
+		if !today.Before(day(se.StartsOn.Time)) && !today.After(day(se.EndsOn.Time)) && (cur == 0 || se.Year > cur) {
+			cur = se.Year
+		}
+	}
+	slices.Sort(years)
+	switch {
+	case year != nil:
+		return *year, years
+	case cur != 0:
+		return cur, years
+	case len(years) > 0:
+		return years[len(years)-1], years
+	}
+	return today.Year(), years
+}
+
+// seasonOrder: mùa theo năm trước, Cả năm sau (KeHoachNam).
+func seasonOrder(k api.SeasonKind) int {
+	return slices.Index([]api.SeasonKind{api.SeasonKindWinterSpring, api.SeasonKindSummerAutumn, api.SeasonKindAutumnWinter, api.SeasonKindWholeYear}, k)
+}
+
+// summarize dựng thẻ mùa vụ với nhãn G4-06.
+func summarize(se api.Season, frames map[uuid.UUID][2]time.Time, plans []planRow) api.PlanSeasonSummary {
+	out := api.PlanSeasonSummary{
+		SeasonId: se.Id, Kind: se.Kind, Year: se.Year, SeasonClosed: se.ClosedAt != nil,
+		StandardStartsOn: date(se.StartsOn.Time), StandardEndsOn: date(se.EndsOn.Time),
+	}
+	f, hasFrame := frames[se.Id]
+	if hasFrame {
+		out.StartsOn, out.EndsOn = optDate(&f[0]), optDate(&f[1])
+	}
+	used := new(big.Rat)
+	crops := map[uuid.UUID]bool{}
+	closed, running := 0, 0
+	for _, p := range plans {
+		if p.SeasonId != se.Id {
+			continue
+		}
+		out.PlanCount++
+		crops[p.CropId] = true
+		if !p.Intercrop {
+			used.Add(used, rat(p.AreaHa))
+		}
+		switch p.Status {
+		case api.PlanStatusClosed:
+			closed++
+		case api.PlanStatusInProgress:
+			running++
+		}
+	}
+	out.CropCount, out.UsedHa = len(crops), fmtQty(used)
+	switch {
+	case out.PlanCount == 0 && hasFrame:
+		out.Status = api.SeasonPlanStatusDraft
+	case out.PlanCount == 0:
+		out.Status = api.SeasonPlanStatusNotPlanned
+	case closed == out.PlanCount:
+		out.Status = api.SeasonPlanStatusClosed
+	case running > 0 || closed > 0:
+		out.Status = api.SeasonPlanStatusRunning
+	default:
+		out.Status = api.SeasonPlanStatusPlanned
+	}
+	return out
+}
+
+func (s *service) Year(ctx context.Context, htxID uuid.UUID, year *int) (api.PlanYear, error) {
+	all, err := s.seasons(ctx, nil)
+	if err != nil {
+		return api.PlanYear{}, err
+	}
+	today := vnToday(s.now())
+	y, years := pickYear(all, year, today)
+	_, total, err := s.landAreas(ctx, htxID)
+	if err != nil {
+		return api.PlanYear{}, err
+	}
+	frames, err := s.repo.htxSeasons(ctx, s.repo.pool, htxID)
+	if err != nil {
+		return api.PlanYear{}, err
+	}
+	plans, err := s.repo.plans(ctx, s.repo.pool, htxID, today, ` AND p.season_year = $3`, y)
+	if err != nil {
+		return api.PlanYear{}, err
+	}
+	out := api.PlanYear{Year: y, Years: years, LandTotalHa: total, Seasons: []api.PlanSeasonSummary{}, Plans: make([]api.PlanSummary, 0, len(plans))}
+	for _, se := range all {
+		if se.Year == y {
+			out.Seasons = append(out.Seasons, summarize(se, frames, plans))
+		}
+	}
+	slices.SortStableFunc(out.Seasons, func(a, b api.PlanSeasonSummary) int { return seasonOrder(a.Kind) - seasonOrder(b.Kind) })
+	for _, p := range plans {
+		out.Plans = append(out.Plans, p.PlanSummary)
+	}
+	return out, nil
+}
+
+func (s *service) Season(ctx context.Context, htxID, seasonID uuid.UUID) (api.PlanSeasonDetail, error) {
+	se, err := s.season(ctx, seasonID)
+	if err != nil {
+		return api.PlanSeasonDetail{}, err
+	}
+	_, total, err := s.landAreas(ctx, htxID)
+	if err != nil {
+		return api.PlanSeasonDetail{}, err
+	}
+	frames, err := s.repo.htxSeasons(ctx, s.repo.pool, htxID)
+	if err != nil {
+		return api.PlanSeasonDetail{}, err
+	}
+	plans, err := s.repo.plans(ctx, s.repo.pool, htxID, vnToday(s.now()), ` AND p.season_id = $3`, seasonID)
+	if err != nil {
+		return api.PlanSeasonDetail{}, err
+	}
+	out := api.PlanSeasonDetail{Season: summarize(se, frames, plans), LandTotalHa: total, Plans: make([]api.PlanSummary, 0, len(plans))}
+	for _, p := range plans {
+		out.Plans = append(out.Plans, p.PlanSummary)
+	}
+	return out, nil
+}
+
+// SaveSeason lưu khung vụ HTX chọn ở Bước 1 (G4-03), nằm trong khung chuẩn Admin.
+func (s *service) SaveSeason(ctx context.Context, htxID uuid.UUID, actor Actor, seasonID uuid.UUID, in api.HtxSeasonInput) (api.PlanSeasonSummary, error) {
+	se, err := s.season(ctx, seasonID)
+	if err != nil {
+		return api.PlanSeasonSummary{}, err
+	}
+	if se.ClosedAt != nil {
+		return api.PlanSeasonSummary{}, httpx.InvalidField("seasonId", "Mùa vụ đã đóng, không lập thêm kế hoạch")
+	}
+	from, to := day(in.StartsOn.Time), day(in.EndsOn.Time)
+	var fe httpx.FieldErrors
+	if !to.After(from) {
+		fe.Add("endsOn", "Ngày kết thúc phải sau ngày bắt đầu")
+	}
+	if from.Before(day(se.StartsOn.Time)) || to.After(day(se.EndsOn.Time)) {
+		fe.Add("startsOn", "Chọn ngày trong khung chuẩn của mùa vụ")
+	}
+	if err := fe.Err(); err != nil {
+		return api.PlanSeasonSummary{}, err
+	}
+	now := s.now()
+	err = s.repo.inTx(ctx, func(tx pgx.Tx) error {
+		if err := lockHtx(ctx, tx, htxID); err != nil {
+			return err
+		}
+		if err := s.repo.saveHtxSeason(ctx, tx, htxID, actor.ID, seasonID, from, to, now); err != nil {
+			return err
+		}
+		if se.Kind == api.SeasonKindWholeYear {
+			if err := s.repo.updateOccupancy(ctx, tx, htxID, seasonID, from, to); err != nil {
+				return err
+			}
+		}
+		return audit(ctx, tx, htxID, actor.ID, "plan.season", "season", seasonID, nil, in, now)
+	})
+	if err != nil {
+		return api.PlanSeasonSummary{}, err
+	}
+	d, err := s.Season(ctx, htxID, seasonID)
+	return d.Season, err
+}
+
+// CopySources trả kế hoạch cùng vụ năm trước để "Chép từ cùng vụ năm trước" (G4-13: chọn một kế hoạch để chép).
+func (s *service) CopySources(ctx context.Context, htxID, seasonID uuid.UUID) (api.PlanDetailList, error) {
+	se, err := s.season(ctx, seasonID)
+	if err != nil {
+		return api.PlanDetailList{}, err
+	}
+	prev := se.Year - 1
+	all, err := s.seasons(ctx, &prev)
+	if err != nil {
+		return api.PlanDetailList{}, err
+	}
+	out := api.PlanDetailList{Items: []api.PlanDetail{}}
+	i := slices.IndexFunc(all, func(x api.Season) bool { return x.Kind == se.Kind && x.Year == prev })
+	if i < 0 {
+		return out, nil
+	}
+	plans, err := s.repo.plans(ctx, s.repo.pool, htxID, vnToday(s.now()), ` AND p.season_id = $3`, all[i].Id)
+	if err != nil {
+		return out, err
+	}
+	parcels, err := s.parcelMap(ctx, htxID)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range plans {
+		d, err := s.detail(ctx, htxID, p, parcels)
+		if err != nil {
+			return out, err
+		}
+		out.Items = append(out.Items, d)
+	}
+	return out, nil
+}
+
+func (s *service) parcelMap(ctx context.Context, htxID uuid.UUID) (map[uuid.UUID]api.Parcel, error) {
+	list, err := s.htx.ListParcels(ctx, htxID, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]api.Parcel, len(list.Items))
+	for _, x := range list.Items {
+		out[x.Id] = x
+	}
+	return out, nil
+}
+
+// closedFor chặn sửa bản ghi của kế hoạch đã chốt (BR-06, BR-07): Cán bộ HTX nhận PLAN_CLOSED; Quản lý HTX phải nhập
+// lý do (phiếu điều chỉnh). Trả lý do đã chuẩn hóa, rỗng khi kế hoạch chưa chốt.
+func closedFor(p planRow, actor Actor, reason *string) (string, error) {
+	if p.Status != api.PlanStatusClosed {
+		return "", nil
+	}
+	if !actor.Manager {
+		return "", apperr.New(shared.CodePlanClosed)
+	}
+	r := httpx.CleanText(deref(reason))
+	if r == "" {
+		return "", httpx.InvalidField("reason", "Nhập lý do điều chỉnh")
+	}
+	return r, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}

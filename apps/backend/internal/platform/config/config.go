@@ -48,7 +48,26 @@ type API struct {
 	// WeatherProvider là nguồn thời tiết (FN-29): trống là tắt (API trả WEATHER_UNAVAILABLE), "mock" là số liệu
 	// giả để dev/thử nghiệm (cấm ở production). Nhà cung cấp thật thêm khi chốt.
 	WeatherProvider string
+	// Storage là kho ảnh S3/MinIO (FN-15 ảnh nhật ký, G4-11).
+	Storage Storage
 }
+
+// Storage là cấu hình kho ảnh S3/MinIO. Endpoint trống là chưa có kho: khai báo ảnh vẫn được, lấy link tải lên
+// trả PHOTO_STORAGE_UNAVAILABLE.
+type Storage struct {
+	// Endpoint là địa chỉ API gọi kho (kiểm tệp đã lên).
+	Endpoint *url.URL
+	// PublicEndpoint là địa chỉ app trên điện thoại dùng để tải ảnh lên, xem ảnh (link ký sẵn); mặc định Endpoint.
+	PublicEndpoint *url.URL
+	Bucket         string
+	Region         string
+	AccessKey      string
+	// SecretKey không ghi log, không đưa vào thông báo lỗi.
+	SecretKey string
+}
+
+// Enabled cho biết đã cấu hình kho ảnh.
+func (s Storage) Enabled() bool { return s.Endpoint != nil }
 
 // Nguồn thời tiết.
 const (
@@ -152,6 +171,10 @@ func LoadAPI(getenv Getenv) (API, error) {
 	errs = append(errs, err)
 	c.Mail = mail
 
+	storage, err := loadStorage(getenv, base.Env)
+	errs = append(errs, err)
+	c.Storage = storage
+
 	switch w := strings.TrimSpace(getenv("WEATHER_PROVIDER")); w {
 	case WeatherOff:
 	case WeatherMock:
@@ -163,6 +186,53 @@ func LoadAPI(getenv Getenv) (API, error) {
 		errs = append(errs, fmt.Errorf("WEATHER_PROVIDER=%q: chỉ nhận trống hoặc mock", w))
 	}
 	return c, errors.Join(errs...)
+}
+
+// loadStorage đọc S3_ENDPOINT, S3_PUBLIC_ENDPOINT, S3_BUCKET, S3_REGION (mặc định us-east-1), S3_ACCESS_KEY,
+// S3_SECRET_KEY. Máy dev dùng MinIO của `pnpm infra:up`. Có S3_ENDPOINT thì các biến còn lại bắt buộc; production
+// phải dùng https.
+func loadStorage(getenv Getenv, env string) (Storage, error) {
+	raw := strings.TrimSpace(getenv("S3_ENDPOINT"))
+	if raw == "" {
+		return Storage{}, nil
+	}
+	var errs []error
+	s := Storage{
+		Bucket:    strings.TrimSpace(getenv("S3_BUCKET")),
+		Region:    strings.TrimSpace(getenv("S3_REGION")),
+		AccessKey: strings.TrimSpace(getenv("S3_ACCESS_KEY")),
+		SecretKey: getenv("S3_SECRET_KEY"),
+	}
+	if s.Region == "" {
+		s.Region = "us-east-1"
+	}
+	parse := func(name, v string) *url.URL {
+		u, err := url.Parse(v)
+		switch {
+		case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.User != nil:
+			errs = append(errs, fmt.Errorf("%s: phải có dạng https://host[:port], không có đường dẫn", name))
+			return nil
+		case env == EnvProduction && u.Scheme != "https":
+			errs = append(errs, fmt.Errorf("%s: phải dùng https khi APP_ENV=production", name))
+			return nil
+		}
+		return u
+	}
+	s.Endpoint = parse("S3_ENDPOINT", raw)
+	s.PublicEndpoint = s.Endpoint
+	if v := strings.TrimSpace(getenv("S3_PUBLIC_ENDPOINT")); v != "" {
+		s.PublicEndpoint = parse("S3_PUBLIC_ENDPOINT", v)
+	}
+	if s.Bucket == "" {
+		errs = append(errs, errors.New("S3_BUCKET: bắt buộc khi có S3_ENDPOINT"))
+	}
+	if s.AccessKey == "" || s.SecretKey == "" {
+		errs = append(errs, errors.New("S3_ACCESS_KEY, S3_SECRET_KEY: bắt buộc khi có S3_ENDPOINT"))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return Storage{}, err
+	}
+	return s, nil
 }
 
 // loadMail đọc SMTP_HOST, SMTP_PORT (mặc định 587), SMTP_FROM, SMTP_USERNAME, SMTP_PASSWORD. Máy dev dùng Mailpit

@@ -27,6 +27,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/home"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/weather"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/access"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
@@ -36,6 +37,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/idempotency"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/logging"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/mail"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/storage"
 )
 
 // shutdownTimeout là thời gian chờ request đang chạy xong khi nhận SIGTERM.
@@ -129,6 +131,23 @@ func run() error {
 	}
 	weather.New(pool, htxHandler.Service(), weatherProvider, logger, nil).Register(router, requireUser, memberView)
 	// Module nghiệp vụ đăng ký route sau auth.RequireUser(tokens) và access.NewGuard(pool).Require(module, mức).
+	// Sản xuất (FN-14..16): kế hoạch, nhật ký, sản lượng; ảnh nhật ký lên kho S3/MinIO.
+	var photos production.Storage
+	if cfg.Storage.Enabled() {
+		s3, err := storage.New(cfg.Storage)
+		if err != nil {
+			return err
+		}
+		photos = s3
+	} else {
+		logger.Warn("chưa cấu hình S3_ENDPOINT: ảnh nhật ký chỉ khai báo, tải lên trả PHOTO_STORAGE_UNAVAILABLE")
+	}
+	production.New(production.Deps{Pool: pool, Catalog: catalogHandler.Service(), Htx: htxHandler.Service(), Storage: photos}).
+		Register(router, requireUser, production.Guards{
+			PlanView: guard.Require(shared.ModulePlan, shared.LevelView), PlanEdit: guard.Require(shared.ModulePlan, shared.LevelEdit),
+			DiaryView: guard.Require(shared.ModuleDiary, shared.LevelView), DiaryEdit: guard.Require(shared.ModuleDiary, shared.LevelEdit),
+			Idempotency: idem,
+		})
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
 	errc := make(chan error, 1)

@@ -146,6 +146,17 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 			want: []string{"WEATHER_PROVIDER"},
 		},
 		{
+			name: "kho ảnh thiếu bucket, khóa",
+			env:  map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret, "S3_ENDPOINT": "http://localhost:9000"},
+			want: []string{"S3_BUCKET", "S3_ACCESS_KEY"},
+		},
+		{
+			name: "kho ảnh có đường dẫn",
+			env: map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret, "S3_ENDPOINT": "http://localhost:9000/x",
+				"S3_BUCKET": "b", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "s"},
+			want: []string{"S3_ENDPOINT"},
+		},
+		{
 			name: "URL DB sai scheme",
 			env:  map[string]string{"API_DATABASE_URL": "mysql://u:matkhau-db@h/db"},
 			want: []string{"API_DATABASE_URL"},
@@ -166,6 +177,24 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 				t.Errorf("lỗi lộ mật khẩu DB: %q", err)
 			}
 		})
+	}
+}
+
+// Kho ảnh: không có S3_ENDPOINT là tắt; S3_PUBLIC_ENDPOINT mặc định bằng S3_ENDPOINT.
+func TestLoadAPIStorage(t *testing.T) {
+	c, err := config.LoadAPI(env(map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret}))
+	if err != nil || c.Storage.Enabled() {
+		t.Fatalf("mặc định phải tắt kho ảnh: %v %+v", err, c.Storage)
+	}
+	c, err = config.LoadAPI(env(map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "htx-dev", "S3_ACCESS_KEY": "htx", "S3_SECRET_KEY": "bi-mat"}))
+	if err != nil || !c.Storage.Enabled() || c.Storage.PublicEndpoint.Host != "localhost:9000" || c.Storage.Region != "us-east-1" {
+		t.Fatalf("kho ảnh: %v %+v", err, c.Storage)
+	}
+	_, err = config.LoadAPI(env(map[string]string{"APP_ENV": "production", "API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+		"API_CORS_ORIGINS": "https://htx.vn", "S3_ENDPOINT": "http://s3.local", "S3_BUCKET": "b", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "bi-mat"}))
+	if err == nil || !strings.Contains(err.Error(), "https") || strings.Contains(err.Error(), "bi-mat") {
+		t.Errorf("production phải dùng https, không lộ khóa: %v", err)
 	}
 }
 

@@ -269,8 +269,8 @@ func (r *repository) htxSeasons(ctx context.Context, q querier, htxID uuid.UUID)
 	return out, nil
 }
 
-func (r *repository) saveHtxSeason(ctx context.Context, htxID, actor, seasonID uuid.UUID, from, to, now time.Time) error {
-	if _, err := r.pool.Exec(ctx, `
+func (r *repository) saveHtxSeason(ctx context.Context, q querier, htxID, actor, seasonID uuid.UUID, from, to, now time.Time) error {
+	if _, err := q.Exec(ctx, `
 INSERT INTO htx_season (htx_id, season_id, starts_on, ends_on, created_by, created_at, updated_by, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $5, $6)
 ON CONFLICT (htx_id, season_id) DO UPDATE SET starts_on = $3, ends_on = $4, updated_by = $5, updated_at = $6`,

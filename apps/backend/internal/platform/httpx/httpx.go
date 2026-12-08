@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -111,6 +112,27 @@ func (q *Query) UUID(name string) *uuid.UUID {
 		return nil
 	}
 	return &id
+}
+
+// Date đọc ngày dạng yyyy-MM-dd (00:00 UTC).
+func (q *Query) Date(name string) *time.Time {
+	v := q.Str(name)
+	if v == nil {
+		return nil
+	}
+	t, err := time.Parse(time.DateOnly, *v)
+	if err != nil {
+		q.fe.Add(name, "Giá trị không hợp lệ")
+		return nil
+	}
+	return &t
+}
+
+// Need báo thiếu tham số bắt buộc khi present = false.
+func (q *Query) Need(name string, present bool) {
+	if !present {
+		q.fe.Add(name, "Thiếu tham số")
+	}
 }
 
 // Page đọc page và pageSize (1–100).

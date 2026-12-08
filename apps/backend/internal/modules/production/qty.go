@@ -51,14 +51,6 @@ func fmtQty(r *big.Rat) string {
 	return s
 }
 
-func sum(rs ...*big.Rat) *big.Rat {
-	out := new(big.Rat)
-	for _, r := range rs {
-		out.Add(out, r)
-	}
-	return out
-}
-
 // day đưa ngày về 00:00 UTC (cột DATE).
 func day(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 
@@ -75,4 +67,21 @@ func optDate(t *time.Time) *openapi_types.Date {
 	}
 	d := date(*t)
 	return &d
+}
+
+// validCoord kiểm vĩ độ/kinh độ dạng chuỗi trong [-limit, limit].
+func validCoord(s string, limit int64) bool {
+	if !coordRe.MatchString(s) {
+		return false
+	}
+	r, ok := new(big.Rat).SetString(s)
+	return ok && new(big.Rat).Abs(r).Cmp(big.NewRat(limit, 1)) <= 0
+}
+
+// fmtCoord bỏ số 0 thừa của tọa độ đọc từ NUMERIC(9, 6).
+func fmtCoord(s string) string {
+	if strings.Contains(s, ".") {
+		s = strings.TrimSuffix(strings.TrimRight(s, "0"), ".")
+	}
+	return s
 }

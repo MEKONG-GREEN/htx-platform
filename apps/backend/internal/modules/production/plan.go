@@ -240,25 +240,25 @@ func (s *service) ProcessOption(ctx context.Context, id uuid.UUID) (api.ProcessD
 
 // planValues là PlanInput đã kiểm.
 type planValues struct {
-	season            api.Season
+	season             api.Season
 	frameFrom, frameTo time.Time
-	cropID            uuid.UUID
-	cropName          string
-	cropGroup         string
-	varietyID         uuid.UUID
-	varietyName       string
-	yieldUnit         api.YieldUnit
-	harvestMode       api.HarvestMode
-	process           api.ProcessDetail
-	landType          uuid.UUID
-	landTypeName      string
-	parcels           []api.PlanParcelInput
-	area              *big.Rat
-	starts, ends      time.Time
-	occFrom, occTo    time.Time
-	expected          *big.Rat
-	intercrop         bool
-	copiedFrom        *uuid.UUID
+	cropID             uuid.UUID
+	cropName           string
+	cropGroup          string
+	varietyID          uuid.UUID
+	varietyName        string
+	yieldUnit          api.YieldUnit
+	harvestMode        api.HarvestMode
+	process            api.ProcessDetail
+	landType           uuid.UUID
+	landTypeName       string
+	parcels            []api.PlanParcelInput
+	area               *big.Rat
+	starts, ends       time.Time
+	occFrom, occTo     time.Time
+	expected           *big.Rat
+	intercrop          bool
+	copiedFrom         *uuid.UUID
 }
 
 // checkPlan kiểm kế hoạch (FN-14 B2–B4, luồng ngoại lệ). cur là kế hoạch đang sửa: giống, quy trình đang dùng
@@ -365,7 +365,7 @@ func (s *service) checkParcels(ctx context.Context, fe *httpx.FieldErrors, v *pl
 	v.area = new(big.Rat)
 	seen := map[uuid.UUID]bool{}
 	for i, pp := range in {
-		path := fmt.Sprintf("parcels.%d", i)
+		path := fmt.Sprintf("parcels[%d]", i)
 		p, ok := byID[pp.ParcelId]
 		if !ok || seen[pp.ParcelId] {
 			fe.Add(path+".parcelId", "Chọn thửa")
@@ -415,7 +415,7 @@ func (s *service) checkLand(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, v p
 		}
 		for i, pp := range v.parcels {
 			if label, ok := busy[pp.ParcelId]; ok {
-				fe.Add(fmt.Sprintf("parcels.%d.parcelId", i),
+				fe.Add(fmt.Sprintf("parcels[%d].parcelId", i),
 					fmt.Sprintf("Thửa đã thuộc kế hoạch %s cùng thời gian. Chọn thửa khác hoặc đánh dấu Xen canh.", label))
 			}
 		}
@@ -478,20 +478,16 @@ func (s *service) GetPlan(ctx context.Context, htxID, id uuid.UUID) (api.PlanDet
 // detail dựng PlanDetail; parcels nil thì đọc danh sách thửa của HTX.
 func (s *service) detail(ctx context.Context, htxID uuid.UUID, p planRow, parcels map[uuid.UUID]api.Parcel) (api.PlanDetail, error) {
 	if parcels == nil {
-		list, err := s.htx.ListParcels(ctx, htxID, nil)
-		if err != nil {
+		var err error
+		if parcels, err = s.parcelMap(ctx, htxID); err != nil {
 			return api.PlanDetail{}, err
-		}
-		parcels = make(map[uuid.UUID]api.Parcel, len(list.Items))
-		for _, x := range list.Items {
-			parcels[x.Id] = x
 		}
 	}
 	pp, err := s.repo.planParcels(ctx, s.repo.pool, htxID, p.Id)
 	if err != nil {
 		return api.PlanDetail{}, err
 	}
-	free, err := s.landFree(ctx, s.repo.pool, htxID, p.LandTypeId, p.LandTypeName, p.occupiedFrom, p.occupiedTo, &p.Id)
+	free, err := s.landFree(ctx, s.repo.pool, htxID, p.LandTypeId, p.LandTypeName, p.occupiedFrom, p.occupiedTo, nil)
 	if err != nil {
 		return api.PlanDetail{}, err
 	}
