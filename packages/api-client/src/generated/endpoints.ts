@@ -26,6 +26,8 @@ import type {
   BulkCheck,
   BulkFile,
   BulkResult,
+  BuyerOtpInput,
+  BuyerSignInput,
   Byproduct,
   ByproductInput,
   ByproductList,
@@ -40,9 +42,19 @@ import type {
   CatalogListProcessesParams,
   CatalogListVarietiesParams,
   ChangePasswordRequest,
+  CollectionInput,
+  CollectionList,
+  CollectionListParams,
+  CollectionOptions,
+  CollectionTicket,
   ConfirmResult,
   ConfirmSteps,
   Consumption,
+  Contract,
+  ContractInput,
+  ContractList,
+  ContractListParams,
+  ContractProductOptionList,
   CreateParcel,
   CreateProcess,
   CreateSeasonYear,
@@ -97,6 +109,7 @@ import type {
   MinStockInput,
   NotificationList,
   NotificationListParams,
+  OtpSent,
   OtpSettingHistory,
   Parcel,
   ParcelInput,
@@ -122,9 +135,15 @@ import type {
   PlanSummaryList,
   PlanYear,
   PlanYearParams,
+  PriceBoard,
   ProcessDetail,
   ProcessFeedbackInput,
   ProcessList,
+  PublicContract,
+  PublicTrace,
+  QrContractList,
+  QrLabel,
+  QrListParams,
   ReasonInput,
   Receipt,
   ReceiptInput,
@@ -136,9 +155,12 @@ import type {
   Removed,
   ResetPasswordRequest,
   ResetPasswordsInput,
+  SalesPartnersParams,
+  SalesProductOptionsParams,
   SaveProcessContent,
   Season,
   SeasonList,
+  SellerSignInput,
   ServiceInput,
   ServiceList,
   ServiceListParams,
@@ -155,6 +177,7 @@ import type {
   StaffProfile,
   StaffProfileList,
   StatusInput,
+  StepConfirmInput,
   StockItem,
   Stocktake,
   StocktakeCreate,
@@ -176,7 +199,13 @@ import type {
   WeatherDay,
   WeatherDayParams,
   WeatherMonth,
-  WeatherMonthParams
+  WeatherMonthParams,
+  WeighBatch,
+  WeighBatchInput,
+  WeighPhoto,
+  WeighPhotoUpload,
+  WeighReviewInput,
+  WeighSampleInput
 } from './model';
 
 import { htxFetch } from '../fetcher';
@@ -6330,6 +6359,1284 @@ export const getServiceMachineReportExportUrl = (params?: ServiceMachineReportEx
 export const serviceMachineReportExport = async (params?: ServiceMachineReportExportParams, options?: Parameters<typeof htxFetch>[1]): Promise<serviceMachineReportExportResponse> => {
 
   return htxFetch<serviceMachineReportExportResponse>(getServiceMachineReportExportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type salesPartnersResponse200 = {
+  data: PartnerList
+  status: 200
+}
+
+export type salesPartnersResponseSuccess = (salesPartnersResponse200) & {
+  headers: Headers;
+};
+;
+
+export type salesPartnersResponse = (salesPartnersResponseSuccess)
+
+export const getSalesPartnersUrl = (params?: SalesPartnersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/sales/partners?${stringifiedParams}` : `/v1/sales/partners`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. Danh bạ đối tác để chọn đơn vị mua, phân phối (FN-21 BR-05).
+ */
+export const salesPartners = async (params?: SalesPartnersParams, options?: Parameters<typeof htxFetch>[1]): Promise<salesPartnersResponse> => {
+
+  return htxFetch<salesPartnersResponse>(getSalesPartnersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type salesProductOptionsResponse200 = {
+  data: ContractProductOptionList
+  status: 200
+}
+
+export type salesProductOptionsResponseSuccess = (salesProductOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type salesProductOptionsResponse = (salesProductOptionsResponseSuccess)
+
+export const getSalesProductOptionsUrl = (params?: SalesProductOptionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/sales/product-options?${stringifiedParams}` : `/v1/sales/product-options`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. Sản phẩm từ kế hoạch cho hợp đồng: sản phẩm chính và rơm cuộn, kèm sản lượng còn bán (FN-21 BR-02, G6-10). excludeContractId: hợp đồng đang sửa không trừ.
+ */
+export const salesProductOptions = async (params?: SalesProductOptionsParams, options?: Parameters<typeof htxFetch>[1]): Promise<salesProductOptionsResponse> => {
+
+  return htxFetch<salesProductOptionsResponse>(getSalesProductOptionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type contractListResponse200 = {
+  data: ContractList
+  status: 200
+}
+
+export type contractListResponseSuccess = (contractListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type contractListResponse = (contractListResponseSuccess)
+
+export const getContractListUrl = (params?: ContractListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/sales/contracts?${stringifiedParams}` : `/v1/sales/contracts`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. DSSanPham (FN-21 B1): tìm theo số HĐ, đơn vị mua; tab Chờ ký / Đã ký / Hoàn thành.
+ */
+export const contractList = async (params?: ContractListParams, options?: Parameters<typeof htxFetch>[1]): Promise<contractListResponse> => {
+
+  return htxFetch<contractListResponse>(getContractListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type contractCreateResponse201 = {
+  data: Contract
+  status: 201
+}
+
+export type contractCreateResponseSuccess = (contractCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type contractCreateResponse = (contractCreateResponseSuccess)
+
+export const getContractCreateUrl = () => {
+
+
+
+
+  return `/v1/sales/contracts`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. "Lưu và gửi ký" (FN-21 B2, B3): không vượt sản lượng còn bán (AC-01); số HD-xxxx; tên đơn vị mua, phân phối mới lưu vào danh bạ (BR-05); gửi link ký qua email bên mua; Cán bộ HTX tạo thì Quản lý HTX nhận thông báo chờ ký (BR-07).
+ */
+export const contractCreate = async (contractInput: ContractInput, options?: Parameters<typeof htxFetch>[1]): Promise<contractCreateResponse> => {
+
+  return htxFetch<contractCreateResponse>(getContractCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(contractInput)
+  }
+);}
+
+
+
+export type contractGetResponse200 = {
+  data: Contract
+  status: 200
+}
+
+export type contractGetResponseSuccess = (contractGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type contractGetResponse = (contractGetResponseSuccess)
+
+export const getContractGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/contracts/${id}`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. Chi tiết hợp đồng.
+ */
+export const contractGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<contractGetResponse> => {
+
+  return htxFetch<contractGetResponse>(getContractGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type contractUpdateResponse200 = {
+  data: Contract
+  status: 200
+}
+
+export type contractUpdateResponseSuccess = (contractUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type contractUpdateResponse = (contractUpdateResponseSuccess)
+
+export const getContractUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/contracts/${id}`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. SuaDonBan "Lưu, gửi ký lại": hợp đồng Đã ký thì xóa hai chữ ký, về Chờ ký (BR-03, AC-03); link cũ hết hạn, gửi link mới.
+ */
+export const contractUpdate = async (id: string,
+    contractInput: ContractInput, options?: Parameters<typeof htxFetch>[1]): Promise<contractUpdateResponse> => {
+
+  return htxFetch<contractUpdateResponse>(getContractUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(contractInput)
+  }
+);}
+
+
+
+export type contractSignResponse200 = {
+  data: Contract
+  status: 200
+}
+
+export type contractSignResponseSuccess = (contractSignResponse200) & {
+  headers: Headers;
+};
+;
+
+export type contractSignResponse = (contractSignResponseSuccess)
+
+export const getContractSignUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/contracts/${id}/sign`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. KyHopDong "Ký xác nhận" phía HTX: chỉ Quản lý HTX (BR-07); đủ hai chữ ký thì Đã ký, hiệu lực từ ngày ký, gửi PDF cho hai bên.
+ */
+export const contractSign = async (id: string,
+    sellerSignInput: SellerSignInput, options?: Parameters<typeof htxFetch>[1]): Promise<contractSignResponse> => {
+
+  return htxFetch<contractSignResponse>(getContractSignUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sellerSignInput)
+  }
+);}
+
+
+
+export type contractResendResponse200 = {
+  data: Contract
+  status: 200
+}
+
+export type contractResendResponseSuccess = (contractResendResponse200) & {
+  headers: Headers;
+};
+;
+
+export type contractResendResponse = (contractResendResponseSuccess)
+
+export const getContractResendUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/contracts/${id}/resend`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. Gửi lại link ký cho bên mua: link cũ hết hạn (quyết định 08/12).
+ */
+export const contractResend = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<contractResendResponse> => {
+
+  return htxFetch<contractResendResponse>(getContractResendUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type contractCompleteResponse200 = {
+  data: Contract
+  status: 200
+}
+
+export type contractCompleteResponseSuccess = (contractCompleteResponse200) & {
+  headers: Headers;
+};
+;
+
+export type contractCompleteResponse = (contractCompleteResponseSuccess)
+
+export const getContractCompleteUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/contracts/${id}/complete`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. "Đã giao đủ": chỉ Quản lý HTX, hợp đồng Đã ký chuyển Hoàn thành (BR-06, G6-07).
+ */
+export const contractComplete = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<contractCompleteResponse> => {
+
+  return htxFetch<contractCompleteResponse>(getContractCompleteUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type contractCancelResponse200 = {
+  data: Contract
+  status: 200
+}
+
+export type contractCancelResponseSuccess = (contractCancelResponse200) & {
+  headers: Headers;
+};
+;
+
+export type contractCancelResponse = (contractCancelResponseSuccess)
+
+export const getContractCancelUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/contracts/${id}/cancel`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. "Hủy hợp đồng": Chờ ký thì hủy ngay; Đã ký thì gửi link cho bên mua xác nhận hủy, trong lúc chờ vẫn Đã ký (G6-09).
+ */
+export const contractCancel = async (id: string,
+    cancelInput: CancelInput, options?: Parameters<typeof htxFetch>[1]): Promise<contractCancelResponse> => {
+
+  return htxFetch<contractCancelResponse>(getContractCancelUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancelInput)
+  }
+);}
+
+
+
+export type publicContractGetResponse200 = {
+  data: PublicContract
+  status: 200
+}
+
+export type publicContractGetResponseSuccess = (publicContractGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type publicContractGetResponse = (publicContractGetResponseSuccess)
+
+export const getPublicContractGetUrl = (token: string,) => {
+
+
+
+
+  return `/v1/public/contract-links/${token}`
+}
+
+/**
+ * Công khai, không đăng nhập. Trang bên mua mở link ký hoặc xác nhận hủy (FN-21 B5, AC-02, G6-11). Link hết hạn, đã thay hoặc đã dùng: LINK_EXPIRED.
+ */
+export const publicContractGet = async (token: string, options?: Parameters<typeof htxFetch>[1]): Promise<publicContractGetResponse> => {
+
+  return htxFetch<publicContractGetResponse>(getPublicContractGetUrl(token),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type publicContractSendOtpResponse200 = {
+  data: OtpSent
+  status: 200
+}
+
+export type publicContractSendOtpResponseSuccess = (publicContractSendOtpResponse200) & {
+  headers: Headers;
+};
+;
+
+export type publicContractSendOtpResponse = (publicContractSendOtpResponseSuccess)
+
+export const getPublicContractSendOtpUrl = (token: string,) => {
+
+
+
+
+  return `/v1/public/contract-links/${token}/otp`
+}
+
+/**
+ * Công khai. Gửi OTP 6 số về email bên mua, hiệu lực 5 phút, một lần; gửi lại sau 60 giây, tối đa 5 mã mỗi giờ (như OTP quên mật khẩu).
+ */
+export const publicContractSendOtp = async (token: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<publicContractSendOtpResponse> => {
+
+  return htxFetch<publicContractSendOtpResponse>(getPublicContractSendOtpUrl(token),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type publicContractSignResponse200 = {
+  data: PublicContract
+  status: 200
+}
+
+export type publicContractSignResponseSuccess = (publicContractSignResponse200) & {
+  headers: Headers;
+};
+;
+
+export type publicContractSignResponse = (publicContractSignResponseSuccess)
+
+export const getPublicContractSignUrl = (token: string,) => {
+
+
+
+
+  return `/v1/public/contract-links/${token}/sign`
+}
+
+/**
+ * Công khai. Bên mua nhập OTP, ký và tích đồng ý điều khoản; đủ hai chữ ký thì hợp đồng Đã ký ngay (AC-02). Nhập sai 5 lần thì mã hết hiệu lực.
+ */
+export const publicContractSign = async (token: string,
+    buyerSignInput: BuyerSignInput, options?: Parameters<typeof htxFetch>[1]): Promise<publicContractSignResponse> => {
+
+  return htxFetch<publicContractSignResponse>(getPublicContractSignUrl(token),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(buyerSignInput)
+  }
+);}
+
+
+
+export type publicContractConfirmCancelResponse200 = {
+  data: PublicContract
+  status: 200
+}
+
+export type publicContractConfirmCancelResponseSuccess = (publicContractConfirmCancelResponse200) & {
+  headers: Headers;
+};
+;
+
+export type publicContractConfirmCancelResponse = (publicContractConfirmCancelResponseSuccess)
+
+export const getPublicContractConfirmCancelUrl = (token: string,) => {
+
+
+
+
+  return `/v1/public/contract-links/${token}/confirm-cancel`
+}
+
+/**
+ * Công khai. Bên mua nhập OTP, bấm "Đồng ý hủy" để hủy hợp đồng đã ký (G6-09).
+ */
+export const publicContractConfirmCancel = async (token: string,
+    buyerOtpInput: BuyerOtpInput, options?: Parameters<typeof htxFetch>[1]): Promise<publicContractConfirmCancelResponse> => {
+
+  return htxFetch<publicContractConfirmCancelResponse>(getPublicContractConfirmCancelUrl(token),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(buyerOtpInput)
+  }
+);}
+
+
+
+export type collectionListResponse200 = {
+  data: CollectionList
+  status: 200
+}
+
+export type collectionListResponseSuccess = (collectionListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type collectionListResponse = (collectionListResponseSuccess)
+
+export const getCollectionListUrl = (params?: CollectionListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/sales/collections?${stringifiedParams}` : `/v1/sales/collections`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. DSThuGom (FN-23 B1): vụ đang chạy (G6-20); tab Chờ cân / Chờ duyệt / Đã xong; tìm theo tên cán bộ, mã phiếu.
+ */
+export const collectionList = async (params?: CollectionListParams, options?: Parameters<typeof htxFetch>[1]): Promise<collectionListResponse> => {
+
+  return htxFetch<collectionListResponse>(getCollectionListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type collectionCreateResponse201 = {
+  data: CollectionTicket
+  status: 201
+}
+
+export type collectionCreateResponseSuccess = (collectionCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type collectionCreateResponse = (collectionCreateResponseSuccess)
+
+export const getCollectionCreateUrl = () => {
+
+
+
+
+  return `/v1/sales/collections`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. "Tạo phiếu" (FN-23 B2): số CT-TG-yyyy-xxxx; số cuộn vượt dự báo của thửa thì chặn (quyết định 08/12); cán bộ phụ trách nhận thông báo lịch hẹn.
+ */
+export const collectionCreate = async (collectionInput: CollectionInput, options?: Parameters<typeof htxFetch>[1]): Promise<collectionCreateResponse> => {
+
+  return htxFetch<collectionCreateResponse>(getCollectionCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(collectionInput)
+  }
+);}
+
+
+
+export type collectionOptionsResponse200 = {
+  data: CollectionOptions
+  status: 200
+}
+
+export type collectionOptionsResponseSuccess = (collectionOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type collectionOptionsResponse = (collectionOptionsResponseSuccess)
+
+export const getCollectionOptionsUrl = () => {
+
+
+
+
+  return `/v1/sales/collection-options`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. Thửa có rơm: thửa của kế hoạch lúa, cán bộ phụ trách, dự báo rơm (BR-03).
+ */
+export const collectionOptions = async ( options?: Parameters<typeof htxFetch>[1]): Promise<collectionOptionsResponse> => {
+
+  return htxFetch<collectionOptionsResponse>(getCollectionOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type collectionGetResponse200 = {
+  data: CollectionTicket
+  status: 200
+}
+
+export type collectionGetResponseSuccess = (collectionGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type collectionGetResponse = (collectionGetResponseSuccess)
+
+export const getCollectionGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/collections/${id}`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. PhieuThuGom (FN-23 B3): 6 bước, tiến độ (BR-06), dự báo.
+ */
+export const collectionGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<collectionGetResponse> => {
+
+  return htxFetch<collectionGetResponse>(getCollectionGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type collectionConfirmStepResponse200 = {
+  data: CollectionTicket
+  status: 200
+}
+
+export type collectionConfirmStepResponseSuccess = (collectionConfirmStepResponse200) & {
+  headers: Headers;
+};
+;
+
+export type collectionConfirmStepResponse = (collectionConfirmStepResponseSuccess)
+
+export const getCollectionConfirmStepUrl = (id: string,
+    no: number,) => {
+
+
+
+
+  return `/v1/sales/collections/${id}/steps/${no}`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. Xác nhận bước: ghi ngày, GPS, người làm. Bước 5 tự Xong khi lô Đạt; bước 6 Nhập kho khóa tới khi bước 5 Xong (AC-01, STEP_LOCKED).
+ */
+export const collectionConfirmStep = async (id: string,
+    no: number,
+    stepConfirmInput: StepConfirmInput, options?: Parameters<typeof htxFetch>[1]): Promise<collectionConfirmStepResponse> => {
+
+  return htxFetch<collectionConfirmStepResponse>(getCollectionConfirmStepUrl(id,no),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(stepConfirmInput)
+  }
+);}
+
+
+
+export type weighCandidatesResponse200 = {
+  data: CollectionList
+  status: 200
+}
+
+export type weighCandidatesResponseSuccess = (weighCandidatesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type weighCandidatesResponse = (weighCandidatesResponseSuccess)
+
+export const getWeighCandidatesUrl = () => {
+
+
+
+
+  return `/v1/sales/weigh-candidates`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. Phiếu thu gom đã xong bước Gom cuộn, đang Chờ cân, chưa thuộc lô nào (G6-15).
+ */
+export const weighCandidates = async ( options?: Parameters<typeof htxFetch>[1]): Promise<weighCandidatesResponse> => {
+
+  return htxFetch<weighCandidatesResponse>(getWeighCandidatesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type weighCreateResponse201 = {
+  data: WeighBatch
+  status: 201
+}
+
+export type weighCreateResponseSuccess = (weighCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type weighCreateResponse = (weighCreateResponseSuccess)
+
+export const getWeighCreateUrl = () => {
+
+
+
+
+  return `/v1/sales/weigh-batches`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. "Lập phiếu cân" (FN-23 B4): lô gồm các phiếu cùng điểm tập kết (G6-15); số CT-PCK-yyyy-xxxx; thông số rơm hiệu lực ngày lập (BR-05); số cuộn kiểm và gợi ý số cuộn ngẫu nhiên (G6-16).
+ */
+export const weighCreate = async (weighBatchInput: WeighBatchInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighCreateResponse> => {
+
+  return htxFetch<weighCreateResponse>(getWeighCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(weighBatchInput)
+  }
+);}
+
+
+
+export type weighGetResponse200 = {
+  data: WeighBatch
+  status: 200
+}
+
+export type weighGetResponseSuccess = (weighGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type weighGetResponse = (weighGetResponseSuccess)
+
+export const getWeighGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/weigh-batches/${id}`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. CanMau, DuyetLo: lô, cuộn mẫu, ảnh.
+ */
+export const weighGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<weighGetResponse> => {
+
+  return htxFetch<weighGetResponse>(getWeighGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type weighAddSampleResponse201 = {
+  data: WeighBatch
+  status: 201
+}
+
+export type weighAddSampleResponseSuccess = (weighAddSampleResponse201) & {
+  headers: Headers;
+};
+;
+
+export type weighAddSampleResponse = (weighAddSampleResponseSuccess)
+
+export const getWeighAddSampleUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/weigh-batches/${id}/samples`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. "Lưu, cân tiếp": cuộn mẫu có ảnh (bắt buộc), kg lẻ 0,1, bó chặt; kết quả theo BR-01 (AC-02). Đủ số cuộn kiểm thì lô chuyển Chờ duyệt.
+ */
+export const weighAddSample = async (id: string,
+    weighSampleInput: WeighSampleInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighAddSampleResponse> => {
+
+  return htxFetch<weighAddSampleResponse>(getWeighAddSampleUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(weighSampleInput)
+  }
+);}
+
+
+
+export type weighAddPhotoResponse201 = {
+  data: WeighPhoto
+  status: 201
+}
+
+export type weighAddPhotoResponseSuccess = (weighAddPhotoResponse201) & {
+  headers: Headers;
+};
+;
+
+export type weighAddPhotoResponse = (weighAddPhotoResponseSuccess)
+
+export const getWeighAddPhotoUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/weigh-batches/${id}/photos`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. Ảnh hiện trường khi duyệt lô, tối đa 5.
+ */
+export const weighAddPhoto = async (id: string,
+    photoInput: PhotoInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighAddPhotoResponse> => {
+
+  return htxFetch<weighAddPhotoResponse>(getWeighAddPhotoUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(photoInput)
+  }
+);}
+
+
+
+export type weighReviewResponse200 = {
+  data: WeighBatch
+  status: 200
+}
+
+export type weighReviewResponseSuccess = (weighReviewResponse200) & {
+  headers: Headers;
+};
+;
+
+export type weighReviewResponse = (weighReviewResponseSuccess)
+
+export const getWeighReviewUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/weigh-batches/${id}/review`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. DuyetLo: chỉ Quản lý HTX. Đạt: bước Cân mẫu tự Xong, mở Nhập kho; Không đạt: phiếu Kết thúc – không nhập kho; Trả lại để sửa: lô về Nháp, phiếu về Chờ cân (BR-04). Chặn khi thiếu số cuộn kiểm tối thiểu hoặc có cuộn không chuẩn mà thiếu ý kiến (AC-03).
+ */
+export const weighReview = async (id: string,
+    weighReviewInput: WeighReviewInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighReviewResponse> => {
+
+  return htxFetch<weighReviewResponse>(getWeighReviewUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(weighReviewInput)
+  }
+);}
+
+
+
+export type weighSamplePhotoUploadUrlResponse200 = {
+  data: WeighPhotoUpload
+  status: 200
+}
+
+export type weighSamplePhotoUploadUrlResponseSuccess = (weighSamplePhotoUploadUrlResponse200) & {
+  headers: Headers;
+};
+;
+
+export type weighSamplePhotoUploadUrlResponse = (weighSamplePhotoUploadUrlResponseSuccess)
+
+export const getWeighSamplePhotoUploadUrlUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/sample-photos/${id}/upload-url`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. Link ký sẵn để PUT ảnh cuộn mẫu JPEG lên kho ảnh.
+ */
+export const weighSamplePhotoUploadUrl = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighSamplePhotoUploadUrlResponse> => {
+
+  return htxFetch<weighSamplePhotoUploadUrlResponse>(getWeighSamplePhotoUploadUrlUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type weighSamplePhotoUploadedResponse200 = {
+  data: WeighPhoto
+  status: 200
+}
+
+export type weighSamplePhotoUploadedResponseSuccess = (weighSamplePhotoUploadedResponse200) & {
+  headers: Headers;
+};
+;
+
+export type weighSamplePhotoUploadedResponse = (weighSamplePhotoUploadedResponseSuccess)
+
+export const getWeighSamplePhotoUploadedUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/sample-photos/${id}/uploaded`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. Báo ảnh cuộn mẫu đã lên kho (server kiểm tệp).
+ */
+export const weighSamplePhotoUploaded = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighSamplePhotoUploadedResponse> => {
+
+  return htxFetch<weighSamplePhotoUploadedResponse>(getWeighSamplePhotoUploadedUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type weighBatchPhotoUploadUrlResponse200 = {
+  data: WeighPhotoUpload
+  status: 200
+}
+
+export type weighBatchPhotoUploadUrlResponseSuccess = (weighBatchPhotoUploadUrlResponse200) & {
+  headers: Headers;
+};
+;
+
+export type weighBatchPhotoUploadUrlResponse = (weighBatchPhotoUploadUrlResponseSuccess)
+
+export const getWeighBatchPhotoUploadUrlUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/batch-photos/${id}/upload-url`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. Link ký sẵn để PUT ảnh hiện trường JPEG lên kho ảnh.
+ */
+export const weighBatchPhotoUploadUrl = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighBatchPhotoUploadUrlResponse> => {
+
+  return htxFetch<weighBatchPhotoUploadUrlResponse>(getWeighBatchPhotoUploadUrlUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type weighBatchPhotoUploadedResponse200 = {
+  data: WeighPhoto
+  status: 200
+}
+
+export type weighBatchPhotoUploadedResponseSuccess = (weighBatchPhotoUploadedResponse200) & {
+  headers: Headers;
+};
+;
+
+export type weighBatchPhotoUploadedResponse = (weighBatchPhotoUploadedResponseSuccess)
+
+export const getWeighBatchPhotoUploadedUrl = (id: string,) => {
+
+
+
+
+  return `/v1/sales/batch-photos/${id}/uploaded`
+}
+
+/**
+ * Quyền: module Kinh doanh, Nhập. Báo ảnh hiện trường đã lên kho (server kiểm tệp).
+ */
+export const weighBatchPhotoUploaded = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighBatchPhotoUploadedResponse> => {
+
+  return htxFetch<weighBatchPhotoUploadedResponse>(getWeighBatchPhotoUploadedUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type salesPricesResponse200 = {
+  data: PriceBoard
+  status: 200
+}
+
+export type salesPricesResponseSuccess = (salesPricesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type salesPricesResponse = (salesPricesResponseSuccess)
+
+export const getSalesPricesUrl = () => {
+
+
+
+
+  return `/v1/sales/prices`
+}
+
+/**
+ * Quyền: module Kinh doanh, Xem. BangGia (FN-24): giá Admin nhập theo tỉnh của HTX (G6-19); đang áp dụng, sắp áp dụng theo ngày lúc đọc (AC-01), biến động, giá thị trường, 12 lần giá gần nhất.
+ */
+export const salesPrices = async ( options?: Parameters<typeof htxFetch>[1]): Promise<salesPricesResponse> => {
+
+  return htxFetch<salesPricesResponse>(getSalesPricesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type qrListResponse200 = {
+  data: QrContractList
+  status: 200
+}
+
+export type qrListResponseSuccess = (qrListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type qrListResponse = (qrListResponseSuccess)
+
+export const getQrListUrl = (params?: QrListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/qr/contracts?${stringifiedParams}` : `/v1/qr/contracts`
+}
+
+/**
+ * Quyền: module Xác thực QR, Xem. DSLoQR (FN-22 B1): hợp đồng chưa hủy kèm mã QR đang hiệu lực.
+ */
+export const qrList = async (params?: QrListParams, options?: Parameters<typeof htxFetch>[1]): Promise<qrListResponse> => {
+
+  return htxFetch<qrListResponse>(getQrListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type qrCreateResponse201 = {
+  data: QrLabel
+  status: 201
+}
+
+export type qrCreateResponseSuccess = (qrCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type qrCreateResponse = (qrCreateResponseSuccess)
+
+export const getQrCreateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/qr/contracts/${id}`
+}
+
+/**
+ * Quyền: module Xác thực QR, Nhập. "Tạo QR" / "Tạo lại QR": chỉ hợp đồng đã ký đủ 2 bên (AC-01, CONTRACT_NOT_SIGNED); tạo lại thì mã cũ hết hiệu lực ngay (BR-01).
+ */
+export const qrCreate = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<qrCreateResponse> => {
+
+  return htxFetch<qrCreateResponse>(getQrCreateUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type qrLabelResponse200 = {
+  data: QrLabel
+  status: 200
+}
+
+export type qrLabelResponseSuccess = (qrLabelResponse200) & {
+  headers: Headers;
+};
+;
+
+export type qrLabelResponse = (qrLabelResponseSuccess)
+
+export const getQrLabelUrl = (id: string,) => {
+
+
+
+
+  return `/v1/qr/contracts/${id}`
+}
+
+/**
+ * Quyền: module Xác thực QR, Xem. TemQR: mã, ngày tạo, lượt quét, thông tin in trên tem.
+ */
+export const qrLabel = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<qrLabelResponse> => {
+
+  return htxFetch<qrLabelResponse>(getQrLabelUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type publicTraceGetResponse200 = {
+  data: PublicTrace
+  status: 200
+}
+
+export type publicTraceGetResponseSuccess = (publicTraceGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type publicTraceGetResponse = (publicTraceGetResponseSuccess)
+
+export const getPublicTraceGetUrl = (code: string,) => {
+
+
+
+
+  return `/v1/public/trace/${code}`
+}
+
+/**
+ * Công khai, không đăng nhập (AC-02). TruyXuatCongKhai: nguồn gốc, vùng trồng, nhật ký đã xác nhận (BR-02, BR-04); mỗi lần gọi đếm một lượt quét (BR-03). Mã đã bị thay: QR_EXPIRED ("Mã đã hết hiệu lực"). Không trả giá bán, công nợ, thông tin cá nhân cán bộ.
+ */
+export const publicTraceGet = async (code: string, options?: Parameters<typeof htxFetch>[1]): Promise<publicTraceGetResponse> => {
+
+  return htxFetch<publicTraceGetResponse>(getPublicTraceGetUrl(code),
   {
     ...options,
     method: 'GET'

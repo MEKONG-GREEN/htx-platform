@@ -43,6 +43,8 @@ type Service interface {
 	SetStatus(ctx context.Context, actor, id uuid.UUID, status api.RecordStatus) (api.HtxDetail, error)
 	// Info trả nil khi HTX không tồn tại.
 	Info(ctx context.Context, id uuid.UUID) (*Info, error)
+	// ManagerIDs trả tài khoản Quản lý HTX đang hoạt động (nhận thông báo hợp đồng chờ ký, lô chờ duyệt; G6).
+	ManagerIDs(ctx context.Context, htxID uuid.UUID) ([]uuid.UUID, error)
 	// IDsByRegistration trả id HTX theo số ĐKKD đã chuẩn hóa chữ thường (mã HTX trong file Excel, FN-08 B4).
 	IDsByRegistration(ctx context.Context) (map[string]uuid.UUID, error)
 
@@ -247,4 +249,8 @@ func sortModules(in []string) []api.ModuleKey {
 		}
 	}
 	return out
+}
+
+func (s *service) ManagerIDs(ctx context.Context, htxID uuid.UUID) ([]uuid.UUID, error) {
+	return s.repo.managerIDs(ctx, htxID)
 }

@@ -50,6 +50,9 @@ type API struct {
 	WeatherProvider string
 	// Storage là kho ảnh S3/MinIO (FN-15 ảnh nhật ký, G4-11).
 	Storage Storage
+	// PublicWebURL là địa chỉ web công khai: link ký hợp đồng gửi bên mua (FN-21) và trang truy xuất QR /t/<mã>
+	// (FN-22). Biến PUBLIC_WEB_URL; máy dev mặc định http://localhost:3000, production bắt buộc https.
+	PublicWebURL string
 }
 
 // Storage là cấu hình kho ảnh S3/MinIO. Endpoint trống là chưa có kho: khai báo ảnh vẫn được, lấy link tải lên
@@ -174,6 +177,16 @@ func LoadAPI(getenv Getenv) (API, error) {
 	storage, err := loadStorage(getenv, base.Env)
 	errs = append(errs, err)
 	c.Storage = storage
+
+	c.PublicWebURL = strings.TrimRight(strings.TrimSpace(getenv("PUBLIC_WEB_URL")), "/")
+	switch u, err := url.Parse(c.PublicWebURL); {
+	case c.PublicWebURL == "" && base.Env == EnvProduction:
+		errs = append(errs, errors.New("PUBLIC_WEB_URL: bắt buộc khi APP_ENV=production"))
+	case c.PublicWebURL == "":
+		c.PublicWebURL = devCORSOrigins
+	case err != nil || u.Host == "" || (u.Scheme != "https" && (base.Env == EnvProduction || u.Scheme != "http")):
+		errs = append(errs, errors.New("PUBLIC_WEB_URL: phải có dạng https://ten-mien"))
+	}
 
 	switch w := strings.TrimSpace(getenv("WEATHER_PROVIDER")); w {
 	case WeatherOff:

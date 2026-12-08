@@ -7,13 +7,17 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strconv"
 	"strings"
 	"time"
@@ -26,11 +30,19 @@ import (
 // ErrDisabled là chưa cấu hình SMTP: không gửi, không báo đã gửi giả.
 var ErrDisabled = errors.New("mail: chưa cấu hình SMTP")
 
-// Message là một email chữ thường (text/plain UTF-8).
+// Message là một email chữ thường (text/plain UTF-8), có thể kèm tệp (bản hợp đồng PDF, FN-21).
 type Message struct {
-	To      string
-	Subject string
-	Body    string
+	To          string
+	Subject     string
+	Body        string
+	Attachments []Attachment
+}
+
+// Attachment là tệp đính kèm.
+type Attachment struct {
+	Name        string
+	ContentType string
+	Data        []byte
 }
 
 // Sender gửi email.
@@ -144,15 +156,69 @@ func build(from, to *mail.Address, m Message) ([]byte, error) {
 	header("Date", time.Now().UTC().Format(time.RFC1123Z))
 	header("Message-ID", "<"+uuid.Must(uuid.NewV7()).String()+"@"+host+">")
 	header("MIME-Version", "1.0")
-	header("Content-Type", `text/plain; charset="utf-8"`)
-	header("Content-Transfer-Encoding", "quoted-printable")
-	b.WriteString("\r\n")
-	qp := quotedprintable.NewWriter(&b)
-	if _, err := qp.Write([]byte(strings.ReplaceAll(m.Body, "\n", "\r\n"))); err != nil {
-		return nil, fmt.Errorf("mail: mã hóa nội dung: %w", err)
+	if len(m.Attachments) == 0 {
+		if err := writeText(&b, m.Body); err != nil {
+			return nil, err
+		}
+		return b.Bytes(), nil
 	}
-	if err := qp.Close(); err != nil {
-		return nil, fmt.Errorf("mail: mã hóa nội dung: %w", err)
+	mw := multipart.NewWriter(&b)
+	header("Content-Type", `multipart/mixed; boundary="`+mw.Boundary()+`"`)
+	b.WriteString("\r\n")
+	part, err := mw.CreatePart(textproto.MIMEHeader{
+		"Content-Type":              {`text/plain; charset="utf-8"`},
+		"Content-Transfer-Encoding": {"quoted-printable"},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("mail: dựng nội dung: %w", err)
+	}
+	if err := writeQP(part, m.Body); err != nil {
+		return nil, err
+	}
+	for _, a := range m.Attachments {
+		if strings.ContainsAny(a.Name, "\r\n\"") || strings.ContainsAny(a.ContentType, "\r\n") {
+			return nil, errors.New("mail: tên tệp đính kèm không hợp lệ")
+		}
+		name := mime.QEncoding.Encode("utf-8", a.Name)
+		part, err := mw.CreatePart(textproto.MIMEHeader{
+			"Content-Type":              {a.ContentType + `; name="` + name + `"`},
+			"Content-Transfer-Encoding": {"base64"},
+			"Content-Disposition":       {`attachment; filename="` + name + `"`},
+		})
+		if err != nil {
+			return nil, fmt.Errorf("mail: dựng tệp đính kèm: %w", err)
+		}
+		enc := base64.StdEncoding.EncodeToString(a.Data)
+		for len(enc) > 76 {
+			if _, err := io.WriteString(part, enc[:76]+"\r\n"); err != nil {
+				return nil, fmt.Errorf("mail: ghi tệp đính kèm: %w", err)
+			}
+			enc = enc[76:]
+		}
+		if _, err := io.WriteString(part, enc+"\r\n"); err != nil {
+			return nil, fmt.Errorf("mail: ghi tệp đính kèm: %w", err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		return nil, fmt.Errorf("mail: kết thúc email: %w", err)
 	}
 	return b.Bytes(), nil
+}
+
+// writeText ghi phần đầu và thân text/plain quoted-printable.
+func writeText(b *bytes.Buffer, body string) error {
+	b.WriteString("Content-Type: text/plain; charset=\"utf-8\"\r\n")
+	b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	return writeQP(b, body)
+}
+
+func writeQP(w io.Writer, body string) error {
+	qp := quotedprintable.NewWriter(w)
+	if _, err := qp.Write([]byte(strings.ReplaceAll(body, "\n", "\r\n"))); err != nil {
+		return fmt.Errorf("mail: mã hóa nội dung: %w", err)
+	}
+	if err := qp.Close(); err != nil {
+		return fmt.Errorf("mail: mã hóa nội dung: %w", err)
+	}
+	return nil
 }

@@ -30,6 +30,8 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/qr"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/sales"
 	servicemod "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/service"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/staff"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/weather"
@@ -175,6 +177,23 @@ func run() error {
 		View: guard.Require(shared.ModuleService, shared.LevelView), Edit: guard.Require(shared.ModuleService, shared.LevelEdit),
 		Idempotency: idem,
 	})
+	// Kinh doanh (FN-21, 23, 24) và Xác thực QR (FN-22). Module QR cần hợp đồng, hợp đồng cần biết đã có QR: dựng QR
+	// trước rồi nối hợp đồng vào sau. Trang bên mua ký và trang truy xuất không cần đăng nhập.
+	qrHandler := qr.New(qr.Deps{Pool: pool, Plans: productionHandler.Service(), Htx: htxHandler.Service(), Storage: photos,
+		WebURL: cfg.PublicWebURL})
+	salesHandler := sales.New(sales.Deps{Pool: pool, Plans: productionHandler.Service(), Catalog: catalogHandler.Service(),
+		Htx: htxHandler.Service(), Staff: staffHandler.Service(), Notify: notifications.Service(), Mailer: mailer, Storage: photos,
+		Qr: qrHandler.Service(), Logger: logger, Secret: cfg.Auth.JWTSecret, WebURL: cfg.PublicWebURL})
+	qrHandler.SetContracts(salesHandler.Service())
+	salesHandler.Register(router, requireUser, sales.Guards{
+		View: guard.Require(shared.ModuleSales, shared.LevelView), Edit: guard.Require(shared.ModuleSales, shared.LevelEdit),
+		Idempotency: idem,
+	})
+	salesHandler.RegisterPublic(router)
+	qrHandler.Register(router, requireUser, qr.Guards{
+		View: guard.Require(shared.ModuleQr, shared.LevelView), Edit: guard.Require(shared.ModuleQr, shared.LevelEdit), Idempotency: idem,
+	})
+	qrHandler.RegisterPublic(router)
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
 	errc := make(chan error, 1)

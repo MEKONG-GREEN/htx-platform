@@ -36,6 +36,9 @@ type Sale struct {
 	ServiceRef string
 }
 
+// Querier là *pgxpool.Pool hoặc pgx.Tx.
+type Querier = querier
+
 // LockStock khóa kho của HTX trong tx (cùng khóa với phiếu kho của module).
 func LockStock(ctx context.Context, tx pgx.Tx, htxID uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('inventory'), hashtext($1::text))`, htxID); err != nil {
@@ -116,4 +119,66 @@ func CancelSaleInTx(ctx context.Context, tx pgx.Tx, htxID, actor, issueID uuid.U
 		return fmt.Errorf("inventory: hủy phiếu xuất: %w", err)
 	}
 	return audit(ctx, tx, htxID, actor, "issue.cancel", "stock_issue", issueID, &reason, nil, nil, now)
+}
+
+// Partners là danh bạ đối tác của HTX theo loại (đơn vị mua, phân phối cho hợp đồng bán; FN-21 BR-05).
+func Partners(ctx context.Context, db Querier, htxID uuid.UUID, kind api.PartnerKind, q string) ([]api.Partner, error) {
+	rows, err := db.Query(ctx, `
+SELECT id, code, kind, name, phone, email, address FROM partner
+WHERE htx_id = $1 AND kind = $2 AND ($3 = '' OR name ILIKE $3 OR code ILIKE $3) ORDER BY name LIMIT 100`, htxID, string(kind), q)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: đọc danh bạ đối tác: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.Partner, error) {
+		var p api.Partner
+		err := row.Scan(&p.Id, &p.Code, &p.Kind, &p.Name, &p.Phone, &p.Email, &p.Address)
+		return p, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("inventory: đọc danh bạ đối tác: %w", err)
+	}
+	return items, nil
+}
+
+// EnsurePartnerInTx trả đối tác theo id (chọn từ danh bạ) hoặc theo tên gõ tự do; tên mới được lưu vào danh bạ có mã
+// (FN-21 BR-05). Email gõ ở hợp đồng được ghi vào đối tác khi đối tác chưa có email.
+func EnsurePartnerInTx(ctx context.Context, tx pgx.Tx, htxID, actor uuid.UUID, kind api.PartnerKind, id *uuid.UUID, name string,
+	email *string, now time.Time) (uuid.UUID, string, error) {
+	var (
+		pid  uuid.UUID
+		real string
+	)
+	var err error
+	if id != nil {
+		err = tx.QueryRow(ctx, `SELECT id, name FROM partner WHERE htx_id = $1 AND id = $2 AND kind = $3`, htxID, *id, string(kind)).
+			Scan(&pid, &real)
+	} else {
+		err = tx.QueryRow(ctx, `SELECT id, name FROM partner WHERE htx_id = $1 AND kind = $2 AND lower(name) = lower($3)`,
+			htxID, string(kind), name).Scan(&pid, &real)
+	}
+	switch {
+	case err == nil:
+		if email != nil {
+			if _, err := tx.Exec(ctx, `UPDATE partner SET email = $3, updated_by = $4, updated_at = $5
+WHERE htx_id = $1 AND id = $2 AND email IS NULL`, htxID, pid, *email, actor, now); err != nil {
+				return pid, real, fmt.Errorf("inventory: lưu email đối tác: %w", err)
+			}
+		}
+		return pid, real, nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return pid, real, fmt.Errorf("inventory: đọc đối tác: %w", err)
+	case id != nil:
+		return pid, real, apperr.New(shared.CodeNotFound)
+	}
+	code, err := doccode.Next(ctx, tx, htxID, doccode.Partner, 0)
+	if err != nil {
+		return pid, real, err
+	}
+	pid = uuid.Must(uuid.NewV7())
+	if _, err := tx.Exec(ctx, `
+INSERT INTO partner (id, htx_id, code, kind, name, email, created_by, created_at, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $7, $8)`, pid, htxID, code, string(kind), name, email, actor, now); err != nil {
+		return pid, real, fmt.Errorf("inventory: lưu đối tác: %w", err)
+	}
+	return pid, name, nil
 }

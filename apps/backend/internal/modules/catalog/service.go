@@ -27,6 +27,8 @@ type Service interface {
 	CreateVariety(ctx context.Context, actor uuid.UUID, in api.VarietyInput) (api.Variety, error)
 	UpdateVariety(ctx context.Context, actor, id uuid.UUID, in api.VarietyInput) (api.Variety, error)
 	SetVarietyHidden(ctx context.Context, actor, id uuid.UUID, hidden bool) (api.Variety, error)
+	// VarietiesByID cho module khác (hệ số rơm của giống ở thu gom rơm, FN-23 BR-03).
+	VarietiesByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]api.Variety, error)
 
 	// FN-03 Vật tư, loại máy.
 	ListMaterials(ctx context.Context, f MaterialFilter) (api.MaterialList, error)

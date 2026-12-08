@@ -346,3 +346,17 @@ FROM htx h WHERE h.id = $1`, id).Scan(&in.ID, &in.Name, &in.Active, &modules)
 	}
 	return &in, nil
 }
+
+func (r *repository) managerIDs(ctx context.Context, htxID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := r.pool.Query(ctx, `
+SELECT m.user_id FROM membership m JOIN "user" u ON u.id = m.user_id
+WHERE m.htx_id = $1 AND m.role = 'manager' AND m.status = 'active' AND u.status = 'active' ORDER BY m.user_id`, htxID)
+	if err != nil {
+		return nil, fmt.Errorf("htx: đọc Quản lý HTX: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("htx: đọc Quản lý HTX: %w", err)
+	}
+	return ids, nil
+}

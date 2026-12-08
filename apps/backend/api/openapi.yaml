@@ -19,6 +19,12 @@ tags:
     description: Kho vật tư, phiếu nhập, phiếu xuất, kiểm kê, công nợ vật tư (FN-17, FN-18, FN-19), module inventory
   - name: service
     description: Dịch vụ cho Cán bộ HTX và báo cáo máy móc (FN-20), module service
+  - name: sales
+    description: Hợp đồng bán và ký hai bên (FN-21), thu gom rơm, phiếu cân, duyệt lô (FN-23), bảng giá phụ phẩm (FN-24), module sales
+  - name: qr
+    description: Mã QR theo hợp đồng và tem (FN-22), module qr
+  - name: public
+    description: Trang công khai không đăng nhập - bên mua ký hợp đồng qua link (FN-21), truy xuất QR (FN-22)
   - name: admin-htx
     description: HTX và module, chỉ Admin nền tảng (FN-06)
   - name: admin-accounts
@@ -3490,6 +3496,764 @@ paths:
               schema:
                 type: string
                 format: binary
+  /v1/sales/partners:
+    get:
+      operationId: Sales_partners
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. Danh bạ đối tác để chọn đơn vị mua, phân phối (FN-21 BR-05).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: kind
+          in: query
+          schema:
+            $ref: '#/components/schemas/PartnerKind'
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerList'
+  /v1/sales/product-options:
+    get:
+      operationId: Sales_productOptions
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. Sản phẩm từ kế hoạch cho hợp đồng: sản phẩm chính và rơm cuộn, kèm sản lượng còn bán (FN-21 BR-02, G6-10). excludeContractId: hợp đồng đang sửa không trừ.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: excludeContractId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractProductOptionList'
+  /v1/sales/contracts:
+    get:
+      operationId: Contract_list
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. DSSanPham (FN-21 B1): tìm theo số HĐ, đơn vị mua; tab Chờ ký / Đã ký / Hoàn thành.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: tab
+          in: query
+          schema:
+            $ref: '#/components/schemas/ContractTab'
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractList'
+    post:
+      operationId: Contract_create
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. "Lưu và gửi ký" (FN-21 B2, B3): không vượt sản lượng còn bán (AC-01); số HD-xxxx; tên đơn vị mua, phân phối mới lưu vào danh bạ (BR-05); gửi link ký qua email bên mua; Cán bộ HTX tạo thì Quản lý HTX nhận thông báo chờ ký (BR-07).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+  /v1/sales/contracts/{id}:
+    get:
+      operationId: Contract_get
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. Chi tiết hợp đồng.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+    put:
+      operationId: Contract_update
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. SuaDonBan "Lưu, gửi ký lại": hợp đồng Đã ký thì xóa hai chữ ký, về Chờ ký (BR-03, AC-03); link cũ hết hạn, gửi link mới.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+  /v1/sales/contracts/{id}/sign:
+    post:
+      operationId: Contract_sign
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. KyHopDong "Ký xác nhận" phía HTX: chỉ Quản lý HTX (BR-07); đủ hai chữ ký thì Đã ký, hiệu lực từ ngày ký, gửi PDF cho hai bên.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SellerSignInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+  /v1/sales/contracts/{id}/resend:
+    post:
+      operationId: Contract_resend
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. Gửi lại link ký cho bên mua: link cũ hết hạn (quyết định 08/12).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+  /v1/sales/contracts/{id}/complete:
+    post:
+      operationId: Contract_complete
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. "Đã giao đủ": chỉ Quản lý HTX, hợp đồng Đã ký chuyển Hoàn thành (BR-06, G6-07).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+  /v1/sales/contracts/{id}/cancel:
+    post:
+      operationId: Contract_cancel
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. "Hủy hợp đồng": Chờ ký thì hủy ngay; Đã ký thì gửi link cho bên mua xác nhận hủy, trong lúc chờ vẫn Đã ký (G6-09).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+  /v1/public/contract-links/{token}:
+    get:
+      operationId: PublicContract_get
+      tags: [public]
+      description: 'Công khai, không đăng nhập. Trang bên mua mở link ký hoặc xác nhận hủy (FN-21 B5, AC-02, G6-11). Link hết hạn, đã thay hoặc đã dùng: LINK_EXPIRED.'
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicContract'
+  /v1/public/contract-links/{token}/otp:
+    post:
+      operationId: PublicContract_sendOtp
+      tags: [public]
+      description: 'Công khai. Gửi OTP 6 số về email bên mua, hiệu lực 5 phút, một lần; gửi lại sau 60 giây, tối đa 5 mã mỗi giờ (như OTP quên mật khẩu).'
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpSent'
+  /v1/public/contract-links/{token}/sign:
+    post:
+      operationId: PublicContract_sign
+      tags: [public]
+      description: 'Công khai. Bên mua nhập OTP, ký và tích đồng ý điều khoản; đủ hai chữ ký thì hợp đồng Đã ký ngay (AC-02). Nhập sai 5 lần thì mã hết hiệu lực.'
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuyerSignInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicContract'
+  /v1/public/contract-links/{token}/confirm-cancel:
+    post:
+      operationId: PublicContract_confirmCancel
+      tags: [public]
+      description: 'Công khai. Bên mua nhập OTP, bấm "Đồng ý hủy" để hủy hợp đồng đã ký (G6-09).'
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuyerOtpInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicContract'
+  /v1/sales/collections:
+    get:
+      operationId: Collection_list
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. DSThuGom (FN-23 B1): vụ đang chạy (G6-20); tab Chờ cân / Chờ duyệt / Đã xong; tìm theo tên cán bộ, mã phiếu.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: tab
+          in: query
+          schema:
+            $ref: '#/components/schemas/CollectionStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionList'
+    post:
+      operationId: Collection_create
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. "Tạo phiếu" (FN-23 B2): số CT-TG-yyyy-xxxx; số cuộn vượt dự báo của thửa thì chặn (quyết định 08/12); cán bộ phụ trách nhận thông báo lịch hẹn.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectionInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionTicket'
+  /v1/sales/collection-options:
+    get:
+      operationId: Collection_options
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. Thửa có rơm: thửa của kế hoạch lúa, cán bộ phụ trách, dự báo rơm (BR-03).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionOptions'
+  /v1/sales/collections/{id}:
+    get:
+      operationId: Collection_get
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. PhieuThuGom (FN-23 B3): 6 bước, tiến độ (BR-06), dự báo.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionTicket'
+  /v1/sales/collections/{id}/steps/{no}:
+    post:
+      operationId: Collection_confirmStep
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. Xác nhận bước: ghi ngày, GPS, người làm. Bước 5 tự Xong khi lô Đạt; bước 6 Nhập kho khóa tới khi bước 5 Xong (AC-01, STEP_LOCKED).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+        - name: no
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 6
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepConfirmInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionTicket'
+  /v1/sales/weigh-candidates:
+    get:
+      operationId: Weigh_candidates
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. Phiếu thu gom đã xong bước Gom cuộn, đang Chờ cân, chưa thuộc lô nào (G6-15).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionList'
+  /v1/sales/weigh-batches:
+    post:
+      operationId: Weigh_create
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. "Lập phiếu cân" (FN-23 B4): lô gồm các phiếu cùng điểm tập kết (G6-15); số CT-PCK-yyyy-xxxx; thông số rơm hiệu lực ngày lập (BR-05); số cuộn kiểm và gợi ý số cuộn ngẫu nhiên (G6-16).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeighBatchInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighBatch'
+  /v1/sales/weigh-batches/{id}:
+    get:
+      operationId: Weigh_get
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. CanMau, DuyetLo: lô, cuộn mẫu, ảnh.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighBatch'
+  /v1/sales/weigh-batches/{id}/samples:
+    post:
+      operationId: Weigh_addSample
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. "Lưu, cân tiếp": cuộn mẫu có ảnh (bắt buộc), kg lẻ 0,1, bó chặt; kết quả theo BR-01 (AC-02). Đủ số cuộn kiểm thì lô chuyển Chờ duyệt.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeighSampleInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighBatch'
+  /v1/sales/weigh-batches/{id}/photos:
+    post:
+      operationId: Weigh_addPhoto
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. Ảnh hiện trường khi duyệt lô, tối đa 5.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighPhoto'
+  /v1/sales/weigh-batches/{id}/review:
+    post:
+      operationId: Weigh_review
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. DuyetLo: chỉ Quản lý HTX. Đạt: bước Cân mẫu tự Xong, mở Nhập kho; Không đạt: phiếu Kết thúc – không nhập kho; Trả lại để sửa: lô về Nháp, phiếu về Chờ cân (BR-04). Chặn khi thiếu số cuộn kiểm tối thiểu hoặc có cuộn không chuẩn mà thiếu ý kiến (AC-03).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeighReviewInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighBatch'
+  /v1/sales/sample-photos/{id}/upload-url:
+    post:
+      operationId: Weigh_samplePhotoUploadUrl
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. Link ký sẵn để PUT ảnh cuộn mẫu JPEG lên kho ảnh.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighPhotoUpload'
+  /v1/sales/sample-photos/{id}/uploaded:
+    post:
+      operationId: Weigh_samplePhotoUploaded
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. Báo ảnh cuộn mẫu đã lên kho (server kiểm tệp).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighPhoto'
+  /v1/sales/batch-photos/{id}/upload-url:
+    post:
+      operationId: Weigh_batchPhotoUploadUrl
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. Link ký sẵn để PUT ảnh hiện trường JPEG lên kho ảnh.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighPhotoUpload'
+  /v1/sales/batch-photos/{id}/uploaded:
+    post:
+      operationId: Weigh_batchPhotoUploaded
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Nhập. Báo ảnh hiện trường đã lên kho (server kiểm tệp).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeighPhoto'
+  /v1/sales/prices:
+    get:
+      operationId: Sales_prices
+      tags: [sales]
+      description: 'Quyền: module Kinh doanh, Xem. BangGia (FN-24): giá Admin nhập theo tỉnh của HTX (G6-19); đang áp dụng, sắp áp dụng theo ngày lúc đọc (AC-01), biến động, giá thị trường, 12 lần giá gần nhất.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceBoard'
+  /v1/qr/contracts:
+    get:
+      operationId: Qr_list
+      tags: [qr]
+      description: 'Quyền: module Xác thực QR, Xem. DSLoQR (FN-22 B1): hợp đồng chưa hủy kèm mã QR đang hiệu lực.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrContractList'
+  /v1/qr/contracts/{id}:
+    post:
+      operationId: Qr_create
+      tags: [qr]
+      description: 'Quyền: module Xác thực QR, Nhập. "Tạo QR" / "Tạo lại QR": chỉ hợp đồng đã ký đủ 2 bên (AC-01, CONTRACT_NOT_SIGNED); tạo lại thì mã cũ hết hiệu lực ngay (BR-01).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrLabel'
+    get:
+      operationId: Qr_label
+      tags: [qr]
+      description: 'Quyền: module Xác thực QR, Xem. TemQR: mã, ngày tạo, lượt quét, thông tin in trên tem.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrLabel'
+  /v1/public/trace/{code}:
+    get:
+      operationId: PublicTrace_get
+      tags: [public]
+      description: 'Công khai, không đăng nhập (AC-02). TruyXuatCongKhai: nguồn gốc, vùng trồng, nhật ký đã xác nhận (BR-02, BR-04); mỗi lần gọi đếm một lượt quét (BR-03). Mã đã bị thay: QR_EXPIRED ("Mã đã hết hiệu lực"). Không trả giá bán, công nợ, thông tin cá nhân cán bộ.'
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicTrace'
+
 components:
   securitySchemes:
     bearer:
@@ -8110,3 +8874,1035 @@ components:
       type: string
       description: 'Biến động so với lần giá trước (FN-24): tăng, giảm, không đổi'
       enum: [up, down, same]
+    Signature:
+      type: object
+      required: [strokes]
+      additionalProperties: false
+      description: Chữ ký vẽ bằng ngón tay, mỗi nét là dãy điểm [x, y] trong khung ký, tọa độ 0..1
+      properties:
+        strokes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: array
+            minItems: 1
+            maxItems: 2000
+            items:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: number
+                format: double
+                minimum: 0
+                maximum: 1
+    ContractInput:
+      type: object
+      required: [id, buyerName, buyerEmail, planId, product, qty, price, deliverFrom, deliverTo]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id tạo trên máy; khi sửa thì bằng id trên đường dẫn
+        buyerPartnerId:
+          type: string
+          format: uuid
+          description: Đơn vị mua chọn từ danh bạ; bỏ trống là gõ tự do (BR-05)
+        buyerName:
+          type: string
+          maxLength: 200
+        buyerContact:
+          type: string
+          maxLength: 200
+          description: Người liên hệ (G6-08)
+        buyerEmail:
+          type: string
+          maxLength: 200
+          description: Email nhận link ký, OTP và bản hợp đồng (G6-08)
+        distributorPartnerId:
+          type: string
+          format: uuid
+        distributorName:
+          type: string
+          maxLength: 200
+        planId:
+          type: string
+          format: uuid
+        product:
+          $ref: '#/components/schemas/ContractProduct'
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        price:
+          $ref: '#/components/schemas/Money'
+        deliverFrom:
+          type: string
+          format: date
+        deliverTo:
+          type: string
+          format: date
+    Contract:
+      type: object
+      required:
+        [
+          id,
+          code,
+          buyerName,
+          buyerEmail,
+          planId,
+          planName,
+          seasonKind,
+          seasonYear,
+          product,
+          productName,
+          unit,
+          priceUnit,
+          qty,
+          price,
+          amount,
+          deliverFrom,
+          deliverTo,
+          status,
+          cancelRequested,
+          hasQr,
+          createdAt,
+          createdByName,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        buyerPartnerId:
+          type: string
+          format: uuid
+        buyerName:
+          type: string
+        buyerContact:
+          type: string
+        buyerEmail:
+          type: string
+        distributorPartnerId:
+          type: string
+          format: uuid
+        distributorName:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        planName:
+          type: string
+          description: Cây giống của kế hoạch, ví dụ "Lúa OM18"
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        product:
+          $ref: '#/components/schemas/ContractProduct'
+        productName:
+          type: string
+        unit:
+          type: string
+          description: 'Đơn vị số lượng: ton, kg, fruit, bunch (theo giống) hoặc roll (rơm cuộn)'
+        priceUnit:
+          type: string
+          description: 'Đơn vị giá: kg với tấn, kg; còn lại bằng unit'
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        price:
+          $ref: '#/components/schemas/Money'
+        amount:
+          $ref: '#/components/schemas/Money'
+        deliverFrom:
+          type: string
+          format: date
+        deliverTo:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/ContractStatus'
+        cancelRequested:
+          type: boolean
+          description: Đã gửi bên mua xác nhận hủy hợp đồng đã ký (G6-09)
+        cancelReason:
+          type: string
+        sellerSignerName:
+          type: string
+        sellerSignedAt:
+          type: string
+          format: date-time
+        sellerSignature:
+          $ref: '#/components/schemas/Signature'
+        buyerSignerName:
+          type: string
+        buyerSignedAt:
+          type: string
+          format: date-time
+        effectiveOn:
+          type: string
+          format: date
+        linkSentAt:
+          type: string
+          format: date-time
+          description: Lần gửi link ký (hoặc link xác nhận hủy) gần nhất còn hiệu lực
+        linkExpiresAt:
+          type: string
+          format: date-time
+        hasQr:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        createdByName:
+          type: string
+    ContractCounts:
+      type: object
+      required: [all, pending, signed, completed]
+      additionalProperties: false
+      properties:
+        all:
+          type: integer
+        pending:
+          type: integer
+        signed:
+          type: integer
+        completed:
+          type: integer
+    ContractList:
+      type: object
+      required: [items, total, page, pageSize, counts]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contract'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/ContractCounts'
+    ContractProductOption:
+      type: object
+      required:
+        [
+          planId,
+          planName,
+          seasonKind,
+          seasonYear,
+          product,
+          productName,
+          unit,
+          priceUnit,
+          total,
+          contracted,
+          available,
+          basis,
+        ]
+      additionalProperties: false
+      properties:
+        planId:
+          type: string
+          format: uuid
+        planName:
+          type: string
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        product:
+          $ref: '#/components/schemas/ContractProduct'
+        productName:
+          type: string
+        unit:
+          type: string
+        priceUnit:
+          type: string
+        total:
+          $ref: '#/components/schemas/Quantity'
+        contracted:
+          $ref: '#/components/schemas/Quantity'
+        available:
+          type: string
+          description: Sản lượng còn bán = total − contracted (BR-02); có thể âm khi sản lượng thực tế giảm
+        basis:
+          type: string
+          enum: [expected, actual, forecast]
+          description: 'Dự kiến (chưa có đợt thu), thực tế (đã có đợt thu), dự báo rơm (BR-03)'
+    ContractProductOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractProductOption'
+    SellerSignInput:
+      type: object
+      required: [signature, agreed]
+      additionalProperties: false
+      properties:
+        signature:
+          $ref: '#/components/schemas/Signature'
+        agreed:
+          type: boolean
+          description: Đã tích "Tôi đã đọc và đồng ý các điều khoản giao hàng, chất lượng và thanh toán của hợp đồng."
+    BuyerOtpInput:
+      type: object
+      required: [otp]
+      additionalProperties: false
+      properties:
+        otp:
+          type: string
+    BuyerSignInput:
+      type: object
+      required: [otp, signerName, signature, agreed]
+      additionalProperties: false
+      properties:
+        otp:
+          type: string
+        signerName:
+          type: string
+          maxLength: 200
+        signature:
+          $ref: '#/components/schemas/Signature'
+        agreed:
+          type: boolean
+    OtpSent:
+      type: object
+      required: [sentTo, resendAfterSeconds]
+      additionalProperties: false
+      properties:
+        sentTo:
+          type: string
+          description: Email đã che, ví dụ "mu***@congty.vn"
+        resendAfterSeconds:
+          type: integer
+    PublicContract:
+      type: object
+      required:
+        [
+          purpose,
+          code,
+          htxName,
+          buyerName,
+          productName,
+          unit,
+          priceUnit,
+          qty,
+          price,
+          amount,
+          deliverFrom,
+          deliverTo,
+          status,
+          sellerSigned,
+          buyerSigned,
+          emailMasked,
+          done,
+        ]
+      additionalProperties: false
+      properties:
+        purpose:
+          type: string
+          enum: [sign, cancel]
+        code:
+          type: string
+        htxName:
+          type: string
+        buyerName:
+          type: string
+        distributorName:
+          type: string
+        productName:
+          type: string
+        unit:
+          type: string
+        priceUnit:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        price:
+          $ref: '#/components/schemas/Money'
+        amount:
+          $ref: '#/components/schemas/Money'
+        deliverFrom:
+          type: string
+          format: date
+        deliverTo:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/ContractStatus'
+        cancelReason:
+          type: string
+        sellerSigned:
+          type: boolean
+        sellerSignerName:
+          type: string
+        buyerSigned:
+          type: boolean
+        buyerSignerName:
+          type: string
+        effectiveOn:
+          type: string
+          format: date
+        emailMasked:
+          type: string
+        done:
+          type: boolean
+          description: Link đã dùng xong (đã ký / đã đồng ý hủy)
+    CollectionStep:
+      type: object
+      required: [no, done]
+      additionalProperties: false
+      properties:
+        no:
+          type: integer
+        done:
+          type: boolean
+        doneOn:
+          type: string
+          format: date
+        lat:
+          type: string
+        lng:
+          type: string
+        doneByName:
+          type: string
+    CollectionTicket:
+      type: object
+      required:
+        [
+          id,
+          code,
+          planId,
+          planName,
+          seasonKind,
+          seasonYear,
+          parcelId,
+          parcelName,
+          staffId,
+          staffName,
+          areaHa,
+          expectedRolls,
+          appointmentOn,
+          vehicle,
+          status,
+          steps,
+          doneCount,
+          createdAt,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        planName:
+          type: string
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        parcelId:
+          type: string
+          format: uuid
+        parcelName:
+          type: string
+        staffId:
+          type: string
+          format: uuid
+        staffName:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        expectedRolls:
+          type: integer
+        appointmentOn:
+          type: string
+          format: date
+        vehicle:
+          $ref: '#/components/schemas/CollectionVehicle'
+        status:
+          $ref: '#/components/schemas/CollectionStatus'
+        receivedRolls:
+          type: integer
+        harvestedOn:
+          type: string
+          format: date
+          description: Ngày gặt (đợt thu hoạch gần nhất của kế hoạch)
+        forecastTon:
+          $ref: '#/components/schemas/Quantity'
+        forecastRolls:
+          type: integer
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionStep'
+        doneCount:
+          type: integer
+          description: Tiến độ = số bước Xong / 6 (BR-06)
+        batchId:
+          type: string
+          format: uuid
+          description: Phiếu cân gần nhất của phiếu thu gom
+        batchCode:
+          type: string
+        batchStatus:
+          $ref: '#/components/schemas/WeighBatchStatus'
+        weighedOn:
+          type: string
+          format: date
+        avgKg:
+          $ref: '#/components/schemas/Quantity'
+        createdAt:
+          type: string
+          format: date-time
+    CollectionCounts:
+      type: object
+      required: [all, waitingWeigh, waitingReview, done]
+      additionalProperties: false
+      properties:
+        all:
+          type: integer
+        waitingWeigh:
+          type: integer
+        waitingReview:
+          type: integer
+        done:
+          type: integer
+    CollectionList:
+      type: object
+      required: [items, total, page, pageSize, counts]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionTicket'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/CollectionCounts'
+    CollectionParcelOption:
+      type: object
+      required:
+        [
+          parcelId,
+          parcelCode,
+          parcelName,
+          areaHa,
+          staffId,
+          staffName,
+          planId,
+          planName,
+          seasonKind,
+          seasonYear,
+        ]
+      additionalProperties: false
+      properties:
+        parcelId:
+          type: string
+          format: uuid
+        parcelCode:
+          type: string
+        parcelName:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        staffId:
+          type: string
+          format: uuid
+        staffName:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        planName:
+          type: string
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        harvestedOn:
+          type: string
+          format: date
+        forecastTon:
+          $ref: '#/components/schemas/Quantity'
+        forecastRolls:
+          type: integer
+          description: Dự báo rơm (cuộn) = diện tích × hệ số rơm × 1.000 ÷ kg/cuộn (BR-03); trống khi thiếu thông số
+    CollectionOptions:
+      type: object
+      required: [parcels, strawReady]
+      additionalProperties: false
+      properties:
+        strawReady:
+          type: boolean
+          description: Loại phụ phẩm Rơm đang hiện và có thông số kiểm mẫu (FN-23 điều kiện tiên quyết)
+        parcels:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionParcelOption'
+    CollectionInput:
+      type: object
+      required: [id, parcelId, planId, expectedRolls, appointmentOn, vehicle]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        parcelId:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        expectedRolls:
+          type: integer
+        appointmentOn:
+          type: string
+          format: date
+        vehicle:
+          $ref: '#/components/schemas/CollectionVehicle'
+    StepConfirmInput:
+      type: object
+      required: [doneOn]
+      additionalProperties: false
+      properties:
+        doneOn:
+          type: string
+          format: date
+        lat:
+          type: string
+        lng:
+          type: string
+        receivedRolls:
+          type: integer
+          description: Số cuộn nhập thực tế, bắt buộc ở bước 6 Nhập kho (G6-17)
+    WeighBatchInput:
+      type: object
+      required: [id, collectionPoint, ticketIds]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        collectionPoint:
+          type: string
+          maxLength: 200
+        ticketIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+    WeighSampleInput:
+      type: object
+      required: [id, rollNo, weightKg, tight]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        rollNo:
+          type: integer
+        weightKg:
+          type: string
+          description: Khối lượng cân thực tế, lẻ 0,1 kg (dấu chấm)
+        tight:
+          type: boolean
+        photo:
+          $ref: '#/components/schemas/PhotoInput'
+    WeighPhoto:
+      type: object
+      required: [id, uploaded]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        uploaded:
+          type: boolean
+        url:
+          type: string
+          description: Link xem có hạn; chỉ có khi tệp đã lên kho
+    WeighPhotoUpload:
+      type: object
+      required: [photo, uploadUrl, expiresAt]
+      additionalProperties: false
+      properties:
+        photo:
+          $ref: '#/components/schemas/WeighPhoto'
+        uploadUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    WeighSample:
+      type: object
+      required: [id, rollNo, weightKg, tight, passed, photo]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        rollNo:
+          type: integer
+        weightKg:
+          type: string
+        tight:
+          type: boolean
+        passed:
+          type: boolean
+        photo:
+          $ref: '#/components/schemas/WeighPhoto'
+    WeighBatchTicket:
+      type: object
+      required: [id, code, staffName, parcelName, expectedRolls]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        staffName:
+          type: string
+        parcelName:
+          type: string
+        expectedRolls:
+          type: integer
+    WeighBatch:
+      type: object
+      required:
+        [
+          id,
+          code,
+          status,
+          collectionPoint,
+          totalRolls,
+          minSamples,
+          minKg,
+          maxKg,
+          suggestedRolls,
+          tickets,
+          samples,
+          passedCount,
+          photos,
+          weighedOn,
+          weighedByName,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        status:
+          $ref: '#/components/schemas/WeighBatchStatus'
+        collectionPoint:
+          type: string
+        totalRolls:
+          type: integer
+        minSamples:
+          type: integer
+        minKg:
+          $ref: '#/components/schemas/Quantity'
+        maxKg:
+          $ref: '#/components/schemas/Quantity'
+        suggestedRolls:
+          type: array
+          description: Số cuộn gợi ý ngẫu nhiên, không trùng, từ 1 tới tổng số cuộn (G6-16)
+          items:
+            type: integer
+        tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeighBatchTicket'
+        samples:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeighSample'
+        passedCount:
+          type: integer
+        avgKg:
+          $ref: '#/components/schemas/Quantity'
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeighPhoto'
+        weighedOn:
+          type: string
+          format: date
+        weighedByName:
+          type: string
+        reviewNote:
+          type: string
+        reviewedByName:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
+    WeighReviewInput:
+      type: object
+      required: [result]
+      additionalProperties: false
+      properties:
+        result:
+          type: string
+          enum: [passed, failed, returned]
+          description: Đạt chuẩn, Không đạt chuẩn, Trả lại để sửa
+        note:
+          type: string
+          maxLength: 1000
+    PricePoint:
+      type: object
+      required: [price, effectiveOn]
+      additionalProperties: false
+      properties:
+        price:
+          $ref: '#/components/schemas/Money'
+        effectiveOn:
+          type: string
+          format: date
+        marketMin:
+          $ref: '#/components/schemas/Money'
+        marketMax:
+          $ref: '#/components/schemas/Money'
+    PriceItem:
+      type: object
+      required: [byproductId, name, unit, history]
+      additionalProperties: false
+      properties:
+        byproductId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        unit:
+          type: string
+        deliveryPoint:
+          $ref: '#/components/schemas/DeliveryPoint'
+        current:
+          $ref: '#/components/schemas/PricePoint'
+        upcoming:
+          $ref: '#/components/schemas/PricePoint'
+        trend:
+          $ref: '#/components/schemas/PriceTrend'
+        history:
+          type: array
+          description: Tối đa 12 lần giá đã áp dụng gần nhất, cũ trước
+          items:
+            $ref: '#/components/schemas/PricePoint'
+    PriceBoard:
+      type: object
+      required: [provinceCode, provinceName, items]
+      additionalProperties: false
+      properties:
+        provinceCode:
+          type: string
+          nullable: true
+        provinceName:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceItem'
+    QrContract:
+      type: object
+      required:
+        [contractId, contractCode, buyerName, productName, unit, qty, contractStatus, signed]
+      additionalProperties: false
+      properties:
+        contractId:
+          type: string
+          format: uuid
+        contractCode:
+          type: string
+        buyerName:
+          type: string
+        distributorName:
+          type: string
+        productName:
+          type: string
+        unit:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        contractStatus:
+          $ref: '#/components/schemas/ContractStatus'
+        signed:
+          type: boolean
+          description: Đã ký đủ 2 bên (Đã ký hoặc Hoàn thành)
+        qrCode:
+          type: string
+        qrCreatedAt:
+          type: string
+          format: date-time
+    QrContractList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QrContract'
+    QrLabel:
+      type: object
+      required:
+        [
+          contractId,
+          contractCode,
+          code,
+          url,
+          createdAt,
+          scanCount,
+          productName,
+          unit,
+          qty,
+          planName,
+          seasonKind,
+          seasonYear,
+          processCode,
+          htxName,
+          registrationNo,
+          areaHa,
+          buyerName,
+        ]
+      additionalProperties: false
+      properties:
+        contractId:
+          type: string
+          format: uuid
+        contractCode:
+          type: string
+        code:
+          type: string
+        url:
+          type: string
+          description: Đường dẫn trang truy xuất công khai, nội dung của mã QR
+        createdAt:
+          type: string
+          format: date-time
+        scanCount:
+          type: integer
+        productName:
+          type: string
+        unit:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        planName:
+          type: string
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        processCode:
+          type: string
+        harvestFrom:
+          type: string
+          format: date
+        harvestTo:
+          type: string
+          format: date
+        htxName:
+          type: string
+        registrationNo:
+          type: string
+        address:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        lat:
+          type: string
+        lng:
+          type: string
+        buyerName:
+          type: string
+        distributorName:
+          type: string
+    TraceStep:
+      type: object
+      required: [name, doneOn, materials, photos]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        doneOn:
+          type: string
+          format: date
+        materials:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+        photos:
+          type: array
+          description: Link xem ảnh có hạn
+          items:
+            type: string
+    PublicTrace:
+      type: object
+      required:
+        [code, productName, htxName, areaHa, planName, seasonKind, seasonYear, buyerName, steps]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        productName:
+          type: string
+        htxName:
+          type: string
+        registrationNo:
+          type: string
+        address:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        lat:
+          type: string
+        lng:
+          type: string
+        planName:
+          type: string
+        seasonKind:
+          $ref: '#/components/schemas/SeasonKind'
+        seasonYear:
+          type: integer
+        buyerName:
+          type: string
+        distributorName:
+          type: string
+        harvestFrom:
+          type: string
+          format: date
+        harvestTo:
+          type: string
+          format: date
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TraceStep'

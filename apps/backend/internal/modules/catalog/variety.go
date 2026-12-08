@@ -352,3 +352,22 @@ LIMIT $4 OFFSET $5`, f.VisibleOnly, like, group, limit, (pg-1)*max(size, 1))
 	}
 	return out, nil
 }
+
+func (s *service) VarietiesByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]api.Variety, error) {
+	out := map[uuid.UUID]api.Variety{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.repo.pool.Query(ctx, varietySelect+` WHERE v.id = ANY($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: đọc giống: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.Variety, error) { return scanVariety(row) })
+	if err != nil {
+		return nil, fmt.Errorf("catalog: đọc giống: %w", err)
+	}
+	for _, v := range items {
+		out[v.Id] = v
+	}
+	return out, nil
+}

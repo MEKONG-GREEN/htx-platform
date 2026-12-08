@@ -36,6 +36,9 @@ func TestLoadAPIDefaultsForDevelopment(t *testing.T) {
 	if c.WeatherProvider != config.WeatherOff {
 		t.Errorf("không có WEATHER_PROVIDER thì phải tắt thời tiết, có %q", c.WeatherProvider)
 	}
+	if c.PublicWebURL != "http://localhost:3000" {
+		t.Errorf("PublicWebURL mặc định = %q", c.PublicWebURL)
+	}
 	if !slices.Equal(c.CORSOrigins, []string{"http://localhost:3000"}) {
 		t.Errorf("CORSOrigins = %v", c.CORSOrigins)
 	}
@@ -55,6 +58,7 @@ func TestLoadAPIReadsValues(t *testing.T) {
 		"SMTP_HOST":                    "localhost",
 		"SMTP_PORT":                    "1025",
 		"SMTP_FROM":                    "HTX <no-reply@example.vn>",
+		"PUBLIC_WEB_URL":               "https://htx.example.vn/",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +68,9 @@ func TestLoadAPIReadsValues(t *testing.T) {
 	}
 	if !c.Mail.Enabled() || c.Mail.Port != 1025 || c.Mail.From != "HTX <no-reply@example.vn>" {
 		t.Errorf("Mail sai: host %q port %d from %q", c.Mail.Host, c.Mail.Port, c.Mail.From)
+	}
+	if c.PublicWebURL != "https://htx.example.vn" {
+		t.Errorf("PublicWebURL = %q", c.PublicWebURL)
 	}
 	if c.Auth.AccessTTL != 10*time.Minute || c.Auth.RefreshTTL != 7*24*time.Hour {
 		t.Errorf("TTL sai: %v / %v", c.Auth.AccessTTL, c.Auth.RefreshTTL)
@@ -79,7 +86,12 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 		{
 			name: "production thiếu DB và CORS",
 			env:  map[string]string{"APP_ENV": "production"},
-			want: []string{"API_DATABASE_URL", "API_CORS_ORIGINS"},
+			want: []string{"API_DATABASE_URL", "API_CORS_ORIGINS", "PUBLIC_WEB_URL"},
+		},
+		{
+			name: "web công khai không phải http(s)",
+			env:  map[string]string{"PUBLIC_WEB_URL": "ftp://htx.example.vn"},
+			want: []string{"PUBLIC_WEB_URL"},
 		},
 		{
 			name: "development cũng phải có DB",
