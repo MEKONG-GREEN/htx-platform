@@ -127,3 +127,25 @@ Diệu duyệt 08/12 (11:09) kế hoạch G4 và đề xuất G4-01..14; G4-15..
 | G4-16 | Bước Thu hoạch                     | **Đã chốt 08/12**: bước cuối, không xác nhận tay; cây thu một lần ghi đủ diện tích thì tự xong; mất mùa một phần vẫn đóng được bằng "Kết thúc thu hoạch"      | FN-16 AC-02, 03            |
 | G4-17 | Ghi sản lượng trước ngày Thu hoạch | **Đã chốt 08/12**: chỉ ghi khi ngày dự kiến bước Thu hoạch ≤ hôm nay hoặc đã có đợt thu; câu lỗi "Kế hoạch chưa tới bước Thu hoạch (dự kiến dd/MM/yyyy)"      | FN-16 điều kiện            |
 | G4-18 | Mở nhật ký, sản lượng khi mất mạng | Bản đọc gần nhất (NKNam, NKCay, NKVu, NKChiTiet, DSSanLuong) lưu trong SQLite, chỉ dùng khi không gọi được máy chủ                                            | Kế hoạch G4 mục 5          |
+
+### G5 (FN-13, FN-17..19)
+
+Diệu duyệt 08/12 (13:37) kế hoạch G5 và đề xuất G5-01..20 (chi tiết ở doc kế hoạch G5). G5-21..30 là cách làm chọn khi
+code cho chỗ thiết kế và BRD chưa nói rõ; điểm đánh dấu **cần xác nhận** là chỗ cả hai nguồn không có.
+
+| Mã    | Nội dung                      | Cách làm                                                                                                                                 | Nguồn                    |
+| ----- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| G5-01 | Tên gọi                       | **Đã chốt 08/12**: "Cán bộ HTX", mã CB-0001, tab Tất cả / Đang làm việc / Ngừng; ô Cán bộ HTX trên trang chủ đổi theo                    | FN-13, BRD v1.3          |
+| G5-03 | Thêm bằng giọng nói           | **Đã chốt 08/12**: `expo-speech-recognition` (nhận dạng tiếng Việt có sẵn của máy), tách thông tin trên máy, người dùng soát lại         | FN-13 B3, BR-05          |
+| G5-08 | Tiền ở phiếu xuất, báo cáo    | **Đã chốt 08/12**: theo BRD, không giá vốn; BCTieuThu chỉ 3 số lượng tách riêng                                                          | FN-17 BR-04, FN-19 BR-02 |
+| G5-16 | Kiểm kê trước khi chốt vụ     | **Đã chốt 08/12**: "Chốt vụ" cần một phiếu kiểm kê Đã lưu có ngày trong khung vụ (khung HTX, không có thì khung chuẩn Admin) tới hôm nay | FN-17 BR-05              |
+| G5-21 | Mã đối tác                    | DT-0001 (đếm riêng theo HTX), dùng chung cho nhà cung cấp và đơn vị mua                                                                  | FN-18 B2                 |
+| G5-22 | Đổi tên kho                   | Tên kho mặc định "Kho " + tên HTX; chưa làm màn đổi tên. **Cần xác nhận** có cần không                                                   | FN-17                    |
+| G5-23 | Thửa đã có người phụ trách    | Lưu bị chặn và hỏi "Chuyển thửa sang cán bộ này?"; đồng ý thì đóng phụ trách cũ từ hôm nay, mở cho người mới                             | FN-13 BR-06, G5-04       |
+| G5-24 | Người nhận ở phiếu xuất       | Chọn trong hồ sơ Cán bộ HTX đang làm việc (cả mục đích Khác)                                                                             | FN-19 B4                 |
+| G5-25 | Hủy phiếu bán đã thu một phần | Hủy phiếu thì phiếu ra khỏi công nợ; khoản đã thu giữ trong lịch sử, không tự hoàn. **Cần xác nhận**                                     | FN-13 BR-03              |
+| G5-26 | Phiếu kiểm kê nháp            | Mỗi HTX một phiếu nháp một lúc; dòng không nhập số thực tế thì bỏ qua, không điều chỉnh                                                  | FN-17 B2                 |
+| G5-27 | Trùng SĐT                     | Câu lỗi như CCCD: "Số này đã đăng ký ở cán bộ X. Mỗi cán bộ chỉ một số."                                                                 | FN-13 ngoại lệ           |
+| G5-28 | Xem, hủy phiếu xuất           | Thiết kế chưa có màn chi tiết phiếu xuất; thêm ChiTietPhieuXuat (nội dung phiếu, "Hủy phiếu" kèm lý do)                                  | FN-19                    |
+| G5-29 | Màn tổ                        | DSTo (danh sách) và SuaTo (thêm, sửa) theo khung form chung; mở từ nút "Tổ" trên HoXaVien                                                | G5-05                    |
+| G5-30 | Ảnh hóa đơn khi lập phiếu mới | Chụp trên form, gửi sau khi phiếu lưu xong; tệp tải lên kho qua hàng đợi ảnh như nhật ký                                                 | G5-13                    |

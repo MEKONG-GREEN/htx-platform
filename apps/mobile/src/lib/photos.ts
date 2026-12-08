@@ -3,13 +3,26 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as SQLite from 'expo-sqlite';
-import { diaryPhotoUploaded, diaryPhotoUploadUrl, type PhotoInput } from '@htx/api-client';
+import {
+  diaryPhotoUploaded,
+  diaryPhotoUploadUrl,
+  receiptPhotoUploaded,
+  receiptPhotoUploadUrl,
+  type PhotoInput,
+} from '@htx/api-client';
 
 /**
  * Hàng đợi ảnh nhật ký (FN-15 BR-06, G4-11). Chụp ảnh → nén cạnh dài 1.600 px (~500 KB, quyết định 08/12) → giữ tệp
  * trong thư mục app. Khai báo ảnh (id, thời gian chụp, GPS) đi qua outbox như mọi thao tác ghi, nên bước bắt buộc ảnh
  * xác nhận được cả khi mất mạng; tệp tải lên kho sau bằng link ký sẵn, xong thì xóa bản trên máy.
+ *
+ * Ảnh hóa đơn phiếu nhập (G5-13) dùng chung hàng đợi: cột step_id giữ "receipt:<id phiếu>" để chọn đúng API tải lên.
  */
+
+const RECEIPT = 'receipt:';
+
+/** Chủ của ảnh hóa đơn trong hàng đợi. */
+export const receiptOwner = (receiptId: string) => `${RECEIPT}${receiptId}`;
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -93,8 +106,8 @@ export async function queuedFor(stepId: string): Promise<{ id: string; uri: stri
  */
 export async function uploadPending(): Promise<number> {
   const d = await db();
-  const items = await d.getAllAsync<{ id: string; htx_id: string; uri: string }>(
-    'SELECT id, htx_id, uri FROM photo_queue ORDER BY created_at',
+  const items = await d.getAllAsync<{ id: string; htx_id: string; step_id: string; uri: string }>(
+    'SELECT id, htx_id, step_id, uri FROM photo_queue ORDER BY created_at',
   );
   let done = 0;
   for (const it of items) {
@@ -102,14 +115,20 @@ export async function uploadPending(): Promise<number> {
     try {
       const file = new File(it.uri);
       if (file.exists) {
-        const up = (await diaryPhotoUploadUrl(it.id, {}, { headers })).data;
+        const receipt = it.step_id.startsWith(RECEIPT);
+        const up = (
+          receipt
+            ? await receiptPhotoUploadUrl(it.id, {}, { headers })
+            : await diaryPhotoUploadUrl(it.id, {}, { headers })
+        ).data;
         const res = await file.upload(up.uploadUrl, {
           httpMethod: 'PUT',
           mimeType: 'image/jpeg',
           headers: { 'Content-Type': 'image/jpeg' },
         });
         if (res.status < 200 || res.status > 299) continue;
-        await diaryPhotoUploaded(it.id, {}, { headers });
+        if (receipt) await receiptPhotoUploaded(it.id, {}, { headers });
+        else await diaryPhotoUploaded(it.id, {}, { headers });
         file.delete();
       }
       await d.runAsync('DELETE FROM photo_queue WHERE id = ?', it.id);
