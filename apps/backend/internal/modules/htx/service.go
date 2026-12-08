@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -44,11 +45,24 @@ type Service interface {
 	Info(ctx context.Context, id uuid.UUID) (*Info, error)
 	// IDsByRegistration trả id HTX theo số ĐKKD đã chuẩn hóa chữ thường (mã HTX trong file Excel, FN-08 B4).
 	IDsByRegistration(ctx context.Context) (map[string]uuid.UUID, error)
+
+	// Phần HTX tự khai (FN-12). htxID đã qua access.Guard; actor là Quản lý HTX ở hàm ghi.
+	Profile(ctx context.Context, htxID uuid.UUID, canEdit bool) (api.HtxProfile, error)
+	SaveProfile(ctx context.Context, htxID, actor uuid.UUID, in api.HtxProfileInput) (api.HtxProfile, error)
+	ProfileStatus(ctx context.Context, htxID uuid.UUID) (ProfileStatus, error)
+	LandAreaHistory(ctx context.Context, htxID uuid.UUID) (api.LandAreaHistory, error)
+	Terms(ctx context.Context, htxID uuid.UUID) (api.Terms, error)
+	AcceptTerms(ctx context.Context, htxID, actor uuid.UUID, in api.AcceptTermsInput) (api.Terms, error)
+	ListParcels(ctx context.Context, htxID uuid.UUID, status *api.RecordStatus) (api.ParcelList, error)
+	CreateParcel(ctx context.Context, htxID, actor uuid.UUID, in api.CreateParcel) (api.Parcel, error)
+	UpdateParcel(ctx context.Context, htxID, actor, id uuid.UUID, in api.ParcelInput) (api.Parcel, error)
+	SetParcelStatus(ctx context.Context, htxID, actor, id uuid.UUID, status api.RecordStatus) (api.Parcel, error)
 }
 
 type service struct {
-	repo *repository
-	now  func() time.Time
+	repo      *repository
+	now       func() time.Time
+	landTypes LandTypeLister
 }
 
 var _ Service = (*service)(nil)
@@ -157,7 +171,11 @@ func (s *service) checkRegistration(ctx context.Context, regNo string, exclude *
 }
 
 func registrationTaken(name string) error {
-	return httpx.InvalidField("registrationNo", fmt.Sprintf("Số ĐKKD này đã có HTX %s đăng ký", name))
+	// Câu thiết kế KhaiBaoHTXLoi: "Số ĐKKD này đã có HTX X đăng ký"; tên đã bắt đầu bằng "HTX" thì không lặp.
+	if !strings.HasPrefix(strings.ToUpper(name), "HTX ") {
+		name = "HTX " + name
+	}
+	return httpx.InvalidField("registrationNo", fmt.Sprintf("Số ĐKKD này đã có %s đăng ký", name))
 }
 
 func (s *service) Create(ctx context.Context, actor uuid.UUID, in api.HtxInput) (api.HtxDetail, error) {

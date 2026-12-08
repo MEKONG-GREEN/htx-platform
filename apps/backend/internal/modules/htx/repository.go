@@ -27,6 +27,7 @@ var errNotFound = apperr.New(shared.CodeNotFound)
 
 type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
 func (r *repository) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
@@ -44,8 +45,13 @@ func (r *repository) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	return nil
 }
 
-// audit ghi audit_log cùng transaction: người, thời điểm, giá trị cũ, mới (BRD VII).
+// audit ghi audit_log của HTX cùng transaction: người, thời điểm, giá trị cũ, mới (BRD VII).
 func audit(ctx context.Context, tx pgx.Tx, actor, htxID uuid.UUID, action string, before, after any, now time.Time) error {
+	return auditEntity(ctx, tx, actor, htxID, action, "htx", htxID.String(), before, after, now)
+}
+
+// auditEntity ghi audit_log cho một bản ghi thuộc HTX (hồ sơ, thửa, điều khoản).
+func auditEntity(ctx context.Context, tx pgx.Tx, actor, htxID uuid.UUID, action, entity, entityID string, before, after any, now time.Time) error {
 	enc := func(v any) ([]byte, error) {
 		if v == nil {
 			return nil, nil
@@ -62,7 +68,7 @@ func audit(ctx context.Context, tx pgx.Tx, actor, htxID uuid.UUID, action string
 	}
 	if _, err := tx.Exec(ctx, `
 INSERT INTO audit_log (htx_id, user_id, action, entity, entity_id, before, after, created_at)
-VALUES ($1, $2, $3, 'htx', $4, $5, $6, $7)`, htxID, actor, action, htxID.String(), b, a, now); err != nil {
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, htxID, actor, action, entity, entityID, b, a, now); err != nil {
 		return fmt.Errorf("htx: ghi audit_log: %w", err)
 	}
 	return nil

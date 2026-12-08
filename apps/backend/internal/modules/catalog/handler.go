@@ -62,6 +62,10 @@ func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerF
 	a.POST("/byproducts/:id/params", h.saveByproductParams)
 	a.GET("/byproduct-prices", h.listByproductPrices)
 	a.POST("/byproduct-prices", h.createByproductPrice)
+	a.GET("/land-types", h.listLandTypes(false))
+	a.POST("/land-types", h.createLandType)
+	a.PUT("/land-types/:id", h.updateLandType)
+	a.PUT("/land-types/:id/visibility", h.landTypeVisibility)
 	a.GET("/provinces", h.listProvinces)
 	a.GET("/provinces/:code/communes", h.listCommunes)
 
@@ -79,6 +83,7 @@ func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerF
 	p.GET("/materials", h.listMaterials(true))
 	p.GET("/machine-types", h.listMachineTypes(true))
 	p.GET("/byproducts", h.listByproducts(true))
+	p.GET("/land-types", h.listLandTypes(true))
 	p.GET("/processes", h.listProcesses(true))
 	p.GET("/processes/:id", h.getProcess(true))
 }

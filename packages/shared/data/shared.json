@@ -71,7 +71,15 @@
     ],
     "workUnit": ["ha", "machine_hour", "ton"],
     "deliveryPoint": ["field", "collection_point", "htx_warehouse"],
-    "processStatus": ["draft", "active", "closed"]
+    "processStatus": ["draft", "active", "closed"],
+    "notificationType": [
+      "task_due",
+      "task_overdue",
+      "crop_calendar",
+      "process_version",
+      "admin_review",
+      "link_result"
+    ]
   },
   "errors": [
     {
@@ -87,7 +95,7 @@
     {
       "code": "INVALID_CREDENTIALS",
       "status": 401,
-      "message": "Số điện thoại hoặc mật khẩu không đúng"
+      "message": "Sai tài khoản hoặc mật khẩu"
     },
     {
       "code": "ACCOUNT_LOCKED",
@@ -148,6 +156,21 @@
       "code": "LAST_MANAGER",
       "status": 409,
       "message": "HTX cần ít nhất một Quản lý HTX đang hoạt động"
+    },
+    {
+      "code": "TERMS_NOT_ACCEPTED",
+      "status": 403,
+      "message": "HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu"
+    },
+    {
+      "code": "HQ_LOCATION_REQUIRED",
+      "status": 422,
+      "message": "HTX chưa có vị trí trụ sở nên chưa xem được thời tiết"
+    },
+    {
+      "code": "WEATHER_UNAVAILABLE",
+      "status": 503,
+      "message": "Chưa lấy được dữ liệu thời tiết"
     },
     {
       "code": "INTERNAL_ERROR",

@@ -15,6 +15,16 @@ import type { Role } from './role';
 export interface Membership {
   htxId: string;
   htxName: string;
+  /**
+     * Số nông hộ HTX đã khai (FN-12, D18), hiện ở màn ChonVaiTro
+     * @nullable
+     */
+  householdCount: number | null;
+  /**
+     * Lần chọn vai trò này gần nhất; có giá trị thì hiện nhãn "Lần trước" (FN-11 B1)
+     * @nullable
+     */
+  lastSelectedAt: string | null;
   role: Role;
   /** Chức vụ; null với Quản lý HTX hoặc khi chưa chọn */
   position: Position | null;

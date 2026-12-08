@@ -102,7 +102,7 @@ func setup(t *testing.T) *env {
 	}
 	r := httpserver.NewRouter(httpserver.Options{Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))})
 	guard := access.NewGuard(pool)
-	htx.New(pool, func() time.Time { return now }).Register(r, auth.RequireUser(tokens), guard.RequirePlatformAdmin())
+	htx.New(pool, func() time.Time { return now }, nil).Register(r, auth.RequireUser(tokens), guard.RequirePlatformAdmin())
 	// Route nghiệp vụ giả để kiểm tắt module có hiệu lực ngay với người dùng HTX (BR-03, AC-01).
 	r.GET("/v1/test/sales", auth.RequireUser(tokens), guard.Require(shared.ModuleSales, shared.LevelView),
 		func(c *gin.Context) { c.Status(http.StatusNoContent) })
@@ -260,7 +260,7 @@ func TestValidation(t *testing.T) {
 func TestFN06AC02DuplicateRegistrationNo(t *testing.T) {
 	e := setup(t)
 	errs := e.invalid(http.MethodPost, "/v1/admin/htx", input("HTX B", "dk-a"))
-	if errs["registrationNo"] != "Số ĐKKD này đã có HTX HTX Thử A đăng ký" {
+	if errs["registrationNo"] != "Số ĐKKD này đã có HTX Thử A đăng ký" {
 		t.Errorf("trùng ĐKKD: %v", errs)
 	}
 	var l api.HtxList

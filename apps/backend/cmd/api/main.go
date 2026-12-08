@@ -19,16 +19,21 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/account"
 	authmodule "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/health"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/home"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/weather"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/access"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/config"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/db"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpserver"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/idempotency"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/logging"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/mail"
 )
@@ -97,13 +102,32 @@ func run() error {
 	}
 	authHandler.Register(router)
 	// Danh mục dùng chung: ghi chỉ cho Admin nền tảng, đọc cho mọi tài khoản đã đăng nhập (ADR 0010).
-	requireUser, requireAdmin := auth.RequireUser(tokens), access.NewGuard(pool).RequirePlatformAdmin()
-	catalog.New(pool, nil).Register(router, requireUser, requireAdmin)
-	// HTX, module và tài khoản: chỉ Admin nền tảng (ADR 0011).
-	htxHandler := htx.New(pool, nil)
+	guard, idem := access.NewGuard(pool), idempotency.NewStore(pool).Require()
+	requireUser, requireAdmin := auth.RequireUser(tokens), guard.RequirePlatformAdmin()
+	authHandler.RegisterMe(router, idem)
+	catalogHandler := catalog.New(pool, nil)
+	catalogHandler.Register(router, requireUser, requireAdmin)
+	// HTX, module và tài khoản: Admin nền tảng (ADR 0011). Hồ sơ HTX tự khai: thành viên HTX (FN-12).
+	htxHandler := htx.New(pool, nil, catalogHandler.Service())
 	htxHandler.Register(router, requireUser, requireAdmin)
+	memberView, memberEdit := guard.RequireMember(shared.LevelView), guard.RequireMember(shared.LevelEdit)
+	htxHandler.RegisterProfile(router, requireUser, htx.HtxGuards{
+		View: memberView, Edit: memberEdit, AcceptTerms: guard.RequireManagerBeforeTerms(), Idempotency: idem,
+	})
 	account.New(account.Deps{Pool: pool, Htx: htxHandler.Service(), Mailer: mailer, Logger: logger}).
 		Register(router, requireUser, requireAdmin)
+	// Nền tảng trên app (FN-28, FN-29): trang chủ, thông báo, thời tiết.
+	notifications := notification.New(pool, nil)
+	notifications.Register(router, requireUser, memberView, idem)
+	home.New(authHandler.Service(), htxHandler.Service(), notifications.Service()).Register(router, requireUser, memberView)
+	var weatherProvider weather.Provider
+	if cfg.WeatherProvider == config.WeatherMock {
+		weatherProvider = weather.MockProvider{}
+		logger.Warn("WEATHER_PROVIDER=mock: thời tiết là số liệu giả")
+	} else {
+		logger.Warn("chưa cấu hình WEATHER_PROVIDER: thời tiết chỉ trả bản đã lưu hoặc WEATHER_UNAVAILABLE")
+	}
+	weather.New(pool, htxHandler.Service(), weatherProvider, logger, nil).Register(router, requireUser, memberView)
 	// Module nghiệp vụ đăng ký route sau auth.RequireUser(tokens) và access.NewGuard(pool).Require(module, mức).
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)

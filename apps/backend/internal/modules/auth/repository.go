@@ -164,6 +164,9 @@ type membershipRecord struct {
 	EnabledModules []string
 	PermModules    []string
 	PermLevels     []string
+	HouseholdCount *int
+	LastSelectedAt *time.Time
+	FullName       string
 }
 
 // memberships trả HTX đang hoạt động của người dùng (BRD: tối đa một), kèm module HTX đã bật và quyền đã cấp.
@@ -172,7 +175,8 @@ func (r *repository) memberships(ctx context.Context, userID uuid.UUID) ([]membe
 SELECT m.htx_id, h.name, m.role::text, m.position::text,
        ARRAY(SELECT hm.module::text FROM htx_module hm WHERE hm.htx_id = m.htx_id AND hm.enabled ORDER BY hm.module),
        ARRAY(SELECT p.module::text FROM user_permission p WHERE p.membership_id = m.id ORDER BY p.module),
-       ARRAY(SELECT p.level::text FROM user_permission p WHERE p.membership_id = m.id ORDER BY p.module)
+       ARRAY(SELECT p.level::text FROM user_permission p WHERE p.membership_id = m.id ORDER BY p.module),
+       h.household_count, m.last_selected_at, u.full_name
 FROM membership m
 JOIN htx h ON h.id = m.htx_id AND h.status = 'active'
 JOIN "user" u ON u.id = m.user_id AND u.status = 'active'
@@ -185,7 +189,8 @@ ORDER BY m.created_at, m.id`, userID)
 	var out []membershipRecord
 	for rows.Next() {
 		var m membershipRecord
-		if err := rows.Scan(&m.HtxID, &m.HtxName, &m.Role, &m.Position, &m.EnabledModules, &m.PermModules, &m.PermLevels); err != nil {
+		if err := rows.Scan(&m.HtxID, &m.HtxName, &m.Role, &m.Position, &m.EnabledModules, &m.PermModules, &m.PermLevels,
+			&m.HouseholdCount, &m.LastSelectedAt, &m.FullName); err != nil {
 			return nil, fmt.Errorf("auth: đọc HTX của người dùng: %w", err)
 		}
 		out = append(out, m)
@@ -194,6 +199,20 @@ ORDER BY m.created_at, m.id`, userID)
 		return nil, fmt.Errorf("auth: đọc HTX của người dùng: %w", err)
 	}
 	return out, nil
+}
+
+// setLastSelected ghi lần chọn vai trò ở HTX (FN-11 B1 "Lần trước"); ok = false khi người dùng không thuộc HTX
+// đang hoạt động đó.
+func (r *repository) setLastSelected(ctx context.Context, userID, htxID uuid.UUID, now time.Time) (ok bool, err error) {
+	tag, err := r.pool.Exec(ctx, `
+UPDATE membership m SET last_selected_at = $3
+FROM htx h, "user" u
+WHERE m.user_id = $1 AND m.htx_id = $2 AND m.status = 'active'
+  AND h.id = m.htx_id AND h.status = 'active' AND u.id = m.user_id AND u.status = 'active'`, userID, htxID, now)
+	if err != nil {
+		return false, fmt.Errorf("auth: ghi vai trò lần trước: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 // inTx chạy fn trong một transaction; fn lỗi thì rollback.

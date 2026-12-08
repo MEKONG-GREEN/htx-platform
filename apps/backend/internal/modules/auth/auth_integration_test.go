@@ -422,6 +422,9 @@ func TestAccessCrossHtx(t *testing.T) {
 		t.Errorf("cán bộ đọc: %s", got)
 	}
 	e.expect(e.do(http.MethodPost, "/v1/probe/staff", sA, &htxA, nil), http.StatusForbidden, shared.CodeForbidden)
+	// FN-12 ngoại lệ: HTX chưa đồng ý điều khoản thì quản lý chưa ghi được; đọc vẫn được.
+	e.expect(e.do(http.MethodPost, "/v1/probe/staff", mA, &htxA, nil), http.StatusForbidden, shared.CodeTermsNotAccepted)
+	acceptTerms(t, e.pool, htxA, managerA.id)
 	r = e.do(http.MethodPost, "/v1/probe/staff", mA, &htxA, nil)
 	e.expect(r, http.StatusOK, "")
 	if got := level(r); got != htxA.String()+"/edit" {
@@ -672,5 +675,15 @@ func TestOtpSwitch(t *testing.T) {
 SELECT (SELECT must_change_password FROM "user" WHERE id = $1), (SELECT must_change_password FROM "user" WHERE id = $2)`,
 		staffA.id, managerA.id).Scan(&staffMust, &managerMust); err != nil || !staffMust || managerMust {
 		t.Errorf("bắt đổi mật khẩu: cán bộ %v, quản lý %v, %v", staffMust, managerMust, err)
+	}
+}
+
+// acceptTerms ghi HTX đã đồng ý điều khoản giữ chỗ (FN-12 B1) để thử các route ghi.
+func acceptTerms(t *testing.T, pool *pgxpool.Pool, htxID, userID uuid.UUID) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `
+INSERT INTO terms_acceptance (id, htx_id, user_id, version, accepted_at)
+SELECT $3, $1, $2, version, now() FROM terms_version ORDER BY published_at DESC LIMIT 1`, htxID, userID, uuid.Must(uuid.NewV7())); err != nil {
+		t.Fatal(err)
 	}
 }

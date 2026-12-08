@@ -127,7 +127,7 @@ func setup(t *testing.T) *env {
 	r := httpserver.NewRouter(httpserver.Options{Logger: logger})
 	requireUser, requireAdmin := auth.RequireUser(tokens), access.NewGuard(pool).RequirePlatformAdmin()
 	clock := func() time.Time { return now }
-	h := htx.New(pool, clock)
+	h := htx.New(pool, clock, nil)
 	h.Register(r, requireUser, requireAdmin)
 	mailer := &fakeMailer{}
 	account.New(account.Deps{Pool: pool, Htx: h.Service(), Mailer: mailer, Logger: logger, Now: clock}).

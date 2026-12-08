@@ -195,3 +195,29 @@ func (h *Handler) setOtpEnabled(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, res)
 }
+
+// RegisterMe đăng ký PUT /v1/me/last-role (FN-11 B1: ghi vai trò vừa chọn để hiện nhãn "Lần trước").
+// idempotency là middleware Idempotency-Key cho route ghi từ mobile.
+func (h *Handler) RegisterMe(r gin.IRouter, idempotency gin.HandlerFunc) {
+	r.PUT("/v1/me/last-role", platformauth.RequireUser(h.tokens), idempotency, h.setLastRole)
+}
+
+func (h *Handler) setLastRole(c *gin.Context) {
+	user, ok := currentUser(c)
+	if !ok {
+		return
+	}
+	var in api.LastRoleInput
+	if !bind(c, &in) {
+		return
+	}
+	res, err := h.svc.SetLastRole(c.Request.Context(), user.UserID, in.HtxId)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// Service trả nghiệp vụ auth để module khác (trang chủ) đọc quyền của thành viên.
+func (h *Handler) Service() Service { return h.svc }

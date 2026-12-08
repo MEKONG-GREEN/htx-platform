@@ -40,6 +40,7 @@ export const ENUMS = {
   farmingStage: ['land_prep', 'planting', 'care_spraying', 'irrigation', 'harvest', 'post_harvest'],
   harvestMode: ['single', 'multiple'],
   materialGroup: ['fertilizer', 'pesticide', 'seed', 'fuel', 'collection'],
+  notificationType: ['task_due', 'task_overdue', 'crop_calendar', 'process_version', 'admin_review', 'link_result'],
   processStatus: ['draft', 'active', 'closed'],
   seasonKind: ['winter_spring', 'summer_autumn', 'autumn_winter', 'whole_year'],
   seasonStatus: ['upcoming', 'running', 'closed'],
@@ -63,6 +64,9 @@ export const ERROR_CODES = [
   'EMAIL_UNAVAILABLE',
   'AREA_EXCEEDS_HTX_LAND',
   'LAST_MANAGER',
+  'TERMS_NOT_ACCEPTED',
+  'HQ_LOCATION_REQUIRED',
+  'WEATHER_UNAVAILABLE',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -82,13 +86,16 @@ export const ERROR_STATUS = {
   EMAIL_UNAVAILABLE: 503,
   AREA_EXCEEDS_HTX_LAND: 422,
   LAST_MANAGER: 409,
+  TERMS_NOT_ACCEPTED: 403,
+  HQ_LOCATION_REQUIRED: 422,
+  WEATHER_UNAVAILABLE: 503,
   INTERNAL_ERROR: 500,
 } as const;
 
 export const ERROR_MESSAGES_VI = {
   VALIDATION_FAILED: 'Dữ liệu chưa hợp lệ',
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết, vui lòng đăng nhập lại',
-  INVALID_CREDENTIALS: 'Số điện thoại hoặc mật khẩu không đúng',
+  INVALID_CREDENTIALS: 'Sai tài khoản hoặc mật khẩu',
   ACCOUNT_LOCKED: 'Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút',
   FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này',
   MODULE_DISABLED: 'HTX chưa bật module này',
@@ -101,5 +108,8 @@ export const ERROR_MESSAGES_VI = {
   EMAIL_UNAVAILABLE: 'Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu',
   AREA_EXCEEDS_HTX_LAND: 'Diện tích vượt quá diện tích đất của HTX',
   LAST_MANAGER: 'HTX cần ít nhất một Quản lý HTX đang hoạt động',
+  TERMS_NOT_ACCEPTED: 'HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu',
+  HQ_LOCATION_REQUIRED: 'HTX chưa có vị trí trụ sở nên chưa xem được thời tiết',
+  WEATHER_UNAVAILABLE: 'Chưa lấy được dữ liệu thời tiết',
   INTERNAL_ERROR: 'Có lỗi xảy ra, vui lòng thử lại',
 } as const;

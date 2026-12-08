@@ -51,6 +51,20 @@ type Service interface {
 	ResetPassword(ctx context.Context, resetToken, newPassword string) error
 	Settings(ctx context.Context) (api.AuthSettings, error)
 	SetOtpEnabled(ctx context.Context, adminID uuid.UUID, req api.SetOtpEnabledRequest) (api.AuthSettings, error)
+	// SetLastRole ghi vai trò vừa chọn ở ChonVaiTro (FN-11 B1); HTX không phải của người dùng trả FORBIDDEN.
+	SetLastRole(ctx context.Context, userID, htxID uuid.UUID) (api.Membership, error)
+	// MemberAccess trả vai trò và trạng thái đủ 10 module của người dùng ở một HTX (trang chủ FN-28); người dùng
+	// không thuộc HTX đang hoạt động đó thì FORBIDDEN.
+	MemberAccess(ctx context.Context, userID, htxID uuid.UUID) (MemberAccess, error)
+}
+
+// MemberAccess là vai trò, chức vụ và quyền thực tế theo module của một người dùng ở một HTX.
+type MemberAccess struct {
+	FullName string
+	HtxName  string
+	Role     api.Role
+	Position *api.Position
+	Modules  []api.ModuleAccess
 }
 
 type service struct {
@@ -228,26 +242,84 @@ func (s *service) Memberships(ctx context.Context, userID uuid.UUID) ([]api.Memb
 	out := make([]api.Membership, 0, len(rows))
 	for _, m := range rows {
 		role := shared.Role(m.Role)
-		enabled := make(map[string]bool, len(m.EnabledModules))
-		for _, mod := range m.EnabledModules {
-			enabled[mod] = true
-		}
-		granted := make(map[string]shared.PermissionLevel, len(m.PermModules))
-		for i, mod := range m.PermModules {
-			granted[mod] = shared.PermissionLevel(m.PermLevels[i])
-		}
 		perms := map[string]api.PermissionLevel{}
-		for _, mod := range shared.Modules() {
-			level := access.EffectiveLevel(role, enabled[string(mod)], granted[string(mod)])
-			if level != shared.LevelNone {
-				perms[string(mod)] = api.PermissionLevel(level)
+		for _, a := range moduleAccess(m) {
+			if a.Level != api.PermissionLevel(shared.LevelNone) {
+				perms[string(a.Module)] = a.Level
 			}
 		}
 		out = append(out, api.Membership{
 			HtxId: m.HtxID, HtxName: m.HtxName, Role: api.Role(role), Position: (*api.Position)(m.Position), Permissions: perms,
+			HouseholdCount: m.HouseholdCount, LastSelectedAt: m.LastSelectedAt,
 		})
 	}
 	return out, nil
+}
+
+// moduleAccess trả đủ 10 module theo thứ tự ModuleKey: HTX đã bật chưa, quyền thực tế (FN-28 BR-01).
+func moduleAccess(m membershipRecord) []api.ModuleAccess {
+	enabled := make(map[string]bool, len(m.EnabledModules))
+	for _, mod := range m.EnabledModules {
+		enabled[mod] = true
+	}
+	granted := make(map[string]shared.PermissionLevel, len(m.PermModules))
+	for i, mod := range m.PermModules {
+		granted[mod] = shared.PermissionLevel(m.PermLevels[i])
+	}
+	out := make([]api.ModuleAccess, 0, len(shared.Modules()))
+	for _, mod := range shared.Modules() {
+		on := enabled[string(mod)]
+		out = append(out, api.ModuleAccess{
+			Module:  api.ModuleKey(mod),
+			Enabled: on,
+			Level:   api.PermissionLevel(access.EffectiveLevel(shared.Role(m.Role), on, granted[string(mod)])),
+		})
+	}
+	return out
+}
+
+func (s *service) member(ctx context.Context, userID, htxID uuid.UUID) (membershipRecord, error) {
+	rows, err := s.repo.memberships(ctx, userID)
+	if err != nil {
+		return membershipRecord{}, err
+	}
+	for _, m := range rows {
+		if m.HtxID == htxID {
+			return m, nil
+		}
+	}
+	return membershipRecord{}, apperr.New(shared.CodeForbidden)
+}
+
+func (s *service) MemberAccess(ctx context.Context, userID, htxID uuid.UUID) (MemberAccess, error) {
+	m, err := s.member(ctx, userID, htxID)
+	if err != nil {
+		return MemberAccess{}, err
+	}
+	return MemberAccess{
+		FullName: m.FullName, HtxName: m.HtxName, Role: api.Role(m.Role), Position: (*api.Position)(m.Position),
+		Modules: moduleAccess(m),
+	}, nil
+}
+
+func (s *service) SetLastRole(ctx context.Context, userID, htxID uuid.UUID) (api.Membership, error) {
+	ok, err := s.repo.setLastSelected(ctx, userID, htxID, s.now())
+	if err != nil {
+		return api.Membership{}, err
+	}
+	if !ok {
+		return api.Membership{}, apperr.New(shared.CodeForbidden)
+	}
+	ms, err := s.Memberships(ctx, userID)
+	if err != nil {
+		return api.Membership{}, err
+	}
+	for _, m := range ms {
+		if m.HtxId == htxID {
+			return m, nil
+		}
+	}
+	return api.Membership{}, apperr.New(shared.CodeForbidden)
 }
 
 // ChangePassword đặt mật khẩu mới khi đã đăng nhập (gồm lần đầu dùng mật khẩu tạm); máy khác phải đăng nhập lại.

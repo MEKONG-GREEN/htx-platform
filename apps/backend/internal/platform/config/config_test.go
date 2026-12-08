@@ -33,6 +33,9 @@ func TestLoadAPIDefaultsForDevelopment(t *testing.T) {
 	if c.Mail.Enabled() {
 		t.Error("không có SMTP_HOST thì phải tắt gửi email")
 	}
+	if c.WeatherProvider != config.WeatherOff {
+		t.Errorf("không có WEATHER_PROVIDER thì phải tắt thời tiết, có %q", c.WeatherProvider)
+	}
 	if !slices.Equal(c.CORSOrigins, []string{"http://localhost:3000"}) {
 		t.Errorf("CORSOrigins = %v", c.CORSOrigins)
 	}
@@ -128,6 +131,19 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 				"SMTP_HOST": "smtp.example.vn", "SMTP_USERNAME": "htx",
 			},
 			want: []string{"SMTP_FROM", "SMTP_PASSWORD"},
+		},
+		{
+			name: "thời tiết giả ở production",
+			env: map[string]string{
+				"APP_ENV": "production", "API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+				"API_CORS_ORIGINS": "https://a.example.vn", "WEATHER_PROVIDER": "mock",
+			},
+			want: []string{"WEATHER_PROVIDER"},
+		},
+		{
+			name: "nguồn thời tiết lạ",
+			env:  map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret, "WEATHER_PROVIDER": "abc"},
+			want: []string{"WEATHER_PROVIDER"},
 		},
 		{
 			name: "URL DB sai scheme",

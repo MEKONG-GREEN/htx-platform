@@ -45,7 +45,16 @@ type API struct {
 	CORSOrigins []string
 	Auth        Auth
 	Mail        Mail
+	// WeatherProvider là nguồn thời tiết (FN-29): trống là tắt (API trả WEATHER_UNAVAILABLE), "mock" là số liệu
+	// giả để dev/thử nghiệm (cấm ở production). Nhà cung cấp thật thêm khi chốt.
+	WeatherProvider string
 }
+
+// Nguồn thời tiết.
+const (
+	WeatherOff  = ""
+	WeatherMock = "mock"
+)
 
 // Mail là cấu hình gửi email qua SMTP. Host trống nghĩa là tắt gửi email (kênh ngoài thiếu cấu hình thì tắt,
 // không báo đã gửi giả).
@@ -142,6 +151,17 @@ func LoadAPI(getenv Getenv) (API, error) {
 	mail, err := loadMail(getenv)
 	errs = append(errs, err)
 	c.Mail = mail
+
+	switch w := strings.TrimSpace(getenv("WEATHER_PROVIDER")); w {
+	case WeatherOff:
+	case WeatherMock:
+		if base.Env == EnvProduction {
+			errs = append(errs, errors.New("WEATHER_PROVIDER=mock: không dùng số liệu giả khi APP_ENV=production"))
+		}
+		c.WeatherProvider = w
+	default:
+		errs = append(errs, fmt.Errorf("WEATHER_PROVIDER=%q: chỉ nhận trống hoặc mock", w))
+	}
 	return c, errors.Join(errs...)
 }
 

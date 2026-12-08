@@ -4,6 +4,12 @@
 //  2. HTX đã bật module của endpoint.
 //  3. Quyền của người dùng trên module đủ mức (edit bao gồm view).
 //
+// Thao tác ghi (edit) còn cần HTX đã đồng ý điều khoản: chưa đồng ý thì không vào được các chức năng nhập liệu
+// (BRD v1.8 FN-12 ngoại lệ, BR-05).
+//
+// Phần "Nền tảng" (hồ sơ HTX, thông báo, thời tiết, trang chủ) luôn có, không thuộc module nào: thành viên đang
+// hoạt động được xem; chỉ Quản lý HTX được sửa (FN-12 BR-02). Xem DecideMember.
+//
 // Vai trò theo BRD v1.8: Quản lý HTX có quyền Nhập mọi module HTX đã bật; Cán bộ HTX theo bảng quyền từng module;
 // Admin (tài khoản nền tảng) chỉ xem dữ liệu mọi HTX, không sửa.
 package access
@@ -22,6 +28,8 @@ type Facts struct {
 	Member *Member
 	// PlatformAdmin: tài khoản Admin nền tảng đang hoạt động.
 	PlatformAdmin bool
+	// TermsAccepted: HTX đã đồng ý điều khoản (FN-12 B1).
+	TermsAccepted bool
 }
 
 // Member là vai trò và quyền đã cấp của người dùng trong HTX.
@@ -79,6 +87,28 @@ func Decide(f Facts, need shared.PermissionLevel) (level shared.PermissionLevel,
 	}
 	if !Satisfies(level, need) {
 		return level, shared.CodeForbidden, false
+	}
+	if need == shared.LevelEdit && !f.TermsAccepted {
+		return level, shared.CodeTermsNotAccepted, false
+	}
+	return level, "", true
+}
+
+// DecideMember quyết định cho phần Nền tảng: thành viên đang hoạt động có quyền xem, Quản lý HTX có quyền sửa.
+// requireTerms = false chỉ dùng cho chính thao tác đồng ý điều khoản. Admin nền tảng không dùng app nên không qua.
+func DecideMember(f Facts, need shared.PermissionLevel, requireTerms bool) (level shared.PermissionLevel, code shared.ErrorCode, ok bool) {
+	if !f.HtxActive || f.Member == nil {
+		return shared.LevelNone, shared.CodeForbidden, false
+	}
+	level = shared.LevelView
+	if f.Member.Role == shared.RoleManager {
+		level = shared.LevelEdit
+	}
+	if !Satisfies(level, need) {
+		return level, shared.CodeForbidden, false
+	}
+	if need == shared.LevelEdit && requireTerms && !f.TermsAccepted {
+		return level, shared.CodeTermsNotAccepted, false
 	}
 	return level, "", true
 }

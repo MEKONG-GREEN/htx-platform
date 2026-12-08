@@ -23,6 +23,9 @@ const (
 	CodeEmailUnavailable       ErrorCode = "EMAIL_UNAVAILABLE"
 	CodeAreaExceedsHtxLand     ErrorCode = "AREA_EXCEEDS_HTX_LAND"
 	CodeLastManager            ErrorCode = "LAST_MANAGER"
+	CodeTermsNotAccepted       ErrorCode = "TERMS_NOT_ACCEPTED"
+	CodeHqLocationRequired     ErrorCode = "HQ_LOCATION_REQUIRED"
+	CodeWeatherUnavailable     ErrorCode = "WEATHER_UNAVAILABLE"
 	CodeInternalError          ErrorCode = "INTERNAL_ERROR"
 )
 
@@ -42,13 +45,16 @@ var errorStatus = map[ErrorCode]int{
 	CodeEmailUnavailable:       503,
 	CodeAreaExceedsHtxLand:     422,
 	CodeLastManager:            409,
+	CodeTermsNotAccepted:       403,
+	CodeHqLocationRequired:     422,
+	CodeWeatherUnavailable:     503,
 	CodeInternalError:          500,
 }
 
 var errorMessage = map[ErrorCode]string{
 	CodeValidationFailed:       "Dữ liệu chưa hợp lệ",
 	CodeUnauthenticated:        "Phiên đăng nhập đã hết, vui lòng đăng nhập lại",
-	CodeInvalidCredentials:     "Số điện thoại hoặc mật khẩu không đúng",
+	CodeInvalidCredentials:     "Sai tài khoản hoặc mật khẩu",
 	CodeAccountLocked:          "Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút",
 	CodeForbidden:              "Bạn không có quyền thực hiện thao tác này",
 	CodeModuleDisabled:         "HTX chưa bật module này",
@@ -61,12 +67,15 @@ var errorMessage = map[ErrorCode]string{
 	CodeEmailUnavailable:       "Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu",
 	CodeAreaExceedsHtxLand:     "Diện tích vượt quá diện tích đất của HTX",
 	CodeLastManager:            "HTX cần ít nhất một Quản lý HTX đang hoạt động",
+	CodeTermsNotAccepted:       "HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu",
+	CodeHqLocationRequired:     "HTX chưa có vị trí trụ sở nên chưa xem được thời tiết",
+	CodeWeatherUnavailable:     "Chưa lấy được dữ liệu thời tiết",
 	CodeInternalError:          "Có lỗi xảy ra, vui lòng thử lại",
 }
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.
@@ -351,6 +360,33 @@ func (v MaterialGroup) Valid() bool {
 	return false
 }
 
+// NotificationType là giá trị của enum notificationType (danh mục dùng chung, ADR 0010).
+type NotificationType string
+
+// Giá trị của NotificationType, theo thứ tự hiển thị.
+const (
+	NotificationTypeTaskDue        NotificationType = "task_due"
+	NotificationTypeTaskOverdue    NotificationType = "task_overdue"
+	NotificationTypeCropCalendar   NotificationType = "crop_calendar"
+	NotificationTypeProcessVersion NotificationType = "process_version"
+	NotificationTypeAdminReview    NotificationType = "admin_review"
+	NotificationTypeLinkResult     NotificationType = "link_result"
+)
+
+// NotificationTypeValues trả mọi giá trị của NotificationType theo thứ tự hiển thị.
+func NotificationTypeValues() []NotificationType {
+	return []NotificationType{NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult}
+}
+
+// Valid cho biết v có trong NotificationType.
+func (v NotificationType) Valid() bool {
+	switch v {
+	case NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult:
+		return true
+	}
+	return false
+}
+
 // ProcessStatus là giá trị của enum processStatus (danh mục dùng chung, ADR 0010).
 type ProcessStatus string
 
@@ -476,16 +512,17 @@ func (v YieldUnit) Valid() bool {
 // Enums trả mọi enum danh mục theo tên (cho test hợp đồng API).
 func Enums() map[string][]string {
 	return map[string][]string{
-		"cropGroup":     {"rice", "vegetable", "fruit"},
-		"cropLifecycle": {"short", "perennial"},
-		"deliveryPoint": {"field", "collection_point", "htx_warehouse"},
-		"farmingStage":  {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
-		"harvestMode":   {"single", "multiple"},
-		"materialGroup": {"fertilizer", "pesticide", "seed", "fuel", "collection"},
-		"processStatus": {"draft", "active", "closed"},
-		"seasonKind":    {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
-		"seasonStatus":  {"upcoming", "running", "closed"},
-		"workUnit":      {"ha", "machine_hour", "ton"},
-		"yieldUnit":     {"ton", "kg", "fruit", "bunch"},
+		"cropGroup":        {"rice", "vegetable", "fruit"},
+		"cropLifecycle":    {"short", "perennial"},
+		"deliveryPoint":    {"field", "collection_point", "htx_warehouse"},
+		"farmingStage":     {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
+		"harvestMode":      {"single", "multiple"},
+		"materialGroup":    {"fertilizer", "pesticide", "seed", "fuel", "collection"},
+		"notificationType": {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result"},
+		"processStatus":    {"draft", "active", "closed"},
+		"seasonKind":       {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
+		"seasonStatus":     {"upcoming", "running", "closed"},
+		"workUnit":         {"ha", "machine_hour", "ton"},
+		"yieldUnit":        {"ton", "kg", "fruit", "bunch"},
 	}
 }

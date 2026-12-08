@@ -1,0 +1,63 @@
+// Package weather là lịch thời tiết theo vị trí trụ sở HTX (BRD v1.8 FN-29): lượng mưa thực đo trong tháng, dự
+// báo 7 ngày tới, chi tiết một ngày theo buổi. Nguồn dữ liệu qua interface Provider (nhà cung cấp do Dev Lead chọn,
+// Mục IX.1); hiện có MockProvider cho máy dev. Bản lấy được lưu ở weather_snapshot: còn mới thì dùng lại, không lấy
+// được bản mới thì trả bản gần nhất kèm thời điểm (luồng ngoại lệ).
+package weather
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
+)
+
+// Location là vị trí trụ sở: vĩ độ, kinh độ dạng chuỗi thập phân.
+type Location struct {
+	Lat, Lng string
+}
+
+// MonthData là số liệu của một tháng: mưa thực đo các ngày đã qua và dự báo từ hôm nay.
+type MonthData struct {
+	Observed []api.WeatherObservedDay `json:"observed"`
+	Forecast []api.WeatherForecastDay `json:"forecast"`
+}
+
+// DayData là chi tiết một ngày (chưa có tên địa điểm, giờ cập nhật).
+type DayData struct {
+	Kind     api.WeatherDayKind `json:"kind"`
+	Summary  string             `json:"summary"`
+	TempMaxC int                `json:"tempMaxC"`
+	TempMinC int                `json:"tempMinC"`
+	RainMm   string             `json:"rainMm"`
+	Parts    []api.WeatherPart  `json:"parts"`
+}
+
+// Provider lấy thời tiết từ nhà cung cấp. Ngày tính theo giờ Việt Nam; today là hôm nay.
+type Provider interface {
+	// Month trả mưa thực đo các ngày trước today trong tháng và ForecastDays ngày dự báo từ today.
+	Month(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error)
+	// Day trả chi tiết một ngày; ngày ngoài khoảng có số liệu trả ErrOutOfRange.
+	Day(ctx context.Context, loc Location, date, today time.Time) (DayData, error)
+}
+
+// HtxLocations đọc tên và vị trí trụ sở HTX (htx.Service thỏa).
+type HtxLocations interface {
+	ProfileStatus(ctx context.Context, htxID uuid.UUID) (htx.ProfileStatus, error)
+}
+
+// New dựng module. provider nil là chưa cấu hình nguồn thời tiết: chỉ trả bản đã lưu, không có thì
+// WEATHER_UNAVAILABLE. now nil là time.Now.
+func New(pool *pgxpool.Pool, htxs HtxLocations, provider Provider, logger *slog.Logger, now func() time.Time) *Handler {
+	if now == nil {
+		now = time.Now
+	}
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Handler{svc: &service{repo: &repository{pool: pool}, htxs: htxs, provider: provider, logger: logger, now: now}}
+}

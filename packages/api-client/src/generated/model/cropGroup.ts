@@ -7,7 +7,7 @@
  */
 
 /**
- * Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+ * Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)
  */
 export type CropGroup = typeof CropGroup[keyof typeof CropGroup];
 

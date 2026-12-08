@@ -35,6 +35,45 @@ func (g *Guard) Require(module shared.ModuleKey, need shared.PermissionLevel) gi
 	if need != shared.LevelView && need != shared.LevelEdit {
 		panic("access.Require: mức quyền phải là view hoặc edit")
 	}
+	return g.check(func(c *gin.Context, htxID, userID uuid.UUID) (shared.PermissionLevel, shared.ErrorCode, bool, error) {
+		facts, err := g.repo.loadFacts(c.Request.Context(), htxID, userID, module)
+		if err != nil {
+			return "", "", false, err
+		}
+		level, code, ok := Decide(facts, need)
+		return level, code, ok, nil
+	})
+}
+
+// RequireMember là middleware cho route phần Nền tảng (hồ sơ HTX, thông báo, thời tiết, trang chủ): view cho mọi
+// thành viên đang hoạt động của HTX, edit chỉ cho Quản lý HTX và HTX đã đồng ý điều khoản (DecideMember).
+func (g *Guard) RequireMember(need shared.PermissionLevel) gin.HandlerFunc {
+	return g.member(need, true)
+}
+
+// RequireManagerBeforeTerms chỉ dùng cho route đồng ý điều khoản: Quản lý HTX, chưa cần đồng ý điều khoản.
+func (g *Guard) RequireManagerBeforeTerms() gin.HandlerFunc {
+	return g.member(shared.LevelEdit, false)
+}
+
+func (g *Guard) member(need shared.PermissionLevel, requireTerms bool) gin.HandlerFunc {
+	if need != shared.LevelView && need != shared.LevelEdit {
+		panic("access.RequireMember: mức quyền phải là view hoặc edit")
+	}
+	return g.check(func(c *gin.Context, htxID, userID uuid.UUID) (shared.PermissionLevel, shared.ErrorCode, bool, error) {
+		facts, err := g.repo.loadMemberFacts(c.Request.Context(), htxID, userID)
+		if err != nil {
+			return "", "", false, err
+		}
+		level, code, ok := DecideMember(facts, need, requireTerms)
+		return level, code, ok, nil
+	})
+}
+
+type decider func(c *gin.Context, htxID, userID uuid.UUID) (shared.PermissionLevel, shared.ErrorCode, bool, error)
+
+// check đọc người dùng và HTX trong header, gọi decide; qua được thì gắn HTX và mức quyền vào context.
+func (g *Guard) check(decide decider) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		user, ok := auth.CurrentUser(c)
 		if !ok {
@@ -50,13 +89,12 @@ func (g *Guard) Require(module shared.ModuleKey, need shared.PermissionLevel) gi
 			c.Abort()
 			return
 		}
-		facts, err := g.repo.loadFacts(c.Request.Context(), htxID, user.UserID, module)
+		level, code, ok, err := decide(c, htxID, user.UserID)
 		if err != nil {
 			_ = c.Error(err)
 			c.Abort()
 			return
 		}
-		level, code, ok := Decide(facts, need)
 		if !ok {
 			_ = c.Error(apperr.New(code))
 			c.Abort()

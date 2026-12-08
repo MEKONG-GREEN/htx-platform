@@ -87,6 +87,27 @@ func (e CropLifecycle) Valid() bool {
 	}
 }
 
+// Defines values for DayPart.
+const (
+	DayPartAfternoon DayPart = "afternoon"
+	DayPartEvening   DayPart = "evening"
+	DayPartMorning   DayPart = "morning"
+)
+
+// Valid indicates whether the value is a known member of the DayPart enum.
+func (e DayPart) Valid() bool {
+	switch e {
+	case DayPartAfternoon:
+		return true
+	case DayPartEvening:
+		return true
+	case DayPartMorning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryPoint.
 const (
 	DeliveryPointCollectionPoint DeliveryPoint = "collection_point"
@@ -115,6 +136,7 @@ const (
 	ErrorCodeCONFLICT               ErrorCode = "CONFLICT"
 	ErrorCodeEMAILUNAVAILABLE       ErrorCode = "EMAIL_UNAVAILABLE"
 	ErrorCodeFORBIDDEN              ErrorCode = "FORBIDDEN"
+	ErrorCodeHQLOCATIONREQUIRED     ErrorCode = "HQ_LOCATION_REQUIRED"
 	ErrorCodeIDEMPOTENCYKEYREQUIRED ErrorCode = "IDEMPOTENCY_KEY_REQUIRED"
 	ErrorCodeINTERNALERROR          ErrorCode = "INTERNAL_ERROR"
 	ErrorCodeINVALIDCREDENTIALS     ErrorCode = "INVALID_CREDENTIALS"
@@ -124,8 +146,10 @@ const (
 	ErrorCodeOTPDISABLED            ErrorCode = "OTP_DISABLED"
 	ErrorCodeOTPINVALID             ErrorCode = "OTP_INVALID"
 	ErrorCodePASSWORDCHANGEREQUIRED ErrorCode = "PASSWORD_CHANGE_REQUIRED"
+	ErrorCodeTERMSNOTACCEPTED       ErrorCode = "TERMS_NOT_ACCEPTED"
 	ErrorCodeUNAUTHENTICATED        ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeVALIDATIONFAILED       ErrorCode = "VALIDATION_FAILED"
+	ErrorCodeWEATHERUNAVAILABLE     ErrorCode = "WEATHER_UNAVAILABLE"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -140,6 +164,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeEMAILUNAVAILABLE:
 		return true
 	case ErrorCodeFORBIDDEN:
+		return true
+	case ErrorCodeHQLOCATIONREQUIRED:
 		return true
 	case ErrorCodeIDEMPOTENCYKEYREQUIRED:
 		return true
@@ -159,9 +185,13 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodePASSWORDCHANGEREQUIRED:
 		return true
+	case ErrorCodeTERMSNOTACCEPTED:
+		return true
 	case ErrorCodeUNAUTHENTICATED:
 		return true
 	case ErrorCodeVALIDATIONFAILED:
+		return true
+	case ErrorCodeWEATHERUNAVAILABLE:
 		return true
 	default:
 		return false
@@ -297,6 +327,36 @@ func (e ModuleKey) Valid() bool {
 	case ModuleKeyStaff:
 		return true
 	case ModuleKeyTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationType.
+const (
+	NotificationTypeAdminReview    NotificationType = "admin_review"
+	NotificationTypeCropCalendar   NotificationType = "crop_calendar"
+	NotificationTypeLinkResult     NotificationType = "link_result"
+	NotificationTypeProcessVersion NotificationType = "process_version"
+	NotificationTypeTaskDue        NotificationType = "task_due"
+	NotificationTypeTaskOverdue    NotificationType = "task_overdue"
+)
+
+// Valid indicates whether the value is a known member of the NotificationType enum.
+func (e NotificationType) Valid() bool {
+	switch e {
+	case NotificationTypeAdminReview:
+		return true
+	case NotificationTypeCropCalendar:
+		return true
+	case NotificationTypeLinkResult:
+		return true
+	case NotificationTypeProcessVersion:
+		return true
+	case NotificationTypeTaskDue:
+		return true
+	case NotificationTypeTaskOverdue:
 		return true
 	default:
 		return false
@@ -471,6 +531,24 @@ func (e StaffProfileStatus) Valid() bool {
 	}
 }
 
+// Defines values for WeatherDayKind.
+const (
+	WeatherDayKindForecast WeatherDayKind = "forecast"
+	WeatherDayKindObserved WeatherDayKind = "observed"
+)
+
+// Valid indicates whether the value is a known member of the WeatherDayKind enum.
+func (e WeatherDayKind) Valid() bool {
+	switch e {
+	case WeatherDayKindForecast:
+		return true
+	case WeatherDayKindObserved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkUnit.
 const (
 	WorkUnitHa          WorkUnit = "ha"
@@ -532,6 +610,11 @@ func (e StaffListParamsStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AcceptTermsInput defines model for AcceptTermsInput.
+type AcceptTermsInput struct {
+	Version string `json:"version"`
 }
 
 // Account defines model for Account.
@@ -834,6 +917,21 @@ type ChangePasswordRequest struct {
 	NewPassword NewPassword `json:"newPassword"`
 }
 
+// CreateParcel defines model for CreateParcel.
+type CreateParcel struct {
+	AreaHa string  `json:"areaHa"`
+	Hamlet *string `json:"hamlet"`
+
+	// Id Tạo trên máy (UUID)
+	Id         openapi_types.UUID `json:"id"`
+	LandTypeId openapi_types.UUID `json:"landTypeId"`
+	Lat        *string            `json:"lat"`
+	Lng        *string            `json:"lng"`
+
+	// Name Tên hoặc số thửa
+	Name string `json:"name"`
+}
+
 // CreateProcess defines model for CreateProcess.
 type CreateProcess struct {
 	// Code Mã quy trình, ví dụ QT-LUA-OM18
@@ -879,19 +977,19 @@ type CreateStaffProfile struct {
 
 // Crop defines model for Crop.
 type Crop struct {
-	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)
 	CropGroup CropGroup          `json:"cropGroup"`
 	Hidden    bool               `json:"hidden"`
 	Id        openapi_types.UUID `json:"id"`
 	Name      string             `json:"name"`
 }
 
-// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)
 type CropGroup string
 
 // CropInput defines model for CropInput.
 type CropInput struct {
-	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)
 	CropGroup CropGroup `json:"cropGroup"`
 	Name      string    `json:"name"`
 }
@@ -903,6 +1001,9 @@ type CropLifecycle string
 type CropList struct {
 	Items []Crop `json:"items"`
 }
+
+// DayPart Buổi: Sáng 06–12h, Chiều 12–18h, Tối 18–24h (FN-29 B3)
+type DayPart string
 
 // DecimalHa Diện tích (ha), chuỗi thập phân tối đa 4 chữ số lẻ
 type DecimalHa = string
@@ -941,6 +1042,26 @@ type HealthStatus struct {
 
 // HealthStatusStatus defines model for HealthStatus.Status.
 type HealthStatusStatus string
+
+// HomeInfo defines model for HomeInfo.
+type HomeInfo struct {
+	// Declared Quản lý HTX đã lưu khai báo lần đầu (FN-12 B5)
+	Declared bool               `json:"declared"`
+	FullName string             `json:"fullName"`
+	HtxId    openapi_types.UUID `json:"htxId"`
+	HtxName  string             `json:"htxName"`
+
+	// Modules Đủ 10 module theo thứ tự ModuleKey. Lưới trang chủ = enabled và level khác none (FN-28 BR-01).
+	Modules  []ModuleAccess `json:"modules"`
+	Position *Position      `json:"position"`
+
+	// Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
+	Role Role `json:"role"`
+
+	// TermsAccepted HTX đã đồng ý điều khoản (FN-12 B1)
+	TermsAccepted       bool `json:"termsAccepted"`
+	UnreadNotifications int  `json:"unreadNotifications"`
+}
 
 // HtxDetail defines model for HtxDetail.
 type HtxDetail struct {
@@ -1007,6 +1128,69 @@ type HtxList struct {
 	Total    int          `json:"total"`
 }
 
+// HtxProfile defines model for HtxProfile.
+type HtxProfile struct {
+	// Address Địa chỉ đầy đủ để hiển thị (ấp, xã, tỉnh)
+	Address string `json:"address"`
+
+	// CanEdit Người xem là Quản lý HTX (FN-12 BR-02, AC-03)
+	CanEdit     bool    `json:"canEdit"`
+	CommuneCode *string `json:"communeCode"`
+
+	// CreatedAt Ngày vào hệ thống
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DeclaredAt Lần lưu khai báo đầu; null là chưa khai báo
+	DeclaredAt *time.Time `json:"declaredAt"`
+	Hamlet     *string    `json:"hamlet"`
+
+	// HouseholdCount Số nông hộ (D18, G3-01)
+	HouseholdCount *int `json:"householdCount"`
+
+	// HqLat Vĩ độ trụ sở, chuỗi thập phân
+	HqLat *string `json:"hqLat"`
+
+	// HqLng Kinh độ trụ sở, chuỗi thập phân
+	HqLng *string            `json:"hqLng"`
+	Id    openapi_types.UUID `json:"id"`
+
+	// LandAreas Diện tích hiện hành theo loại
+	LandAreas       []LandArea          `json:"landAreas"`
+	LandEffectiveOn *openapi_types.Date `json:"landEffectiveOn"`
+
+	// Name Tên HTX do Admin đặt (FN-06), HTX không sửa
+	Name string `json:"name"`
+
+	// ParcelCount Số thửa đang dùng
+	ParcelCount  int     `json:"parcelCount"`
+	ProvinceCode *string `json:"provinceCode"`
+
+	// RegistrationNo Số ĐKKD, cũng là mã HTX (O-09)
+	RegistrationNo      string  `json:"registrationNo"`
+	Representative      *string `json:"representative"`
+	RepresentativePhone *string `json:"representativePhone"`
+	StreetAddress       *string `json:"streetAddress"`
+	TermsAccepted       bool    `json:"termsAccepted"`
+
+	// TotalAreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	TotalAreaHa Quantity `json:"totalAreaHa"`
+}
+
+// HtxProfileInput defines model for HtxProfileInput.
+type HtxProfileInput struct {
+	CommuneCode         string          `json:"communeCode"`
+	Hamlet              *string         `json:"hamlet"`
+	HouseholdCount      *int            `json:"householdCount"`
+	HqLat               *string         `json:"hqLat"`
+	HqLng               *string         `json:"hqLng"`
+	LandAreas           []LandAreaInput `json:"landAreas"`
+	ProvinceCode        string          `json:"provinceCode"`
+	RegistrationNo      string          `json:"registrationNo"`
+	Representative      string          `json:"representative"`
+	RepresentativePhone string          `json:"representativePhone"`
+	StreetAddress       *string         `json:"streetAddress"`
+}
+
 // HtxSummary defines model for HtxSummary.
 type HtxSummary struct {
 	// Address Địa bàn để hiển thị (xã, tỉnh; HTX tạo trước G2 là địa chỉ gõ tự do)
@@ -1021,6 +1205,63 @@ type HtxSummary struct {
 
 	// UserCount Số tài khoản của HTX (kể cả đã khóa); 0 thì hiện nhãn "Chưa có người dùng" (BR-05)
 	UserCount int `json:"userCount"`
+}
+
+// LandArea defines model for LandArea.
+type LandArea struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa       Quantity           `json:"areaHa"`
+	LandTypeId   openapi_types.UUID `json:"landTypeId"`
+	LandTypeName string             `json:"landTypeName"`
+}
+
+// LandAreaHistory defines model for LandAreaHistory.
+type LandAreaHistory struct {
+	Items []LandAreaVersion `json:"items"`
+}
+
+// LandAreaInput defines model for LandAreaInput.
+type LandAreaInput struct {
+	// AreaHa Diện tích (ha), chuỗi số thập phân; trống là chưa nhập (bị chặn khi lưu)
+	AreaHa     string             `json:"areaHa"`
+	LandTypeId openapi_types.UUID `json:"landTypeId"`
+}
+
+// LandAreaVersion defines model for LandAreaVersion.
+type LandAreaVersion struct {
+	CreatedAt     time.Time `json:"createdAt"`
+	CreatedByName string    `json:"createdByName"`
+
+	// EffectiveOn Ngày hiệu lực (BR-03)
+	EffectiveOn openapi_types.Date `json:"effectiveOn"`
+	Id          openapi_types.UUID `json:"id"`
+	Items       []LandArea         `json:"items"`
+
+	// TotalHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	TotalHa Quantity `json:"totalHa"`
+}
+
+// LandType defines model for LandType.
+type LandType struct {
+	Hidden    bool               `json:"hidden"`
+	Id        openapi_types.UUID `json:"id"`
+	Name      string             `json:"name"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+}
+
+// LandTypeInput defines model for LandTypeInput.
+type LandTypeInput struct {
+	Name string `json:"name"`
+}
+
+// LandTypeList defines model for LandTypeList.
+type LandTypeList struct {
+	Items []LandType `json:"items"`
+}
+
+// LastRoleInput defines model for LastRoleInput.
+type LastRoleInput struct {
+	HtxId openapi_types.UUID `json:"htxId"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -1084,6 +1325,12 @@ type MachineTypeList struct {
 	Total    int           `json:"total"`
 }
 
+// MarkReadInput Gửi ids để đọc từng thông báo, hoặc all = true cho "Đọc tất cả"
+type MarkReadInput struct {
+	All *bool                 `json:"all,omitempty"`
+	Ids *[]openapi_types.UUID `json:"ids,omitempty"`
+}
+
 // Material defines model for Material.
 type Material struct {
 	// Group Nhóm vật tư (FN-03 mô tả)
@@ -1130,8 +1377,13 @@ type MaterialList struct {
 
 // Membership HTX của tài khoản. Mỗi tài khoản thuộc tối đa một HTX (ADR 0008).
 type Membership struct {
-	HtxId   openapi_types.UUID `json:"htxId"`
-	HtxName string             `json:"htxName"`
+	// HouseholdCount Số nông hộ HTX đã khai (FN-12, D18), hiện ở màn ChonVaiTro
+	HouseholdCount *int               `json:"householdCount"`
+	HtxId          openapi_types.UUID `json:"htxId"`
+	HtxName        string             `json:"htxName"`
+
+	// LastSelectedAt Lần chọn vai trò này gần nhất; có giá trị thì hiện nhãn "Lần trước" (FN-11 B1)
+	LastSelectedAt *time.Time `json:"lastSelectedAt"`
 
 	// Permissions Quyền thực tế theo module (đã bỏ module HTX tắt); module không có quyền thì không có khóa
 	Permissions map[string]PermissionLevel `json:"permissions"`
@@ -1143,6 +1395,14 @@ type Membership struct {
 	Role Role `json:"role"`
 }
 
+// ModuleAccess defines model for ModuleAccess.
+type ModuleAccess struct {
+	// Enabled HTX đã bật module
+	Enabled bool            `json:"enabled"`
+	Level   PermissionLevel `json:"level"`
+	Module  ModuleKey       `json:"module"`
+}
+
 // ModuleKey defines model for ModuleKey.
 type ModuleKey string
 
@@ -1151,6 +1411,30 @@ type Money = string
 
 // NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
 type NewPassword = string
+
+// Notification defines model for Notification.
+type Notification struct {
+	Body      string             `json:"body"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Link Đường dẫn màn trên app để mở khi bấm
+	Link   *string    `json:"link"`
+	ReadAt *time.Time `json:"readAt"`
+	Title  string     `json:"title"`
+
+	// Type Loại thông báo (FN-28 luồng phụ): việc đến hạn, việc trễ, lịch thời vụ, áp dụng quy trình bản mới, yêu cầu xem lại từ Admin, kết quả liên kết
+	Type NotificationType `json:"type"`
+}
+
+// NotificationList defines model for NotificationList.
+type NotificationList struct {
+	Items       []Notification `json:"items"`
+	UnreadCount int            `json:"unreadCount"`
+}
+
+// NotificationType Loại thông báo (FN-28 luồng phụ): việc đến hạn, việc trễ, lịch thời vụ, áp dụng quy trình bản mới, yêu cầu xem lại từ Admin, kết quả liên kết
+type NotificationType string
 
 // OtpSettingChange defines model for OtpSettingChange.
 type OtpSettingChange struct {
@@ -1165,6 +1449,43 @@ type OtpSettingChange struct {
 // OtpSettingHistory defines model for OtpSettingHistory.
 type OtpSettingHistory struct {
 	Items []OtpSettingChange `json:"items"`
+}
+
+// Parcel defines model for Parcel.
+type Parcel struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// Code Mã thửa tự sinh theo HTX
+	Code         string             `json:"code"`
+	Hamlet       *string            `json:"hamlet"`
+	Id           openapi_types.UUID `json:"id"`
+	LandTypeId   openapi_types.UUID `json:"landTypeId"`
+	LandTypeName string             `json:"landTypeName"`
+	Lat          *string            `json:"lat"`
+	Lng          *string            `json:"lng"`
+	Name         string             `json:"name"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status    RecordStatus `json:"status"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+}
+
+// ParcelInput defines model for ParcelInput.
+type ParcelInput struct {
+	AreaHa     string             `json:"areaHa"`
+	Hamlet     *string            `json:"hamlet"`
+	LandTypeId openapi_types.UUID `json:"landTypeId"`
+	Lat        *string            `json:"lat"`
+	Lng        *string            `json:"lng"`
+
+	// Name Tên hoặc số thửa
+	Name string `json:"name"`
+}
+
+// ParcelList defines model for ParcelList.
+type ParcelList struct {
+	Items []Parcel `json:"items"`
 }
 
 // PasswordResult defines model for PasswordResult.
@@ -1446,6 +1767,23 @@ type StatusInput struct {
 	Status RecordStatus `json:"status"`
 }
 
+// Terms defines model for Terms.
+type Terms struct {
+	AcceptedAt *time.Time `json:"acceptedAt"`
+
+	// AcceptedVersion Phiên bản HTX đã đồng ý gần nhất
+	AcceptedVersion *string `json:"acceptedVersion"`
+	Content         string  `json:"content"`
+
+	// Version Phiên bản hiện hành
+	Version string `json:"version"`
+}
+
+// UnreadCount defines model for UnreadCount.
+type UnreadCount struct {
+	UnreadCount int `json:"unreadCount"`
+}
+
 // UpdateSeason defines model for UpdateSeason.
 type UpdateSeason struct {
 	EndsOn   openapi_types.Date `json:"endsOn"`
@@ -1454,7 +1792,7 @@ type UpdateSeason struct {
 
 // Variety defines model for Variety.
 type Variety struct {
-	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)
+	// CropGroup Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)
 	CropGroup     CropGroup          `json:"cropGroup"`
 	CropId        openapi_types.UUID `json:"cropId"`
 	CropName      string             `json:"cropName"`
@@ -1538,6 +1876,82 @@ type VerifyOtpResponse struct {
 // Visibility defines model for Visibility.
 type Visibility struct {
 	Hidden bool `json:"hidden"`
+}
+
+// WeatherDay defines model for WeatherDay.
+type WeatherDay struct {
+	Date      openapi_types.Date `json:"date"`
+	FetchedAt time.Time          `json:"fetchedAt"`
+
+	// Kind Dự báo hay số liệu đã đo
+	Kind         WeatherDayKind `json:"kind"`
+	LocationName string         `json:"locationName"`
+	Parts        []WeatherPart  `json:"parts"`
+
+	// RainMm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	RainMm   Quantity `json:"rainMm"`
+	Stale    bool     `json:"stale"`
+	Summary  string   `json:"summary"`
+	TempMaxC int      `json:"tempMaxC"`
+	TempMinC int      `json:"tempMinC"`
+}
+
+// WeatherDayKind Dự báo hay số liệu đã đo
+type WeatherDayKind string
+
+// WeatherForecastDay defines model for WeatherForecastDay.
+type WeatherForecastDay struct {
+	Date          openapi_types.Date `json:"date"`
+	RainChancePct int                `json:"rainChancePct"`
+	Summary       string             `json:"summary"`
+	TempMaxC      int                `json:"tempMaxC"`
+	TempMinC      int                `json:"tempMinC"`
+}
+
+// WeatherMonth defines model for WeatherMonth.
+type WeatherMonth struct {
+	// FetchedAt Giờ cập nhật
+	FetchedAt time.Time `json:"fetchedAt"`
+
+	// Forecast Dự báo 7 ngày tới
+	Forecast []WeatherForecastDay `json:"forecast"`
+
+	// LocationName Tên HTX có trụ sở dùng để lấy thời tiết
+	LocationName string `json:"locationName"`
+	Month        int    `json:"month"`
+
+	// Observed Lượng mưa thực đo các ngày đã qua của tháng
+	Observed []WeatherObservedDay `json:"observed"`
+
+	// Stale true là bản gần nhất lưu lại do chưa lấy được bản mới (FN-29 ngoại lệ)
+	Stale bool `json:"stale"`
+	Year  int  `json:"year"`
+}
+
+// WeatherObservedDay defines model for WeatherObservedDay.
+type WeatherObservedDay struct {
+	Date openapi_types.Date `json:"date"`
+
+	// RainMm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	RainMm Quantity `json:"rainMm"`
+}
+
+// WeatherPart defines model for WeatherPart.
+type WeatherPart struct {
+	HumidityPct int `json:"humidityPct"`
+
+	// Part Buổi: Sáng 06–12h, Chiều 12–18h, Tối 18–24h (FN-29 B3)
+	Part          DayPart `json:"part"`
+	RainChancePct int     `json:"rainChancePct"`
+
+	// RainMm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	RainMm  Quantity `json:"rainMm"`
+	Summary string   `json:"summary"`
+	TempC   int      `json:"tempC"`
+
+	// WindDir Hướng gió viết tắt tiếng Việt (Đ, ĐB, B…)
+	WindDir string `json:"windDir"`
+	WindKmh int    `json:"windKmh"`
 }
 
 // WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
@@ -1660,6 +2074,108 @@ type CatalogListVarietiesParams struct {
 	CropGroup *CropGroup `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
 }
 
+// HtxProfileLandAreaHistoryParams defines parameters for HtxProfileLandAreaHistory.
+type HtxProfileLandAreaHistoryParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HtxProfileListParcelsParams defines parameters for HtxProfileListParcels.
+type HtxProfileListParcelsParams struct {
+	// Status Bỏ trống là tất cả
+	Status *RecordStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HtxProfileCreateParcelParams defines parameters for HtxProfileCreateParcel.
+type HtxProfileCreateParcelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HtxProfileUpdateParcelParams defines parameters for HtxProfileUpdateParcel.
+type HtxProfileUpdateParcelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HtxProfileSetParcelStatusParams defines parameters for HtxProfileSetParcelStatus.
+type HtxProfileSetParcelStatusParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HtxProfileGetParams defines parameters for HtxProfileGet.
+type HtxProfileGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HtxProfileSaveParams defines parameters for HtxProfileSave.
+type HtxProfileSaveParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HtxProfileTermsParams defines parameters for HtxProfileTerms.
+type HtxProfileTermsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HtxProfileAcceptTermsParams defines parameters for HtxProfileAcceptTerms.
+type HtxProfileAcceptTermsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// MeHomeParams defines parameters for MeHome.
+type MeHomeParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// MeSetLastRoleParams defines parameters for MeSetLastRole.
+type MeSetLastRoleParams struct {
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// NotificationListParams defines parameters for NotificationList.
+type NotificationListParams struct {
+	// Unread true là chỉ thông báo chưa đọc (tab "Chưa đọc")
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// NotificationMarkReadParams defines parameters for NotificationMarkRead.
+type NotificationMarkReadParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // StaffListParams defines parameters for StaffList.
 type StaffListParams struct {
 	// Q Tìm theo mã, họ tên, CCCD, SĐT
@@ -1688,6 +2204,23 @@ type StaffCreateParams struct {
 
 // StaffGetParams defines parameters for StaffGet.
 type StaffGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeatherDayParams defines parameters for WeatherDay.
+type WeatherDayParams struct {
+	Date openapi_types.Date `form:"date" json:"date"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeatherMonthParams defines parameters for WeatherMonth.
+type WeatherMonthParams struct {
+	Year  int `form:"year" json:"year"`
+	Month int `form:"month" json:"month"`
+
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 }
@@ -1727,6 +2260,15 @@ type AdminCatalogSetByproductVisibilityJSONRequestBody = Visibility
 
 // AdminCatalogCreateCropJSONRequestBody defines body for AdminCatalogCreateCrop for application/json ContentType.
 type AdminCatalogCreateCropJSONRequestBody = CropInput
+
+// AdminCatalogCreateLandTypeJSONRequestBody defines body for AdminCatalogCreateLandType for application/json ContentType.
+type AdminCatalogCreateLandTypeJSONRequestBody = LandTypeInput
+
+// AdminCatalogUpdateLandTypeJSONRequestBody defines body for AdminCatalogUpdateLandType for application/json ContentType.
+type AdminCatalogUpdateLandTypeJSONRequestBody = LandTypeInput
+
+// AdminCatalogSetLandTypeVisibilityJSONRequestBody defines body for AdminCatalogSetLandTypeVisibility for application/json ContentType.
+type AdminCatalogSetLandTypeVisibilityJSONRequestBody = Visibility
 
 // AdminCatalogCreateMachineTypeJSONRequestBody defines body for AdminCatalogCreateMachineType for application/json ContentType.
 type AdminCatalogCreateMachineTypeJSONRequestBody = MachineTypeInput
@@ -1799,6 +2341,27 @@ type AuthVerifyOtpJSONRequestBody = VerifyOtpRequest
 
 // AuthRefreshJSONRequestBody defines body for AuthRefresh for application/json ContentType.
 type AuthRefreshJSONRequestBody = RefreshRequest
+
+// HtxProfileCreateParcelJSONRequestBody defines body for HtxProfileCreateParcel for application/json ContentType.
+type HtxProfileCreateParcelJSONRequestBody = CreateParcel
+
+// HtxProfileUpdateParcelJSONRequestBody defines body for HtxProfileUpdateParcel for application/json ContentType.
+type HtxProfileUpdateParcelJSONRequestBody = ParcelInput
+
+// HtxProfileSetParcelStatusJSONRequestBody defines body for HtxProfileSetParcelStatus for application/json ContentType.
+type HtxProfileSetParcelStatusJSONRequestBody = StatusInput
+
+// HtxProfileSaveJSONRequestBody defines body for HtxProfileSave for application/json ContentType.
+type HtxProfileSaveJSONRequestBody = HtxProfileInput
+
+// HtxProfileAcceptTermsJSONRequestBody defines body for HtxProfileAcceptTerms for application/json ContentType.
+type HtxProfileAcceptTermsJSONRequestBody = AcceptTermsInput
+
+// MeSetLastRoleJSONRequestBody defines body for MeSetLastRole for application/json ContentType.
+type MeSetLastRoleJSONRequestBody = LastRoleInput
+
+// NotificationMarkReadJSONRequestBody defines body for NotificationMarkRead for application/json ContentType.
+type NotificationMarkReadJSONRequestBody = MarkReadInput
 
 // StaffCreateJSONRequestBody defines body for StaffCreate for application/json ContentType.
 type StaffCreateJSONRequestBody = CreateStaffProfile

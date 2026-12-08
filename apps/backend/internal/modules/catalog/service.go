@@ -51,6 +51,12 @@ type Service interface {
 	// ListCommunes trả xã/phường còn hiệu lực của tỉnh (địa chỉ HTX, FN-06 BR-07); tỉnh lạ trả danh sách rỗng.
 	ListCommunes(ctx context.Context, provinceCode string) (api.AdmUnitList, error)
 
+	// Q-07 Loại đất (FN-12 B3, B4).
+	ListLandTypes(ctx context.Context, visibleOnly bool) (api.LandTypeList, error)
+	CreateLandType(ctx context.Context, actor uuid.UUID, in api.LandTypeInput) (api.LandType, error)
+	UpdateLandType(ctx context.Context, actor, id uuid.UUID, in api.LandTypeInput) (api.LandType, error)
+	SetLandTypeHidden(ctx context.Context, actor, id uuid.UUID, hidden bool) (api.LandType, error)
+
 	// FN-05 Quy trình canh tác.
 	ListProcesses(ctx context.Context, f ProcessFilter) (api.ProcessList, error)
 	CreateProcess(ctx context.Context, actor uuid.UUID, in api.CreateProcess) (api.ProcessDetail, error)

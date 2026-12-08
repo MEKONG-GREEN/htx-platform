@@ -22,6 +22,14 @@ tags:
     description: Danh mục dùng chung, chỉ Admin nền tảng (ADR 0010)
   - name: catalog
     description: Danh mục dùng chung, chỉ đọc, mục đang dùng (ADR 0010)
+  - name: me
+    description: Vai trò đang chọn và trang chủ của người dùng app (FN-11, FN-28)
+  - name: htx-profile
+    description: Hồ sơ HTX, điều khoản, diện tích theo loại đất, thửa (FN-12)
+  - name: notification
+    description: Thông báo của người dùng (FN-28)
+  - name: weather
+    description: Lịch thời tiết theo vị trí trụ sở HTX (FN-29)
 paths:
   /health:
     get:
@@ -1461,6 +1469,429 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProcessDetail'
+  /v1/me/last-role:
+    put:
+      operationId: Me_setLastRole
+      tags: [me]
+      description: >-
+        Ghi vai trò vừa chọn ở màn ChonVaiTro để lần sau hiện nhãn "Lần trước" (FN-11 B1). Mỗi tài khoản thuộc
+        một HTX (ADR 0008) nên chỉ nhận HTX của chính mình; HTX khác trả 403.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LastRoleInput'
+      responses:
+        '200':
+          description: HTX và vai trò sau khi ghi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+  /v1/me/home:
+    get:
+      operationId: Me_home
+      tags: [me]
+      description: >-
+        Quyền: thành viên đang hoạt động của HTX. Dữ liệu đầu trang chủ (FN-28): HTX, vai trò, trạng thái 10 module
+        (đã bật, quyền thực tế) để dựng lưới module (BR-01) và màn KhongCoQuyen, đã đồng ý điều khoản và đã khai
+        báo hồ sơ chưa (FN-12), số thông báo chưa đọc.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Trang chủ theo quyền
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeInfo'
+  /v1/htx/profile:
+    get:
+      operationId: HtxProfile_get
+      tags: [htx-profile]
+      description: 'Quyền: thành viên của HTX (FN-12 B6). canEdit chỉ đúng với Quản lý HTX (BR-02, AC-03).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Hồ sơ HTX kèm diện tích hiện hành theo loại đất
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxProfile'
+    put:
+      operationId: HtxProfile_save
+      tags: [htx-profile]
+      description: >-
+        Quyền: Quản lý HTX, HTX đã đồng ý điều khoản (FN-12 ngoại lệ). "Lưu khai báo" (B2, B3, B5): hồ sơ và diện
+        tích theo loại trong một lần lưu. Diện tích đổi thì lưu phiên bản mới có ngày hiệu lực là hôm nay (BR-03),
+        không ghi đè phiên bản cũ.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HtxProfileInput'
+      responses:
+        '200':
+          description: Hồ sơ HTX sau khi lưu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxProfile'
+  /v1/htx/terms:
+    get:
+      operationId: HtxProfile_terms
+      tags: [htx-profile]
+      description: 'Quyền: thành viên của HTX. Điều khoản phiên bản hiện hành và lần HTX đã đồng ý (FN-12 B1, BR-05).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Điều khoản
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Terms'
+    post:
+      operationId: HtxProfile_acceptTerms
+      tags: [htx-profile]
+      description: >-
+        Quyền: Quản lý HTX. Đồng ý điều khoản phiên bản đang hiện; lưu phiên bản và thời điểm (BR-05). Phiên bản
+        không phải bản hiện hành trả 409 để app tải lại văn bản.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptTermsInput'
+      responses:
+        '200':
+          description: Điều khoản sau khi đồng ý
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Terms'
+  /v1/htx/land-areas/history:
+    get:
+      operationId: HtxProfile_landAreaHistory
+      tags: [htx-profile]
+      description: 'Quyền: thành viên của HTX. Lịch sử thay đổi diện tích theo loại, mới nhất trước (FN-12 luồng phụ).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Các phiên bản diện tích
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandAreaHistory'
+  /v1/htx/parcels:
+    get:
+      operationId: HtxProfile_listParcels
+      tags: [htx-profile]
+      description: 'Quyền: thành viên của HTX. Thửa / khu đồng sắp theo mã (FN-12 B4).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: status
+          in: query
+          description: Bỏ trống là tất cả
+          schema:
+            $ref: '#/components/schemas/RecordStatus'
+      responses:
+        '200':
+          description: Danh sách thửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParcelList'
+    post:
+      operationId: HtxProfile_createParcel
+      tags: [htx-profile]
+      description: >-
+        Quyền: Quản lý HTX, HTX đã đồng ý điều khoản. id do máy tạo (UUID); mã thửa do hệ thống sinh. Gửi lại cùng
+        Idempotency-Key thì nhận lại đúng response cũ.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateParcel'
+      responses:
+        '201':
+          description: Thửa vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Parcel'
+  /v1/htx/parcels/{id}:
+    put:
+      operationId: HtxProfile_updateParcel
+      tags: [htx-profile]
+      description: 'Quyền: Quản lý HTX, HTX đã đồng ý điều khoản. Thửa của HTX khác trả 404.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParcelInput'
+      responses:
+        '200':
+          description: Thửa sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Parcel'
+  /v1/htx/parcels/{id}/status:
+    put:
+      operationId: HtxProfile_setParcelStatus
+      tags: [htx-profile]
+      description: 'Quyền: Quản lý HTX, HTX đã đồng ý điều khoản. Ngừng hoặc dùng lại thửa; không xóa thửa (BR-04).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+      responses:
+        '200':
+          description: Thửa sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Parcel'
+  /v1/notifications:
+    get:
+      operationId: Notification_list
+      tags: [notification]
+      description: 'Quyền: thành viên của HTX; chỉ thông báo của chính mình (FN-28 luồng phụ). Mới nhất trước, tối đa 200.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: unread
+          in: query
+          description: true là chỉ thông báo chưa đọc (tab "Chưa đọc")
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Thông báo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+  /v1/notifications/read:
+    post:
+      operationId: Notification_markRead
+      tags: [notification]
+      description: 'Quyền: thành viên của HTX. Đánh dấu đã đọc một số thông báo, hoặc "Đọc tất cả".'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkReadInput'
+      responses:
+        '200':
+          description: Số thông báo còn chưa đọc
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+  /v1/weather/month:
+    get:
+      operationId: Weather_month
+      tags: [weather]
+      description: >-
+        Quyền: thành viên của HTX; HTX chưa có vị trí trụ sở (FN-29 điều kiện) thì 422 HQ_LOCATION_REQUIRED. Lượng mưa thực đo từng ngày của tháng
+        và dự báo 7 ngày tới (B1, B2). Không lấy được từ nhà cung cấp thì trả bản gần nhất kèm thời điểm, stale =
+        true (ngoại lệ); chưa từng lấy được thì 503 WEATHER_UNAVAILABLE.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: year
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+      responses:
+        '200':
+          description: Thời tiết theo tháng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherMonth'
+  /v1/weather/day:
+    get:
+      operationId: Weather_day
+      tags: [weather]
+      description: 'Quyền: thành viên của HTX. Chi tiết một ngày theo buổi Sáng, Chiều, Tối (FN-29 B3).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Thời tiết một ngày
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherDay'
+  /v1/admin/catalog/land-types:
+    get:
+      operationId: AdminCatalog_listLandTypes
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Loại đất, kể cả loại ẩn (Q-07).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Loại đất sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandTypeList'
+    post:
+      operationId: AdminCatalog_createLandType
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Thêm loại đất (Q-07).'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LandTypeInput'
+      responses:
+        '201':
+          description: Loại đất vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandType'
+  /v1/admin/catalog/land-types/{id}:
+    put:
+      operationId: AdminCatalog_updateLandType
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Sửa tên loại đất.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LandTypeInput'
+      responses:
+        '200':
+          description: Loại đất sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandType'
+  /v1/admin/catalog/land-types/{id}/visibility:
+    put:
+      operationId: AdminCatalog_setLandTypeVisibility
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Ẩn thì HTX không chọn mới được; diện tích, thửa đã khai giữ nguyên.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Loại đất sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandType'
+  /v1/catalog/land-types:
+    get:
+      operationId: Catalog_listLandTypes
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Loại đất đang hiện, để khai diện tích và thửa (FN-12 B3, B4).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Loại đất sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandTypeList'
 components:
   securitySchemes:
     bearer:
@@ -1516,7 +1947,7 @@ components:
   schemas:
     CropGroup:
       type: string
-      description: 'Nhóm cây: Lúa, Hoa màu, Cây ăn trái, Cây công nghiệp (FN-02 B1)'
+      description: 'Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)'
       enum: [rice, vegetable, fruit]
     CropLifecycle:
       type: string
@@ -2817,6 +3248,9 @@ components:
         - EMAIL_UNAVAILABLE
         - AREA_EXCEEDS_HTX_LAND
         - LAST_MANAGER
+        - TERMS_NOT_ACCEPTED
+        - HQ_LOCATION_REQUIRED
+        - WEATHER_UNAVAILABLE
         - INTERNAL_ERROR
     ApiError:
       type: object
@@ -2909,7 +3343,7 @@ components:
     Membership:
       type: object
       description: HTX của tài khoản. Mỗi tài khoản thuộc tối đa một HTX (ADR 0008).
-      required: [htxId, htxName, role, position, permissions]
+      required: [htxId, htxName, role, position, permissions, householdCount, lastSelectedAt]
       additionalProperties: false
       properties:
         htxId:
@@ -2917,6 +3351,15 @@ components:
           format: uuid
         htxName:
           type: string
+        householdCount:
+          type: integer
+          nullable: true
+          description: Số nông hộ HTX đã khai (FN-12, D18), hiện ở màn ChonVaiTro
+        lastSelectedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Lần chọn vai trò này gần nhất; có giá trị thì hiện nhãn "Lần trước" (FN-11 B1)
         role:
           $ref: '#/components/schemas/Role'
         position:
@@ -3176,3 +3619,569 @@ components:
               doneAt:
                 type: string
                 format: date-time
+    LastRoleInput:
+      type: object
+      required: [htxId]
+      additionalProperties: false
+      properties:
+        htxId:
+          type: string
+          format: uuid
+    ModuleAccess:
+      type: object
+      required: [module, enabled, level]
+      additionalProperties: false
+      properties:
+        module:
+          $ref: '#/components/schemas/ModuleKey'
+        enabled:
+          type: boolean
+          description: HTX đã bật module
+        level:
+          $ref: '#/components/schemas/PermissionLevel'
+    HomeInfo:
+      type: object
+      required:
+        [
+          htxId,
+          htxName,
+          fullName,
+          role,
+          position,
+          modules,
+          termsAccepted,
+          declared,
+          unreadNotifications,
+        ]
+      additionalProperties: false
+      properties:
+        htxId:
+          type: string
+          format: uuid
+        htxName:
+          type: string
+        fullName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        position:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Position'
+        modules:
+          type: array
+          description: Đủ 10 module theo thứ tự ModuleKey. Lưới trang chủ = enabled và level khác none (FN-28 BR-01).
+          items:
+            $ref: '#/components/schemas/ModuleAccess'
+        termsAccepted:
+          type: boolean
+          description: HTX đã đồng ý điều khoản (FN-12 B1)
+        declared:
+          type: boolean
+          description: Quản lý HTX đã lưu khai báo lần đầu (FN-12 B5)
+        unreadNotifications:
+          type: integer
+    LandType:
+      type: object
+      required: [id, name, hidden, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        hidden:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    LandTypeInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+    LandTypeList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LandType'
+    LandArea:
+      type: object
+      required: [landTypeId, landTypeName, areaHa]
+      additionalProperties: false
+      properties:
+        landTypeId:
+          type: string
+          format: uuid
+        landTypeName:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+    LandAreaInput:
+      type: object
+      required: [landTypeId, areaHa]
+      additionalProperties: false
+      properties:
+        landTypeId:
+          type: string
+          format: uuid
+        areaHa:
+          type: string
+          description: Diện tích (ha), chuỗi số thập phân; trống là chưa nhập (bị chặn khi lưu)
+    LandAreaVersion:
+      type: object
+      required: [id, effectiveOn, items, totalHa, createdAt, createdByName]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        effectiveOn:
+          type: string
+          format: date
+          description: Ngày hiệu lực (BR-03)
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LandArea'
+        totalHa:
+          $ref: '#/components/schemas/Quantity'
+        createdAt:
+          type: string
+          format: date-time
+        createdByName:
+          type: string
+    LandAreaHistory:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LandAreaVersion'
+    Terms:
+      type: object
+      required: [version, content, acceptedVersion, acceptedAt]
+      additionalProperties: false
+      properties:
+        version:
+          type: string
+          description: Phiên bản hiện hành
+        content:
+          type: string
+        acceptedVersion:
+          type: string
+          nullable: true
+          description: Phiên bản HTX đã đồng ý gần nhất
+        acceptedAt:
+          type: string
+          format: date-time
+          nullable: true
+    AcceptTermsInput:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          type: string
+    HtxProfile:
+      type: object
+      required:
+        [
+          id,
+          name,
+          registrationNo,
+          address,
+          provinceCode,
+          communeCode,
+          hamlet,
+          streetAddress,
+          representative,
+          representativePhone,
+          householdCount,
+          hqLat,
+          hqLng,
+          createdAt,
+          declaredAt,
+          termsAccepted,
+          landAreas,
+          landEffectiveOn,
+          totalAreaHa,
+          parcelCount,
+          canEdit,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Tên HTX do Admin đặt (FN-06), HTX không sửa
+        registrationNo:
+          type: string
+          description: Số ĐKKD, cũng là mã HTX (O-09)
+        address:
+          type: string
+          description: Địa chỉ đầy đủ để hiển thị (ấp, xã, tỉnh)
+        provinceCode:
+          type: string
+          nullable: true
+        communeCode:
+          type: string
+          nullable: true
+        hamlet:
+          type: string
+          nullable: true
+        streetAddress:
+          type: string
+          nullable: true
+        representative:
+          type: string
+          nullable: true
+        representativePhone:
+          type: string
+          nullable: true
+        householdCount:
+          type: integer
+          nullable: true
+          description: Số nông hộ (D18, G3-01)
+        hqLat:
+          type: string
+          nullable: true
+          description: Vĩ độ trụ sở, chuỗi thập phân
+        hqLng:
+          type: string
+          nullable: true
+          description: Kinh độ trụ sở, chuỗi thập phân
+        createdAt:
+          type: string
+          format: date-time
+          description: Ngày vào hệ thống
+        declaredAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Lần lưu khai báo đầu; null là chưa khai báo
+        termsAccepted:
+          type: boolean
+        landAreas:
+          type: array
+          description: Diện tích hiện hành theo loại
+          items:
+            $ref: '#/components/schemas/LandArea'
+        landEffectiveOn:
+          type: string
+          format: date
+          nullable: true
+        totalAreaHa:
+          $ref: '#/components/schemas/Quantity'
+        parcelCount:
+          type: integer
+          description: Số thửa đang dùng
+        canEdit:
+          type: boolean
+          description: Người xem là Quản lý HTX (FN-12 BR-02, AC-03)
+    HtxProfileInput:
+      type: object
+      required:
+        [
+          registrationNo,
+          provinceCode,
+          communeCode,
+          representative,
+          representativePhone,
+          householdCount,
+          landAreas,
+        ]
+      additionalProperties: false
+      properties:
+        registrationNo:
+          type: string
+        provinceCode:
+          type: string
+        communeCode:
+          type: string
+        hamlet:
+          type: string
+          nullable: true
+        streetAddress:
+          type: string
+          nullable: true
+        representative:
+          type: string
+        representativePhone:
+          type: string
+        householdCount:
+          type: integer
+          nullable: true
+        hqLat:
+          type: string
+          nullable: true
+        hqLng:
+          type: string
+          nullable: true
+        landAreas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LandAreaInput'
+    ParcelInput:
+      type: object
+      required: [name, landTypeId, areaHa]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: Tên hoặc số thửa
+        hamlet:
+          type: string
+          nullable: true
+        landTypeId:
+          type: string
+          format: uuid
+        areaHa:
+          type: string
+        lat:
+          type: string
+          nullable: true
+        lng:
+          type: string
+          nullable: true
+    CreateParcel:
+      allOf:
+        - $ref: '#/components/schemas/ParcelInput'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: Tạo trên máy (UUID)
+    Parcel:
+      type: object
+      required:
+        [id, code, name, hamlet, landTypeId, landTypeName, areaHa, lat, lng, status, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Mã thửa tự sinh theo HTX
+        name:
+          type: string
+        hamlet:
+          type: string
+          nullable: true
+        landTypeId:
+          type: string
+          format: uuid
+        landTypeName:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        lat:
+          type: string
+          nullable: true
+        lng:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/RecordStatus'
+        updatedAt:
+          type: string
+          format: date-time
+    ParcelList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Parcel'
+    NotificationType:
+      type: string
+      description: >-
+        Loại thông báo (FN-28 luồng phụ): việc đến hạn, việc trễ, lịch thời vụ, áp dụng quy trình bản mới, yêu cầu
+        xem lại từ Admin, kết quả liên kết
+      enum: [task_due, task_overdue, crop_calendar, process_version, admin_review, link_result]
+    Notification:
+      type: object
+      required: [id, type, title, body, link, createdAt, readAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        title:
+          type: string
+        body:
+          type: string
+        link:
+          type: string
+          nullable: true
+          description: Đường dẫn màn trên app để mở khi bấm
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+    NotificationList:
+      type: object
+      required: [items, unreadCount]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        unreadCount:
+          type: integer
+    MarkReadInput:
+      type: object
+      additionalProperties: false
+      description: Gửi ids để đọc từng thông báo, hoặc all = true cho "Đọc tất cả"
+      properties:
+        ids:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+        all:
+          type: boolean
+    UnreadCount:
+      type: object
+      required: [unreadCount]
+      additionalProperties: false
+      properties:
+        unreadCount:
+          type: integer
+    DayPart:
+      type: string
+      description: 'Buổi: Sáng 06–12h, Chiều 12–18h, Tối 18–24h (FN-29 B3)'
+      enum: [morning, afternoon, evening]
+    WeatherPart:
+      type: object
+      required: [part, summary, tempC, rainMm, rainChancePct, windKmh, windDir, humidityPct]
+      additionalProperties: false
+      properties:
+        part:
+          $ref: '#/components/schemas/DayPart'
+        summary:
+          type: string
+        tempC:
+          type: integer
+        rainMm:
+          $ref: '#/components/schemas/Quantity'
+        rainChancePct:
+          type: integer
+        windKmh:
+          type: integer
+        windDir:
+          type: string
+          description: Hướng gió viết tắt tiếng Việt (Đ, ĐB, B…)
+        humidityPct:
+          type: integer
+    WeatherForecastDay:
+      type: object
+      required: [date, summary, tempMaxC, tempMinC, rainChancePct]
+      additionalProperties: false
+      properties:
+        date:
+          type: string
+          format: date
+        summary:
+          type: string
+        tempMaxC:
+          type: integer
+        tempMinC:
+          type: integer
+        rainChancePct:
+          type: integer
+    WeatherObservedDay:
+      type: object
+      required: [date, rainMm]
+      additionalProperties: false
+      properties:
+        date:
+          type: string
+          format: date
+        rainMm:
+          $ref: '#/components/schemas/Quantity'
+    WeatherMonth:
+      type: object
+      required: [year, month, locationName, observed, forecast, fetchedAt, stale]
+      additionalProperties: false
+      properties:
+        year:
+          type: integer
+        month:
+          type: integer
+        locationName:
+          type: string
+          description: Tên HTX có trụ sở dùng để lấy thời tiết
+        observed:
+          type: array
+          description: Lượng mưa thực đo các ngày đã qua của tháng
+          items:
+            $ref: '#/components/schemas/WeatherObservedDay'
+        forecast:
+          type: array
+          description: Dự báo 7 ngày tới
+          items:
+            $ref: '#/components/schemas/WeatherForecastDay'
+        fetchedAt:
+          type: string
+          format: date-time
+          description: Giờ cập nhật
+        stale:
+          type: boolean
+          description: true là bản gần nhất lưu lại do chưa lấy được bản mới (FN-29 ngoại lệ)
+    WeatherDay:
+      type: object
+      required:
+        [date, locationName, kind, summary, tempMaxC, tempMinC, rainMm, parts, fetchedAt, stale]
+      additionalProperties: false
+      properties:
+        date:
+          type: string
+          format: date
+        locationName:
+          type: string
+        kind:
+          type: string
+          enum: [forecast, observed]
+          description: Dự báo hay số liệu đã đo
+        summary:
+          type: string
+        tempMaxC:
+          type: integer
+        tempMinC:
+          type: integer
+        rainMm:
+          $ref: '#/components/schemas/Quantity'
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeatherPart'
+        fetchedAt:
+          type: string
+          format: date-time
+        stale:
+          type: boolean
