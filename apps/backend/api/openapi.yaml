@@ -23,6 +23,8 @@ tags:
     description: Hợp đồng bán và ký hai bên (FN-21), thu gom rơm, phiếu cân, duyệt lô (FN-23), bảng giá phụ phẩm (FN-24), module sales
   - name: qr
     description: Mã QR theo hợp đồng và tem (FN-22), module qr
+  - name: task
+    description: Giao việc (FN-25), module task
   - name: public
     description: Trang công khai không đăng nhập - bên mua ký hợp đồng qua link (FN-21), truy xuất QR (FN-22)
   - name: admin-htx
@@ -4254,6 +4256,291 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicTrace'
 
+  /v1/tasks:
+    get:
+      operationId: Task_list
+      tags: [task]
+      description: 'Quyền: module Công việc, Xem. DSGiaoViec (FN-25 B1): tìm theo tên việc, người nhận; tab Đang làm / Quá hạn / Xong (G7-03), kèm số việc từng tab.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: tab
+          in: query
+          schema:
+            $ref: '#/components/schemas/TaskTab'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+    post:
+      operationId: Task_create
+      tags: [task]
+      description: 'Quyền: module Công việc, Nhập. "Giao việc" (FN-25 B2): giao cho một Cán bộ HTX đang hoạt động có tài khoản hoặc một tổ có thành viên có tài khoản (BR-03, G7-02); hạn từ hôm nay (AC-02); người nhận nhận thông báo ngay (AC-01).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /v1/tasks/mine:
+    get:
+      operationId: Task_mine
+      tags: [task]
+      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Việc của bạn": việc giao cho mình hoặc tổ của mình chưa duyệt, chưa hủy.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+  /v1/tasks/options:
+    get:
+      operationId: Task_options
+      tags: [task]
+      description: 'Quyền: module Công việc, Nhập. Lựa chọn cho form giao việc: cán bộ có tài khoản, tổ, kế hoạch chưa đóng và các bước (G7-05).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskOptions'
+  /v1/tasks/{id}:
+    get:
+      operationId: Task_get
+      tags: [task]
+      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. ChiTietViec: người có quyền Xem module hoặc người nhận việc; dòng thời gian, ảnh kết quả, thao tác được phép.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+    put:
+      operationId: Task_update
+      tags: [task]
+      description: 'Quyền: module Công việc, Nhập. SuaGiaoViec "Lưu thay đổi": Quản lý HTX hoặc người giao; việc chưa Chờ duyệt, chưa Đã duyệt, chưa hủy. Chip Tiến độ (G7-04 theo thiết kế): Mới giao, Đang làm, Xong (Đã duyệt).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /v1/tasks/{id}/cancel:
+    post:
+      operationId: Task_cancel
+      tags: [task]
+      description: 'Quyền: module Công việc, Nhập. "Hủy việc" (FN-25 luồng phụ): Quản lý HTX hoặc người giao; người nhận được báo.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /v1/tasks/{id}/review:
+    post:
+      operationId: Task_review
+      tags: [task]
+      description: 'Quyền: module Công việc, Nhập. "Duyệt xong" hoặc "Yêu cầu làm lại" (B5) việc Chờ duyệt: Quản lý HTX hoặc người giao; làm lại cần lý do (G7-08), việc về Đang làm.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskReviewInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /v1/tasks/{id}/receive:
+    post:
+      operationId: Task_receive
+      tags: [task]
+      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Đã nhận" (B4): việc Mới giao chuyển Đã nhận.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /v1/tasks/{id}/photos:
+    post:
+      operationId: Task_addPhoto
+      tags: [task]
+      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Khai báo ảnh kết quả (id do máy tạo, tối đa 5) khi việc chưa gửi kết quả.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPhoto'
+  /v1/tasks/{id}/submit:
+    post:
+      operationId: Task_submit
+      tags: [task]
+      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Gửi kết quả" (B4): ảnh, số liệu, ghi chú; việc yêu cầu Chụp ảnh thì cần ít nhất một ảnh (BR-02), Ghi số liệu thì cần số liệu (G7-07). Việc chuyển Chờ duyệt, người giao nhận thông báo.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskResultInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /v1/task-photos/{id}/upload-url:
+    post:
+      operationId: Task_photoUploadUrl
+      tags: [task]
+      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPhotoUpload'
+  /v1/task-photos/{id}/uploaded:
+    post:
+      operationId: Task_photoUploaded
+      tags: [task]
+      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Báo ảnh đã lên kho (server kiểm tệp).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPhoto'
+
 components:
   securitySchemes:
     bearer:
@@ -5625,6 +5912,8 @@ components:
         - LINK_EXPIRED
         - QR_EXPIRED
         - STEP_LOCKED
+        - TASK_STATUS
+        - LINK_STATUS
         - INTERNAL_ERROR
     ApiError:
       type: object
@@ -7525,6 +7814,11 @@ components:
           contract_signed,
           collection_appointment,
           weigh_review,
+          task_assigned,
+          task_submitted,
+          task_reviewed,
+          task_cancelled,
+          link_request,
         ]
     Notification:
       type: object
@@ -9904,3 +10198,363 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TraceStep'
+    TaskStatus:
+      type: string
+      description: 'Trạng thái việc (FN-25 BR-01): Mới giao, Đã nhận, Đang làm, Chờ duyệt, Đã duyệt, Đã hủy'
+      enum: [new, received, in_progress, submitted, approved, cancelled]
+    TaskPriority:
+      type: string
+      description: 'Mức độ: Bình thường, Gấp'
+      enum: [normal, urgent]
+    TaskResultKind:
+      type: string
+      description: 'Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần'
+      enum: [photo, number, none]
+    LinkStatus:
+      type: string
+      description: 'Liên kết HTX (FN-26, FN-27): chờ chủ HTX đồng ý, chờ Admin duyệt, đang hiệu lực, hết hạn, đã thu hồi, bị từ chối'
+      enum: [pending_owner, pending_admin, active, expired, revoked, rejected]
+    LinkDataType:
+      type: string
+      description: 'Loại dữ liệu chia sẻ (FN-26 BR-03, G7-11): lịch thời vụ, nhật ký, năng suất, giá vật tư, giá bán, truy xuất QR'
+      enum: [plan_calendar, diary, yield, material_price, sale_price, qr_trace]
+    LinkTab:
+      type: string
+      description: 'Tab DSLienKet: Đang liên kết, Yêu cầu đến, Đã gửi'
+      enum: [active, incoming, sent]
+    AdminLinkTab:
+      type: string
+      description: 'Tab màn Admin duyệt liên kết (FN-27): Chờ Admin, Chờ chủ HTX, Đang hiệu lực, Đã đóng'
+      enum: [pending_admin, pending_owner, active, closed]
+    TaskTab:
+      type: string
+      description: 'Tab DSGiaoViec (G7-03): Đang làm (Mới giao, Đã nhận, Đang làm, Chờ duyệt), Quá hạn, Xong (Đã duyệt, Đã hủy)'
+      enum: [active, overdue, done]
+    TaskProgress:
+      type: string
+      description: 'Chip Tiến độ trên SuaGiaoViec (G7-04 theo thiết kế): Mới giao, Đang làm, Xong (Đã duyệt)'
+      enum: [new, in_progress, done]
+    TaskReviewDecision:
+      type: string
+      description: 'Duyệt xong hoặc Yêu cầu làm lại'
+      enum: [approve, rework]
+    TaskEventKind:
+      type: string
+      description: 'Mốc trên dòng thời gian ChiTietViec'
+      enum: [assigned, edited, received, submitted, approved, rework, progress, cancelled]
+    TaskSummary:
+      type: object
+      required: [id, title, recipientName, isTeam, dueOn, priority, resultKind, status, overdue]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        recipientName:
+          type: string
+          description: Tên cán bộ hoặc tên tổ được giao
+        isTeam:
+          type: boolean
+        dueOn:
+          type: string
+          format: date
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+        resultKind:
+          $ref: '#/components/schemas/TaskResultKind'
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        overdue:
+          type: boolean
+          description: Quá hạn (BR-01) là nhãn khi hạn trước hôm nay mà việc chưa Chờ duyệt, Đã duyệt, Đã hủy
+    TaskCounts:
+      type: object
+      required: [active, overdue, done]
+      additionalProperties: false
+      properties:
+        active:
+          type: integer
+        overdue:
+          type: integer
+        done:
+          type: integer
+    TaskList:
+      type: object
+      required: [items, counts]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskSummary'
+        counts:
+          $ref: '#/components/schemas/TaskCounts'
+    TaskEvent:
+      type: object
+      required: [kind, at, byName]
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/TaskEventKind'
+        at:
+          type: string
+          format: date-time
+        byName:
+          type: string
+        note:
+          type: string
+    TaskPhoto:
+      type: object
+      required: [id, uploaded]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        uploaded:
+          type: boolean
+        url:
+          type: string
+          description: Link xem có hạn; chỉ có khi tệp đã lên kho
+    TaskPhotoUpload:
+      type: object
+      required: [photo, uploadUrl, expiresAt]
+      additionalProperties: false
+      properties:
+        photo:
+          $ref: '#/components/schemas/TaskPhoto'
+        uploadUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    TaskActions:
+      type: object
+      required: [edit, review, receive, submit]
+      additionalProperties: false
+      description: Thao tác người đang xem được làm
+      properties:
+        edit:
+          type: boolean
+          description: Sửa, hủy (Quản lý HTX hoặc người giao, việc chưa Chờ duyệt)
+        review:
+          type: boolean
+        receive:
+          type: boolean
+        submit:
+          type: boolean
+    Task:
+      type: object
+      required:
+        [
+          id,
+          title,
+          recipientName,
+          isTeam,
+          dueOn,
+          priority,
+          resultKind,
+          status,
+          overdue,
+          createdByName,
+          createdAt,
+          events,
+          photos,
+          actions,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        requirement:
+          type: string
+          description: Yêu cầu (G7-06)
+        staffId:
+          type: string
+          format: uuid
+        teamId:
+          type: string
+          format: uuid
+        recipientName:
+          type: string
+        isTeam:
+          type: boolean
+        dueOn:
+          type: string
+          format: date
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+        resultKind:
+          $ref: '#/components/schemas/TaskResultKind'
+        planId:
+          type: string
+          format: uuid
+        stepId:
+          type: string
+          format: uuid
+        stepLabel:
+          type: string
+          description: 'Gắn với bước quy trình, ví dụ "Lúa OM18 · bước 9" (G7-05)'
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        overdue:
+          type: boolean
+        resultValue:
+          type: string
+        resultNote:
+          type: string
+        submittedByName:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        reworkReason:
+          type: string
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskEvent'
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskPhoto'
+        actions:
+          $ref: '#/components/schemas/TaskActions'
+    TaskInput:
+      type: object
+      required: [id, title, dueOn, priority, resultKind]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id do máy tạo; khi sửa phải trùng id trên đường dẫn
+        title:
+          type: string
+          maxLength: 200
+        requirement:
+          type: string
+          maxLength: 500
+        staffId:
+          type: string
+          format: uuid
+          description: Giao cho một cán bộ; chọn đúng một trong staffId, teamId
+        teamId:
+          type: string
+          format: uuid
+        dueOn:
+          type: string
+          format: date
+        priority:
+          $ref: '#/components/schemas/TaskPriority'
+        resultKind:
+          $ref: '#/components/schemas/TaskResultKind'
+        planId:
+          type: string
+          format: uuid
+        stepId:
+          type: string
+          format: uuid
+        progress:
+          $ref: '#/components/schemas/TaskProgress'
+    TaskResultInput:
+      type: object
+      additionalProperties: false
+      properties:
+        value:
+          type: string
+          maxLength: 200
+          description: Số liệu, ví dụ "12 con/m²"
+        note:
+          type: string
+          maxLength: 500
+    TaskReviewInput:
+      type: object
+      required: [decision]
+      additionalProperties: false
+      properties:
+        decision:
+          $ref: '#/components/schemas/TaskReviewDecision'
+        reason:
+          type: string
+          maxLength: 500
+    TaskStaffOption:
+      type: object
+      required: [id, fullName, teams]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        teams:
+          type: string
+          description: Tên các tổ cán bộ thuộc, cách nhau bởi dấu phẩy
+    TaskTeamOption:
+      type: object
+      required: [id, name, memberCount]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        memberCount:
+          type: integer
+          description: Số thành viên có tài khoản
+    TaskStepOption:
+      type: object
+      required: [id, position, name]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        name:
+          type: string
+    TaskPlanOption:
+      type: object
+      required: [id, label, steps]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          description: 'Ví dụ "Lúa OM18 · Đông Xuân 2026"'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskStepOption'
+    TaskOptions:
+      type: object
+      required: [staff, teams, plans]
+      additionalProperties: false
+      properties:
+        staff:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskStaffOption'
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskTeamOption'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskPlanOption'

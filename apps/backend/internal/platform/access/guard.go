@@ -49,6 +49,26 @@ func (g *Guard) Require(module shared.ModuleKey, need shared.PermissionLevel) gi
 	})
 }
 
+// RequireModuleMember là middleware cho route module mà thành viên không có quyền module vẫn dùng phần của mình
+// (DecideModuleMember); handler đọc quyền thực tế bằng Level(c) để giới hạn dữ liệu. need chỉ quyết định có cần đồng ý
+// điều khoản (edit) hay không.
+func (g *Guard) RequireModuleMember(module shared.ModuleKey, need shared.PermissionLevel) gin.HandlerFunc {
+	if need != shared.LevelView && need != shared.LevelEdit {
+		panic("access.RequireModuleMember: mức quyền phải là view hoặc edit")
+	}
+	return g.check(func(c *gin.Context, htxID, userID uuid.UUID) (shared.PermissionLevel, shared.ErrorCode, bool, error) {
+		facts, err := g.repo.loadFacts(c.Request.Context(), htxID, userID, module)
+		if err != nil {
+			return "", "", false, err
+		}
+		if facts.Member != nil {
+			c.Set(roleKey, facts.Member.Role)
+		}
+		level, code, ok := DecideModuleMember(facts, need)
+		return level, code, ok, nil
+	})
+}
+
 // RequireMember là middleware cho route phần Nền tảng (hồ sơ HTX, thông báo, thời tiết, trang chủ): view cho mọi
 // thành viên đang hoạt động của HTX, edit chỉ cho Quản lý HTX và HTX đã đồng ý điều khoản (DecideMember).
 func (g *Guard) RequireMember(need shared.PermissionLevel) gin.HandlerFunc {

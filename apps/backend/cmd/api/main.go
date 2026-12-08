@@ -34,6 +34,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/sales"
 	servicemod "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/service"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/staff"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/task"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/weather"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/access"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
@@ -48,6 +49,9 @@ import (
 
 // shutdownTimeout là thời gian chờ request đang chạy xong khi nhận SIGTERM.
 const shutdownTimeout = 15 * time.Second
+
+// reminderEvery là chu kỳ job nhắc việc trước hạn và báo quá hạn (G7-10).
+const reminderEvery = 15 * time.Minute
 
 func main() {
 	// `api healthcheck`: lệnh kiểm sống cho Docker HEALTHCHECK (image distroless không có curl, shell).
@@ -198,6 +202,17 @@ func run() error {
 		View: guard.Require(shared.ModuleQr, shared.LevelView), Edit: guard.Require(shared.ModuleQr, shared.LevelEdit), Idempotency: idem,
 	})
 	qrHandler.RegisterPublic(router)
+	// Công việc (FN-25): người nhận việc không cần quyền module (RequireModuleMember); job nhắc hạn, quá hạn (G7-10).
+	taskHandler := task.New(task.Deps{Pool: pool, Staff: staffHandler.Service(), Plans: productionHandler.Service(),
+		Notify: notifications.Service(), Storage: photos, Logger: logger})
+	taskHandler.Register(router, requireUser, task.Guards{
+		View: guard.Require(shared.ModuleTask, shared.LevelView), Edit: guard.Require(shared.ModuleTask, shared.LevelEdit),
+		MemberView: guard.RequireModuleMember(shared.ModuleTask, shared.LevelView),
+		MemberEdit: guard.RequireModuleMember(shared.ModuleTask, shared.LevelEdit), Idempotency: idem,
+	})
+	go task.RunReminders(ctx, taskHandler.Service(), reminderEvery, func(err error) {
+		logger.Error("job nhắc việc thất bại", "err", err)
+	})
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
 	errc := make(chan error, 1)

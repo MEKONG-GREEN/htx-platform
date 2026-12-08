@@ -83,7 +83,12 @@
       "contract_pending",
       "contract_signed",
       "collection_appointment",
-      "weigh_review"
+      "weigh_review",
+      "task_assigned",
+      "task_submitted",
+      "task_reviewed",
+      "task_cancelled",
+      "link_request"
     ],
     "planStatus": ["draft", "in_progress", "closed"],
     "seasonPlanStatus": ["not_planned", "draft", "planned", "running", "closed"],
@@ -105,7 +110,27 @@
     "collectionStatus": ["waiting_weigh", "waiting_review", "done", "ended"],
     "collectionVehicle": ["htx", "rented"],
     "weighBatchStatus": ["draft", "waiting_review", "passed", "failed"],
-    "priceTrend": ["up", "down", "same"]
+    "priceTrend": ["up", "down", "same"],
+    "taskStatus": ["new", "received", "in_progress", "submitted", "approved", "cancelled"],
+    "taskPriority": ["normal", "urgent"],
+    "taskResultKind": ["photo", "number", "none"],
+    "taskTab": ["active", "overdue", "done"],
+    "taskProgress": ["new", "in_progress", "done"],
+    "taskReviewDecision": ["approve", "rework"],
+    "linkStatus": ["pending_owner", "pending_admin", "active", "expired", "revoked", "rejected"],
+    "linkDataType": ["plan_calendar", "diary", "yield", "material_price", "sale_price", "qr_trace"],
+    "linkTab": ["active", "incoming", "sent"],
+    "adminLinkTab": ["pending_admin", "pending_owner", "active", "closed"],
+    "taskEventKind": [
+      "assigned",
+      "edited",
+      "received",
+      "submitted",
+      "approved",
+      "rework",
+      "progress",
+      "cancelled"
+    ]
   },
   "errors": [
     {
@@ -257,6 +282,16 @@
       "code": "STEP_LOCKED",
       "status": 409,
       "message": "Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho"
+    },
+    {
+      "code": "TASK_STATUS",
+      "status": 409,
+      "message": "Trạng thái việc đã thay đổi, vui lòng tải lại"
+    },
+    {
+      "code": "LINK_STATUS",
+      "status": 409,
+      "message": "Trạng thái liên kết đã thay đổi, vui lòng tải lại"
     },
     {
       "code": "INTERNAL_ERROR",

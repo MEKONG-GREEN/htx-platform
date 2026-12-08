@@ -48,6 +48,30 @@ func (e Activation) Valid() bool {
 	}
 }
 
+// Defines values for AdminLinkTab.
+const (
+	AdminLinkTabActive       AdminLinkTab = "active"
+	AdminLinkTabClosed       AdminLinkTab = "closed"
+	AdminLinkTabPendingAdmin AdminLinkTab = "pending_admin"
+	AdminLinkTabPendingOwner AdminLinkTab = "pending_owner"
+)
+
+// Valid indicates whether the value is a known member of the AdminLinkTab enum.
+func (e AdminLinkTab) Valid() bool {
+	switch e {
+	case AdminLinkTabActive:
+		return true
+	case AdminLinkTabClosed:
+		return true
+	case AdminLinkTabPendingAdmin:
+		return true
+	case AdminLinkTabPendingOwner:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CollectionStatus.
 const (
 	CollectionStatusDone          CollectionStatus = "done"
@@ -307,6 +331,7 @@ const (
 	ErrorCodeINVALIDCREDENTIALS      ErrorCode = "INVALID_CREDENTIALS"
 	ErrorCodeLASTMANAGER             ErrorCode = "LAST_MANAGER"
 	ErrorCodeLINKEXPIRED             ErrorCode = "LINK_EXPIRED"
+	ErrorCodeLINKSTATUS              ErrorCode = "LINK_STATUS"
 	ErrorCodeMODULEDISABLED          ErrorCode = "MODULE_DISABLED"
 	ErrorCodeNOTFOUND                ErrorCode = "NOT_FOUND"
 	ErrorCodeOTPDISABLED             ErrorCode = "OTP_DISABLED"
@@ -320,6 +345,7 @@ const (
 	ErrorCodeSTOCKNEGATIVE           ErrorCode = "STOCK_NEGATIVE"
 	ErrorCodeSTOCKTAKEREQUIRED       ErrorCode = "STOCKTAKE_REQUIRED"
 	ErrorCodeSTOCKTAKESAVED          ErrorCode = "STOCKTAKE_SAVED"
+	ErrorCodeTASKSTATUS              ErrorCode = "TASK_STATUS"
 	ErrorCodeTERMSNOTACCEPTED        ErrorCode = "TERMS_NOT_ACCEPTED"
 	ErrorCodeUNAUTHENTICATED         ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeVALIDATIONFAILED        ErrorCode = "VALIDATION_FAILED"
@@ -357,6 +383,8 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeLINKEXPIRED:
 		return true
+	case ErrorCodeLINKSTATUS:
+		return true
 	case ErrorCodeMODULEDISABLED:
 		return true
 	case ErrorCodeNOTFOUND:
@@ -382,6 +410,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeSTOCKTAKEREQUIRED:
 		return true
 	case ErrorCodeSTOCKTAKESAVED:
+		return true
+	case ErrorCodeTASKSTATUS:
 		return true
 	case ErrorCodeTERMSNOTACCEPTED:
 		return true
@@ -477,6 +507,87 @@ func (e IssuePurpose) Valid() bool {
 	case IssuePurposePlan:
 		return true
 	case IssuePurposeSale:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkDataType.
+const (
+	LinkDataTypeDiary         LinkDataType = "diary"
+	LinkDataTypeMaterialPrice LinkDataType = "material_price"
+	LinkDataTypePlanCalendar  LinkDataType = "plan_calendar"
+	LinkDataTypeQrTrace       LinkDataType = "qr_trace"
+	LinkDataTypeSalePrice     LinkDataType = "sale_price"
+	LinkDataTypeYield         LinkDataType = "yield"
+)
+
+// Valid indicates whether the value is a known member of the LinkDataType enum.
+func (e LinkDataType) Valid() bool {
+	switch e {
+	case LinkDataTypeDiary:
+		return true
+	case LinkDataTypeMaterialPrice:
+		return true
+	case LinkDataTypePlanCalendar:
+		return true
+	case LinkDataTypeQrTrace:
+		return true
+	case LinkDataTypeSalePrice:
+		return true
+	case LinkDataTypeYield:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkStatus.
+const (
+	LinkStatusActive       LinkStatus = "active"
+	LinkStatusExpired      LinkStatus = "expired"
+	LinkStatusPendingAdmin LinkStatus = "pending_admin"
+	LinkStatusPendingOwner LinkStatus = "pending_owner"
+	LinkStatusRejected     LinkStatus = "rejected"
+	LinkStatusRevoked      LinkStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the LinkStatus enum.
+func (e LinkStatus) Valid() bool {
+	switch e {
+	case LinkStatusActive:
+		return true
+	case LinkStatusExpired:
+		return true
+	case LinkStatusPendingAdmin:
+		return true
+	case LinkStatusPendingOwner:
+		return true
+	case LinkStatusRejected:
+		return true
+	case LinkStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkTab.
+const (
+	LinkTabActive   LinkTab = "active"
+	LinkTabIncoming LinkTab = "incoming"
+	LinkTabSent     LinkTab = "sent"
+)
+
+// Valid indicates whether the value is a known member of the LinkTab enum.
+func (e LinkTab) Valid() bool {
+	switch e {
+	case LinkTabActive:
+		return true
+	case LinkTabIncoming:
+		return true
+	case LinkTabSent:
 		return true
 	default:
 		return false
@@ -580,11 +691,16 @@ const (
 	NotificationTypeContractPending       NotificationType = "contract_pending"
 	NotificationTypeContractSigned        NotificationType = "contract_signed"
 	NotificationTypeCropCalendar          NotificationType = "crop_calendar"
+	NotificationTypeLinkRequest           NotificationType = "link_request"
 	NotificationTypeLinkResult            NotificationType = "link_result"
 	NotificationTypeProcessVersion        NotificationType = "process_version"
 	NotificationTypeServiceCharge         NotificationType = "service_charge"
+	NotificationTypeTaskAssigned          NotificationType = "task_assigned"
+	NotificationTypeTaskCancelled         NotificationType = "task_cancelled"
 	NotificationTypeTaskDue               NotificationType = "task_due"
 	NotificationTypeTaskOverdue           NotificationType = "task_overdue"
+	NotificationTypeTaskReviewed          NotificationType = "task_reviewed"
+	NotificationTypeTaskSubmitted         NotificationType = "task_submitted"
 	NotificationTypeWeighReview           NotificationType = "weigh_review"
 )
 
@@ -601,15 +717,25 @@ func (e NotificationType) Valid() bool {
 		return true
 	case NotificationTypeCropCalendar:
 		return true
+	case NotificationTypeLinkRequest:
+		return true
 	case NotificationTypeLinkResult:
 		return true
 	case NotificationTypeProcessVersion:
 		return true
 	case NotificationTypeServiceCharge:
 		return true
+	case NotificationTypeTaskAssigned:
+		return true
+	case NotificationTypeTaskCancelled:
+		return true
 	case NotificationTypeTaskDue:
 		return true
 	case NotificationTypeTaskOverdue:
+		return true
+	case NotificationTypeTaskReviewed:
+		return true
+	case NotificationTypeTaskSubmitted:
 		return true
 	case NotificationTypeWeighReview:
 		return true
@@ -1044,6 +1170,171 @@ func (e StocktakeStatus) Valid() bool {
 	}
 }
 
+// Defines values for TaskEventKind.
+const (
+	TaskEventKindApproved  TaskEventKind = "approved"
+	TaskEventKindAssigned  TaskEventKind = "assigned"
+	TaskEventKindCancelled TaskEventKind = "cancelled"
+	TaskEventKindEdited    TaskEventKind = "edited"
+	TaskEventKindProgress  TaskEventKind = "progress"
+	TaskEventKindReceived  TaskEventKind = "received"
+	TaskEventKindRework    TaskEventKind = "rework"
+	TaskEventKindSubmitted TaskEventKind = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the TaskEventKind enum.
+func (e TaskEventKind) Valid() bool {
+	switch e {
+	case TaskEventKindApproved:
+		return true
+	case TaskEventKindAssigned:
+		return true
+	case TaskEventKindCancelled:
+		return true
+	case TaskEventKindEdited:
+		return true
+	case TaskEventKindProgress:
+		return true
+	case TaskEventKindReceived:
+		return true
+	case TaskEventKindRework:
+		return true
+	case TaskEventKindSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskPriority.
+const (
+	TaskPriorityNormal TaskPriority = "normal"
+	TaskPriorityUrgent TaskPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the TaskPriority enum.
+func (e TaskPriority) Valid() bool {
+	switch e {
+	case TaskPriorityNormal:
+		return true
+	case TaskPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskProgress.
+const (
+	TaskProgressDone       TaskProgress = "done"
+	TaskProgressInProgress TaskProgress = "in_progress"
+	TaskProgressNew        TaskProgress = "new"
+)
+
+// Valid indicates whether the value is a known member of the TaskProgress enum.
+func (e TaskProgress) Valid() bool {
+	switch e {
+	case TaskProgressDone:
+		return true
+	case TaskProgressInProgress:
+		return true
+	case TaskProgressNew:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskResultKind.
+const (
+	TaskResultKindNone   TaskResultKind = "none"
+	TaskResultKindNumber TaskResultKind = "number"
+	TaskResultKindPhoto  TaskResultKind = "photo"
+)
+
+// Valid indicates whether the value is a known member of the TaskResultKind enum.
+func (e TaskResultKind) Valid() bool {
+	switch e {
+	case TaskResultKindNone:
+		return true
+	case TaskResultKindNumber:
+		return true
+	case TaskResultKindPhoto:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskReviewDecision.
+const (
+	TaskReviewDecisionApprove TaskReviewDecision = "approve"
+	TaskReviewDecisionRework  TaskReviewDecision = "rework"
+)
+
+// Valid indicates whether the value is a known member of the TaskReviewDecision enum.
+func (e TaskReviewDecision) Valid() bool {
+	switch e {
+	case TaskReviewDecisionApprove:
+		return true
+	case TaskReviewDecisionRework:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskStatus.
+const (
+	TaskStatusApproved   TaskStatus = "approved"
+	TaskStatusCancelled  TaskStatus = "cancelled"
+	TaskStatusInProgress TaskStatus = "in_progress"
+	TaskStatusNew        TaskStatus = "new"
+	TaskStatusReceived   TaskStatus = "received"
+	TaskStatusSubmitted  TaskStatus = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the TaskStatus enum.
+func (e TaskStatus) Valid() bool {
+	switch e {
+	case TaskStatusApproved:
+		return true
+	case TaskStatusCancelled:
+		return true
+	case TaskStatusInProgress:
+		return true
+	case TaskStatusNew:
+		return true
+	case TaskStatusReceived:
+		return true
+	case TaskStatusSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskTab.
+const (
+	TaskTabActive  TaskTab = "active"
+	TaskTabDone    TaskTab = "done"
+	TaskTabOverdue TaskTab = "overdue"
+)
+
+// Valid indicates whether the value is a known member of the TaskTab enum.
+func (e TaskTab) Valid() bool {
+	switch e {
+	case TaskTabActive:
+		return true
+	case TaskTabDone:
+		return true
+	case TaskTabOverdue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WeatherDayKind.
 const (
 	WeatherDayKindForecast WeatherDayKind = "forecast"
@@ -1260,6 +1551,9 @@ type AdmUnit struct {
 type AdmUnitList struct {
 	Items []AdmUnit `json:"items"`
 }
+
+// AdminLinkTab Tab màn Admin duyệt liên kết (FN-27): Chờ Admin, Chờ chủ HTX, Đang hiệu lực, Đã đóng
+type AdminLinkTab string
 
 // ApiError defines model for ApiError.
 type ApiError struct {
@@ -2429,6 +2723,15 @@ type LandTypeList struct {
 type LastRoleInput struct {
 	HtxId openapi_types.UUID `json:"htxId"`
 }
+
+// LinkDataType Loại dữ liệu chia sẻ (FN-26 BR-03, G7-11): lịch thời vụ, nhật ký, năng suất, giá vật tư, giá bán, truy xuất QR
+type LinkDataType string
+
+// LinkStatus Liên kết HTX (FN-26, FN-27): chờ chủ HTX đồng ý, chờ Admin duyệt, đang hiệu lực, hết hạn, đã thu hồi, bị từ chối
+type LinkStatus string
+
+// LinkTab Tab DSLienKet: Đang liên kết, Yêu cầu đến, Đã gửi
+type LinkTab string
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
@@ -4075,6 +4378,219 @@ type SuggestedMaterial struct {
 	Unit     string   `json:"unit"`
 }
 
+// Task defines model for Task.
+type Task struct {
+	// Actions Thao tác người đang xem được làm
+	Actions       TaskActions         `json:"actions"`
+	CreatedAt     time.Time           `json:"createdAt"`
+	CreatedByName string              `json:"createdByName"`
+	DueOn         openapi_types.Date  `json:"dueOn"`
+	Events        []TaskEvent         `json:"events"`
+	Id            openapi_types.UUID  `json:"id"`
+	IsTeam        bool                `json:"isTeam"`
+	Overdue       bool                `json:"overdue"`
+	Photos        []TaskPhoto         `json:"photos"`
+	PlanId        *openapi_types.UUID `json:"planId,omitempty"`
+
+	// Priority Mức độ: Bình thường, Gấp
+	Priority      TaskPriority `json:"priority"`
+	RecipientName string       `json:"recipientName"`
+
+	// Requirement Yêu cầu (G7-06)
+	Requirement *string `json:"requirement,omitempty"`
+
+	// ResultKind Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần
+	ResultKind   TaskResultKind      `json:"resultKind"`
+	ResultNote   *string             `json:"resultNote,omitempty"`
+	ResultValue  *string             `json:"resultValue,omitempty"`
+	ReworkReason *string             `json:"reworkReason,omitempty"`
+	StaffId      *openapi_types.UUID `json:"staffId,omitempty"`
+
+	// Status Trạng thái việc (FN-25 BR-01): Mới giao, Đã nhận, Đang làm, Chờ duyệt, Đã duyệt, Đã hủy
+	Status TaskStatus          `json:"status"`
+	StepId *openapi_types.UUID `json:"stepId,omitempty"`
+
+	// StepLabel Gắn với bước quy trình, ví dụ "Lúa OM18 · bước 9" (G7-05)
+	StepLabel       *string             `json:"stepLabel,omitempty"`
+	SubmittedAt     *time.Time          `json:"submittedAt,omitempty"`
+	SubmittedByName *string             `json:"submittedByName,omitempty"`
+	TeamId          *openapi_types.UUID `json:"teamId,omitempty"`
+	Title           string              `json:"title"`
+}
+
+// TaskActions Thao tác người đang xem được làm
+type TaskActions struct {
+	// Edit Sửa, hủy (Quản lý HTX hoặc người giao, việc chưa Chờ duyệt)
+	Edit    bool `json:"edit"`
+	Receive bool `json:"receive"`
+	Review  bool `json:"review"`
+	Submit  bool `json:"submit"`
+}
+
+// TaskCounts defines model for TaskCounts.
+type TaskCounts struct {
+	Active  int `json:"active"`
+	Done    int `json:"done"`
+	Overdue int `json:"overdue"`
+}
+
+// TaskEvent defines model for TaskEvent.
+type TaskEvent struct {
+	At     time.Time `json:"at"`
+	ByName string    `json:"byName"`
+
+	// Kind Mốc trên dòng thời gian ChiTietViec
+	Kind TaskEventKind `json:"kind"`
+	Note *string       `json:"note,omitempty"`
+}
+
+// TaskEventKind Mốc trên dòng thời gian ChiTietViec
+type TaskEventKind string
+
+// TaskInput defines model for TaskInput.
+type TaskInput struct {
+	DueOn openapi_types.Date `json:"dueOn"`
+
+	// Id Id do máy tạo; khi sửa phải trùng id trên đường dẫn
+	Id     openapi_types.UUID  `json:"id"`
+	PlanId *openapi_types.UUID `json:"planId,omitempty"`
+
+	// Priority Mức độ: Bình thường, Gấp
+	Priority TaskPriority `json:"priority"`
+
+	// Progress Chip Tiến độ trên SuaGiaoViec (G7-04 theo thiết kế): Mới giao, Đang làm, Xong (Đã duyệt)
+	Progress    *TaskProgress `json:"progress,omitempty"`
+	Requirement *string       `json:"requirement,omitempty"`
+
+	// ResultKind Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần
+	ResultKind TaskResultKind `json:"resultKind"`
+
+	// StaffId Giao cho một cán bộ; chọn đúng một trong staffId, teamId
+	StaffId *openapi_types.UUID `json:"staffId,omitempty"`
+	StepId  *openapi_types.UUID `json:"stepId,omitempty"`
+	TeamId  *openapi_types.UUID `json:"teamId,omitempty"`
+	Title   string              `json:"title"`
+}
+
+// TaskList defines model for TaskList.
+type TaskList struct {
+	Counts TaskCounts    `json:"counts"`
+	Items  []TaskSummary `json:"items"`
+}
+
+// TaskOptions defines model for TaskOptions.
+type TaskOptions struct {
+	Plans []TaskPlanOption  `json:"plans"`
+	Staff []TaskStaffOption `json:"staff"`
+	Teams []TaskTeamOption  `json:"teams"`
+}
+
+// TaskPhoto defines model for TaskPhoto.
+type TaskPhoto struct {
+	Id       openapi_types.UUID `json:"id"`
+	Uploaded bool               `json:"uploaded"`
+
+	// Url Link xem có hạn; chỉ có khi tệp đã lên kho
+	Url *string `json:"url,omitempty"`
+}
+
+// TaskPhotoUpload defines model for TaskPhotoUpload.
+type TaskPhotoUpload struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	Photo     TaskPhoto `json:"photo"`
+	UploadUrl string    `json:"uploadUrl"`
+}
+
+// TaskPlanOption defines model for TaskPlanOption.
+type TaskPlanOption struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Label Ví dụ "Lúa OM18 · Đông Xuân 2026"
+	Label string           `json:"label"`
+	Steps []TaskStepOption `json:"steps"`
+}
+
+// TaskPriority Mức độ: Bình thường, Gấp
+type TaskPriority string
+
+// TaskProgress Chip Tiến độ trên SuaGiaoViec (G7-04 theo thiết kế): Mới giao, Đang làm, Xong (Đã duyệt)
+type TaskProgress string
+
+// TaskResultInput defines model for TaskResultInput.
+type TaskResultInput struct {
+	Note *string `json:"note,omitempty"`
+
+	// Value Số liệu, ví dụ "12 con/m²"
+	Value *string `json:"value,omitempty"`
+}
+
+// TaskResultKind Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần
+type TaskResultKind string
+
+// TaskReviewDecision Duyệt xong hoặc Yêu cầu làm lại
+type TaskReviewDecision string
+
+// TaskReviewInput defines model for TaskReviewInput.
+type TaskReviewInput struct {
+	// Decision Duyệt xong hoặc Yêu cầu làm lại
+	Decision TaskReviewDecision `json:"decision"`
+	Reason   *string            `json:"reason,omitempty"`
+}
+
+// TaskStaffOption defines model for TaskStaffOption.
+type TaskStaffOption struct {
+	FullName string             `json:"fullName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Teams Tên các tổ cán bộ thuộc, cách nhau bởi dấu phẩy
+	Teams string `json:"teams"`
+}
+
+// TaskStatus Trạng thái việc (FN-25 BR-01): Mới giao, Đã nhận, Đang làm, Chờ duyệt, Đã duyệt, Đã hủy
+type TaskStatus string
+
+// TaskStepOption defines model for TaskStepOption.
+type TaskStepOption struct {
+	Id       openapi_types.UUID `json:"id"`
+	Name     string             `json:"name"`
+	Position int                `json:"position"`
+}
+
+// TaskSummary defines model for TaskSummary.
+type TaskSummary struct {
+	DueOn  openapi_types.Date `json:"dueOn"`
+	Id     openapi_types.UUID `json:"id"`
+	IsTeam bool               `json:"isTeam"`
+
+	// Overdue Quá hạn (BR-01) là nhãn khi hạn trước hôm nay mà việc chưa Chờ duyệt, Đã duyệt, Đã hủy
+	Overdue bool `json:"overdue"`
+
+	// Priority Mức độ: Bình thường, Gấp
+	Priority TaskPriority `json:"priority"`
+
+	// RecipientName Tên cán bộ hoặc tên tổ được giao
+	RecipientName string `json:"recipientName"`
+
+	// ResultKind Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần
+	ResultKind TaskResultKind `json:"resultKind"`
+
+	// Status Trạng thái việc (FN-25 BR-01): Mới giao, Đã nhận, Đang làm, Chờ duyệt, Đã duyệt, Đã hủy
+	Status TaskStatus `json:"status"`
+	Title  string     `json:"title"`
+}
+
+// TaskTab Tab DSGiaoViec (G7-03): Đang làm (Mới giao, Đã nhận, Đang làm, Chờ duyệt), Quá hạn, Xong (Đã duyệt, Đã hủy)
+type TaskTab string
+
+// TaskTeamOption defines model for TaskTeamOption.
+type TaskTeamOption struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// MemberCount Số thành viên có tài khoản
+	MemberCount int    `json:"memberCount"`
+	Name        string `json:"name"`
+}
+
 // Team defines model for Team.
 type Team struct {
 	Id        openapi_types.UUID `json:"id"`
@@ -5470,6 +5986,108 @@ type StaffSetStatusParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// TaskPhotoUploadUrlParams defines parameters for TaskPhotoUploadUrl.
+type TaskPhotoUploadUrlParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskPhotoUploadedParams defines parameters for TaskPhotoUploaded.
+type TaskPhotoUploadedParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskListParams defines parameters for TaskList.
+type TaskListParams struct {
+	Q   *string  `form:"q,omitempty" json:"q,omitempty"`
+	Tab *TaskTab `form:"tab,omitempty" json:"tab,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskCreateParams defines parameters for TaskCreate.
+type TaskCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskMineParams defines parameters for TaskMine.
+type TaskMineParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskOptionsParams defines parameters for TaskOptions.
+type TaskOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskGetParams defines parameters for TaskGet.
+type TaskGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskUpdateParams defines parameters for TaskUpdate.
+type TaskUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskCancelParams defines parameters for TaskCancel.
+type TaskCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskAddPhotoParams defines parameters for TaskAddPhoto.
+type TaskAddPhotoParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskReceiveParams defines parameters for TaskReceive.
+type TaskReceiveParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskReviewParams defines parameters for TaskReview.
+type TaskReviewParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskSubmitParams defines parameters for TaskSubmit.
+type TaskSubmitParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // WeatherDayParams defines parameters for WeatherDay.
 type WeatherDayParams struct {
 	Date openapi_types.Date `form:"date" json:"date"`
@@ -5795,3 +6413,30 @@ type StaffUpdateJSONRequestBody = StaffInput
 
 // StaffSetStatusJSONRequestBody defines body for StaffSetStatus for application/json ContentType.
 type StaffSetStatusJSONRequestBody = StatusInput
+
+// TaskPhotoUploadUrlJSONRequestBody defines body for TaskPhotoUploadUrl for application/json ContentType.
+type TaskPhotoUploadUrlJSONRequestBody = ReasonInput
+
+// TaskPhotoUploadedJSONRequestBody defines body for TaskPhotoUploaded for application/json ContentType.
+type TaskPhotoUploadedJSONRequestBody = ReasonInput
+
+// TaskCreateJSONRequestBody defines body for TaskCreate for application/json ContentType.
+type TaskCreateJSONRequestBody = TaskInput
+
+// TaskUpdateJSONRequestBody defines body for TaskUpdate for application/json ContentType.
+type TaskUpdateJSONRequestBody = TaskInput
+
+// TaskCancelJSONRequestBody defines body for TaskCancel for application/json ContentType.
+type TaskCancelJSONRequestBody = ReasonInput
+
+// TaskAddPhotoJSONRequestBody defines body for TaskAddPhoto for application/json ContentType.
+type TaskAddPhotoJSONRequestBody = PhotoInput
+
+// TaskReceiveJSONRequestBody defines body for TaskReceive for application/json ContentType.
+type TaskReceiveJSONRequestBody = ReasonInput
+
+// TaskReviewJSONRequestBody defines body for TaskReview for application/json ContentType.
+type TaskReviewJSONRequestBody = TaskReviewInput
+
+// TaskSubmitJSONRequestBody defines body for TaskSubmit for application/json ContentType.
+type TaskSubmitJSONRequestBody = TaskResultInput

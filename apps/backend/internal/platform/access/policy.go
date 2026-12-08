@@ -94,6 +94,23 @@ func Decide(f Facts, need shared.PermissionLevel) (level shared.PermissionLevel,
 	return level, "", true
 }
 
+// DecideModuleMember quyết định cho route của module mà người không có quyền module vẫn dùng một phần (việc giao cho
+// mình ở module Công việc: FN-25, mọi Cán bộ HTX nhận việc của mình): thành viên đang hoạt động, HTX bật module; ghi thì
+// HTX đã đồng ý điều khoản. level là quyền thực tế trên module (có thể none) để service giới hạn dữ liệu.
+func DecideModuleMember(f Facts, need shared.PermissionLevel) (level shared.PermissionLevel, code shared.ErrorCode, ok bool) {
+	if !f.HtxActive || f.Member == nil {
+		return shared.LevelNone, shared.CodeForbidden, false
+	}
+	if !f.ModuleEnabled {
+		return shared.LevelNone, shared.CodeModuleDisabled, false
+	}
+	level = EffectiveLevel(f.Member.Role, true, f.Member.Granted)
+	if need == shared.LevelEdit && !f.TermsAccepted {
+		return level, shared.CodeTermsNotAccepted, false
+	}
+	return level, "", true
+}
+
 // DecideMember quyết định cho phần Nền tảng: thành viên đang hoạt động có quyền xem, Quản lý HTX có quyền sửa.
 // requireTerms = false chỉ dùng cho chính thao tác đồng ý điều khoản. Admin nền tảng không dùng app nên không qua.
 func DecideMember(f Facts, need shared.PermissionLevel, requireTerms bool) (level shared.PermissionLevel, code shared.ErrorCode, ok bool) {

@@ -34,6 +34,7 @@ export const DEFAULT_PERMISSIONS_DATA = {
 } as const;
 
 export const ENUMS = {
+  adminLinkTab: ['pending_admin', 'pending_owner', 'active', 'closed'],
   collectionStatus: ['waiting_weigh', 'waiting_review', 'done', 'ended'],
   collectionVehicle: ['htx', 'rented'],
   contractProduct: ['main', 'straw'],
@@ -47,9 +48,12 @@ export const ENUMS = {
   farmingStage: ['land_prep', 'planting', 'care_spraying', 'irrigation', 'harvest', 'post_harvest'],
   harvestMode: ['single', 'multiple'],
   issuePurpose: ['plan', 'sale', 'other'],
+  linkDataType: ['plan_calendar', 'diary', 'yield', 'material_price', 'sale_price', 'qr_trace'],
+  linkStatus: ['pending_owner', 'pending_admin', 'active', 'expired', 'revoked', 'rejected'],
+  linkTab: ['active', 'incoming', 'sent'],
   machineSource: ['own', 'rented', 'staff'],
   materialGroup: ['fertilizer', 'pesticide', 'seed', 'fuel', 'collection'],
-  notificationType: ['task_due', 'task_overdue', 'crop_calendar', 'process_version', 'admin_review', 'link_result', 'service_charge', 'contract_pending', 'contract_signed', 'collection_appointment', 'weigh_review'],
+  notificationType: ['task_due', 'task_overdue', 'crop_calendar', 'process_version', 'admin_review', 'link_result', 'service_charge', 'contract_pending', 'contract_signed', 'collection_appointment', 'weigh_review', 'task_assigned', 'task_submitted', 'task_reviewed', 'task_cancelled', 'link_request'],
   partnerKind: ['supplier', 'buyer', 'distributor'],
   paymentStatus: ['paid', 'debt'],
   planStatus: ['draft', 'in_progress', 'closed'],
@@ -64,6 +68,13 @@ export const ENUMS = {
   stockSource: ['purchase', 'supplied', 'support'],
   stocktakeReason: ['natural_loss', 'rain_damage', 'miscount', 'other'],
   stocktakeStatus: ['draft', 'saved'],
+  taskEventKind: ['assigned', 'edited', 'received', 'submitted', 'approved', 'rework', 'progress', 'cancelled'],
+  taskPriority: ['normal', 'urgent'],
+  taskProgress: ['new', 'in_progress', 'done'],
+  taskResultKind: ['photo', 'number', 'none'],
+  taskReviewDecision: ['approve', 'rework'],
+  taskStatus: ['new', 'received', 'in_progress', 'submitted', 'approved', 'cancelled'],
+  taskTab: ['active', 'overdue', 'done'],
   weighBatchStatus: ['draft', 'waiting_review', 'passed', 'failed'],
   workUnit: ['ha', 'machine_hour', 'ton'],
   yieldUnit: ['ton', 'kg', 'fruit', 'bunch'],
@@ -100,6 +111,8 @@ export const ERROR_CODES = [
   'LINK_EXPIRED',
   'QR_EXPIRED',
   'STEP_LOCKED',
+  'TASK_STATUS',
+  'LINK_STATUS',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -134,6 +147,8 @@ export const ERROR_STATUS = {
   LINK_EXPIRED: 410,
   QR_EXPIRED: 410,
   STEP_LOCKED: 409,
+  TASK_STATUS: 409,
+  LINK_STATUS: 409,
   INTERNAL_ERROR: 500,
 } as const;
 
@@ -168,5 +183,7 @@ export const ERROR_MESSAGES_VI = {
   LINK_EXPIRED: 'Link đã hết hạn hoặc không còn hiệu lực. Liên hệ HTX để nhận link mới.',
   QR_EXPIRED: 'Mã đã hết hiệu lực',
   STEP_LOCKED: 'Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho',
+  TASK_STATUS: 'Trạng thái việc đã thay đổi, vui lòng tải lại',
+  LINK_STATUS: 'Trạng thái liên kết đã thay đổi, vui lòng tải lại',
   INTERNAL_ERROR: 'Có lỗi xảy ra, vui lòng thử lại',
 } as const;

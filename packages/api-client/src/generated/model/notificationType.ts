@@ -24,4 +24,9 @@ export const NotificationType = {
   contract_signed: 'contract_signed',
   collection_appointment: 'collection_appointment',
   weigh_review: 'weigh_review',
+  task_assigned: 'task_assigned',
+  task_submitted: 'task_submitted',
+  task_reviewed: 'task_reviewed',
+  task_cancelled: 'task_cancelled',
+  link_request: 'link_request',
 } as const;

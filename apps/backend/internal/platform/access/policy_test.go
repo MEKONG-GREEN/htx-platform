@@ -82,3 +82,28 @@ func TestEffectiveLevelDropsDisabledModules(t *testing.T) {
 		t.Errorf("mức lạ: %q", l)
 	}
 }
+
+func TestDecideModuleMember(t *testing.T) {
+	staff := &access.Member{Role: shared.RoleStaff}
+	tests := []struct {
+		name      string
+		facts     access.Facts
+		need      shared.PermissionLevel
+		wantLevel shared.PermissionLevel
+		wantCode  shared.ErrorCode
+	}{
+		{"không thuộc HTX", access.Facts{HtxActive: true, ModuleEnabled: true, PlatformAdmin: true}, shared.LevelView, shared.LevelNone, shared.CodeForbidden},
+		{"module tắt", access.Facts{HtxActive: true, Member: staff}, shared.LevelView, shared.LevelNone, shared.CodeModuleDisabled},
+		{"FN-25: cán bộ không có quyền module vẫn qua, quyền none", access.Facts{HtxActive: true, ModuleEnabled: true, Member: staff, TermsAccepted: true}, shared.LevelEdit, shared.LevelNone, ""},
+		{"ghi cần đồng ý điều khoản", access.Facts{HtxActive: true, ModuleEnabled: true, Member: staff}, shared.LevelEdit, shared.LevelNone, shared.CodeTermsNotAccepted},
+		{"Quản lý HTX quyền edit", access.Facts{HtxActive: true, ModuleEnabled: true, Member: &access.Member{Role: shared.RoleManager}}, shared.LevelView, shared.LevelEdit, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			level, code, ok := access.DecideModuleMember(tt.facts, tt.need)
+			if level != tt.wantLevel || code != tt.wantCode || ok != (tt.wantCode == "") {
+				t.Errorf("= %q, %q, %v; muốn %q, %q", level, code, ok, tt.wantLevel, tt.wantCode)
+			}
+		})
+	}
+}

@@ -183,6 +183,15 @@ import type {
   StocktakeCreate,
   StocktakeInput,
   StocktakeList,
+  Task,
+  TaskInput,
+  TaskList,
+  TaskListParams,
+  TaskOptions,
+  TaskPhoto,
+  TaskPhotoUpload,
+  TaskResultInput,
+  TaskReviewInput,
   Team,
   TeamInput,
   TeamList,
@@ -7642,5 +7651,488 @@ export const publicTraceGet = async (code: string, options?: Parameters<typeof h
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type taskListResponse200 = {
+  data: TaskList
+  status: 200
+}
+
+export type taskListResponseSuccess = (taskListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskListResponse = (taskListResponseSuccess)
+
+export const getTaskListUrl = (params?: TaskListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/tasks?${stringifiedParams}` : `/v1/tasks`
+}
+
+/**
+ * Quyền: module Công việc, Xem. DSGiaoViec (FN-25 B1): tìm theo tên việc, người nhận; tab Đang làm / Quá hạn / Xong (G7-03), kèm số việc từng tab.
+ */
+export const taskList = async (params?: TaskListParams, options?: Parameters<typeof htxFetch>[1]): Promise<taskListResponse> => {
+
+  return htxFetch<taskListResponse>(getTaskListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type taskCreateResponse201 = {
+  data: Task
+  status: 201
+}
+
+export type taskCreateResponseSuccess = (taskCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type taskCreateResponse = (taskCreateResponseSuccess)
+
+export const getTaskCreateUrl = () => {
+
+
+
+
+  return `/v1/tasks`
+}
+
+/**
+ * Quyền: module Công việc, Nhập. "Giao việc" (FN-25 B2): giao cho một Cán bộ HTX đang hoạt động có tài khoản hoặc một tổ có thành viên có tài khoản (BR-03, G7-02); hạn từ hôm nay (AC-02); người nhận nhận thông báo ngay (AC-01).
+ */
+export const taskCreate = async (taskInput: TaskInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskCreateResponse> => {
+
+  return htxFetch<taskCreateResponse>(getTaskCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(taskInput)
+  }
+);}
+
+
+
+export type taskMineResponse200 = {
+  data: TaskList
+  status: 200
+}
+
+export type taskMineResponseSuccess = (taskMineResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskMineResponse = (taskMineResponseSuccess)
+
+export const getTaskMineUrl = () => {
+
+
+
+
+  return `/v1/tasks/mine`
+}
+
+/**
+ * Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Việc của bạn": việc giao cho mình hoặc tổ của mình chưa duyệt, chưa hủy.
+ */
+export const taskMine = async ( options?: Parameters<typeof htxFetch>[1]): Promise<taskMineResponse> => {
+
+  return htxFetch<taskMineResponse>(getTaskMineUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type taskOptionsResponse200 = {
+  data: TaskOptions
+  status: 200
+}
+
+export type taskOptionsResponseSuccess = (taskOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskOptionsResponse = (taskOptionsResponseSuccess)
+
+export const getTaskOptionsUrl = () => {
+
+
+
+
+  return `/v1/tasks/options`
+}
+
+/**
+ * Quyền: module Công việc, Nhập. Lựa chọn cho form giao việc: cán bộ có tài khoản, tổ, kế hoạch chưa đóng và các bước (G7-05).
+ */
+export const taskOptions = async ( options?: Parameters<typeof htxFetch>[1]): Promise<taskOptionsResponse> => {
+
+  return htxFetch<taskOptionsResponse>(getTaskOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type taskGetResponse200 = {
+  data: Task
+  status: 200
+}
+
+export type taskGetResponseSuccess = (taskGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskGetResponse = (taskGetResponseSuccess)
+
+export const getTaskGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/tasks/${id}`
+}
+
+/**
+ * Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. ChiTietViec: người có quyền Xem module hoặc người nhận việc; dòng thời gian, ảnh kết quả, thao tác được phép.
+ */
+export const taskGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<taskGetResponse> => {
+
+  return htxFetch<taskGetResponse>(getTaskGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type taskUpdateResponse200 = {
+  data: Task
+  status: 200
+}
+
+export type taskUpdateResponseSuccess = (taskUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskUpdateResponse = (taskUpdateResponseSuccess)
+
+export const getTaskUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/tasks/${id}`
+}
+
+/**
+ * Quyền: module Công việc, Nhập. SuaGiaoViec "Lưu thay đổi": Quản lý HTX hoặc người giao; việc chưa Chờ duyệt, chưa Đã duyệt, chưa hủy. Chip Tiến độ (G7-04 theo thiết kế): Mới giao, Đang làm, Xong (Đã duyệt).
+ */
+export const taskUpdate = async (id: string,
+    taskInput: TaskInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskUpdateResponse> => {
+
+  return htxFetch<taskUpdateResponse>(getTaskUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(taskInput)
+  }
+);}
+
+
+
+export type taskCancelResponse200 = {
+  data: Task
+  status: 200
+}
+
+export type taskCancelResponseSuccess = (taskCancelResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskCancelResponse = (taskCancelResponseSuccess)
+
+export const getTaskCancelUrl = (id: string,) => {
+
+
+
+
+  return `/v1/tasks/${id}/cancel`
+}
+
+/**
+ * Quyền: module Công việc, Nhập. "Hủy việc" (FN-25 luồng phụ): Quản lý HTX hoặc người giao; người nhận được báo.
+ */
+export const taskCancel = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskCancelResponse> => {
+
+  return htxFetch<taskCancelResponse>(getTaskCancelUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type taskReviewResponse200 = {
+  data: Task
+  status: 200
+}
+
+export type taskReviewResponseSuccess = (taskReviewResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskReviewResponse = (taskReviewResponseSuccess)
+
+export const getTaskReviewUrl = (id: string,) => {
+
+
+
+
+  return `/v1/tasks/${id}/review`
+}
+
+/**
+ * Quyền: module Công việc, Nhập. "Duyệt xong" hoặc "Yêu cầu làm lại" (B5) việc Chờ duyệt: Quản lý HTX hoặc người giao; làm lại cần lý do (G7-08), việc về Đang làm.
+ */
+export const taskReview = async (id: string,
+    taskReviewInput: TaskReviewInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskReviewResponse> => {
+
+  return htxFetch<taskReviewResponse>(getTaskReviewUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(taskReviewInput)
+  }
+);}
+
+
+
+export type taskReceiveResponse200 = {
+  data: Task
+  status: 200
+}
+
+export type taskReceiveResponseSuccess = (taskReceiveResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskReceiveResponse = (taskReceiveResponseSuccess)
+
+export const getTaskReceiveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/tasks/${id}/receive`
+}
+
+/**
+ * Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Đã nhận" (B4): việc Mới giao chuyển Đã nhận.
+ */
+export const taskReceive = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskReceiveResponse> => {
+
+  return htxFetch<taskReceiveResponse>(getTaskReceiveUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type taskAddPhotoResponse201 = {
+  data: TaskPhoto
+  status: 201
+}
+
+export type taskAddPhotoResponseSuccess = (taskAddPhotoResponse201) & {
+  headers: Headers;
+};
+;
+
+export type taskAddPhotoResponse = (taskAddPhotoResponseSuccess)
+
+export const getTaskAddPhotoUrl = (id: string,) => {
+
+
+
+
+  return `/v1/tasks/${id}/photos`
+}
+
+/**
+ * Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Khai báo ảnh kết quả (id do máy tạo, tối đa 5) khi việc chưa gửi kết quả.
+ */
+export const taskAddPhoto = async (id: string,
+    photoInput: PhotoInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskAddPhotoResponse> => {
+
+  return htxFetch<taskAddPhotoResponse>(getTaskAddPhotoUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(photoInput)
+  }
+);}
+
+
+
+export type taskSubmitResponse200 = {
+  data: Task
+  status: 200
+}
+
+export type taskSubmitResponseSuccess = (taskSubmitResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskSubmitResponse = (taskSubmitResponseSuccess)
+
+export const getTaskSubmitUrl = (id: string,) => {
+
+
+
+
+  return `/v1/tasks/${id}/submit`
+}
+
+/**
+ * Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Gửi kết quả" (B4): ảnh, số liệu, ghi chú; việc yêu cầu Chụp ảnh thì cần ít nhất một ảnh (BR-02), Ghi số liệu thì cần số liệu (G7-07). Việc chuyển Chờ duyệt, người giao nhận thông báo.
+ */
+export const taskSubmit = async (id: string,
+    taskResultInput: TaskResultInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskSubmitResponse> => {
+
+  return htxFetch<taskSubmitResponse>(getTaskSubmitUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(taskResultInput)
+  }
+);}
+
+
+
+export type taskPhotoUploadUrlResponse200 = {
+  data: TaskPhotoUpload
+  status: 200
+}
+
+export type taskPhotoUploadUrlResponseSuccess = (taskPhotoUploadUrlResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskPhotoUploadUrlResponse = (taskPhotoUploadUrlResponseSuccess)
+
+export const getTaskPhotoUploadUrlUrl = (id: string,) => {
+
+
+
+
+  return `/v1/task-photos/${id}/upload-url`
+}
+
+/**
+ * Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.
+ */
+export const taskPhotoUploadUrl = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskPhotoUploadUrlResponse> => {
+
+  return htxFetch<taskPhotoUploadUrlResponse>(getTaskPhotoUploadUrlUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type taskPhotoUploadedResponse200 = {
+  data: TaskPhoto
+  status: 200
+}
+
+export type taskPhotoUploadedResponseSuccess = (taskPhotoUploadedResponse200) & {
+  headers: Headers;
+};
+;
+
+export type taskPhotoUploadedResponse = (taskPhotoUploadedResponseSuccess)
+
+export const getTaskPhotoUploadedUrl = (id: string,) => {
+
+
+
+
+  return `/v1/task-photos/${id}/uploaded`
+}
+
+/**
+ * Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Báo ảnh đã lên kho (server kiểm tệp).
+ */
+export const taskPhotoUploaded = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskPhotoUploadedResponse> => {
+
+  return htxFetch<taskPhotoUploadedResponse>(getTaskPhotoUploadedUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
   }
 );}

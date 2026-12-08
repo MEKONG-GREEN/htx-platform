@@ -38,6 +38,8 @@ const (
 	CodeLinkExpired             ErrorCode = "LINK_EXPIRED"
 	CodeQrExpired               ErrorCode = "QR_EXPIRED"
 	CodeStepLocked              ErrorCode = "STEP_LOCKED"
+	CodeTaskStatus              ErrorCode = "TASK_STATUS"
+	CodeLinkStatus              ErrorCode = "LINK_STATUS"
 	CodeInternalError           ErrorCode = "INTERNAL_ERROR"
 )
 
@@ -72,6 +74,8 @@ var errorStatus = map[ErrorCode]int{
 	CodeLinkExpired:             410,
 	CodeQrExpired:               410,
 	CodeStepLocked:              409,
+	CodeTaskStatus:              409,
+	CodeLinkStatus:              409,
 	CodeInternalError:           500,
 }
 
@@ -106,12 +110,14 @@ var errorMessage = map[ErrorCode]string{
 	CodeLinkExpired:             "Link đã hết hạn hoặc không còn hiệu lực. Liên hệ HTX để nhận link mới.",
 	CodeQrExpired:               "Mã đã hết hiệu lực",
 	CodeStepLocked:              "Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho",
+	CodeTaskStatus:              "Trạng thái việc đã thay đổi, vui lòng tải lại",
+	CodeLinkStatus:              "Trạng thái liên kết đã thay đổi, vui lòng tải lại",
 	CodeInternalError:           "Có lỗi xảy ra, vui lòng thử lại",
 }
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeParcelAssigned, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeContractNotSigned, CodeContractStatus, CodeLinkExpired, CodeQrExpired, CodeStepLocked, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeParcelAssigned, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeContractNotSigned, CodeContractStatus, CodeLinkExpired, CodeQrExpired, CodeStepLocked, CodeTaskStatus, CodeLinkStatus, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.
@@ -247,6 +253,31 @@ func DefaultPermissions(p Position) map[ModuleKey]PermissionLevel {
 		return map[ModuleKey]PermissionLevel{}
 	}
 	return map[ModuleKey]PermissionLevel{}
+}
+
+// AdminLinkTab là giá trị của enum adminLinkTab (danh mục dùng chung, ADR 0010).
+type AdminLinkTab string
+
+// Giá trị của AdminLinkTab, theo thứ tự hiển thị.
+const (
+	AdminLinkTabPendingAdmin AdminLinkTab = "pending_admin"
+	AdminLinkTabPendingOwner AdminLinkTab = "pending_owner"
+	AdminLinkTabActive       AdminLinkTab = "active"
+	AdminLinkTabClosed       AdminLinkTab = "closed"
+)
+
+// AdminLinkTabValues trả mọi giá trị của AdminLinkTab theo thứ tự hiển thị.
+func AdminLinkTabValues() []AdminLinkTab {
+	return []AdminLinkTab{AdminLinkTabPendingAdmin, AdminLinkTabPendingOwner, AdminLinkTabActive, AdminLinkTabClosed}
+}
+
+// Valid cho biết v có trong AdminLinkTab.
+func (v AdminLinkTab) Valid() bool {
+	switch v {
+	case AdminLinkTabPendingAdmin, AdminLinkTabPendingOwner, AdminLinkTabActive, AdminLinkTabClosed:
+		return true
+	}
+	return false
 }
 
 // CollectionStatus là giá trị của enum collectionStatus (danh mục dùng chung, ADR 0010).
@@ -560,6 +591,84 @@ func (v IssuePurpose) Valid() bool {
 	return false
 }
 
+// LinkDataType là giá trị của enum linkDataType (danh mục dùng chung, ADR 0010).
+type LinkDataType string
+
+// Giá trị của LinkDataType, theo thứ tự hiển thị.
+const (
+	LinkDataTypePlanCalendar  LinkDataType = "plan_calendar"
+	LinkDataTypeDiary         LinkDataType = "diary"
+	LinkDataTypeYield         LinkDataType = "yield"
+	LinkDataTypeMaterialPrice LinkDataType = "material_price"
+	LinkDataTypeSalePrice     LinkDataType = "sale_price"
+	LinkDataTypeQrTrace       LinkDataType = "qr_trace"
+)
+
+// LinkDataTypeValues trả mọi giá trị của LinkDataType theo thứ tự hiển thị.
+func LinkDataTypeValues() []LinkDataType {
+	return []LinkDataType{LinkDataTypePlanCalendar, LinkDataTypeDiary, LinkDataTypeYield, LinkDataTypeMaterialPrice, LinkDataTypeSalePrice, LinkDataTypeQrTrace}
+}
+
+// Valid cho biết v có trong LinkDataType.
+func (v LinkDataType) Valid() bool {
+	switch v {
+	case LinkDataTypePlanCalendar, LinkDataTypeDiary, LinkDataTypeYield, LinkDataTypeMaterialPrice, LinkDataTypeSalePrice, LinkDataTypeQrTrace:
+		return true
+	}
+	return false
+}
+
+// LinkStatus là giá trị của enum linkStatus (danh mục dùng chung, ADR 0010).
+type LinkStatus string
+
+// Giá trị của LinkStatus, theo thứ tự hiển thị.
+const (
+	LinkStatusPendingOwner LinkStatus = "pending_owner"
+	LinkStatusPendingAdmin LinkStatus = "pending_admin"
+	LinkStatusActive       LinkStatus = "active"
+	LinkStatusExpired      LinkStatus = "expired"
+	LinkStatusRevoked      LinkStatus = "revoked"
+	LinkStatusRejected     LinkStatus = "rejected"
+)
+
+// LinkStatusValues trả mọi giá trị của LinkStatus theo thứ tự hiển thị.
+func LinkStatusValues() []LinkStatus {
+	return []LinkStatus{LinkStatusPendingOwner, LinkStatusPendingAdmin, LinkStatusActive, LinkStatusExpired, LinkStatusRevoked, LinkStatusRejected}
+}
+
+// Valid cho biết v có trong LinkStatus.
+func (v LinkStatus) Valid() bool {
+	switch v {
+	case LinkStatusPendingOwner, LinkStatusPendingAdmin, LinkStatusActive, LinkStatusExpired, LinkStatusRevoked, LinkStatusRejected:
+		return true
+	}
+	return false
+}
+
+// LinkTab là giá trị của enum linkTab (danh mục dùng chung, ADR 0010).
+type LinkTab string
+
+// Giá trị của LinkTab, theo thứ tự hiển thị.
+const (
+	LinkTabActive   LinkTab = "active"
+	LinkTabIncoming LinkTab = "incoming"
+	LinkTabSent     LinkTab = "sent"
+)
+
+// LinkTabValues trả mọi giá trị của LinkTab theo thứ tự hiển thị.
+func LinkTabValues() []LinkTab {
+	return []LinkTab{LinkTabActive, LinkTabIncoming, LinkTabSent}
+}
+
+// Valid cho biết v có trong LinkTab.
+func (v LinkTab) Valid() bool {
+	switch v {
+	case LinkTabActive, LinkTabIncoming, LinkTabSent:
+		return true
+	}
+	return false
+}
+
 // MachineSource là giá trị của enum machineSource (danh mục dùng chung, ADR 0010).
 type MachineSource string
 
@@ -626,17 +735,22 @@ const (
 	NotificationTypeContractSigned        NotificationType = "contract_signed"
 	NotificationTypeCollectionAppointment NotificationType = "collection_appointment"
 	NotificationTypeWeighReview           NotificationType = "weigh_review"
+	NotificationTypeTaskAssigned          NotificationType = "task_assigned"
+	NotificationTypeTaskSubmitted         NotificationType = "task_submitted"
+	NotificationTypeTaskReviewed          NotificationType = "task_reviewed"
+	NotificationTypeTaskCancelled         NotificationType = "task_cancelled"
+	NotificationTypeLinkRequest           NotificationType = "link_request"
 )
 
 // NotificationTypeValues trả mọi giá trị của NotificationType theo thứ tự hiển thị.
 func NotificationTypeValues() []NotificationType {
-	return []NotificationType{NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult, NotificationTypeServiceCharge, NotificationTypeContractPending, NotificationTypeContractSigned, NotificationTypeCollectionAppointment, NotificationTypeWeighReview}
+	return []NotificationType{NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult, NotificationTypeServiceCharge, NotificationTypeContractPending, NotificationTypeContractSigned, NotificationTypeCollectionAppointment, NotificationTypeWeighReview, NotificationTypeTaskAssigned, NotificationTypeTaskSubmitted, NotificationTypeTaskReviewed, NotificationTypeTaskCancelled, NotificationTypeLinkRequest}
 }
 
 // Valid cho biết v có trong NotificationType.
 func (v NotificationType) Valid() bool {
 	switch v {
-	case NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult, NotificationTypeServiceCharge, NotificationTypeContractPending, NotificationTypeContractSigned, NotificationTypeCollectionAppointment, NotificationTypeWeighReview:
+	case NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult, NotificationTypeServiceCharge, NotificationTypeContractPending, NotificationTypeContractSigned, NotificationTypeCollectionAppointment, NotificationTypeWeighReview, NotificationTypeTaskAssigned, NotificationTypeTaskSubmitted, NotificationTypeTaskReviewed, NotificationTypeTaskCancelled, NotificationTypeLinkRequest:
 		return true
 	}
 	return false
@@ -982,6 +1096,180 @@ func (v StocktakeStatus) Valid() bool {
 	return false
 }
 
+// TaskEventKind là giá trị của enum taskEventKind (danh mục dùng chung, ADR 0010).
+type TaskEventKind string
+
+// Giá trị của TaskEventKind, theo thứ tự hiển thị.
+const (
+	TaskEventKindAssigned  TaskEventKind = "assigned"
+	TaskEventKindEdited    TaskEventKind = "edited"
+	TaskEventKindReceived  TaskEventKind = "received"
+	TaskEventKindSubmitted TaskEventKind = "submitted"
+	TaskEventKindApproved  TaskEventKind = "approved"
+	TaskEventKindRework    TaskEventKind = "rework"
+	TaskEventKindProgress  TaskEventKind = "progress"
+	TaskEventKindCancelled TaskEventKind = "cancelled"
+)
+
+// TaskEventKindValues trả mọi giá trị của TaskEventKind theo thứ tự hiển thị.
+func TaskEventKindValues() []TaskEventKind {
+	return []TaskEventKind{TaskEventKindAssigned, TaskEventKindEdited, TaskEventKindReceived, TaskEventKindSubmitted, TaskEventKindApproved, TaskEventKindRework, TaskEventKindProgress, TaskEventKindCancelled}
+}
+
+// Valid cho biết v có trong TaskEventKind.
+func (v TaskEventKind) Valid() bool {
+	switch v {
+	case TaskEventKindAssigned, TaskEventKindEdited, TaskEventKindReceived, TaskEventKindSubmitted, TaskEventKindApproved, TaskEventKindRework, TaskEventKindProgress, TaskEventKindCancelled:
+		return true
+	}
+	return false
+}
+
+// TaskPriority là giá trị của enum taskPriority (danh mục dùng chung, ADR 0010).
+type TaskPriority string
+
+// Giá trị của TaskPriority, theo thứ tự hiển thị.
+const (
+	TaskPriorityNormal TaskPriority = "normal"
+	TaskPriorityUrgent TaskPriority = "urgent"
+)
+
+// TaskPriorityValues trả mọi giá trị của TaskPriority theo thứ tự hiển thị.
+func TaskPriorityValues() []TaskPriority {
+	return []TaskPriority{TaskPriorityNormal, TaskPriorityUrgent}
+}
+
+// Valid cho biết v có trong TaskPriority.
+func (v TaskPriority) Valid() bool {
+	switch v {
+	case TaskPriorityNormal, TaskPriorityUrgent:
+		return true
+	}
+	return false
+}
+
+// TaskProgress là giá trị của enum taskProgress (danh mục dùng chung, ADR 0010).
+type TaskProgress string
+
+// Giá trị của TaskProgress, theo thứ tự hiển thị.
+const (
+	TaskProgressNew        TaskProgress = "new"
+	TaskProgressInProgress TaskProgress = "in_progress"
+	TaskProgressDone       TaskProgress = "done"
+)
+
+// TaskProgressValues trả mọi giá trị của TaskProgress theo thứ tự hiển thị.
+func TaskProgressValues() []TaskProgress {
+	return []TaskProgress{TaskProgressNew, TaskProgressInProgress, TaskProgressDone}
+}
+
+// Valid cho biết v có trong TaskProgress.
+func (v TaskProgress) Valid() bool {
+	switch v {
+	case TaskProgressNew, TaskProgressInProgress, TaskProgressDone:
+		return true
+	}
+	return false
+}
+
+// TaskResultKind là giá trị của enum taskResultKind (danh mục dùng chung, ADR 0010).
+type TaskResultKind string
+
+// Giá trị của TaskResultKind, theo thứ tự hiển thị.
+const (
+	TaskResultKindPhoto  TaskResultKind = "photo"
+	TaskResultKindNumber TaskResultKind = "number"
+	TaskResultKindNone   TaskResultKind = "none"
+)
+
+// TaskResultKindValues trả mọi giá trị của TaskResultKind theo thứ tự hiển thị.
+func TaskResultKindValues() []TaskResultKind {
+	return []TaskResultKind{TaskResultKindPhoto, TaskResultKindNumber, TaskResultKindNone}
+}
+
+// Valid cho biết v có trong TaskResultKind.
+func (v TaskResultKind) Valid() bool {
+	switch v {
+	case TaskResultKindPhoto, TaskResultKindNumber, TaskResultKindNone:
+		return true
+	}
+	return false
+}
+
+// TaskReviewDecision là giá trị của enum taskReviewDecision (danh mục dùng chung, ADR 0010).
+type TaskReviewDecision string
+
+// Giá trị của TaskReviewDecision, theo thứ tự hiển thị.
+const (
+	TaskReviewDecisionApprove TaskReviewDecision = "approve"
+	TaskReviewDecisionRework  TaskReviewDecision = "rework"
+)
+
+// TaskReviewDecisionValues trả mọi giá trị của TaskReviewDecision theo thứ tự hiển thị.
+func TaskReviewDecisionValues() []TaskReviewDecision {
+	return []TaskReviewDecision{TaskReviewDecisionApprove, TaskReviewDecisionRework}
+}
+
+// Valid cho biết v có trong TaskReviewDecision.
+func (v TaskReviewDecision) Valid() bool {
+	switch v {
+	case TaskReviewDecisionApprove, TaskReviewDecisionRework:
+		return true
+	}
+	return false
+}
+
+// TaskStatus là giá trị của enum taskStatus (danh mục dùng chung, ADR 0010).
+type TaskStatus string
+
+// Giá trị của TaskStatus, theo thứ tự hiển thị.
+const (
+	TaskStatusNew        TaskStatus = "new"
+	TaskStatusReceived   TaskStatus = "received"
+	TaskStatusInProgress TaskStatus = "in_progress"
+	TaskStatusSubmitted  TaskStatus = "submitted"
+	TaskStatusApproved   TaskStatus = "approved"
+	TaskStatusCancelled  TaskStatus = "cancelled"
+)
+
+// TaskStatusValues trả mọi giá trị của TaskStatus theo thứ tự hiển thị.
+func TaskStatusValues() []TaskStatus {
+	return []TaskStatus{TaskStatusNew, TaskStatusReceived, TaskStatusInProgress, TaskStatusSubmitted, TaskStatusApproved, TaskStatusCancelled}
+}
+
+// Valid cho biết v có trong TaskStatus.
+func (v TaskStatus) Valid() bool {
+	switch v {
+	case TaskStatusNew, TaskStatusReceived, TaskStatusInProgress, TaskStatusSubmitted, TaskStatusApproved, TaskStatusCancelled:
+		return true
+	}
+	return false
+}
+
+// TaskTab là giá trị của enum taskTab (danh mục dùng chung, ADR 0010).
+type TaskTab string
+
+// Giá trị của TaskTab, theo thứ tự hiển thị.
+const (
+	TaskTabActive  TaskTab = "active"
+	TaskTabOverdue TaskTab = "overdue"
+	TaskTabDone    TaskTab = "done"
+)
+
+// TaskTabValues trả mọi giá trị của TaskTab theo thứ tự hiển thị.
+func TaskTabValues() []TaskTab {
+	return []TaskTab{TaskTabActive, TaskTabOverdue, TaskTabDone}
+}
+
+// Valid cho biết v có trong TaskTab.
+func (v TaskTab) Valid() bool {
+	switch v {
+	case TaskTabActive, TaskTabOverdue, TaskTabDone:
+		return true
+	}
+	return false
+}
+
 // WeighBatchStatus là giá trị của enum weighBatchStatus (danh mục dùng chung, ADR 0010).
 type WeighBatchStatus string
 
@@ -1059,38 +1347,49 @@ func (v YieldUnit) Valid() bool {
 // Enums trả mọi enum danh mục theo tên (cho test hợp đồng API).
 func Enums() map[string][]string {
 	return map[string][]string{
-		"collectionStatus":  {"waiting_weigh", "waiting_review", "done", "ended"},
-		"collectionVehicle": {"htx", "rented"},
-		"contractProduct":   {"main", "straw"},
-		"contractStatus":    {"pending", "signed", "completed", "cancelled"},
-		"contractTab":       {"pending", "signed", "completed"},
-		"cropGroup":         {"rice", "vegetable", "fruit"},
-		"cropLifecycle":     {"short", "perennial"},
-		"debtKind":          {"issue", "service"},
-		"deliveryPoint":     {"field", "collection_point", "htx_warehouse"},
-		"diaryStepStatus":   {"pending", "confirmed"},
-		"farmingStage":      {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
-		"harvestMode":       {"single", "multiple"},
-		"issuePurpose":      {"plan", "sale", "other"},
-		"machineSource":     {"own", "rented", "staff"},
-		"materialGroup":     {"fertilizer", "pesticide", "seed", "fuel", "collection"},
-		"notificationType":  {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result", "service_charge", "contract_pending", "contract_signed", "collection_appointment", "weigh_review"},
-		"partnerKind":       {"supplier", "buyer", "distributor"},
-		"paymentStatus":     {"paid", "debt"},
-		"planStatus":        {"draft", "in_progress", "closed"},
-		"priceTrend":        {"up", "down", "same"},
-		"processStatus":     {"draft", "active", "closed"},
-		"seasonKind":        {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
-		"seasonPlanStatus":  {"not_planned", "draft", "planned", "running", "closed"},
-		"seasonStatus":      {"upcoming", "running", "closed"},
-		"serviceKind":       {"material", "plow", "pump", "harvest", "custom"},
-		"serviceStatus":     {"running", "done", "cancelled"},
-		"serviceTab":        {"material", "machine", "other"},
-		"stockSource":       {"purchase", "supplied", "support"},
-		"stocktakeReason":   {"natural_loss", "rain_damage", "miscount", "other"},
-		"stocktakeStatus":   {"draft", "saved"},
-		"weighBatchStatus":  {"draft", "waiting_review", "passed", "failed"},
-		"workUnit":          {"ha", "machine_hour", "ton"},
-		"yieldUnit":         {"ton", "kg", "fruit", "bunch"},
+		"adminLinkTab":       {"pending_admin", "pending_owner", "active", "closed"},
+		"collectionStatus":   {"waiting_weigh", "waiting_review", "done", "ended"},
+		"collectionVehicle":  {"htx", "rented"},
+		"contractProduct":    {"main", "straw"},
+		"contractStatus":     {"pending", "signed", "completed", "cancelled"},
+		"contractTab":        {"pending", "signed", "completed"},
+		"cropGroup":          {"rice", "vegetable", "fruit"},
+		"cropLifecycle":      {"short", "perennial"},
+		"debtKind":           {"issue", "service"},
+		"deliveryPoint":      {"field", "collection_point", "htx_warehouse"},
+		"diaryStepStatus":    {"pending", "confirmed"},
+		"farmingStage":       {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
+		"harvestMode":        {"single", "multiple"},
+		"issuePurpose":       {"plan", "sale", "other"},
+		"linkDataType":       {"plan_calendar", "diary", "yield", "material_price", "sale_price", "qr_trace"},
+		"linkStatus":         {"pending_owner", "pending_admin", "active", "expired", "revoked", "rejected"},
+		"linkTab":            {"active", "incoming", "sent"},
+		"machineSource":      {"own", "rented", "staff"},
+		"materialGroup":      {"fertilizer", "pesticide", "seed", "fuel", "collection"},
+		"notificationType":   {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result", "service_charge", "contract_pending", "contract_signed", "collection_appointment", "weigh_review", "task_assigned", "task_submitted", "task_reviewed", "task_cancelled", "link_request"},
+		"partnerKind":        {"supplier", "buyer", "distributor"},
+		"paymentStatus":      {"paid", "debt"},
+		"planStatus":         {"draft", "in_progress", "closed"},
+		"priceTrend":         {"up", "down", "same"},
+		"processStatus":      {"draft", "active", "closed"},
+		"seasonKind":         {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
+		"seasonPlanStatus":   {"not_planned", "draft", "planned", "running", "closed"},
+		"seasonStatus":       {"upcoming", "running", "closed"},
+		"serviceKind":        {"material", "plow", "pump", "harvest", "custom"},
+		"serviceStatus":      {"running", "done", "cancelled"},
+		"serviceTab":         {"material", "machine", "other"},
+		"stockSource":        {"purchase", "supplied", "support"},
+		"stocktakeReason":    {"natural_loss", "rain_damage", "miscount", "other"},
+		"stocktakeStatus":    {"draft", "saved"},
+		"taskEventKind":      {"assigned", "edited", "received", "submitted", "approved", "rework", "progress", "cancelled"},
+		"taskPriority":       {"normal", "urgent"},
+		"taskProgress":       {"new", "in_progress", "done"},
+		"taskResultKind":     {"photo", "number", "none"},
+		"taskReviewDecision": {"approve", "rework"},
+		"taskStatus":         {"new", "received", "in_progress", "submitted", "approved", "cancelled"},
+		"taskTab":            {"active", "overdue", "done"},
+		"weighBatchStatus":   {"draft", "waiting_review", "passed", "failed"},
+		"workUnit":           {"ha", "machine_hour", "ton"},
+		"yieldUnit":          {"ton", "kg", "fruit", "bunch"},
 	}
 }
