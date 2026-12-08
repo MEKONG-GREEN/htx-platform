@@ -21,8 +21,11 @@ import { loadCommunes, saveHtx, setHtxStatus } from './actions';
 const t = vi.htxAdmin;
 const core = CORE_MODULES as readonly ModuleKey[];
 
-/** Thêm, sửa HTX (FN-06): địa chỉ theo ĐVHC 2025, module tùy chọn; 3 module lõi luôn bật. */
-export function HtxForm({
+/**
+ * Form HTX (FN-06): địa chỉ theo ĐVHC 2025, module tùy chọn; 3 module lõi luôn bật. Trạng thái lỗi (artboard
+ * WebHTXLoi) là ErrorBanner và ô tô đỏ; lưu xong (WebHTXXong) chuyển sang trang HTX kèm bước tiếp.
+ */
+function HtxForm({
   value,
   provinces,
   communes: initialCommunes,
@@ -159,10 +162,22 @@ export function HtxForm({
       ) : null}
       <DrawerFooter
         cancelHref={cancelHref}
-        saveLabel={value ? vi.admin.saveChanges : t.titleNew}
+        saveLabel={value ? vi.admin.saveChanges : t.create}
         pending={pending}
         form="htx"
       />
     </>
   );
+}
+
+type HtxFormProps = Parameters<typeof HtxForm>[0];
+
+/** Artboard WebThemHTX (FN-06 B2). */
+export function WebThemHTX(props: Omit<HtxFormProps, 'value'>) {
+  return <HtxForm {...props} />;
+}
+
+/** Artboard WebSuaHTX (FN-06 luồng phụ: sửa HTX, đổi module bật, ngừng hoạt động). */
+export function WebSuaHTX(props: HtxFormProps & { value: HtxDetail }) {
+  return <HtxForm {...props} />;
 }

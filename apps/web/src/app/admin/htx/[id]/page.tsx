@@ -24,10 +24,10 @@ import {
   Toolbar,
 } from '@/components/admin/ui';
 import { href, load, queryString } from '@/lib/admin';
-import { AccountForm } from '../../accounts/account-form';
+import { WebSuaNguoiDung, WebThemNguoiDung } from '../../accounts/account-form';
 import { modulesText, roleText, statusBadge } from '../../accounts/account-row';
 import { otpEnabled } from '../../accounts/data';
-import { HtxForm } from '../htx-form';
+import { WebSuaHTX } from '../htx-form';
 
 const t = vi.htxAdmin;
 const a = vi.account;
@@ -38,7 +38,11 @@ function one(v: string | string[] | undefined): string | undefined {
 }
 
 /** FN-06 B4, FN-07: vào HTX, tab Người dùng (thêm, sửa quyền, khóa) và tab Hồ sơ, module. */
-export default async function HtxDetailPage({
+/**
+ * Trang một HTX: tab Tổng quan, Module (artboard WebHTXTongQuan, FN-06 B4), Người dùng (WebHTXChiTiet, FN-07 B1) và
+ * hồ sơ. Lưu HTX xong hiện WebHTXXong: "Bật N / 10 module · Bước tiếp: vào HTX, thêm người dùng" (B3).
+ */
+export default async function WebHTXChiTiet({
   params,
   searchParams,
 }: PageProps<'/admin/htx/[id]'>) {
@@ -199,7 +203,7 @@ export default async function HtxDetailPage({
       {done === 'error' ? <Toast title={n} closeHref={self} error /> : null}
       {editHtx ? (
         <Drawer title={t.titleEdit} sub={t.sub} closeHref={self}>
-          <HtxForm
+          <WebSuaHTX
             value={htx}
             provinces={provinces.items}
             communes={communes.items}
@@ -209,15 +213,26 @@ export default async function HtxDetailPage({
       ) : null}
       {isNew || editing ? (
         <Drawer title={editing ? a.titleEdit : a.titleNewUser} sub={a.sub} closeHref={self}>
-          <AccountForm
-            key={editing?.id ?? 'new'}
-            value={editing}
-            fixedHtx={fixedHtx}
-            otpOn={otpOn}
-            path={self0}
-            back={back}
-            cancelHref={self}
-          />
+          {editing ? (
+            <WebSuaNguoiDung
+              key={editing.id}
+              value={editing}
+              fixedHtx={fixedHtx}
+              otpOn={otpOn}
+              path={self0}
+              back={back}
+              cancelHref={self}
+            />
+          ) : (
+            <WebThemNguoiDung
+              key="new"
+              fixedHtx={fixedHtx}
+              otpOn={otpOn}
+              path={self0}
+              back={back}
+              cancelHref={self}
+            />
+          )}
         </Drawer>
       ) : null}
     </>

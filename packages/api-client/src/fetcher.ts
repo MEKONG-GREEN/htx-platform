@@ -37,7 +37,10 @@ async function send(url: string, options: RequestInit): Promise<Response> {
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
   const htxId = config.getHtxId?.();
   if (htxId && !headers.has('X-Htx-Id')) headers.set('X-Htx-Id', htxId);
-  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  // FormData (tải file lên) để fetch tự đặt multipart/form-data kèm boundary.
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   return fetch(`${config.baseUrl}${url}`, { ...options, headers });
 }
 
@@ -51,6 +54,11 @@ export async function htxFetch<T>(url: string, options: RequestInit = {}): Promi
     (await config.refreshSession())
   ) {
     res = await send(url, options);
+  }
+  // Response không phải JSON (file Excel mẫu) trả nguyên Blob.
+  const type = res.headers.get('Content-Type') ?? '';
+  if (res.ok && type !== '' && !type.includes('json')) {
+    return { data: await res.blob(), status: res.status, headers: res.headers } as T;
   }
   const text = await res.text();
   const data: unknown = text ? JSON.parse(text) : undefined;

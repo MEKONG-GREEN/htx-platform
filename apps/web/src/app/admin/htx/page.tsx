@@ -18,7 +18,7 @@ import {
   Toolbar,
 } from '@/components/admin/ui';
 import { href, load } from '@/lib/admin';
-import { HtxForm } from './htx-form';
+import { WebThemHTX } from './htx-form';
 
 const t = vi.htxAdmin;
 const LIST = '/admin/htx';
@@ -30,7 +30,8 @@ function one(v: string | string[] | undefined): string | undefined {
 }
 
 /** FN-06 B1: danh sách HTX, lọc Tất cả / Đang hoạt động / Ngừng, thêm HTX trong drawer. */
-export default async function HtxListPage({ searchParams }: PageProps<'/admin/htx'>) {
+/** Artboard WebHTX: danh sách HTX (FN-06 B1). */
+export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) {
   const sp = await searchParams;
   const statusParam = one(sp.status);
   const status = statusParam === 'active' || statusParam === 'inactive' ? statusParam : undefined;
@@ -104,7 +105,7 @@ export default async function HtxListPage({ searchParams }: PageProps<'/admin/ht
       </Content>
       {isNew ? (
         <Drawer title={t.titleNew} sub={t.sub} closeHref={self}>
-          <HtxForm provinces={provinces.items} communes={[]} cancelHref={self} />
+          <WebThemHTX provinces={provinces.items} communes={[]} cancelHref={self} />
         </Drawer>
       ) : null}
     </>

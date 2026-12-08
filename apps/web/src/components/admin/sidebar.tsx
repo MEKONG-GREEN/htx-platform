@@ -18,7 +18,10 @@ const CATALOG = [
   { href: '/admin/catalog/byproducts', label: vi.catalog.byproduct.nav },
 ];
 
-/** Thanh bên Admin theo thiết kế; chỉ hiện mục đã có màn hình. */
+/**
+ * Thanh bên Admin theo thiết kế (Q-14): nhóm Tổ chức (Hợp tác xã, Tài khoản; Cấu hình OTP tạm đặt ở đây, chờ chốt
+ * Q-14 tiếp) và Danh mục dùng chung. Chỉ hiện mục đã có màn hình.
+ */
 export function Sidebar() {
   const path = usePathname();
   return (

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { startTransition, useActionState, useState } from 'react';
+import { type FormEvent, startTransition, useActionState, useState } from 'react';
 import type { Account, AccountRole } from '@htx/api-client';
 import {
   DEFAULT_PERMISSIONS,
@@ -22,7 +22,6 @@ import {
   Select,
   Strip,
   dangerButton,
-  useDrawerForm,
 } from '@/components/admin/form';
 import {
   type AccountState,
@@ -129,7 +128,11 @@ function PermissionMatrix({
  * Thêm, sửa tài khoản (FN-07 B2–B5, FN-08 B2). fixedHtx: tab Người dùng của một HTX (chỉ vai trò trong HTX);
  * htxOptions: màn Tài khoản (có vai trò Admin và ô chọn HTX).
  */
-export function AccountForm({
+/**
+ * Form tài khoản dùng chung cho FN-07 (trong một HTX) và FN-08 (mọi tài khoản). Lỗi (WebNguoiDungLoi,
+ * WebTaiKhoanLoi) là ErrorBanner và ô tô đỏ; tạo xong (WebNguoiDungXong, WebTaiKhoanXong) là Result.
+ */
+function AccountForm({
   value,
   fixedHtx,
   htxOptions = [],
@@ -146,7 +149,16 @@ export function AccountForm({
   back: string;
   cancelHref: string;
 }) {
-  const { state, onSubmit, pending } = useDrawerForm(value ? updateAccount : createAccount);
+  // Như useDrawerForm nhưng state có thêm result (mật khẩu hiện một lần, FN-08 BR-06).
+  const [state, action, pending] = useActionState<AccountState, FormData>(
+    value ? updateAccount : createAccount,
+    {},
+  );
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(() => action(data));
+  };
   const err = state.errors ?? {};
   const [role, setRole] = useState<AccountRole>(value?.role ?? 'staff');
   const [htxId, setHtxId] = useState(value?.htxId ?? fixedHtx?.id ?? '');
@@ -286,7 +298,7 @@ export function AccountForm({
       {value ? <AccountActions value={value} otpOn={otpOn} path={path} back={back} /> : null}
       <DrawerFooter
         cancelHref={cancelHref}
-        saveLabel={value ? vi.admin.saveChanges : fixedHtx ? t.titleNewUser : t.titleNew}
+        saveLabel={value ? vi.admin.saveChanges : fixedHtx ? t.createUser : t.create}
         pending={pending}
         form="account"
       />
@@ -389,4 +401,26 @@ function AccountActions({
       </form>
     </div>
   );
+}
+
+type AccountFormProps = Parameters<typeof AccountForm>[0];
+
+/** Artboard WebThemTaiKhoan (FN-08 B2, B3): ngăn kéo bên phải, chọn vai trò và HTX. */
+export function WebThemTaiKhoan(props: Omit<AccountFormProps, 'value' | 'fixedHtx'>) {
+  return <AccountForm {...props} />;
+}
+
+/** Artboard WebSuaTaiKhoan (FN-08 luồng phụ: sửa vai trò, khóa, đặt lại mật khẩu). */
+export function WebSuaTaiKhoan(props: Omit<AccountFormProps, 'fixedHtx'> & { value: Account }) {
+  return <AccountForm {...props} />;
+}
+
+/** Artboard WebThemNguoiDung (FN-07 B2..B5): thêm người dùng trong một HTX. */
+export function WebThemNguoiDung(props: Omit<AccountFormProps, 'value'> & { fixedHtx: HtxOption }) {
+  return <AccountForm {...props} />;
+}
+
+/** Artboard WebSuaNguoiDung (FN-07 luồng phụ: sửa quyền, khóa / mở khóa). */
+export function WebSuaNguoiDung(props: AccountFormProps & { value: Account; fixedHtx: HtxOption }) {
+  return <AccountForm {...props} />;
 }

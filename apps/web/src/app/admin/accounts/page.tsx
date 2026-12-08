@@ -18,7 +18,7 @@ import {
   Toolbar,
 } from '@/components/admin/ui';
 import { href, load, queryString } from '@/lib/admin';
-import { AccountForm } from './account-form';
+import { WebSuaTaiKhoan, WebThemTaiKhoan } from './account-form';
 import { activationBadge, lastLogin, roleText, statusBadge } from './account-row';
 import { activeHtxOptions, otpEnabled } from './data';
 
@@ -33,7 +33,8 @@ function one(v: string | string[] | undefined): string | undefined {
 }
 
 /** FN-08: mọi tài khoản, lọc theo HTX, vai trò, trạng thái; thêm, sửa, khóa, đặt lại mật khẩu. */
-export default async function AccountsPage({ searchParams }: PageProps<'/admin/accounts'>) {
+/** Artboard WebTaiKhoan: mọi tài khoản trong hệ thống (FN-08 B1). */
+export default async function WebTaiKhoan({ searchParams }: PageProps<'/admin/accounts'>) {
   const sp = await searchParams;
   const statusParam = one(sp.status);
   const status = statusParam === 'active' || statusParam === 'inactive' ? statusParam : undefined;
@@ -104,6 +105,9 @@ export default async function AccountsPage({ searchParams }: PageProps<'/admin/a
             <button className="adm-btn-sec">{vi.admin.choose}</button>
           </form>
           <Spacer />
+          <Link href="/admin/accounts/bulk" className="adm-btn-sec">
+            {vi.bulk.open}
+          </Link>
           <Link href={href(LIST, { ...base, new: 1 })} className="adm-btn">
             {t.add}
           </Link>
@@ -160,15 +164,25 @@ export default async function AccountsPage({ searchParams }: PageProps<'/admin/a
       {done === 'error' ? <Toast title={n} closeHref={self} error /> : null}
       {isNew || editing ? (
         <Drawer title={editing ? t.titleEdit : t.titleNew} sub={t.sub} closeHref={self}>
-          <AccountForm
-            key={editing?.id ?? 'new'}
-            value={editing}
-            htxOptions={htxOptions}
-            otpOn={otpOn}
-            path={LIST}
-            back={back}
-            cancelHref={self}
-          />
+          {editing ? (
+            <WebSuaTaiKhoan
+              key={editing.id}
+              value={editing}
+              otpOn={otpOn}
+              path={LIST}
+              back={back}
+              cancelHref={self}
+            />
+          ) : (
+            <WebThemTaiKhoan
+              key="new"
+              htxOptions={htxOptions}
+              otpOn={otpOn}
+              path={LIST}
+              back={back}
+              cancelHref={self}
+            />
+          )}
         </Drawer>
       ) : null}
     </>
