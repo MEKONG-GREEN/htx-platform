@@ -7,7 +7,7 @@
  */
 
 /**
- * Liên kết HTX (FN-26, FN-27): chờ chủ HTX đồng ý, chờ Admin duyệt, đang hiệu lực, hết hạn, đã thu hồi, bị từ chối
+ * Liên kết HTX (FN-26, FN-27): chờ HTX đồng ý, chờ Admin duyệt, đang liên kết, hết hạn, đã thu hồi, bị từ chối; merged là yêu cầu xin thêm đã gộp vào liên kết cũ (G7-16)
  */
 export type LinkStatus = typeof LinkStatus[keyof typeof LinkStatus];
 
@@ -19,4 +19,5 @@ export const LinkStatus = {
   expired: 'expired',
   revoked: 'revoked',
   rejected: 'rejected',
+  merged: 'merged',
 } as const;

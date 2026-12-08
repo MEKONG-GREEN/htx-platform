@@ -64,6 +64,8 @@ type Service interface {
 	SalesPlans(ctx context.Context, htxID uuid.UUID) ([]SalesPlan, error)
 	SalesPlan(ctx context.Context, htxID, id uuid.UUID) (SalesPlan, error)
 	TraceDiary(ctx context.Context, htxID, planID uuid.UUID) ([]TraceStep, error)
+	// LinkFacts: số liệu so sánh cho liên kết HTX (FN-26, G7-12).
+	LinkFacts(ctx context.Context, htxID, seasonID uuid.UUID, today time.Time) (LinkFacts, error)
 }
 
 type service struct {

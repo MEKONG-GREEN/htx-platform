@@ -106,6 +106,7 @@ func scanAccount(row pgx.Row) (api.Account, error) {
 		return a, err
 	}
 	a.Status = api.RecordStatus(status)
+	a.ViewHtx = []api.HtxRef{}
 	a.Activation = (*api.Activation)(activation)
 	a.Position = (*api.Position)(position)
 	switch {

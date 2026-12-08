@@ -186,6 +186,7 @@ type env struct {
 	straw  api.Byproduct
 	plan   api.PlanDetail
 	worker api.StaffProfile
+	svc    sales.Service
 }
 
 func setup(t *testing.T) *env {
@@ -299,7 +300,7 @@ func setup(t *testing.T) *env {
 		View: guard.Require(shared.ModuleQr, shared.LevelView), Edit: guard.Require(shared.ModuleQr, shared.LevelEdit), Idempotency: idem,
 	})
 	qrh.RegisterPublic(r)
-	e := &env{
+	e := &env{svc: sh.Service(),
 		t: t, pool: pool, router: r, clock: &clock, mailer: mailer, store: store, logs: logs,
 		admin: sign(adminID, true), mA: sign(managerA, false), sA: sign(staffA, false), mB: sign(managerB, false),
 	}
@@ -1132,5 +1133,28 @@ func TestPrices(t *testing.T) {
 		if it.Current != nil {
 			t.Errorf("HTX B có giá: %+v", it)
 		}
+	}
+}
+
+// G7-12: giá hợp đồng đã ký gần nhất theo sản phẩm cho liên kết HTX; hợp đồng Chờ ký không tính; HTX khác không thấy.
+func TestRecentSalePrices(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	c := e.createContract(e.sA, "20")
+	if got, err := e.svc.RecentPrices(ctx, htxA); err != nil || len(got) != 0 {
+		t.Fatalf("hợp đồng Chờ ký có giá: %+v %v", got, err)
+	}
+	e.sellerSign(c.Id)
+	e.buyerSign(e.lastLink(), e.otp(e.lastLink()))
+	e.createContract(e.sA, "5")
+	got, err := e.svc.RecentPrices(ctx, htxA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Price != 7200 || got[0].Unit != c.Unit || got[0].Product != c.ProductName {
+		t.Fatalf("giá bán gần nhất: %+v", got)
+	}
+	if got, err = e.svc.RecentPrices(ctx, htxB); err != nil || len(got) != 0 {
+		t.Fatalf("HTX B thấy giá HTX A: %+v %v", got, err)
 	}
 }

@@ -543,10 +543,101 @@ func (e LinkDataType) Valid() bool {
 	}
 }
 
+// Defines values for LinkDecision.
+const (
+	LinkDecisionApprove LinkDecision = "approve"
+	LinkDecisionReject  LinkDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the LinkDecision enum.
+func (e LinkDecision) Valid() bool {
+	switch e {
+	case LinkDecisionApprove:
+		return true
+	case LinkDecisionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkMetric.
+const (
+	LinkMetricCurrentStep    LinkMetric = "current_step"
+	LinkMetricExpectedYield  LinkMetric = "expected_yield"
+	LinkMetricHarvestedYield LinkMetric = "harvested_yield"
+	LinkMetricLastStep       LinkMetric = "last_step"
+	LinkMetricLastStepOn     LinkMetric = "last_step_on"
+	LinkMetricLotCount       LinkMetric = "lot_count"
+	LinkMetricMainVariety    LinkMetric = "main_variety"
+	LinkMetricMaterialPrice  LinkMetric = "material_price"
+	LinkMetricRiceArea       LinkMetric = "rice_area"
+	LinkMetricSalePrice      LinkMetric = "sale_price"
+	LinkMetricSeasonStart    LinkMetric = "season_start"
+	LinkMetricSownPct        LinkMetric = "sown_pct"
+	LinkMetricStepsDone      LinkMetric = "steps_done"
+)
+
+// Valid indicates whether the value is a known member of the LinkMetric enum.
+func (e LinkMetric) Valid() bool {
+	switch e {
+	case LinkMetricCurrentStep:
+		return true
+	case LinkMetricExpectedYield:
+		return true
+	case LinkMetricHarvestedYield:
+		return true
+	case LinkMetricLastStep:
+		return true
+	case LinkMetricLastStepOn:
+		return true
+	case LinkMetricLotCount:
+		return true
+	case LinkMetricMainVariety:
+		return true
+	case LinkMetricMaterialPrice:
+		return true
+	case LinkMetricRiceArea:
+		return true
+	case LinkMetricSalePrice:
+		return true
+	case LinkMetricSeasonStart:
+		return true
+	case LinkMetricSownPct:
+		return true
+	case LinkMetricStepsDone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkMonths.
+const (
+	LinkMonthsN12 LinkMonths = 12
+	LinkMonthsN3  LinkMonths = 3
+	LinkMonthsN6  LinkMonths = 6
+)
+
+// Valid indicates whether the value is a known member of the LinkMonths enum.
+func (e LinkMonths) Valid() bool {
+	switch e {
+	case LinkMonthsN12:
+		return true
+	case LinkMonthsN3:
+		return true
+	case LinkMonthsN6:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LinkStatus.
 const (
 	LinkStatusActive       LinkStatus = "active"
 	LinkStatusExpired      LinkStatus = "expired"
+	LinkStatusMerged       LinkStatus = "merged"
 	LinkStatusPendingAdmin LinkStatus = "pending_admin"
 	LinkStatusPendingOwner LinkStatus = "pending_owner"
 	LinkStatusRejected     LinkStatus = "rejected"
@@ -559,6 +650,8 @@ func (e LinkStatus) Valid() bool {
 	case LinkStatusActive:
 		return true
 	case LinkStatusExpired:
+		return true
+	case LinkStatusMerged:
 		return true
 	case LinkStatusPendingAdmin:
 		return true
@@ -588,6 +681,42 @@ func (e LinkTab) Valid() bool {
 	case LinkTabIncoming:
 		return true
 	case LinkTabSent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkValueKind.
+const (
+	LinkValueKindArea     LinkValueKind = "area"
+	LinkValueKindCount    LinkValueKind = "count"
+	LinkValueKindDate     LinkValueKind = "date"
+	LinkValueKindMoney    LinkValueKind = "money"
+	LinkValueKindPercent  LinkValueKind = "percent"
+	LinkValueKindQuantity LinkValueKind = "quantity"
+	LinkValueKindRatio    LinkValueKind = "ratio"
+	LinkValueKindText     LinkValueKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the LinkValueKind enum.
+func (e LinkValueKind) Valid() bool {
+	switch e {
+	case LinkValueKindArea:
+		return true
+	case LinkValueKindCount:
+		return true
+	case LinkValueKindDate:
+		return true
+	case LinkValueKindMoney:
+		return true
+	case LinkValueKindPercent:
+		return true
+	case LinkValueKindQuantity:
+		return true
+	case LinkValueKindRatio:
+		return true
+	case LinkValueKindText:
 		return true
 	default:
 		return false
@@ -1477,6 +1606,9 @@ type Account struct {
 	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
 	Status    RecordStatus `json:"status"`
 	UpdatedAt time.Time    `json:"updatedAt"`
+
+	// ViewHtx FN-07 B4: HTX khác Admin đã chọn cho người này xem (cột "Xem dữ liệu HTX"); chỉ có tác dụng khi liên kết còn chạy
+	ViewHtx []HtxRef `json:"viewHtx"`
 }
 
 // AccountCreated defines model for AccountCreated.
@@ -1511,6 +1643,9 @@ type AccountInput struct {
 
 	// Role admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
 	Role AccountRole `json:"role"`
+
+	// ViewHtxIds FN-07 B4 "Được xem dữ liệu của HTX": HTX khác mà người này được xem qua liên kết đang chạy (HTX của mình luôn có). Bỏ trống là giữ nguyên
+	ViewHtxIds *[]openapi_types.UUID `json:"viewHtxIds"`
 }
 
 // AccountList defines model for AccountList.
@@ -1536,6 +1671,9 @@ type AccountUpdate struct {
 
 	// Role admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
 	Role AccountRole `json:"role"`
+
+	// ViewHtxIds FN-07 B4 "Được xem dữ liệu của HTX": HTX khác mà người này được xem qua liên kết đang chạy (HTX của mình luôn có). Bỏ trống là giữ nguyên
+	ViewHtxIds *[]openapi_types.UUID `json:"viewHtxIds"`
 }
 
 // Activation Cách kích hoạt (FN-08 B1). email là gửi mật khẩu tạm qua email; admin_set là Admin đặt mật khẩu
@@ -1550,6 +1688,38 @@ type AdmUnit struct {
 // AdmUnitList defines model for AdmUnitList.
 type AdmUnitList struct {
 	Items []AdmUnit `json:"items"`
+}
+
+// AdminLinkCounts defines model for AdminLinkCounts.
+type AdminLinkCounts struct {
+	Active       int `json:"active"`
+	Closed       int `json:"closed"`
+	PendingAdmin int `json:"pendingAdmin"`
+	PendingOwner int `json:"pendingOwner"`
+}
+
+// AdminLinkInput defines model for AdminLinkInput.
+type AdminLinkInput struct {
+	DataTypes []LinkDataType `json:"dataTypes"`
+
+	// Months Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)
+	Months LinkMonths `json:"months"`
+
+	// OwnerHtxId HTX có dữ liệu
+	OwnerHtxId openapi_types.UUID `json:"ownerHtxId"`
+	Reason     *string            `json:"reason"`
+
+	// ViewerHtxId HTX xin xem
+	ViewerHtxId openapi_types.UUID `json:"viewerHtxId"`
+}
+
+// AdminLinkList defines model for AdminLinkList.
+type AdminLinkList struct {
+	Counts   AdminLinkCounts `json:"counts"`
+	Items    []Link          `json:"items"`
+	Page     int             `json:"page"`
+	PageSize int             `json:"pageSize"`
+	Total    int             `json:"total"`
 }
 
 // AdminLinkTab Tab màn Admin duyệt liên kết (FN-27): Chờ Admin, Chờ chủ HTX, Đang hiệu lực, Đã đóng
@@ -2504,6 +2674,18 @@ type HtxProfileInput struct {
 	StreetAddress       *string         `json:"streetAddress"`
 }
 
+// HtxRef defines model for HtxRef.
+type HtxRef struct {
+	Id           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+	ProvinceName *string            `json:"provinceName"`
+}
+
+// HtxRefList defines model for HtxRefList.
+type HtxRefList struct {
+	Items []HtxRef `json:"items"`
+}
+
 // HtxSeasonInput defines model for HtxSeasonInput.
 type HtxSeasonInput struct {
 	EndsOn   openapi_types.Date `json:"endsOn"`
@@ -2724,14 +2906,188 @@ type LastRoleInput struct {
 	HtxId openapi_types.UUID `json:"htxId"`
 }
 
+// Link defines model for Link.
+type Link struct {
+	Actions        LinkActions `json:"actions"`
+	AdminDecidedAt *time.Time  `json:"adminDecidedAt"`
+
+	// ByAdmin Admin tạo (WebTaoLienKet)
+	ByAdmin bool `json:"byAdmin"`
+
+	// DataTypes Loại dữ liệu đang được xem (hoặc sẽ được xem khi duyệt)
+	DataTypes []LinkDataType `json:"dataTypes"`
+
+	// EndsOn Ngày cuối còn hiệu lực
+	EndsOn *openapi_types.Date `json:"endsOn"`
+	Id     openapi_types.UUID  `json:"id"`
+
+	// Months Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)
+	Months LinkMonths `json:"months"`
+
+	// Outgoing HTX của người gọi là bên xin xem (luôn false với Admin)
+	Outgoing bool `json:"outgoing"`
+
+	// Owner HTX có dữ liệu
+	Owner          HtxRef     `json:"owner"`
+	OwnerDecidedAt *time.Time `json:"ownerDecidedAt"`
+
+	// ParentId Yêu cầu xin thêm dữ liệu của liên kết này
+	ParentId *openapi_types.UUID `json:"parentId"`
+
+	// PendingExtra Yêu cầu xin thêm dữ liệu đang chờ (G7-16)
+	PendingExtra    *LinkExtra `json:"pendingExtra"`
+	Reason          *string    `json:"reason"`
+	RejectReason    *string    `json:"rejectReason"`
+	RejectedByAdmin bool       `json:"rejectedByAdmin"`
+	RequestedAt     time.Time  `json:"requestedAt"`
+	RequestedByName *string    `json:"requestedByName"`
+
+	// RequestedTypes Loại dữ liệu HTX xin lúc gửi
+	RequestedTypes []LinkDataType      `json:"requestedTypes"`
+	RevokedAt      *time.Time          `json:"revokedAt"`
+	StartsOn       *openapi_types.Date `json:"startsOn"`
+
+	// Status Liên kết HTX (FN-26, FN-27): chờ HTX đồng ý, chờ Admin duyệt, đang liên kết, hết hạn, đã thu hồi, bị từ chối; merged là yêu cầu xin thêm đã gộp vào liên kết cũ (G7-16)
+	Status LinkStatus `json:"status"`
+
+	// Viewer HTX xin xem
+	Viewer HtxRef `json:"viewer"`
+}
+
+// LinkActions defines model for LinkActions.
+type LinkActions struct {
+	// Decide Quản lý HTX có dữ liệu đồng ý hoặc từ chối được (đang chờ HTX đồng ý)
+	Decide bool `json:"decide"`
+
+	// RequestMore "Xin thêm dữ liệu" được (Quản lý HTX xin, liên kết đang chạy, chưa có yêu cầu thêm đang chờ)
+	RequestMore bool `json:"requestMore"`
+
+	// View Mở được XemLienKet (đủ điều kiện FN-07 BR-03)
+	View bool `json:"view"`
+}
+
+// LinkCounts defines model for LinkCounts.
+type LinkCounts struct {
+	Active   int `json:"active"`
+	Incoming int `json:"incoming"`
+	Sent     int `json:"sent"`
+}
+
 // LinkDataType Loại dữ liệu chia sẻ (FN-26 BR-03, G7-11): lịch thời vụ, nhật ký, năng suất, giá vật tư, giá bán, truy xuất QR
 type LinkDataType string
 
-// LinkStatus Liên kết HTX (FN-26, FN-27): chờ chủ HTX đồng ý, chờ Admin duyệt, đang hiệu lực, hết hạn, đã thu hồi, bị từ chối
+// LinkDecision Quyết định trên DuyetLienKet, WebDuyetLienKet: Đồng ý chia sẻ / Duyệt, hoặc Từ chối
+type LinkDecision string
+
+// LinkDecisionInput defines model for LinkDecisionInput.
+type LinkDecisionInput struct {
+	// DataTypes Khi đồng ý/duyệt; chỉ bớt trong các loại đang xin (FN-27 BR-04, G7-14). Bỏ trống là giữ nguyên
+	DataTypes *[]LinkDataType `json:"dataTypes"`
+
+	// Decision Quyết định trên DuyetLienKet, WebDuyetLienKet: Đồng ý chia sẻ / Duyệt, hoặc Từ chối
+	Decision LinkDecision `json:"decision"`
+	Months   *LinkMonths  `json:"months"`
+
+	// Reason Lý do từ chối; Admin từ chối thì bắt buộc
+	Reason *string `json:"reason"`
+}
+
+// LinkExtra defines model for LinkExtra.
+type LinkExtra struct {
+	DataTypes []LinkDataType     `json:"dataTypes"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Status Liên kết HTX (FN-26, FN-27): chờ HTX đồng ý, chờ Admin duyệt, đang liên kết, hết hạn, đã thu hồi, bị từ chối; merged là yêu cầu xin thêm đã gộp vào liên kết cũ (G7-16)
+	Status LinkStatus `json:"status"`
+}
+
+// LinkHtxOptionList defines model for LinkHtxOptionList.
+type LinkHtxOptionList struct {
+	Items []HtxRef `json:"items"`
+}
+
+// LinkInput defines model for LinkInput.
+type LinkInput struct {
+	DataTypes []LinkDataType `json:"dataTypes"`
+
+	// Id UUID tạo trên máy
+	Id openapi_types.UUID `json:"id"`
+
+	// Months Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)
+	Months LinkMonths `json:"months"`
+
+	// OwnerHtxId HTX muốn xem dữ liệu
+	OwnerHtxId openapi_types.UUID `json:"ownerHtxId"`
+
+	// ParentId "Xin thêm dữ liệu" trên liên kết đang chạy (G7-16); duyệt xong gộp vào liên kết cũ, giữ thời hạn cũ
+	ParentId *openapi_types.UUID `json:"parentId"`
+	Reason   *string             `json:"reason"`
+}
+
+// LinkList defines model for LinkList.
+type LinkList struct {
+	Counts LinkCounts `json:"counts"`
+	Items  []Link     `json:"items"`
+}
+
+// LinkLot defines model for LinkLot.
+type LinkLot struct {
+	// Code Mã QR, mở trang truy xuất công khai /t/{code}
+	Code        string    `json:"code"`
+	CreatedAt   time.Time `json:"createdAt"`
+	ProductName string    `json:"productName"`
+}
+
+// LinkMetric Dòng so sánh trên XemLienKet (G7-12). Lịch vụ: ngày bắt đầu, diện tích lúa, giống chính, % đã xuống giống, bước hiện tại. Nhật ký: số bước đã xác nhận, bước gần nhất, ngày bước gần nhất. Sản lượng: dự kiến, đã thu theo cây. Giá vật tư, giá bán theo mặt hàng. Truy xuất QR: số lô.
+type LinkMetric string
+
+// LinkMonths Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)
+type LinkMonths int
+
+// LinkRow defines model for LinkRow.
+type LinkRow struct {
+	// Kind Kiểu giá trị để app định dạng: ngày (yyyy-MM-dd), diện tích ha, chữ, phần trăm, tỉ số "a/b", khối lượng, tiền (đồng), số đếm
+	Kind LinkValueKind `json:"kind"`
+
+	// Label Tên cây trồng, vật tư hoặc sản phẩm của dòng
+	Label *string `json:"label"`
+
+	// Metric Dòng so sánh trên XemLienKet (G7-12). Lịch vụ: ngày bắt đầu, diện tích lúa, giống chính, % đã xuống giống, bước hiện tại. Nhật ký: số bước đã xác nhận, bước gần nhất, ngày bước gần nhất. Sản lượng: dự kiến, đã thu theo cây. Giá vật tư, giá bán theo mặt hàng. Truy xuất QR: số lô.
+	Metric LinkMetric `json:"metric"`
+
+	// Mine Giá trị của HTX mình; null là chưa có
+	Mine *string `json:"mine"`
+
+	// Owner Giá trị của HTX có dữ liệu; null là chưa có
+	Owner *string `json:"owner"`
+
+	// Unit Đơn vị (sản lượng theo yieldUnit; vật tư, sản phẩm theo đơn vị ghi trên phiếu, hợp đồng)
+	Unit *string `json:"unit"`
+}
+
+// LinkStatus Liên kết HTX (FN-26, FN-27): chờ HTX đồng ý, chờ Admin duyệt, đang liên kết, hết hạn, đã thu hồi, bị từ chối; merged là yêu cầu xin thêm đã gộp vào liên kết cũ (G7-16)
 type LinkStatus string
 
 // LinkTab Tab DSLienKet: Đang liên kết, Yêu cầu đến, Đã gửi
 type LinkTab string
+
+// LinkValueKind Kiểu giá trị để app định dạng: ngày (yyyy-MM-dd), diện tích ha, chữ, phần trăm, tỉ số "a/b", khối lượng, tiền (đồng), số đếm
+type LinkValueKind string
+
+// LinkView defines model for LinkView.
+type LinkView struct {
+	Link Link `json:"link"`
+
+	// Lots Truy xuất QR - lô của HTX có dữ liệu, mới nhất trước, tối đa 50
+	Lots []LinkLot `json:"lots"`
+	Rows []LinkRow `json:"rows"`
+
+	// Season Mùa đang chạy của HTX mình (Lịch vụ, Nhật ký, Sản lượng); null khi không có
+	Season *SeasonWindow `json:"season"`
+
+	// Type Loại dữ liệu chia sẻ (FN-26 BR-03, G7-11): lịch thời vụ, nhật ký, năng suất, giá vật tư, giá bán, truy xuất QR
+	Type LinkDataType `json:"type"`
+}
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
@@ -5034,6 +5390,14 @@ type AdminHtxListParams struct {
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// AdminLinkListParams defines parameters for AdminLinkList.
+type AdminLinkListParams struct {
+	Page     *Page         `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize     `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Q        *string       `form:"q,omitempty" json:"q,omitempty"`
+	Tab      *AdminLinkTab `form:"tab,omitempty" json:"tab,omitempty"`
+}
+
 // CatalogListMachineTypesParams defines parameters for CatalogListMachineTypes.
 type CatalogListMachineTypesParams struct {
 	CropGroup *CropGroup `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
@@ -5440,6 +5804,55 @@ type StocktakeSaveParams struct {
 type InventorySuppliersParams struct {
 	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
 	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// LinkListParams defines parameters for LinkList.
+type LinkListParams struct {
+	Q   *string  `form:"q,omitempty" json:"q,omitempty"`
+	Tab *LinkTab `form:"tab,omitempty" json:"tab,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// LinkCreateParams defines parameters for LinkCreate.
+type LinkCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// LinkOptionsParams defines parameters for LinkOptions.
+type LinkOptionsParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// LinkGetParams defines parameters for LinkGet.
+type LinkGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// LinkDecideParams defines parameters for LinkDecide.
+type LinkDecideParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// LinkViewParams defines parameters for LinkView.
+type LinkViewParams struct {
+	Type *LinkDataType `form:"type,omitempty" json:"type,omitempty"`
 
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
@@ -6198,6 +6611,15 @@ type AdminHtxUpdateJSONRequestBody = HtxInput
 // AdminHtxSetStatusJSONRequestBody defines body for AdminHtxSetStatus for application/json ContentType.
 type AdminHtxSetStatusJSONRequestBody = StatusInput
 
+// AdminLinkCreateJSONRequestBody defines body for AdminLinkCreate for application/json ContentType.
+type AdminLinkCreateJSONRequestBody = AdminLinkInput
+
+// AdminLinkDecideJSONRequestBody defines body for AdminLinkDecide for application/json ContentType.
+type AdminLinkDecideJSONRequestBody = LinkDecisionInput
+
+// AdminLinkRevokeJSONRequestBody defines body for AdminLinkRevoke for application/json ContentType.
+type AdminLinkRevokeJSONRequestBody = ReasonInput
+
 // AdminSetOtpEnabledJSONRequestBody defines body for AdminSetOtpEnabled for application/json ContentType.
 type AdminSetOtpEnabledJSONRequestBody = SetOtpEnabledRequest
 
@@ -6302,6 +6724,12 @@ type StocktakeCreateJSONRequestBody = StocktakeCreate
 
 // StocktakeSaveJSONRequestBody defines body for StocktakeSave for application/json ContentType.
 type StocktakeSaveJSONRequestBody = StocktakeInput
+
+// LinkCreateJSONRequestBody defines body for LinkCreate for application/json ContentType.
+type LinkCreateJSONRequestBody = LinkInput
+
+// LinkDecideJSONRequestBody defines body for LinkDecide for application/json ContentType.
+type LinkDecideJSONRequestBody = LinkDecisionInput
 
 // MeSetLastRoleJSONRequestBody defines body for MeSetLastRole for application/json ContentType.
 type MeSetLastRoleJSONRequestBody = LastRoleInput

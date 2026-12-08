@@ -22,6 +22,9 @@ import type {
   AdminCatalogListVarietiesParams,
   AdminCatalogSeasonDefaultsParams,
   AdminHtxListParams,
+  AdminLinkInput,
+  AdminLinkList,
+  AdminLinkListParams,
   AuthSettings,
   BulkCheck,
   BulkFile,
@@ -79,6 +82,7 @@ import type {
   HtxProfile,
   HtxProfileInput,
   HtxProfileListParcelsParams,
+  HtxRefList,
   HtxSeasonInput,
   InventoryConsumptionParams,
   InventoryOverview,
@@ -95,6 +99,15 @@ import type {
   LandTypeInput,
   LandTypeList,
   LastRoleInput,
+  Link,
+  LinkDecisionInput,
+  LinkHtxOptionList,
+  LinkInput,
+  LinkList,
+  LinkListParams,
+  LinkOptionsParams,
+  LinkView,
+  LinkViewParams,
   LoginRequest,
   LoginResponse,
   MachineReport,
@@ -7646,6 +7659,471 @@ export const getPublicTraceGetUrl = (code: string,) => {
 export const publicTraceGet = async (code: string, options?: Parameters<typeof htxFetch>[1]): Promise<publicTraceGetResponse> => {
 
   return htxFetch<publicTraceGetResponse>(getPublicTraceGetUrl(code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type linkListResponse200 = {
+  data: LinkList
+  status: 200
+}
+
+export type linkListResponseSuccess = (linkListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type linkListResponse = (linkListResponseSuccess)
+
+export const getLinkListUrl = (params?: LinkListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/links?${stringifiedParams}` : `/v1/links`
+}
+
+/**
+ * Quyền: module Liên kết HTX, Xem. DSLienKet (FN-26): tìm theo tên HTX; tab Đang liên kết (hai chiều) / Chờ duyệt (yêu cầu HTX khác gửi mình) / Đã gửi (G7-21), kèm số từng tab. Hết hạn tính theo ngày lúc đọc (FN-27 AC-02).
+ */
+export const linkList = async (params?: LinkListParams, options?: Parameters<typeof htxFetch>[1]): Promise<linkListResponse> => {
+
+  return htxFetch<linkListResponse>(getLinkListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type linkCreateResponse201 = {
+  data: Link
+  status: 201
+}
+
+export type linkCreateResponseSuccess = (linkCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type linkCreateResponse = (linkCreateResponseSuccess)
+
+export const getLinkCreateUrl = () => {
+
+
+
+
+  return `/v1/links`
+}
+
+/**
+ * Quyền: Quản lý HTX, module Liên kết HTX đã bật (G7-20). "Gửi yêu cầu" (FN-26 B1-B2): HTX đang hoạt động đã bật module (G7-17), ít nhất một loại dữ liệu, thời hạn 3/6/12 tháng (G7-13). Mỗi cặp chỉ một liên kết đang chờ hoặc đang chạy (G7-19). parentId là "Xin thêm dữ liệu" trên liên kết đang chạy (G7-16). HTX kia nhận thông báo.
+ */
+export const linkCreate = async (linkInput: LinkInput, options?: Parameters<typeof htxFetch>[1]): Promise<linkCreateResponse> => {
+
+  return htxFetch<linkCreateResponse>(getLinkCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(linkInput)
+  }
+);}
+
+
+
+export type linkOptionsResponse200 = {
+  data: LinkHtxOptionList
+  status: 200
+}
+
+export type linkOptionsResponseSuccess = (linkOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type linkOptionsResponse = (linkOptionsResponseSuccess)
+
+export const getLinkOptionsUrl = (params?: LinkOptionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/links/options?${stringifiedParams}` : `/v1/links/options`
+}
+
+/**
+ * Quyền: Quản lý HTX, module Liên kết HTX đã bật (G7-20). HTX chọn được trên TaoLienKet: đang hoạt động, đã bật module Liên kết HTX, không phải HTX mình, kèm tỉnh.
+ */
+export const linkOptions = async (params?: LinkOptionsParams, options?: Parameters<typeof htxFetch>[1]): Promise<linkOptionsResponse> => {
+
+  return htxFetch<linkOptionsResponse>(getLinkOptionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type linkGetResponse200 = {
+  data: Link
+  status: 200
+}
+
+export type linkGetResponseSuccess = (linkGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type linkGetResponse = (linkGetResponseSuccess)
+
+export const getLinkGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/links/${id}`
+}
+
+/**
+ * Quyền: module Liên kết HTX, Xem. Chi tiết liên kết của HTX mình (một trong hai bên), kèm thao tác được phép.
+ */
+export const linkGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<linkGetResponse> => {
+
+  return htxFetch<linkGetResponse>(getLinkGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type linkDecideResponse200 = {
+  data: Link
+  status: 200
+}
+
+export type linkDecideResponseSuccess = (linkDecideResponse200) & {
+  headers: Headers;
+};
+;
+
+export type linkDecideResponse = (linkDecideResponseSuccess)
+
+export const getLinkDecideUrl = (id: string,) => {
+
+
+
+
+  return `/v1/links/${id}/decision`
+}
+
+/**
+ * Quyền: Quản lý HTX, module Liên kết HTX đã bật (G7-20). DuyetLienKet (FN-26 B3): HTX có dữ liệu "Đồng ý chia sẻ" (chỉ bớt loại dữ liệu, G7-14; đổi thời hạn) hoặc "Từ chối" (HTX xin nhận thông báo).
+ */
+export const linkDecide = async (id: string,
+    linkDecisionInput: LinkDecisionInput, options?: Parameters<typeof htxFetch>[1]): Promise<linkDecideResponse> => {
+
+  return htxFetch<linkDecideResponse>(getLinkDecideUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(linkDecisionInput)
+  }
+);}
+
+
+
+export type linkViewResponse200 = {
+  data: LinkView
+  status: 200
+}
+
+export type linkViewResponseSuccess = (linkViewResponse200) & {
+  headers: Headers;
+};
+;
+
+export type linkViewResponse = (linkViewResponseSuccess)
+
+export const getLinkViewUrl = (id: string,
+    params?: LinkViewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/links/${id}/view?${stringifiedParams}` : `/v1/links/${id}/view`
+}
+
+/**
+ * Quyền: module Liên kết HTX, Xem. XemLienKet (FN-26 B5): chỉ khi liên kết đang chạy, chưa hết hạn, hai HTX còn bật module, người xem được Admin chọn HTX này (FN-07 BR-03) và loại dữ liệu nằm trong liên kết (AC-01, AC-02). So sánh HTX kia với HTX mình theo mùa đang chạy (G7-12); chỉ đọc.
+ */
+export const linkView = async (id: string,
+    params?: LinkViewParams, options?: Parameters<typeof htxFetch>[1]): Promise<linkViewResponse> => {
+
+  return htxFetch<linkViewResponse>(getLinkViewUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminLinkListResponse200 = {
+  data: AdminLinkList
+  status: 200
+}
+
+export type adminLinkListResponseSuccess = (adminLinkListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminLinkListResponse = (adminLinkListResponseSuccess)
+
+export const getAdminLinkListUrl = (params?: AdminLinkListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/links?${stringifiedParams}` : `/v1/admin/links`
+}
+
+/**
+ * Quyền: Admin nền tảng. WebLienKet (FN-27 B1): tab Chờ Admin duyệt / Chờ HTX đồng ý / Đang liên kết / Từ chối, thu hồi, hết hạn; tìm theo tên HTX; kèm số từng tab.
+ */
+export const adminLinkList = async (params?: AdminLinkListParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminLinkListResponse> => {
+
+  return htxFetch<adminLinkListResponse>(getAdminLinkListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminLinkCreateResponse201 = {
+  data: Link
+  status: 201
+}
+
+export type adminLinkCreateResponseSuccess = (adminLinkCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminLinkCreateResponse = (adminLinkCreateResponseSuccess)
+
+export const getAdminLinkCreateUrl = () => {
+
+
+
+
+  return `/v1/admin/links`
+}
+
+/**
+ * Quyền: Admin nền tảng. WebTaoLienKet: Admin tạo liên kết giữa hai HTX, hiệu lực ngay; hai HTX nhận thông báo.
+ */
+export const adminLinkCreate = async (adminLinkInput: AdminLinkInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminLinkCreateResponse> => {
+
+  return htxFetch<adminLinkCreateResponse>(getAdminLinkCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(adminLinkInput)
+  }
+);}
+
+
+
+export type adminLinkGetResponse200 = {
+  data: Link
+  status: 200
+}
+
+export type adminLinkGetResponseSuccess = (adminLinkGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminLinkGetResponse = (adminLinkGetResponseSuccess)
+
+export const getAdminLinkGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/links/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. WebDuyetLienKet: chi tiết liên kết.
+ */
+export const adminLinkGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminLinkGetResponse> => {
+
+  return htxFetch<adminLinkGetResponse>(getAdminLinkGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminLinkDecideResponse200 = {
+  data: Link
+  status: 200
+}
+
+export type adminLinkDecideResponseSuccess = (adminLinkDecideResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminLinkDecideResponse = (adminLinkDecideResponseSuccess)
+
+export const getAdminLinkDecideUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/links/${id}/decision`
+}
+
+/**
+ * Quyền: Admin nền tảng. WebDuyetLienKet "Lưu quyết định" (FN-27 B2-B3): Duyệt (chỉ bớt loại dữ liệu, BR-04; đặt thời hạn, hiệu lực từ hôm nay) hoặc Từ chối (bắt buộc lý do). Hai HTX nhận thông báo; ghi nhật ký.
+ */
+export const adminLinkDecide = async (id: string,
+    linkDecisionInput: LinkDecisionInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminLinkDecideResponse> => {
+
+  return htxFetch<adminLinkDecideResponse>(getAdminLinkDecideUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(linkDecisionInput)
+  }
+);}
+
+
+
+export type adminLinkRevokeResponse200 = {
+  data: Link
+  status: 200
+}
+
+export type adminLinkRevokeResponseSuccess = (adminLinkRevokeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminLinkRevokeResponse = (adminLinkRevokeResponseSuccess)
+
+export const getAdminLinkRevokeUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/links/${id}/revoke`
+}
+
+/**
+ * Quyền: Admin nền tảng. "Thu hồi liên kết" (FN-27 AC-01): mất quyền xem ngay; hai HTX nhận thông báo; ghi nhật ký.
+ */
+export const adminLinkRevoke = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminLinkRevokeResponse> => {
+
+  return htxFetch<adminLinkRevokeResponse>(getAdminLinkRevokeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type adminLinkViewableResponse200 = {
+  data: HtxRefList
+  status: 200
+}
+
+export type adminLinkViewableResponseSuccess = (adminLinkViewableResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminLinkViewableResponse = (adminLinkViewableResponseSuccess)
+
+export const getAdminLinkViewableUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/htx/${id}/viewable`
+}
+
+/**
+ * Quyền: Admin nền tảng. FN-07 B4: các HTX mà HTX này đang được xem qua liên kết đang chạy (lựa chọn "Được xem dữ liệu của HTX" trên Thêm/Sửa người dùng).
+ */
+export const adminLinkViewable = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminLinkViewableResponse> => {
+
+  return htxFetch<adminLinkViewableResponse>(getAdminLinkViewableUrl(id),
   {
     ...options,
     method: 'GET'

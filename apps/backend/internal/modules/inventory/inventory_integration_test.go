@@ -89,6 +89,7 @@ type env struct {
 	qtLua             api.ProcessDetail
 	urea, thuoc, hidd api.Material
 	worker, buyer     api.StaffProfile // cán bộ HTX A nhận hàng, mua vật tư
+	svc               inventory.Service
 }
 
 func setup(t *testing.T) *env {
@@ -168,11 +169,12 @@ func setup(t *testing.T) *env {
 	st.Register(r, requireUser, staff.Guards{
 		View: guard.Require(shared.ModuleStaff, shared.LevelView), Edit: guard.Require(shared.ModuleStaff, shared.LevelEdit), Idempotency: idem,
 	})
-	inventory.New(inventory.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Staff: st.Service(), Plans: prod.Service(),
-		Storage: store, Now: nowFn}).Register(r, requireUser, inventory.Guards{
+	inv := inventory.New(inventory.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Staff: st.Service(), Plans: prod.Service(),
+		Storage: store, Now: nowFn})
+	inv.Register(r, requireUser, inventory.Guards{
 		View: guard.Require(shared.ModuleInventory, shared.LevelView), Edit: guard.Require(shared.ModuleInventory, shared.LevelEdit), Idempotency: idem,
 	})
-	e := &env{t: t, pool: pool, router: r, store: store,
+	e := &env{t: t, pool: pool, router: r, store: store, svc: inv.Service(),
 		admin: sign(adminID, true), mA: sign(managerA, false), sA: sign(staffA, false), mB: sign(managerB, false)}
 	e.catalog()
 	e.worker = e.staff("Nguyễn Văn Nhận", "0911000001", "079000000001")
@@ -783,5 +785,29 @@ func TestIsolation(t *testing.T) {
 	e.ok(get("/v1/inventory/receipts", e.mB, htxB), http.StatusOK, &list)
 	if list.Total != 1 || list.Items[0].Code != "PN-2026-0001" {
 		t.Errorf("phiếu HTX B: %+v", list)
+	}
+}
+
+// G7-12: giá nhập mua gần nhất theo vật tư cho liên kết HTX; bỏ phiếu đã hủy, phiếu trước mốc ngày, HTX khác.
+func TestRecentPrices(t *testing.T) {
+	e := setup(t)
+	e.receive(line(e.urea.Id, "100", "10000"))
+	e.receive(line(e.urea.Id, "50", "10500"))
+	cancelled := e.receive(line(e.thuoc.Id, "5", "50000"))
+	e.ok(write(http.MethodPost, "/v1/inventory/receipts/"+cancelled.Id.String()+"/cancel", e.mA, htxA, api.CancelInput{Reason: "Nhập nhầm"}),
+		http.StatusOK, nil)
+	ctx := context.Background()
+	got, err := e.svc.RecentPrices(ctx, htxA, time.Date(2026, 9, 9, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].MaterialID != e.urea.Id || got[0].UnitPrice != 10500 || got[0].Unit != "kg" {
+		t.Fatalf("giá nhập gần nhất: %+v", got)
+	}
+	if got, err = e.svc.RecentPrices(ctx, htxA, time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)); err != nil || len(got) != 0 {
+		t.Fatalf("phiếu trước mốc ngày: %+v %v", got, err)
+	}
+	if got, err = e.svc.RecentPrices(ctx, htxB, time.Date(2026, 9, 9, 0, 0, 0, 0, time.UTC)); err != nil || len(got) != 0 {
+		t.Fatalf("HTX B thấy giá HTX A: %+v %v", got, err)
 	}
 }

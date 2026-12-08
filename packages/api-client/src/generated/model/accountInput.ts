@@ -32,6 +32,11 @@ export interface AccountInput {
   /** Chỉ với staff. Bỏ trống thì gán quyền gợi ý theo chức vụ (FN-08 B4); chỉ module HTX đã bật */
   permissions?: PermissionGrants | null;
   /**
+     * FN-07 B4 "Được xem dữ liệu của HTX": HTX khác mà người này được xem qua liên kết đang chạy (HTX của mình luôn có). Bỏ trống là giữ nguyên
+     * @nullable
+     */
+  viewHtxIds?: string[] | null;
+  /**
      * Chỉ khi công tắc OTP Tắt; bỏ trống thì hệ thống tạo ngẫu nhiên. Ít nhất 8 ký tự, có chữ và số
      * @nullable
      */

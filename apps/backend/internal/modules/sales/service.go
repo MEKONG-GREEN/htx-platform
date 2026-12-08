@@ -29,6 +29,8 @@ type ListFilter struct {
 
 // Service là nghiệp vụ Kinh doanh. htxID đã qua access.Guard (module sales); hàm Public* không cần đăng nhập.
 type Service interface {
+	// RecentPrices: giá hợp đồng đã ký gần nhất cho liên kết HTX (FN-26, G7-12).
+	RecentPrices(ctx context.Context, htxID uuid.UUID) ([]SalePrice, error)
 	// FN-21 Hợp đồng bán.
 	Partners(ctx context.Context, htxID uuid.UUID, kind *api.PartnerKind, q *string) (api.PartnerList, error)
 	ProductOptions(ctx context.Context, htxID uuid.UUID, exclude *uuid.UUID) (api.ContractProductOptionList, error)

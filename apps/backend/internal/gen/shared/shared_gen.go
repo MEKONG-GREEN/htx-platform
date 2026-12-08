@@ -618,6 +618,63 @@ func (v LinkDataType) Valid() bool {
 	return false
 }
 
+// LinkDecision là giá trị của enum linkDecision (danh mục dùng chung, ADR 0010).
+type LinkDecision string
+
+// Giá trị của LinkDecision, theo thứ tự hiển thị.
+const (
+	LinkDecisionApprove LinkDecision = "approve"
+	LinkDecisionReject  LinkDecision = "reject"
+)
+
+// LinkDecisionValues trả mọi giá trị của LinkDecision theo thứ tự hiển thị.
+func LinkDecisionValues() []LinkDecision {
+	return []LinkDecision{LinkDecisionApprove, LinkDecisionReject}
+}
+
+// Valid cho biết v có trong LinkDecision.
+func (v LinkDecision) Valid() bool {
+	switch v {
+	case LinkDecisionApprove, LinkDecisionReject:
+		return true
+	}
+	return false
+}
+
+// LinkMetric là giá trị của enum linkMetric (danh mục dùng chung, ADR 0010).
+type LinkMetric string
+
+// Giá trị của LinkMetric, theo thứ tự hiển thị.
+const (
+	LinkMetricSeasonStart    LinkMetric = "season_start"
+	LinkMetricRiceArea       LinkMetric = "rice_area"
+	LinkMetricMainVariety    LinkMetric = "main_variety"
+	LinkMetricSownPct        LinkMetric = "sown_pct"
+	LinkMetricCurrentStep    LinkMetric = "current_step"
+	LinkMetricStepsDone      LinkMetric = "steps_done"
+	LinkMetricLastStep       LinkMetric = "last_step"
+	LinkMetricLastStepOn     LinkMetric = "last_step_on"
+	LinkMetricExpectedYield  LinkMetric = "expected_yield"
+	LinkMetricHarvestedYield LinkMetric = "harvested_yield"
+	LinkMetricMaterialPrice  LinkMetric = "material_price"
+	LinkMetricSalePrice      LinkMetric = "sale_price"
+	LinkMetricLotCount       LinkMetric = "lot_count"
+)
+
+// LinkMetricValues trả mọi giá trị của LinkMetric theo thứ tự hiển thị.
+func LinkMetricValues() []LinkMetric {
+	return []LinkMetric{LinkMetricSeasonStart, LinkMetricRiceArea, LinkMetricMainVariety, LinkMetricSownPct, LinkMetricCurrentStep, LinkMetricStepsDone, LinkMetricLastStep, LinkMetricLastStepOn, LinkMetricExpectedYield, LinkMetricHarvestedYield, LinkMetricMaterialPrice, LinkMetricSalePrice, LinkMetricLotCount}
+}
+
+// Valid cho biết v có trong LinkMetric.
+func (v LinkMetric) Valid() bool {
+	switch v {
+	case LinkMetricSeasonStart, LinkMetricRiceArea, LinkMetricMainVariety, LinkMetricSownPct, LinkMetricCurrentStep, LinkMetricStepsDone, LinkMetricLastStep, LinkMetricLastStepOn, LinkMetricExpectedYield, LinkMetricHarvestedYield, LinkMetricMaterialPrice, LinkMetricSalePrice, LinkMetricLotCount:
+		return true
+	}
+	return false
+}
+
 // LinkStatus là giá trị của enum linkStatus (danh mục dùng chung, ADR 0010).
 type LinkStatus string
 
@@ -629,17 +686,18 @@ const (
 	LinkStatusExpired      LinkStatus = "expired"
 	LinkStatusRevoked      LinkStatus = "revoked"
 	LinkStatusRejected     LinkStatus = "rejected"
+	LinkStatusMerged       LinkStatus = "merged"
 )
 
 // LinkStatusValues trả mọi giá trị của LinkStatus theo thứ tự hiển thị.
 func LinkStatusValues() []LinkStatus {
-	return []LinkStatus{LinkStatusPendingOwner, LinkStatusPendingAdmin, LinkStatusActive, LinkStatusExpired, LinkStatusRevoked, LinkStatusRejected}
+	return []LinkStatus{LinkStatusPendingOwner, LinkStatusPendingAdmin, LinkStatusActive, LinkStatusExpired, LinkStatusRevoked, LinkStatusRejected, LinkStatusMerged}
 }
 
 // Valid cho biết v có trong LinkStatus.
 func (v LinkStatus) Valid() bool {
 	switch v {
-	case LinkStatusPendingOwner, LinkStatusPendingAdmin, LinkStatusActive, LinkStatusExpired, LinkStatusRevoked, LinkStatusRejected:
+	case LinkStatusPendingOwner, LinkStatusPendingAdmin, LinkStatusActive, LinkStatusExpired, LinkStatusRevoked, LinkStatusRejected, LinkStatusMerged:
 		return true
 	}
 	return false
@@ -664,6 +722,35 @@ func LinkTabValues() []LinkTab {
 func (v LinkTab) Valid() bool {
 	switch v {
 	case LinkTabActive, LinkTabIncoming, LinkTabSent:
+		return true
+	}
+	return false
+}
+
+// LinkValueKind là giá trị của enum linkValueKind (danh mục dùng chung, ADR 0010).
+type LinkValueKind string
+
+// Giá trị của LinkValueKind, theo thứ tự hiển thị.
+const (
+	LinkValueKindDate     LinkValueKind = "date"
+	LinkValueKindArea     LinkValueKind = "area"
+	LinkValueKindText     LinkValueKind = "text"
+	LinkValueKindPercent  LinkValueKind = "percent"
+	LinkValueKindRatio    LinkValueKind = "ratio"
+	LinkValueKindQuantity LinkValueKind = "quantity"
+	LinkValueKindMoney    LinkValueKind = "money"
+	LinkValueKindCount    LinkValueKind = "count"
+)
+
+// LinkValueKindValues trả mọi giá trị của LinkValueKind theo thứ tự hiển thị.
+func LinkValueKindValues() []LinkValueKind {
+	return []LinkValueKind{LinkValueKindDate, LinkValueKindArea, LinkValueKindText, LinkValueKindPercent, LinkValueKindRatio, LinkValueKindQuantity, LinkValueKindMoney, LinkValueKindCount}
+}
+
+// Valid cho biết v có trong LinkValueKind.
+func (v LinkValueKind) Valid() bool {
+	switch v {
+	case LinkValueKindDate, LinkValueKindArea, LinkValueKindText, LinkValueKindPercent, LinkValueKindRatio, LinkValueKindQuantity, LinkValueKindMoney, LinkValueKindCount:
 		return true
 	}
 	return false
@@ -1362,8 +1449,11 @@ func Enums() map[string][]string {
 		"harvestMode":        {"single", "multiple"},
 		"issuePurpose":       {"plan", "sale", "other"},
 		"linkDataType":       {"plan_calendar", "diary", "yield", "material_price", "sale_price", "qr_trace"},
-		"linkStatus":         {"pending_owner", "pending_admin", "active", "expired", "revoked", "rejected"},
+		"linkDecision":       {"approve", "reject"},
+		"linkMetric":         {"season_start", "rice_area", "main_variety", "sown_pct", "current_step", "steps_done", "last_step", "last_step_on", "expected_yield", "harvested_yield", "material_price", "sale_price", "lot_count"},
+		"linkStatus":         {"pending_owner", "pending_admin", "active", "expired", "revoked", "rejected", "merged"},
 		"linkTab":            {"active", "incoming", "sent"},
+		"linkValueKind":      {"date", "area", "text", "percent", "ratio", "quantity", "money", "count"},
 		"machineSource":      {"own", "rented", "staff"},
 		"materialGroup":      {"fertilizer", "pesticide", "seed", "fuel", "collection"},
 		"notificationType":   {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result", "service_charge", "contract_pending", "contract_signed", "collection_appointment", "weigh_review", "task_assigned", "task_submitted", "task_reviewed", "task_cancelled", "link_request"},

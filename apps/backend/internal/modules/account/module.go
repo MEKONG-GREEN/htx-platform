@@ -7,19 +7,30 @@
 package account
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/mail"
 )
+
+// Links là quyền "Được xem dữ liệu của HTX" (FN-07 B4); linking.Service thỏa. Nil là chưa bật (không đọc, không lưu).
+type Links interface {
+	Grants(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID][]api.HtxRef, error)
+	CheckGrants(ctx context.Context, userID uuid.UUID, viewerHtxID *uuid.UUID, ownerIDs []uuid.UUID) error
+	SetGrants(ctx context.Context, actor, userID uuid.UUID, viewerHtxID *uuid.UUID, ownerIDs []uuid.UUID) error
+}
 
 // Deps là phụ thuộc của module.
 type Deps struct {
 	Pool   *pgxpool.Pool
 	Htx    htx.Service
+	Links  Links
 	Mailer mail.Sender
 	Logger *slog.Logger
 	// Now nil là time.Now (test truyền đồng hồ cố định).
@@ -31,5 +42,5 @@ func New(d Deps) *Handler {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	return NewHandler(&service{repo: &repository{pool: d.Pool}, htx: d.Htx, mailer: d.Mailer, logger: d.Logger, now: d.Now})
+	return NewHandler(&service{repo: &repository{pool: d.Pool}, htx: d.Htx, links: d.Links, mailer: d.Mailer, logger: d.Logger, now: d.Now})
 }

@@ -21,4 +21,9 @@ export interface AccountUpdate {
   position?: Position | null;
   /** Chỉ với staff; bỏ trống thì giữ quyền đang có */
   permissions?: PermissionGrants | null;
+  /**
+     * FN-07 B4 "Được xem dữ liệu của HTX": HTX khác mà người này được xem qua liên kết đang chạy (HTX của mình luôn có). Bỏ trống là giữ nguyên
+     * @nullable
+     */
+  viewHtxIds?: string[] | null;
 }

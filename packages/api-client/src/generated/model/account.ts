@@ -7,6 +7,7 @@
  */
 import type { AccountRole } from './accountRole';
 import type { Activation } from './activation';
+import type { HtxRef } from './htxRef';
 import type { PermissionGrants } from './permissionGrants';
 import type { Position } from './position';
 import type { RecordStatus } from './recordStatus';
@@ -26,6 +27,8 @@ export interface Account {
   permissions: PermissionGrants;
   /** Quyền thực tế (bỏ module HTX tắt; Quản lý HTX có Nhập mọi module đã bật) */
   effectivePermissions: PermissionGrants;
+  /** FN-07 B4: HTX khác Admin đã chọn cho người này xem (cột "Xem dữ liệu HTX"); chỉ có tác dụng khi liên kết còn chạy */
+  viewHtx: HtxRef[];
   status: RecordStatus;
   activation: Activation | null;
   /** Lần gửi email mật khẩu tạm gần nhất thất bại; Admin gửi lại */

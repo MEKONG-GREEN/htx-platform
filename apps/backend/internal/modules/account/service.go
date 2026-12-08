@@ -55,6 +55,7 @@ type Service interface {
 type service struct {
 	repo   *repository
 	htx    htx.Service
+	links  Links
 	mailer mail.Sender
 	logger *slog.Logger
 	now    func() time.Time
@@ -72,7 +73,47 @@ func (s *service) List(ctx context.Context, f Filter) (api.AccountList, error) {
 	for i := range out.Items {
 		out.Items[i].Phone = pii.MaskPhone(out.Items[i].Phone)
 	}
+	if err := s.fillViewHtx(ctx, out.Items); err != nil {
+		return out, err
+	}
 	return out, nil
+}
+
+// fillViewHtx điền HTX được xem (FN-07 B4) cho các tài khoản.
+func (s *service) fillViewHtx(ctx context.Context, accs []api.Account) error {
+	if s.links == nil || len(accs) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, 0, len(accs))
+	for _, a := range accs {
+		ids = append(ids, a.Id)
+	}
+	g, err := s.links.Grants(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range accs {
+		if v, ok := g[accs[i].Id]; ok {
+			accs[i].ViewHtx = v
+		}
+	}
+	return nil
+}
+
+// saveViewHtx lưu lựa chọn "Được xem dữ liệu của HTX" khi form gửi lên (nil là giữ nguyên).
+func (s *service) saveViewHtx(ctx context.Context, actor, id uuid.UUID, htxID *uuid.UUID, ids *[]uuid.UUID) error {
+	if s.links == nil || ids == nil {
+		return nil
+	}
+	return s.links.SetGrants(ctx, actor, id, htxID, *ids)
+}
+
+// checkViewHtx kiểm lựa chọn trước khi lưu tài khoản.
+func (s *service) checkViewHtx(ctx context.Context, id uuid.UUID, htxID *uuid.UUID, ids *[]uuid.UUID) error {
+	if s.links == nil || ids == nil {
+		return nil
+	}
+	return s.links.CheckGrants(ctx, id, htxID, *ids)
 }
 
 func (s *service) Get(ctx context.Context, actor, id uuid.UUID) (api.Account, error) {
@@ -87,7 +128,15 @@ func (s *service) Get(ctx context.Context, actor, id uuid.UUID) (api.Account, er
 }
 
 func (s *service) get(ctx context.Context, id uuid.UUID) (api.Account, error) {
-	return s.repo.get(ctx, s.repo.pool, id)
+	a, err := s.repo.get(ctx, s.repo.pool, id)
+	if err != nil {
+		return a, err
+	}
+	one := []api.Account{a}
+	if err := s.fillViewHtx(ctx, one); err != nil {
+		return api.Account{}, err
+	}
+	return one[0], nil
 }
 
 func (s *service) OtpHistory(ctx context.Context) (api.OtpSettingHistory, error) {
@@ -184,7 +233,22 @@ func (s *service) Create(ctx context.Context, actor uuid.UUID, in api.AccountInp
 	if err != nil {
 		return api.AccountCreated{}, err
 	}
-	return s.commit(ctx, actor, d)
+	if err := s.checkViewHtx(ctx, uuid.Nil, d.rec.htxID, in.ViewHtxIds); err != nil {
+		return api.AccountCreated{}, err
+	}
+	out, err := s.commit(ctx, actor, d)
+	if err != nil {
+		return out, err
+	}
+	if in.ViewHtxIds != nil && len(*in.ViewHtxIds) > 0 {
+		if err := s.saveViewHtx(ctx, actor, out.Account.Id, d.rec.htxID, in.ViewHtxIds); err != nil {
+			return out, err
+		}
+		if out.Account, err = s.get(ctx, out.Account.Id); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }
 
 // draft là tài khoản mới đã kiểm xong, chưa băm mật khẩu (password rỗng thì tạo ngẫu nhiên khi lưu).
@@ -343,9 +407,18 @@ func (s *service) Update(ctx context.Context, actor, id uuid.UUID, in api.Accoun
 	if err := s.checkUnique(ctx, "", p.email, &id); err != nil {
 		return api.Account{}, err
 	}
-	return s.repo.update(ctx, actor, id, accountChange{
+	if err := s.checkViewHtx(ctx, id, cur.HtxId, in.ViewHtxIds); err != nil {
+		return api.Account{}, err
+	}
+	if _, err := s.repo.update(ctx, actor, id, accountChange{
 		fullName: p.fullName, email: p.email, role: p.role, position: p.position, perms: perms,
-	}, s.now())
+	}, s.now()); err != nil {
+		return api.Account{}, err
+	}
+	if err := s.saveViewHtx(ctx, actor, id, cur.HtxId, in.ViewHtxIds); err != nil {
+		return api.Account{}, err
+	}
+	return s.get(ctx, id)
 }
 
 func (s *service) SetStatus(ctx context.Context, actor, id uuid.UUID, status api.RecordStatus) (api.Account, error) {
@@ -355,7 +428,10 @@ func (s *service) SetStatus(ctx context.Context, actor, id uuid.UUID, status api
 	if actor == id && status == api.RecordStatusInactive {
 		return api.Account{}, httpx.InvalidField("status", "Không tự khóa tài khoản đang dùng")
 	}
-	return s.repo.setStatus(ctx, actor, id, status, s.now())
+	if _, err := s.repo.setStatus(ctx, actor, id, status, s.now()); err != nil {
+		return api.Account{}, err
+	}
+	return s.get(ctx, id)
 }
 
 // ResetPasswords đặt lại mật khẩu (FN-08 luồng phụ). Công tắc Bật: mật khẩu tạm gửi email, bắt đổi lần đầu.

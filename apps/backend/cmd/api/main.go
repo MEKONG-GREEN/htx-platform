@@ -28,6 +28,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/home"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/linking"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/qr"
@@ -126,8 +127,6 @@ func run() error {
 	htxHandler.RegisterProfile(router, requireUser, htx.HtxGuards{
 		View: memberView, Edit: memberEdit, AcceptTerms: guard.RequireManagerBeforeTerms(), Idempotency: idem,
 	})
-	account.New(account.Deps{Pool: pool, Htx: htxHandler.Service(), Mailer: mailer, Logger: logger}).
-		Register(router, requireUser, requireAdmin)
 	// Nền tảng trên app (FN-28, FN-29): trang chủ, thông báo, thời tiết.
 	notifications := notification.New(pool, nil)
 	notifications.Register(router, requireUser, memberView, idem)
@@ -213,6 +212,16 @@ func run() error {
 	go task.RunReminders(ctx, taskHandler.Service(), reminderEvery, func(err error) {
 		logger.Error("job nhắc việc thất bại", "err", err)
 	})
+	// Liên kết HTX (FN-26, FN-27); tài khoản Admin dùng quyền "Được xem dữ liệu của HTX" (FN-07 B4) của module này.
+	linkingHandler := linking.New(linking.Deps{Pool: pool, Managers: htxHandler.Service(), Plans: productionHandler.Service(),
+		Materials: inventoryHandler.Service(), Sales: salesHandler.Service(), Lots: qrHandler.Service(),
+		Notify: notifications.Service(), Logger: logger})
+	linkingHandler.Register(router, requireUser, linking.Guards{
+		View: guard.Require(shared.ModuleLinking, shared.LevelView), Edit: guard.Require(shared.ModuleLinking, shared.LevelEdit),
+		Idempotency: idem, Admin: requireAdmin,
+	})
+	account.New(account.Deps{Pool: pool, Htx: htxHandler.Service(), Links: linkingHandler.Service(), Mailer: mailer, Logger: logger}).
+		Register(router, requireUser, requireAdmin)
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
 	errc := make(chan error, 1)

@@ -25,6 +25,10 @@ tags:
     description: Mã QR theo hợp đồng và tem (FN-22), module qr
   - name: task
     description: Giao việc (FN-25), module task
+  - name: linking
+    description: Liên kết dữ liệu HTX phía HTX (FN-26), module linking
+  - name: admin-links
+    description: Duyệt liên kết HTX (FN-27), quyền Admin
   - name: public
     description: Trang công khai không đăng nhập - bên mua ký hợp đồng qua link (FN-21), truy xuất QR (FN-22)
   - name: admin-htx
@@ -4256,6 +4260,255 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicTrace'
 
+  /v1/links:
+    get:
+      operationId: Link_list
+      tags: [linking]
+      description: 'Quyền: module Liên kết HTX, Xem. DSLienKet (FN-26): tìm theo tên HTX; tab Đang liên kết (hai chiều) / Chờ duyệt (yêu cầu HTX khác gửi mình) / Đã gửi (G7-21), kèm số từng tab. Hết hạn tính theo ngày lúc đọc (FN-27 AC-02).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: tab
+          in: query
+          schema:
+            $ref: '#/components/schemas/LinkTab'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkList'
+    post:
+      operationId: Link_create
+      tags: [linking]
+      description: 'Quyền: Quản lý HTX, module Liên kết HTX đã bật (G7-20). "Gửi yêu cầu" (FN-26 B1-B2): HTX đang hoạt động đã bật module (G7-17), ít nhất một loại dữ liệu, thời hạn 3/6/12 tháng (G7-13). Mỗi cặp chỉ một liên kết đang chờ hoặc đang chạy (G7-19). parentId là "Xin thêm dữ liệu" trên liên kết đang chạy (G7-16). HTX kia nhận thông báo.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+  /v1/links/options:
+    get:
+      operationId: Link_options
+      tags: [linking]
+      description: 'Quyền: Quản lý HTX, module Liên kết HTX đã bật (G7-20). HTX chọn được trên TaoLienKet: đang hoạt động, đã bật module Liên kết HTX, không phải HTX mình, kèm tỉnh.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkHtxOptionList'
+  /v1/links/{id}:
+    get:
+      operationId: Link_get
+      tags: [linking]
+      description: 'Quyền: module Liên kết HTX, Xem. Chi tiết liên kết của HTX mình (một trong hai bên), kèm thao tác được phép.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+  /v1/links/{id}/decision:
+    post:
+      operationId: Link_decide
+      tags: [linking]
+      description: 'Quyền: Quản lý HTX, module Liên kết HTX đã bật (G7-20). DuyetLienKet (FN-26 B3): HTX có dữ liệu "Đồng ý chia sẻ" (chỉ bớt loại dữ liệu, G7-14; đổi thời hạn) hoặc "Từ chối" (HTX xin nhận thông báo).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkDecisionInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+  /v1/links/{id}/view:
+    get:
+      operationId: Link_view
+      tags: [linking]
+      description: 'Quyền: module Liên kết HTX, Xem. XemLienKet (FN-26 B5): chỉ khi liên kết đang chạy, chưa hết hạn, hai HTX còn bật module, người xem được Admin chọn HTX này (FN-07 BR-03) và loại dữ liệu nằm trong liên kết (AC-01, AC-02). So sánh HTX kia với HTX mình theo mùa đang chạy (G7-12); chỉ đọc.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/LinkDataType'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkView'
+  /v1/admin/links:
+    get:
+      operationId: AdminLink_list
+      tags: [admin-links]
+      description: 'Quyền: Admin nền tảng. WebLienKet (FN-27 B1): tab Chờ Admin duyệt / Chờ HTX đồng ý / Đang liên kết / Từ chối, thu hồi, hết hạn; tìm theo tên HTX; kèm số từng tab.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: tab
+          in: query
+          schema:
+            $ref: '#/components/schemas/AdminLinkTab'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLinkList'
+    post:
+      operationId: AdminLink_create
+      tags: [admin-links]
+      description: 'Quyền: Admin nền tảng. WebTaoLienKet: Admin tạo liên kết giữa hai HTX, hiệu lực ngay; hai HTX nhận thông báo.'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLinkInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+  /v1/admin/links/{id}:
+    get:
+      operationId: AdminLink_get
+      tags: [admin-links]
+      description: 'Quyền: Admin nền tảng. WebDuyetLienKet: chi tiết liên kết.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+  /v1/admin/links/{id}/decision:
+    post:
+      operationId: AdminLink_decide
+      tags: [admin-links]
+      description: 'Quyền: Admin nền tảng. WebDuyetLienKet "Lưu quyết định" (FN-27 B2-B3): Duyệt (chỉ bớt loại dữ liệu, BR-04; đặt thời hạn, hiệu lực từ hôm nay) hoặc Từ chối (bắt buộc lý do). Hai HTX nhận thông báo; ghi nhật ký.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkDecisionInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+  /v1/admin/links/{id}/revoke:
+    post:
+      operationId: AdminLink_revoke
+      tags: [admin-links]
+      description: 'Quyền: Admin nền tảng. "Thu hồi liên kết" (FN-27 AC-01): mất quyền xem ngay; hai HTX nhận thông báo; ghi nhật ký.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+  /v1/admin/htx/{id}/viewable:
+    get:
+      operationId: AdminLink_viewable
+      tags: [admin-links]
+      description: 'Quyền: Admin nền tảng. FN-07 B4: các HTX mà HTX này đang được xem qua liên kết đang chạy (lựa chọn "Được xem dữ liệu của HTX" trên Thêm/Sửa người dùng).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HtxRefList'
+
   /v1/tasks:
     get:
       operationId: Task_list
@@ -5618,6 +5871,13 @@ components:
           description: Chỉ với staff. Bỏ trống thì gán quyền gợi ý theo chức vụ (FN-08 B4); chỉ module HTX đã bật
           allOf:
             - $ref: '#/components/schemas/PermissionGrants'
+        viewHtxIds:
+          type: array
+          nullable: true
+          description: 'FN-07 B4 "Được xem dữ liệu của HTX": HTX khác mà người này được xem qua liên kết đang chạy (HTX của mình luôn có). Bỏ trống là giữ nguyên'
+          items:
+            type: string
+            format: uuid
         password:
           type: string
           nullable: true
@@ -5644,6 +5904,13 @@ components:
           description: Chỉ với staff; bỏ trống thì giữ quyền đang có
           allOf:
             - $ref: '#/components/schemas/PermissionGrants'
+        viewHtxIds:
+          type: array
+          nullable: true
+          description: 'FN-07 B4 "Được xem dữ liệu của HTX": HTX khác mà người này được xem qua liên kết đang chạy (HTX của mình luôn có). Bỏ trống là giữ nguyên'
+          items:
+            type: string
+            format: uuid
     Account:
       type: object
       required:
@@ -5658,6 +5925,7 @@ components:
           position,
           permissions,
           effectivePermissions,
+          viewHtx,
           status,
           activation,
           activationEmailFailed,
@@ -5697,6 +5965,11 @@ components:
           description: Quyền thực tế (bỏ module HTX tắt; Quản lý HTX có Nhập mọi module đã bật)
           allOf:
             - $ref: '#/components/schemas/PermissionGrants'
+        viewHtx:
+          type: array
+          description: 'FN-07 B4: HTX khác Admin đã chọn cho người này xem (cột "Xem dữ liệu HTX"); chỉ có tác dụng khi liên kết còn chạy'
+          items:
+            $ref: '#/components/schemas/HtxRef'
         status:
           $ref: '#/components/schemas/RecordStatus'
         activation:
@@ -10212,8 +10485,8 @@ components:
       enum: [photo, number, none]
     LinkStatus:
       type: string
-      description: 'Liên kết HTX (FN-26, FN-27): chờ chủ HTX đồng ý, chờ Admin duyệt, đang hiệu lực, hết hạn, đã thu hồi, bị từ chối'
-      enum: [pending_owner, pending_admin, active, expired, revoked, rejected]
+      description: 'Liên kết HTX (FN-26, FN-27): chờ HTX đồng ý, chờ Admin duyệt, đang liên kết, hết hạn, đã thu hồi, bị từ chối; merged là yêu cầu xin thêm đã gộp vào liên kết cũ (G7-16)'
+      enum: [pending_owner, pending_admin, active, expired, revoked, rejected, merged]
     LinkDataType:
       type: string
       description: 'Loại dữ liệu chia sẻ (FN-26 BR-03, G7-11): lịch thời vụ, nhật ký, năng suất, giá vật tư, giá bán, truy xuất QR'
@@ -10226,6 +10499,389 @@ components:
       type: string
       description: 'Tab màn Admin duyệt liên kết (FN-27): Chờ Admin, Chờ chủ HTX, Đang hiệu lực, Đã đóng'
       enum: [pending_admin, pending_owner, active, closed]
+    LinkDecision:
+      type: string
+      description: 'Quyết định trên DuyetLienKet, WebDuyetLienKet: Đồng ý chia sẻ / Duyệt, hoặc Từ chối'
+      enum: [approve, reject]
+    LinkMetric:
+      type: string
+      description: 'Dòng so sánh trên XemLienKet (G7-12). Lịch vụ: ngày bắt đầu, diện tích lúa, giống chính, % đã xuống giống, bước hiện tại. Nhật ký: số bước đã xác nhận, bước gần nhất, ngày bước gần nhất. Sản lượng: dự kiến, đã thu theo cây. Giá vật tư, giá bán theo mặt hàng. Truy xuất QR: số lô.'
+      enum:
+        [
+          season_start,
+          rice_area,
+          main_variety,
+          sown_pct,
+          current_step,
+          steps_done,
+          last_step,
+          last_step_on,
+          expected_yield,
+          harvested_yield,
+          material_price,
+          sale_price,
+          lot_count,
+        ]
+    LinkValueKind:
+      type: string
+      description: 'Kiểu giá trị để app định dạng: ngày (yyyy-MM-dd), diện tích ha, chữ, phần trăm, tỉ số "a/b", khối lượng, tiền (đồng), số đếm'
+      enum: [date, area, text, percent, ratio, quantity, money, count]
+    HtxRef:
+      type: object
+      required: [id, name, provinceName]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        provinceName:
+          type: string
+          nullable: true
+    HtxRefList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HtxRef'
+    LinkHtxOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HtxRef'
+    LinkMonths:
+      type: integer
+      description: 'Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)'
+      enum: [3, 6, 12]
+    LinkInput:
+      type: object
+      required: [id, ownerHtxId, dataTypes, months]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID tạo trên máy
+        ownerHtxId:
+          type: string
+          format: uuid
+          description: HTX muốn xem dữ liệu
+        dataTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkDataType'
+        months:
+          $ref: '#/components/schemas/LinkMonths'
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+        parentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: '"Xin thêm dữ liệu" trên liên kết đang chạy (G7-16); duyệt xong gộp vào liên kết cũ, giữ thời hạn cũ'
+    LinkDecisionInput:
+      type: object
+      required: [decision]
+      additionalProperties: false
+      properties:
+        decision:
+          $ref: '#/components/schemas/LinkDecision'
+        dataTypes:
+          type: array
+          nullable: true
+          description: Khi đồng ý/duyệt; chỉ bớt trong các loại đang xin (FN-27 BR-04, G7-14). Bỏ trống là giữ nguyên
+          items:
+            $ref: '#/components/schemas/LinkDataType'
+        months:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/LinkMonths'
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Lý do từ chối; Admin từ chối thì bắt buộc
+    AdminLinkInput:
+      type: object
+      required: [viewerHtxId, ownerHtxId, dataTypes, months]
+      additionalProperties: false
+      properties:
+        viewerHtxId:
+          type: string
+          format: uuid
+          description: HTX xin xem
+        ownerHtxId:
+          type: string
+          format: uuid
+          description: HTX có dữ liệu
+        dataTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkDataType'
+        months:
+          $ref: '#/components/schemas/LinkMonths'
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+    LinkActions:
+      type: object
+      required: [decide, view, requestMore]
+      additionalProperties: false
+      properties:
+        decide:
+          type: boolean
+          description: Quản lý HTX có dữ liệu đồng ý hoặc từ chối được (đang chờ HTX đồng ý)
+        view:
+          type: boolean
+          description: Mở được XemLienKet (đủ điều kiện FN-07 BR-03)
+        requestMore:
+          type: boolean
+          description: '"Xin thêm dữ liệu" được (Quản lý HTX xin, liên kết đang chạy, chưa có yêu cầu thêm đang chờ)'
+    Link:
+      type: object
+      required:
+        [
+          id,
+          viewer,
+          owner,
+          outgoing,
+          dataTypes,
+          requestedTypes,
+          months,
+          reason,
+          status,
+          byAdmin,
+          parentId,
+          requestedAt,
+          requestedByName,
+          ownerDecidedAt,
+          adminDecidedAt,
+          rejectReason,
+          rejectedByAdmin,
+          startsOn,
+          endsOn,
+          revokedAt,
+          pendingExtra,
+          actions,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        viewer:
+          description: HTX xin xem
+          allOf:
+            - $ref: '#/components/schemas/HtxRef'
+        owner:
+          description: HTX có dữ liệu
+          allOf:
+            - $ref: '#/components/schemas/HtxRef'
+        outgoing:
+          type: boolean
+          description: HTX của người gọi là bên xin xem (luôn false với Admin)
+        dataTypes:
+          type: array
+          description: Loại dữ liệu đang được xem (hoặc sẽ được xem khi duyệt)
+          items:
+            $ref: '#/components/schemas/LinkDataType'
+        requestedTypes:
+          type: array
+          description: Loại dữ liệu HTX xin lúc gửi
+          items:
+            $ref: '#/components/schemas/LinkDataType'
+        months:
+          $ref: '#/components/schemas/LinkMonths'
+        reason:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/LinkStatus'
+        byAdmin:
+          type: boolean
+          description: Admin tạo (WebTaoLienKet)
+        parentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Yêu cầu xin thêm dữ liệu của liên kết này
+        requestedAt:
+          type: string
+          format: date-time
+        requestedByName:
+          type: string
+          nullable: true
+        ownerDecidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        adminDecidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        rejectReason:
+          type: string
+          nullable: true
+        rejectedByAdmin:
+          type: boolean
+        startsOn:
+          type: string
+          format: date
+          nullable: true
+        endsOn:
+          type: string
+          format: date
+          nullable: true
+          description: Ngày cuối còn hiệu lực
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+        pendingExtra:
+          nullable: true
+          description: Yêu cầu xin thêm dữ liệu đang chờ (G7-16)
+          allOf:
+            - $ref: '#/components/schemas/LinkExtra'
+        actions:
+          $ref: '#/components/schemas/LinkActions'
+    LinkExtra:
+      type: object
+      required: [id, dataTypes, status]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        dataTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkDataType'
+        status:
+          $ref: '#/components/schemas/LinkStatus'
+    LinkCounts:
+      type: object
+      required: [active, incoming, sent]
+      additionalProperties: false
+      properties:
+        active:
+          type: integer
+        incoming:
+          type: integer
+        sent:
+          type: integer
+    LinkList:
+      type: object
+      required: [items, counts]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+        counts:
+          $ref: '#/components/schemas/LinkCounts'
+    AdminLinkCounts:
+      type: object
+      required: [pendingAdmin, pendingOwner, active, closed]
+      additionalProperties: false
+      properties:
+        pendingAdmin:
+          type: integer
+        pendingOwner:
+          type: integer
+        active:
+          type: integer
+        closed:
+          type: integer
+    AdminLinkList:
+      type: object
+      required: [items, total, page, pageSize, counts]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/AdminLinkCounts'
+    LinkRow:
+      type: object
+      required: [metric, label, unit, kind, owner, mine]
+      additionalProperties: false
+      properties:
+        metric:
+          $ref: '#/components/schemas/LinkMetric'
+        label:
+          type: string
+          nullable: true
+          description: Tên cây trồng, vật tư hoặc sản phẩm của dòng
+        unit:
+          type: string
+          nullable: true
+          description: Đơn vị (sản lượng theo yieldUnit; vật tư, sản phẩm theo đơn vị ghi trên phiếu, hợp đồng)
+        kind:
+          $ref: '#/components/schemas/LinkValueKind'
+        owner:
+          type: string
+          nullable: true
+          description: Giá trị của HTX có dữ liệu; null là chưa có
+        mine:
+          type: string
+          nullable: true
+          description: Giá trị của HTX mình; null là chưa có
+    LinkLot:
+      type: object
+      required: [code, productName, createdAt]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          description: Mã QR, mở trang truy xuất công khai /t/{code}
+        productName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    LinkView:
+      type: object
+      required: [link, type, season, rows, lots]
+      additionalProperties: false
+      properties:
+        link:
+          $ref: '#/components/schemas/Link'
+        type:
+          $ref: '#/components/schemas/LinkDataType'
+        season:
+          nullable: true
+          description: Mùa đang chạy của HTX mình (Lịch vụ, Nhật ký, Sản lượng); null khi không có
+          allOf:
+            - $ref: '#/components/schemas/SeasonWindow'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkRow'
+        lots:
+          type: array
+          description: Truy xuất QR - lô của HTX có dữ liệu, mới nhất trước, tối đa 50
+          items:
+            $ref: '#/components/schemas/LinkLot'
     TaskTab:
       type: string
       description: 'Tab DSGiaoViec (G7-03): Đang làm (Mới giao, Đã nhận, Đang làm, Chờ duyệt), Quá hạn, Xong (Đã duyệt, Đã hủy)'

@@ -91,6 +91,7 @@ type env struct {
 	admin, mA, sA, mB string
 	clock             *time.Time
 	store             *fakeStore
+	svc               production.Service
 
 	winter, whole api.Season // Đông Xuân 2026 – 2027, Cả năm 2026 – 2027
 	om18, xoai    api.Variety
@@ -183,15 +184,15 @@ func setup(t *testing.T) *env {
 	cat := catalog.New(pool, nowFn)
 	cat.Register(r, requireUser, requireAdmin)
 	h := htx.New(pool, nowFn, cat.Service())
-	production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Storage: store, Now: nowFn,
-		Stocktakes: inventory.StocktakeChecker(pool)}).
-		Register(r, requireUser, production.Guards{
-			PlanView: guard.Require(shared.ModulePlan, shared.LevelView), PlanEdit: guard.Require(shared.ModulePlan, shared.LevelEdit),
-			DiaryView: guard.Require(shared.ModuleDiary, shared.LevelView), DiaryEdit: guard.Require(shared.ModuleDiary, shared.LevelEdit),
-			Idempotency: idem,
-		})
+	prod := production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Storage: store, Now: nowFn,
+		Stocktakes: inventory.StocktakeChecker(pool)})
+	prod.Register(r, requireUser, production.Guards{
+		PlanView: guard.Require(shared.ModulePlan, shared.LevelView), PlanEdit: guard.Require(shared.ModulePlan, shared.LevelEdit),
+		DiaryView: guard.Require(shared.ModuleDiary, shared.LevelView), DiaryEdit: guard.Require(shared.ModuleDiary, shared.LevelEdit),
+		Idempotency: idem,
+	})
 	e := &env{
-		t: t, pool: pool, router: r, clock: &clock, store: store,
+		t: t, pool: pool, router: r, clock: &clock, store: store, svc: prod.Service(),
 		admin: sign(adminID, true), mA: sign(managerA, false), sA: sign(staffA, false), mB: sign(managerB, false),
 	}
 	e.catalog()
@@ -968,5 +969,50 @@ func TestOtherHtxIsolation(t *testing.T) {
 	e.ok(get("/v1/plans?year=2026", e.mB, htxB), http.StatusOK, &year)
 	if len(year.Plans) != 0 || year.LandTotalHa != "20" {
 		t.Errorf("HTX B thấy kế hoạch của HTX A: %+v", year)
+	}
+}
+
+// G7-12: số liệu so sánh cho liên kết HTX (Lịch vụ, Nhật ký, Sản lượng) theo mùa; HTX khác không có số liệu.
+func TestLinkFacts(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	today := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	empty, err := e.svc.LinkFacts(ctx, htxA, e.winter.Id, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if empty.StartsOn != nil || empty.RiceAreaHa != "0" || empty.SownPct != nil || empty.MainVariety != nil || empty.StepsTotal != 0 ||
+		len(empty.Yields) != 0 {
+		t.Fatalf("chưa có kế hoạch: %+v", empty)
+	}
+	plan := e.createPlan(e.riceInput(api.PlanParcelInput{ParcelId: p1, AreaHa: "60"}))
+	later := e.riceInput(api.PlanParcelInput{ParcelId: p2, AreaHa: "20"})
+	later.StartsOn = d("2026-12-20")
+	e.createPlan(later)
+	steps := e.steps(plan.Plan.Id)
+	var res api.ConfirmResult
+	e.ok(write(http.MethodPost, "/v1/diary/confirmations", e.sA, htxA, api.ConfirmSteps{DoneOn: d("2026-12-01"), Items: []api.DiaryWorkInput{
+		work(steps[0].Id, "60"), work(steps[1].Id, "60"),
+	}}), http.StatusOK, &res)
+	f, err := e.svc.LinkFacts(ctx, htxA, e.winter.Id, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.StartsOn == nil || f.StartsOn.Format(time.DateOnly) != "2026-11-20" || f.RiceAreaHa != "80" || *f.MainVariety != "OM18" ||
+		*f.SownPct != 75 || f.CurrentStep == nil || *f.CurrentStep != steps[2].Name {
+		t.Fatalf("Lịch vụ: %+v", f)
+	}
+	if f.StepsDone != 2 || f.StepsTotal != 36 || *f.LastStep != steps[1].Name || f.LastStepOn.Format(time.DateOnly) != "2026-12-01" {
+		t.Fatalf("Nhật ký: %+v", f)
+	}
+	if len(f.Yields) != 1 || f.Yields[0].Crop != "Lúa" || f.Yields[0].Expected != "780" || f.Yields[0].Harvested != nil || f.Yields[0].Unit != "ton" {
+		t.Fatalf("Sản lượng: %+v", f.Yields)
+	}
+	other, err := e.svc.LinkFacts(ctx, htxB, e.winter.Id, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.StepsTotal != 0 || other.RiceAreaHa != "0" {
+		t.Fatalf("HTX B thấy số liệu HTX A: %+v", other)
 	}
 }

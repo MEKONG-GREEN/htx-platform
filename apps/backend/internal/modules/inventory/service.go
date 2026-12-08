@@ -31,6 +31,8 @@ type ListFilter struct {
 
 // Service là nghiệp vụ kho vật tư. htxID đã qua access.Guard (module inventory).
 type Service interface {
+	// RecentPrices: giá nhập gần nhất cho liên kết HTX (FN-26, G7-12).
+	RecentPrices(ctx context.Context, htxID uuid.UUID, since time.Time) ([]MaterialPrice, error)
 	// FN-17 Kho: tồn, mức tối thiểu, báo cáo tiêu thụ.
 	Overview(ctx context.Context, htxID uuid.UUID) (api.InventoryOverview, error)
 	SetMinimum(ctx context.Context, htxID uuid.UUID, actor Actor, materialID uuid.UUID, in api.MinStockInput) (api.StockItem, error)
