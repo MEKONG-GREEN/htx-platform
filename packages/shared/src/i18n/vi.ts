@@ -1,5 +1,5 @@
 import type { ErrorCode } from '../errors.js';
-import { ERROR_MESSAGES_VI } from '../generated/shared.js';
+import { ACCOUNT_ROLE_LABELS, ERROR_MESSAGES_VI, POSITION_LABELS } from '../generated/shared.js';
 import type {
   CropGroup,
   CropLifecycle,
@@ -61,17 +61,12 @@ export const vi = {
     view: 'Xem',
     edit: 'Nhập',
   } satisfies Record<PermissionLevel, string>,
-  role: {
-    manager: 'Quản lý HTX',
-    staff: 'Cán bộ HTX',
-  } satisfies Record<Role, string>,
-  position: {
-    accountant: 'Kế toán',
-    storekeeper: 'Thủ kho',
-    technician: 'Tổ kỹ thuật',
-    machinery: 'Tổ máy',
-    other: 'Khác',
-  } satisfies Record<Position, string>,
+  // Nhãn vai trò, chức vụ khai báo trong data/shared.json (backend đọc lại khi nhập file Excel, FN-08 B4).
+  role: { manager: ACCOUNT_ROLE_LABELS.manager, staff: ACCOUNT_ROLE_LABELS.staff } satisfies Record<
+    Role,
+    string
+  >,
+  position: POSITION_LABELS satisfies Record<Position, string>,
   // Câu lỗi khai báo trong data/shared.json (dùng chung với backend Go).
   error: ERROR_MESSAGES_VI satisfies Record<ErrorCode, string>,
   // Web Admin: danh mục dùng chung (FN-01..FN-05). Chữ theo thiết kế màn Web*.
@@ -175,7 +170,7 @@ export const vi = {
       'Trạng thái',
     ],
     userCols: ['Họ tên', 'SĐT', 'Vai trò, chức vụ', 'Module được dùng', 'Trạng thái'],
-    role: { admin: 'Admin', manager: 'Quản lý HTX', staff: 'Cán bộ HTX' },
+    role: ACCOUNT_ROLE_LABELS,
     activation: { email: 'Qua email', admin_set: 'Admin đặt mật khẩu' },
     emailFailed: 'Gửi email lỗi',
     active: 'Đang hoạt động',

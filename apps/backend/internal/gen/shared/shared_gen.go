@@ -107,6 +107,26 @@ func Modules() []ModuleKey {
 	return []ModuleKey{ModulePlan, ModuleDiary, ModuleStaff, ModuleInventory, ModuleService, ModuleSales, ModuleQr, ModuleTask, ModuleLinking, ModuleReport}
 }
 
+// AccountRoleLabels trả tên hiển thị của vai trò tài khoản (FN-08 B2): admin và các vai trò trong HTX.
+func AccountRoleLabels() map[string]string {
+	return map[string]string{
+		"admin":   "Admin",
+		"manager": "Quản lý HTX",
+		"staff":   "Cán bộ HTX",
+	}
+}
+
+// PositionLabels trả tên hiển thị của chức vụ Cán bộ HTX.
+func PositionLabels() map[Position]string {
+	return map[Position]string{
+		PositionAccountant:  "Kế toán",
+		PositionStorekeeper: "Thủ kho",
+		PositionTechnician:  "Tổ kỹ thuật",
+		PositionMachinery:   "Tổ máy",
+		PositionOther:       "Khác",
+	}
+}
+
 // CoreModules trả module lõi luôn bật với mọi HTX, không tắt được (BRD FN-06 BR-06).
 func CoreModules() []ModuleKey {
 	return []ModuleKey{ModulePlan, ModuleDiary, ModuleInventory}

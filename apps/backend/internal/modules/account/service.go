@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"slices"
 	"time"
@@ -45,6 +46,10 @@ type Service interface {
 	ResetPasswords(ctx context.Context, actor uuid.UUID, in api.ResetPasswordsInput) (api.PasswordResults, error)
 	ResendActivation(ctx context.Context, actor, id uuid.UUID) (api.PasswordResult, error)
 	OtpHistory(ctx context.Context) (api.OtpSettingHistory, error)
+	// BulkTemplate, BulkCheck, BulkCreate: tạo tài khoản hàng loạt từ Excel (FN-08 B4, B5).
+	BulkTemplate(ctx context.Context) ([]byte, error)
+	BulkCheck(ctx context.Context, file io.Reader) (api.BulkCheck, error)
+	BulkCreate(ctx context.Context, actor uuid.UUID, file io.Reader) (api.BulkResult, error)
 }
 
 type service struct {
@@ -175,18 +180,37 @@ func (s *service) Create(ctx context.Context, actor uuid.UUID, in api.AccountInp
 	if err != nil {
 		return api.AccountCreated{}, err
 	}
+	d, err := s.prepare(ctx, in, otpOn)
+	if err != nil {
+		return api.AccountCreated{}, err
+	}
+	return s.commit(ctx, actor, d)
+}
+
+// draft là tài khoản mới đã kiểm xong, chưa băm mật khẩu (password rỗng thì tạo ngẫu nhiên khi lưu).
+type draft struct {
+	rec      newAccount
+	password string
+}
+
+// prepare kiểm form tạo tài khoản (FN-07 B2..B5, FN-08 B2, B3 và ngoại lệ), dùng chung cho tạo từng tài khoản và
+// tạo hàng loạt từ Excel.
+func (s *service) prepare(ctx context.Context, in api.AccountInput, otpOn bool) (draft, error) {
 	var fe httpx.FieldErrors
 	p := checkProfile(&fe, in.FullName, in.Email, in.Role, in.Position, otpOn)
 	phone := platformauth.NormalizePhone(in.Phone)
 	if !platformauth.ValidPhone(phone) {
 		fe.Add("phone", "Số điện thoại phải đủ 10 số")
 	}
-	var info *htx.Info
+	var (
+		info *htx.Info
+		err  error
+	)
 	if p.role == api.AccountRoleManager || p.role == api.AccountRoleStaff {
 		if in.HtxId == nil {
 			fe.Add("htxId", "Chọn HTX")
 		} else if info, err = s.htx.Info(ctx, *in.HtxId); err != nil {
-			return api.AccountCreated{}, err
+			return draft{}, err
 		} else if info == nil {
 			fe.Add("htxId", "HTX không tồn tại")
 		} else if !info.Active {
@@ -205,39 +229,45 @@ func (s *service) Create(ctx context.Context, actor uuid.UUID, in api.AccountInp
 		}
 	}
 	if err := fe.Err(); err != nil {
-		return api.AccountCreated{}, err
+		return draft{}, err
 	}
 	if err := s.checkUnique(ctx, phone, p.email, nil); err != nil {
-		return api.AccountCreated{}, err
+		return draft{}, err
 	}
+	rec := newAccount{
+		fullName: p.fullName, phone: phone, email: p.email, role: p.role, position: p.position, perms: perms, otpOn: otpOn,
+	}
+	if info != nil {
+		rec.htxID = &info.ID
+		rec.htxName = info.Name
+	}
+	return draft{rec: rec, password: password}, nil
+}
+
+// commit băm mật khẩu, lưu tài khoản rồi gửi email mật khẩu tạm khi công tắc OTP Bật (sau khi commit).
+func (s *service) commit(ctx context.Context, actor uuid.UUID, d draft) (api.AccountCreated, error) {
+	var err error
+	password := d.password
 	if password == "" {
 		if password, err = platformauth.RandomPassword(); err != nil {
 			return api.AccountCreated{}, err
 		}
 	}
-	hash, err := platformauth.HashPassword(password)
-	if err != nil {
+	rec := d.rec
+	if rec.hash, err = platformauth.HashPassword(password); err != nil {
 		return api.AccountCreated{}, err
 	}
-	id, err := uuid.NewV7()
-	if err != nil {
+	if rec.id, err = uuid.NewV7(); err != nil {
 		return api.AccountCreated{}, fmt.Errorf("account: tạo id: %w", err)
-	}
-	rec := newAccount{
-		id: id, fullName: p.fullName, phone: phone, email: p.email, hash: hash, role: p.role,
-		position: p.position, perms: perms, otpOn: otpOn,
-	}
-	if info != nil {
-		rec.htxID = &info.ID
 	}
 	acc, err := s.repo.create(ctx, actor, rec, s.now())
 	if err != nil {
 		return api.AccountCreated{}, err
 	}
 	out := api.AccountCreated{Account: acc}
-	if otpOn {
-		out.EmailSent = s.sendTempPassword(ctx, id, tempPasswordEmail(*p.email, p.fullName, phone, password))
-		if out.Account, err = s.get(ctx, id); err != nil {
+	if rec.otpOn {
+		out.EmailSent = s.sendTempPassword(ctx, rec.id, tempPasswordEmail(*rec.email, rec.fullName, rec.phone, password))
+		if out.Account, err = s.get(ctx, rec.id); err != nil {
 			return api.AccountCreated{}, err
 		}
 	} else {

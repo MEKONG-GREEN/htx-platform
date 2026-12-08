@@ -253,6 +253,7 @@ type newAccount struct {
 	email                 *string
 	role                  api.AccountRole
 	htxID                 *uuid.UUID
+	htxName               string
 	position              *shared.Position
 	perms                 map[shared.ModuleKey]shared.PermissionLevel
 	otpOn                 bool

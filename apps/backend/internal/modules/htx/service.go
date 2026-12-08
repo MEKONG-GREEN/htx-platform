@@ -42,6 +42,8 @@ type Service interface {
 	SetStatus(ctx context.Context, actor, id uuid.UUID, status api.RecordStatus) (api.HtxDetail, error)
 	// Info trả nil khi HTX không tồn tại.
 	Info(ctx context.Context, id uuid.UUID) (*Info, error)
+	// IDsByRegistration trả id HTX theo số ĐKKD đã chuẩn hóa chữ thường (mã HTX trong file Excel, FN-08 B4).
+	IDsByRegistration(ctx context.Context) (map[string]uuid.UUID, error)
 }
 
 type service struct {
@@ -211,6 +213,10 @@ func (s *service) List(ctx context.Context, f Filter) (api.HtxList, error) {
 
 func (s *service) Info(ctx context.Context, id uuid.UUID) (*Info, error) {
 	return s.repo.info(ctx, id)
+}
+
+func (s *service) IDsByRegistration(ctx context.Context) (map[string]uuid.UUID, error) {
+	return s.repo.idsByRegistration(ctx)
 }
 
 // sortModules sắp module theo thứ tự hiển thị của shared.json.

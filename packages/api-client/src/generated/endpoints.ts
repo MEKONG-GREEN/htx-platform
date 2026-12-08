@@ -22,6 +22,9 @@ import type {
   AdminCatalogSeasonDefaultsParams,
   AdminHtxListParams,
   AuthSettings,
+  BulkCheck,
+  BulkFile,
+  BulkResult,
   Byproduct,
   ByproductInput,
   ByproductList,
@@ -703,7 +706,7 @@ export const getAdminHtxGetUrl = (id: string,) => {
 }
 
 /**
- * Quyền: Admin nền tảng. Hồ sơ HTX và module đang bật (FN-06 B4).
+ * Quyền: Admin nền tảng. Hồ sơ HTX và module đang bật (FN-06 B4). Mỗi lần xem ghi nhật ký truy cập (audit_log access.view).
  */
 export const adminHtxGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminHtxGetResponse> => {
 
@@ -820,7 +823,7 @@ export const getAdminAccountsListUrl = (params?: AdminAccountsListParams,) => {
 }
 
 /**
- * Quyền: Admin nền tảng. Danh sách tài khoản (FN-08 B1); lọc theo htxId là tab Người dùng của HTX (FN-07 B1).
+ * Quyền: Admin nền tảng. Danh sách tài khoản (FN-08 B1); lọc theo htxId là tab Người dùng của HTX (FN-07 B1). SĐT trong danh sách đã che phần giữa (090****567, NĐ 13/2023); q vẫn tìm theo SĐT đầy đủ.
  */
 export const adminAccountsList = async (params?: AdminAccountsListParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsListResponse> => {
 
@@ -907,6 +910,118 @@ export const adminAccountsResetPassword = async (resetPasswordsInput: ResetPassw
 
 
 
+export type adminAccountsBulkTemplateResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type adminAccountsBulkTemplateResponseSuccess = (adminAccountsBulkTemplateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsBulkTemplateResponse = (adminAccountsBulkTemplateResponseSuccess)
+
+export const getAdminAccountsBulkTemplateUrl = () => {
+
+
+
+
+  return `/v1/admin/accounts/bulk/template`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tải file Excel mẫu tạo tài khoản hàng loạt (FN-08 B4). Cột: Họ tên, SĐT, Email, Vai trò, Mã HTX (số ĐKKD), Chức vụ, Mật khẩu.
+ */
+export const adminAccountsBulkTemplate = async ( options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsBulkTemplateResponse> => {
+
+  return htxFetch<adminAccountsBulkTemplateResponse>(getAdminAccountsBulkTemplateUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminAccountsBulkCheckResponse200 = {
+  data: BulkCheck
+  status: 200
+}
+
+export type adminAccountsBulkCheckResponseSuccess = (adminAccountsBulkCheckResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsBulkCheckResponse = (adminAccountsBulkCheckResponseSuccess)
+
+export const getAdminAccountsBulkCheckUrl = () => {
+
+
+
+
+  return `/v1/admin/accounts/bulk/check`
+}
+
+/**
+ * Quyền: Admin nền tảng. Kiểm từng dòng của file, chưa tạo tài khoản (FN-08 B4). File sai mẫu hoặc quá 500 dòng (BR-08) bị từ chối cả file (VALIDATION_FAILED, details path "file").
+ */
+export const adminAccountsBulkCheck = async (bulkFile: BulkFile, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsBulkCheckResponse> => {
+    const formData = new FormData();
+formData.append(`file`, bulkFile.file);
+
+  return htxFetch<adminAccountsBulkCheckResponse>(getAdminAccountsBulkCheckUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export type adminAccountsBulkCreateResponse200 = {
+  data: BulkResult
+  status: 200
+}
+
+export type adminAccountsBulkCreateResponseSuccess = (adminAccountsBulkCreateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsBulkCreateResponse = (adminAccountsBulkCreateResponseSuccess)
+
+export const getAdminAccountsBulkCreateUrl = () => {
+
+
+
+
+  return `/v1/admin/accounts/bulk`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tạo tài khoản cho các dòng hợp lệ, dòng lỗi trả lại kèm lý do (FN-08 B4, B5, AC-02, AC-04). Công tắc OTP Bật: gửi mật khẩu tạm qua email. Tắt: không gửi email, file kết quả có SĐT và mật khẩu (BR-06, chỉ trả một lần, server không lưu file). Quyền module gán theo chức vụ.
+ */
+export const adminAccountsBulkCreate = async (bulkFile: BulkFile, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsBulkCreateResponse> => {
+    const formData = new FormData();
+formData.append(`file`, bulkFile.file);
+
+  return htxFetch<adminAccountsBulkCreateResponse>(getAdminAccountsBulkCreateUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
 export type adminAccountsGetResponse200 = {
   data: Account
   status: 200
@@ -928,7 +1043,7 @@ export const getAdminAccountsGetUrl = (id: string,) => {
 }
 
 /**
- * Quyền: Admin nền tảng.
+ * Quyền: Admin nền tảng. SĐT đầy đủ; mỗi lần xem ghi nhật ký truy cập (audit_log access.view).
  */
 export const adminAccountsGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsGetResponse> => {
 

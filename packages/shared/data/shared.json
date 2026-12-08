@@ -16,6 +16,18 @@
   "permissionLevels": ["none", "view", "edit"],
   "roles": ["manager", "staff"],
   "positions": ["accountant", "storekeeper", "technician", "machinery", "other"],
+  "accountRoleLabels": {
+    "admin": "Admin",
+    "manager": "Quản lý HTX",
+    "staff": "Cán bộ HTX"
+  },
+  "positionLabels": {
+    "accountant": "Kế toán",
+    "storekeeper": "Thủ kho",
+    "technician": "Tổ kỹ thuật",
+    "machinery": "Tổ máy",
+    "other": "Khác"
+  },
   "defaultPermissions": {
     "accountant": {
       "inventory": "edit",

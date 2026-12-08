@@ -33,6 +33,8 @@ type data struct {
 	Roles              []string                     `json:"roles"`
 	Positions          []string                     `json:"positions"`
 	DefaultPermissions map[string]map[string]string `json:"defaultPermissions"`
+	AccountRoleLabels  map[string]string            `json:"accountRoleLabels"`
+	PositionLabels     map[string]string            `json:"positionLabels"`
 	Enums              map[string][]string          `json:"enums"`
 	Errors             []errorDef                   `json:"errors"`
 }
@@ -118,6 +120,9 @@ func parse(raw []byte) (data, error) {
 			}
 		}
 	}
+	accountRoles := append([]string{"admin"}, d.Roles...)
+	checkLabels("accountRoleLabels", accountRoles, d.AccountRoleLabels, &errs)
+	checkLabels("positionLabels", d.Positions, d.PositionLabels, &errs)
 	if len(d.Enums) == 0 {
 		errs = append(errs, errors.New("enums rỗng"))
 	}
@@ -260,6 +265,24 @@ func Modules() []ModuleKey {
 	return []ModuleKey{ {{- range $i, $m := .Modules}}{{if $i}}, {{end}}Module{{goName $m}}{{end -}} }
 }
 
+// AccountRoleLabels trả tên hiển thị của vai trò tài khoản (FN-08 B2): admin và các vai trò trong HTX.
+func AccountRoleLabels() map[string]string {
+	return map[string]string{
+{{- range $r := .AccountRoles}}
+		{{quote $r}}: {{quote (index $.AccountRoleLabels $r)}},
+{{- end}}
+	}
+}
+
+// PositionLabels trả tên hiển thị của chức vụ Cán bộ HTX.
+func PositionLabels() map[Position]string {
+	return map[Position]string{
+{{- range $p := .Positions}}
+		Position{{goName $p}}: {{quote (index $.PositionLabels $p)}},
+{{- end}}
+	}
+}
+
 // CoreModules trả module lõi luôn bật với mọi HTX, không tắt được (BRD FN-06 BR-06).
 func CoreModules() []ModuleKey {
 	return []ModuleKey{ {{- range $i, $m := .CoreModules}}{{if $i}}, {{end}}Module{{goName $m}}{{end -}} }
@@ -377,6 +400,18 @@ export const ROLES = [{{range $i, $r := .Roles}}{{if $i}}, {{end}}{{ts $r}}{{end
 
 export const POSITIONS = [{{range $i, $p := .Positions}}{{if $i}}, {{end}}{{ts $p}}{{end}}] as const;
 
+export const ACCOUNT_ROLE_LABELS = {
+{{- range $r := .AccountRoles}}
+  {{$r}}: {{ts (index $.AccountRoleLabels $r)}},
+{{- end}}
+} as const;
+
+export const POSITION_LABELS = {
+{{- range $p := .Positions}}
+  {{$p}}: {{ts (index $.PositionLabels $p)}},
+{{- end}}
+} as const;
+
 export const DEFAULT_PERMISSIONS_DATA = {
 {{- range $p := .Positions}}
   {{$p}}: { {{- range $i, $kv := $.SortedPerms $p}}{{if $i}},{{end}} {{index $kv 0}}: {{ts (index $kv 1)}}{{end}} },
@@ -407,6 +442,30 @@ export const ERROR_MESSAGES_VI = {
 {{- end}}
 } as const;
 `))
+
+// checkLabels: mỗi khóa có đúng một nhãn khác rỗng, không trùng nhãn (nhãn dùng để đọc ngược từ file Excel).
+func checkLabels(field string, keys []string, labels map[string]string, errs *[]error) {
+	want := map[string]bool{}
+	for _, k := range keys {
+		want[k] = true
+		if strings.TrimSpace(labels[k]) == "" {
+			*errs = append(*errs, fmt.Errorf("%s thiếu nhãn cho %q", field, k))
+		}
+	}
+	seen := map[string]bool{}
+	for k, l := range labels {
+		if !want[k] {
+			*errs = append(*errs, fmt.Errorf("%s: khóa %q chưa khai báo", field, k))
+		}
+		if seen[l] {
+			*errs = append(*errs, fmt.Errorf("%s: nhãn %q bị trùng", field, l))
+		}
+		seen[l] = true
+	}
+}
+
+// AccountRoles là vai trò tài khoản theo thứ tự hiển thị: admin rồi các vai trò trong HTX.
+func (v view) AccountRoles() []string { return append([]string{"admin"}, v.Roles...) }
 
 // view gói dữ liệu cho template, thêm SortedPerms.
 type view struct {

@@ -301,6 +301,25 @@ func shortAddress(d api.HtxDetail) string {
 	return displayAddress(nil, nil, d.CommuneName, d.ProvinceName, nil)
 }
 
+func (r *repository) idsByRegistration(ctx context.Context) (map[string]uuid.UUID, error) {
+	rows, err := r.pool.Query(ctx, `SELECT lower(registration_no), id FROM htx`)
+	if err != nil {
+		return nil, fmt.Errorf("htx: đọc số ĐKKD: %w", err)
+	}
+	out := map[string]uuid.UUID{}
+	var (
+		reg string
+		id  uuid.UUID
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&reg, &id}, func() error {
+		out[reg] = id
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("htx: đọc số ĐKKD: %w", err)
+	}
+	return out, nil
+}
+
 func (r *repository) info(ctx context.Context, id uuid.UUID) (*Info, error) {
 	var (
 		in      Info

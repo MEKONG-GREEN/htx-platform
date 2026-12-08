@@ -484,6 +484,68 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PasswordResults'
+  /v1/admin/accounts/bulk/template:
+    get:
+      operationId: AdminAccounts_bulkTemplate
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Tải file Excel mẫu tạo tài khoản hàng loạt (FN-08 B4). Cột: Họ tên, SĐT, Email, Vai
+        trò, Mã HTX (số ĐKKD), Chức vụ, Mật khẩu.
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: File .xlsx
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+  /v1/admin/accounts/bulk/check:
+    post:
+      operationId: AdminAccounts_bulkCheck
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Kiểm từng dòng của file, chưa tạo tài khoản (FN-08 B4). File sai mẫu hoặc quá 500 dòng
+        (BR-08) bị từ chối cả file (VALIDATION_FAILED, details path "file").
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkFile'
+      responses:
+        '200':
+          description: Số dòng hợp lệ, dòng lỗi kèm lý do
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkCheck'
+  /v1/admin/accounts/bulk:
+    post:
+      operationId: AdminAccounts_bulkCreate
+      tags: [admin-accounts]
+      description: >-
+        Quyền: Admin nền tảng. Tạo tài khoản cho các dòng hợp lệ, dòng lỗi trả lại kèm lý do (FN-08 B4, B5, AC-02,
+        AC-04). Công tắc OTP Bật: gửi mật khẩu tạm qua email. Tắt: không gửi email, file kết quả có SĐT và mật khẩu
+        (BR-06, chỉ trả một lần, server không lưu file). Quyền module gán theo chức vụ.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkFile'
+      responses:
+        '200':
+          description: Kết quả tạo, file kết quả và file dòng lỗi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkResult'
   /v1/admin/accounts/{id}:
     get:
       operationId: AdminAccounts_get
@@ -2651,6 +2713,68 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PasswordResult'
+    BulkFile:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: File .xlsx theo mẫu, tối đa 500 dòng dữ liệu
+    BulkRowError:
+      type: object
+      required: [row, fullName, phone, message]
+      additionalProperties: false
+      properties:
+        row:
+          type: integer
+          description: Số dòng trong file Excel
+        fullName:
+          type: string
+        phone:
+          type: string
+          description: SĐT đã che phần giữa
+        message:
+          type: string
+    BulkCheck:
+      type: object
+      required: [total, valid, errors]
+      additionalProperties: false
+      properties:
+        total:
+          type: integer
+        valid:
+          type: integer
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkRowError'
+    BulkResult:
+      type: object
+      required: [total, created, emailsSent, errors, resultFile, errorFile]
+      additionalProperties: false
+      properties:
+        total:
+          type: integer
+        created:
+          type: integer
+        emailsSent:
+          type: integer
+          description: Số email mật khẩu tạm đã gửi (0 khi công tắc OTP Tắt)
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkRowError'
+        resultFile:
+          type: string
+          format: byte
+          nullable: true
+          description: File .xlsx (base64) các tài khoản đã tạo; có cột Mật khẩu khi công tắc OTP Tắt. Null khi không tạo được tài khoản nào
+        errorFile:
+          type: string
+          format: byte
+          nullable: true
+          description: File .xlsx (base64) các dòng lỗi kèm lý do, không có cột Mật khẩu. Null khi không có dòng lỗi
     OtpSettingChange:
       type: object
       required: [enabled, reason, changedBy, changedAt]

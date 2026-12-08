@@ -669,6 +669,47 @@ type AuthUser struct {
 	Phone              string `json:"phone"`
 }
 
+// BulkCheck defines model for BulkCheck.
+type BulkCheck struct {
+	Errors []BulkRowError `json:"errors"`
+	Total  int            `json:"total"`
+	Valid  int            `json:"valid"`
+}
+
+// BulkFile defines model for BulkFile.
+type BulkFile struct {
+	// File File .xlsx theo mẫu, tối đa 500 dòng dữ liệu
+	File openapi_types.File `json:"file"`
+}
+
+// BulkResult defines model for BulkResult.
+type BulkResult struct {
+	Created int `json:"created"`
+
+	// EmailsSent Số email mật khẩu tạm đã gửi (0 khi công tắc OTP Tắt)
+	EmailsSent int `json:"emailsSent"`
+
+	// ErrorFile File .xlsx (base64) các dòng lỗi kèm lý do, không có cột Mật khẩu. Null khi không có dòng lỗi
+	ErrorFile *[]byte        `json:"errorFile"`
+	Errors    []BulkRowError `json:"errors"`
+
+	// ResultFile File .xlsx (base64) các tài khoản đã tạo; có cột Mật khẩu khi công tắc OTP Tắt. Null khi không tạo được tài khoản nào
+	ResultFile *[]byte `json:"resultFile"`
+	Total      int     `json:"total"`
+}
+
+// BulkRowError defines model for BulkRowError.
+type BulkRowError struct {
+	FullName string `json:"fullName"`
+	Message  string `json:"message"`
+
+	// Phone SĐT đã che phần giữa
+	Phone string `json:"phone"`
+
+	// Row Số dòng trong file Excel
+	Row int `json:"row"`
+}
+
 // Byproduct defines model for Byproduct.
 type Byproduct struct {
 	CurrentParam *ByproductParam    `json:"currentParam,omitempty"`
@@ -1657,6 +1698,12 @@ type StaffGetParams struct {
 
 // AdminAccountsCreateJSONRequestBody defines body for AdminAccountsCreate for application/json ContentType.
 type AdminAccountsCreateJSONRequestBody = AccountInput
+
+// AdminAccountsBulkCreateMultipartRequestBody defines body for AdminAccountsBulkCreate for multipart/form-data ContentType.
+type AdminAccountsBulkCreateMultipartRequestBody = BulkFile
+
+// AdminAccountsBulkCheckMultipartRequestBody defines body for AdminAccountsBulkCheck for multipart/form-data ContentType.
+type AdminAccountsBulkCheckMultipartRequestBody = BulkFile
 
 // AdminAccountsResetPasswordJSONRequestBody defines body for AdminAccountsResetPassword for application/json ContentType.
 type AdminAccountsResetPasswordJSONRequestBody = ResetPasswordsInput

@@ -68,13 +68,14 @@ Các điểm dưới đây đang chạy theo đề xuất ghi trong code (chữ 
 
 Kế hoạch G2 và các đề xuất dưới đây đã được chủ dự án duyệt 08/12/2026.
 
-| Mã   | Nội dung                                                                                       | Đã chốt                                                            | Nguồn                         |
-| ---- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------- |
-| O-01 | Người đại diện và SĐT đại diện có bắt buộc không? (B2 liệt kê, ngoại lệ chỉ nói thiếu địa chỉ) | Bắt buộc cả hai                                                    | FN-06 B2, BR-02               |
-| O-02 | Đổi tài khoản Admin thành Quản lý HTX / Cán bộ HTX và ngược lại                                | Không cho; tạo tài khoản mới                                       | FN-08 luồng phụ "Sửa vai trò" |
-| O-03 | Câu báo lỗi khi khóa hoặc hạ vai trò Quản lý HTX cuối cùng (BRD không có câu)                  | "HTX cần ít nhất một Quản lý HTX đang hoạt động"                   | FN-07 BR-01                   |
-| O-04 | Thư viện Go đọc, ghi Excel cho tạo hàng loạt                                                   | Thêm `github.com/xuri/excelize/v2`                                 | FN-08 B4, B5                  |
-| O-05 | Nhật ký truy cập khi Admin xem chi tiết hoặc xuất file                                         | Dùng `audit_log` (`access.view`, `access.export`), không thêm bảng | NĐ 13/2023                    |
-| O-06 | Thêm người dùng vào HTX đang Ngừng hoạt động                                                   | Không cho                                                          | FN-06 luồng phụ               |
-| O-07 | Gửi email mật khẩu tạm khi chưa có worker/outbox                                               | Gửi ngay sau khi lưu; lỗi thì ghi lỗi, Admin gửi lại               | FN-07 ngoại lệ                |
-| O-08 | "Được xem dữ liệu của HTX" (HTX đã liên kết)                                                   | Dời sang G7 cùng liên kết HTX                                      | FN-07 B4, BR-03               |
+| Mã   | Nội dung                                                                                       | Đã chốt                                                                               | Nguồn                         |
+| ---- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------- |
+| O-01 | Người đại diện và SĐT đại diện có bắt buộc không? (B2 liệt kê, ngoại lệ chỉ nói thiếu địa chỉ) | Bắt buộc cả hai                                                                       | FN-06 B2, BR-02               |
+| O-02 | Đổi tài khoản Admin thành Quản lý HTX / Cán bộ HTX và ngược lại                                | Không cho; tạo tài khoản mới                                                          | FN-08 luồng phụ "Sửa vai trò" |
+| O-03 | Câu báo lỗi khi khóa hoặc hạ vai trò Quản lý HTX cuối cùng (BRD không có câu)                  | "HTX cần ít nhất một Quản lý HTX đang hoạt động"                                      | FN-07 BR-01                   |
+| O-04 | Thư viện Go đọc, ghi Excel cho tạo hàng loạt                                                   | Thêm `github.com/xuri/excelize/v2`                                                    | FN-08 B4, B5                  |
+| O-05 | Nhật ký truy cập khi Admin xem chi tiết hoặc xuất file                                         | Dùng `audit_log` (`access.view`, `access.export`), không thêm bảng                    | NĐ 13/2023                    |
+| O-06 | Thêm người dùng vào HTX đang Ngừng hoạt động                                                   | Không cho                                                                             | FN-06 luồng phụ               |
+| O-07 | Gửi email mật khẩu tạm khi chưa có worker/outbox                                               | Gửi ngay sau khi lưu; lỗi thì ghi lỗi, Admin gửi lại                                  | FN-07 ngoại lệ                |
+| O-08 | "Được xem dữ liệu của HTX" (HTX đã liên kết)                                                   | Dời sang G7 cùng liên kết HTX                                                         | FN-07 B4, BR-03               |
+| O-09 | Cột "Mã HTX" trong file Excel tạo hàng loạt: HTX chưa có mã riêng                              | **Tạm làm**: dùng số ĐKKD (duy nhất, BR-01), không phân biệt hoa thường. Chờ xác nhận | FN-08 B4                      |

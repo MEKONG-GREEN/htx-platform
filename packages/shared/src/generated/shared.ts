@@ -11,6 +11,20 @@ export const ROLES = ['manager', 'staff'] as const;
 
 export const POSITIONS = ['accountant', 'storekeeper', 'technician', 'machinery', 'other'] as const;
 
+export const ACCOUNT_ROLE_LABELS = {
+  admin: 'Admin',
+  manager: 'Quản lý HTX',
+  staff: 'Cán bộ HTX',
+} as const;
+
+export const POSITION_LABELS = {
+  accountant: 'Kế toán',
+  storekeeper: 'Thủ kho',
+  technician: 'Tổ kỹ thuật',
+  machinery: 'Tổ máy',
+  other: 'Khác',
+} as const;
+
 export const DEFAULT_PERMISSIONS_DATA = {
   accountant: { inventory: 'edit', service: 'edit', sales: 'edit', report: 'view' },
   storekeeper: { diary: 'view', inventory: 'edit' },
