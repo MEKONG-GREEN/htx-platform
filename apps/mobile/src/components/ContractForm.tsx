@@ -7,6 +7,7 @@ import { vi } from '@htx/shared';
 import { space } from '@htx/ui-tokens';
 import { Button } from './Button';
 import { CancelModal } from './CancelModal';
+import { ContractPayments } from './ContractPayments';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
 import { RangeCalendar, s } from './production';
@@ -25,6 +26,7 @@ import { errorCount, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { money, qty } from '@/logic/inventory';
 import { dmy, isManager, normalizeQty, seasonName } from '@/logic/production';
+import { canRecordPayment } from '@/logic/report';
 import {
   checkContract,
   contractAmount,
@@ -210,6 +212,7 @@ export function ContractForm({ contract }: { contract?: Contract }) {
       {contract?.status === 'cancelled' && contract.cancelReason ? (
         <Strip text={`${vi.contract.status.cancelled}: ${contract.cancelReason}`} />
       ) : null}
+      {contract && canRecordPayment(contract) ? <ContractPayments contract={contract} /> : null}
       <TextField
         label={vi.contract.buyer}
         required

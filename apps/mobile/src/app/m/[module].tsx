@@ -26,6 +26,7 @@ export default function ModuleEntry() {
   if (module === 'qr') return <Redirect href="/DSLoQR" />;
   if (module === 'task') return <Redirect href="/DSGiaoViec" />;
   if (module === 'linking') return <Redirect href="/DSLienKet" />;
+  if (module === 'report') return <Redirect href="/BaoCaoMenu" />;
   return (
     <Screen bar={<AppBar title={vi.home.tile[module as ModuleKey]} />}>
       <Empty text={vi.home.comingSoon} />

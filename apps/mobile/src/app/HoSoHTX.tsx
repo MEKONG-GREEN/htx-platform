@@ -105,6 +105,14 @@ export default function HoSoHTX() {
         <Text style={[styles.strong, { flex: 1 }]}>{vi.profile.parcels}</Text>
         <Text style={styles.muted}>{vi.profile.parcelCount(p.parcelCount)} ›</Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/ThongKeVu')}
+        style={styles.row}
+      >
+        <Text style={[styles.strong, { flex: 1 }]}>{vi.report.menu.stats.title}</Text>
+        <Text style={styles.muted}>{vi.report.menu.stats.sub} ›</Text>
+      </Pressable>
       <Card style={{ gap: space[2] }}>
         <SectionLabel text={vi.profile.history} />
         {history.isPending ? <Loading /> : null}
