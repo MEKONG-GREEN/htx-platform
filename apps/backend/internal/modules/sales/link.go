@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -142,22 +141,17 @@ func (s *service) afterSigned(ctx context.Context, htxID uuid.UUID, c api.Contra
 		s.logger.ErrorContext(ctx, "đọc hồ sơ HTX thất bại", "err", err)
 	}
 	var (
-		buyerSig     []byte
+		sellerKey    *string
+		buyerKey     *string
 		sellerEmail  *string
 		createdBy    uuid.UUID
 		sellerSigner *uuid.UUID
 	)
 	if err := s.repo.pool.QueryRow(ctx, `
-SELECT c.buyer_signature, c.created_by, c.seller_signer_id, u.email FROM sales_contract c LEFT JOIN "user" u ON u.id = c.seller_signer_id
-WHERE c.htx_id = $1 AND c.id = $2`, htxID, c.Id).Scan(&buyerSig, &createdBy, &sellerSigner, &sellerEmail); err != nil {
+SELECT c.seller_signature_key, c.buyer_signature_key, c.created_by, c.seller_signer_id, u.email FROM sales_contract c LEFT JOIN "user" u ON u.id = c.seller_signer_id
+WHERE c.htx_id = $1 AND c.id = $2`, htxID, c.Id).Scan(&sellerKey, &buyerKey, &createdBy, &sellerSigner, &sellerEmail); err != nil {
 		s.logger.ErrorContext(ctx, "đọc hợp đồng để gửi PDF thất bại", "contract_id", c.Id, "err", err)
 		return
-	}
-	var bs api.Signature
-	if len(buyerSig) > 0 {
-		if err := json.Unmarshal(buyerSig, &bs); err != nil {
-			s.logger.ErrorContext(ctx, "đọc chữ ký bên mua thất bại", "contract_id", c.Id, "err", err)
-		}
 	}
 	eff := ""
 	if c.EffectiveOn != nil {
@@ -165,7 +159,7 @@ WHERE c.htx_id = $1 AND c.id = $2`, htxID, c.Id).Scan(&buyerSig, &createdBy, &se
 	}
 	s.notifyManagers(ctx, htxID, notification.Draft{Type: api.NotificationTypeContractSigned, Title: "Hợp đồng đã ký · " + c.Code,
 		Body: c.BuyerName + " · có hiệu lực từ " + eff, Link: "SuaDonBan?id=" + c.Id.String()}, createdBy)
-	pdf, err := contractPDF(profile, c, bs)
+	pdf, err := contractPDF(profile, c, s.loadSignature(ctx, sellerKey), s.loadSignature(ctx, buyerKey))
 	if err != nil {
 		s.logger.ErrorContext(ctx, "tạo PDF hợp đồng thất bại", "contract_id", c.Id, "err", err)
 		return
@@ -380,6 +374,20 @@ WHERE htx_id = $1 AND id = $2`, l.htxID, l.id, s.otpHash(l.id, otp), now.Add(OTP
 
 var otpPattern = regexp.MustCompile(`^\d{6}$`)
 
+// otpLooksValid đọc link (không khóa, không ghi) để biết OTP có khớp không; transaction của withLink kiểm lại.
+func (s *service) otpLooksValid(ctx context.Context, token, otp string) (linkRow, bool) {
+	if !tokenPattern.MatchString(token) {
+		return linkRow{}, false
+	}
+	l, err := scanLink(s.repo.pool.QueryRow(ctx, linkCols+` WHERE token_hash = $1`, s.tokenHash(token)))
+	if err != nil {
+		return linkRow{}, false
+	}
+	ok := l.otpHash != nil && l.otpExpires != nil && s.now().Before(*l.otpExpires) && l.otpAttempts < OTPMaxAttempts &&
+		hmac.Equal([]byte(s.otpHash(l.id, otp)), []byte(*l.otpHash))
+	return l, ok
+}
+
 // checkOTP kiểm OTP trong transaction của withLink; sai thì đếm (keep để commit), sai đủ 5 lần thì xóa mã.
 func (s *service) checkOTP(ctx context.Context, tx pgx.Tx, l linkRow, otp string, now time.Time) error {
 	if l.otpHash == nil || l.otpExpires == nil || !now.Before(*l.otpExpires) || l.otpAttempts >= OTPMaxAttempts {
@@ -424,16 +432,21 @@ func (s *service) PublicSign(ctx context.Context, token string, in api.BuyerSign
 	if err := fe.Err(); err != nil {
 		return api.PublicContract{}, err
 	}
-	sig, err := json.Marshal(in.Signature)
-	if err != nil {
-		return api.PublicContract{}, fmt.Errorf("sales: ghi chữ ký: %w", err)
+	// Chỉ ghi ảnh lên kho khi OTP khớp, để mã sai không để lại tệp; mã sai vẫn đi qua transaction để đếm lần sai.
+	key := ""
+	if pre, ok := s.otpLooksValid(ctx, token, in.Otp); ok {
+		k, err := s.storeSignature(ctx, pre.htxID, pre.contractID, "buyer", in.Signature)
+		if err != nil {
+			return api.PublicContract{}, err
+		}
+		key = k
 	}
 	now := s.now()
 	var (
 		l      linkRow
 		signed bool
 	)
-	err = s.withLink(ctx, token, func(tx pgx.Tx, link linkRow, c contractRow) error {
+	err := s.withLink(ctx, token, func(tx pgx.Tx, link linkRow, c contractRow) error {
 		l = link
 		if link.purpose != linkSign {
 			return apperr.New(shared.CodeLinkExpired)
@@ -441,11 +454,15 @@ func (s *service) PublicSign(ctx context.Context, token string, in api.BuyerSign
 		if err := s.checkOTP(ctx, tx, link, in.Otp, now); err != nil {
 			return err
 		}
+		if key == "" || link.contractID != c.Id {
+			// OTP vừa đổi giữa lúc kiểm trước và lúc khóa: không ghi, bên mua thử lại.
+			return apperr.New(shared.CodeOtpInvalid)
+		}
 		signed = c.SellerSignedAt != nil
 		if _, err := tx.Exec(ctx, `
-UPDATE sales_contract SET buyer_signature = $3, buyer_signer_name = $4, buyer_signed_at = $5,
+UPDATE sales_contract SET buyer_signature_key = $3, buyer_signer_name = $4, buyer_signed_at = $5,
   status = CASE WHEN $6 THEN 'signed' ELSE status END, effective_on = CASE WHEN $6 THEN $7::date ELSE effective_on END, updated_at = $5
-WHERE htx_id = $1 AND id = $2`, link.htxID, c.Id, sig, name, now, signed, vnToday(now)); err != nil {
+WHERE htx_id = $1 AND id = $2`, link.htxID, c.Id, key, name, now, signed, vnToday(now)); err != nil {
 			return fmt.Errorf("sales: bên mua ký: %w", err)
 		}
 		after := map[string]any{"buyer": "signed", "signerName": name}
@@ -455,6 +472,9 @@ WHERE htx_id = $1 AND id = $2`, link.htxID, c.Id, sig, name, now, signed, vnToda
 		return audit(ctx, tx, link.htxID, nil, "contract.buyer_sign", "sales_contract", c.Id, nil, map[string]any{"status": c.Status}, after, now)
 	})
 	if err != nil {
+		if key != "" {
+			s.dropSignature(ctx, key)
+		}
 		return api.PublicContract{}, err
 	}
 	c, err := s.loadContract(ctx, s.repo.pool, l.htxID, l.contractID, false)

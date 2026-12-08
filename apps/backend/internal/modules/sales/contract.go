@@ -2,7 +2,6 @@ package sales
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math/big"
 	"net/mail"
@@ -349,7 +348,7 @@ func checkAvailable(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, v contractV
 const contractCols = `
 SELECT c.id, c.code, c.buyer_partner_id, c.buyer_name, c.buyer_contact, c.buyer_email, c.distributor_partner_id, c.distributor_name,
        c.plan_id, c.product, c.product_name, c.unit, c.qty::text, c.price, c.amount, c.deliver_from, c.deliver_to, c.status,
-       c.seller_signature, c.seller_signer_name, c.seller_signed_at, c.buyer_signer_name, c.buyer_signed_at, c.effective_on,
+       c.seller_signature_key, c.seller_signer_name, c.seller_signed_at, c.buyer_signer_name, c.buyer_signed_at, c.effective_on,
        c.cancel_requested_at, c.cancel_reason, c.created_by, c.created_at, c.seller_signer_id,
        l.created_at, l.expires_at
 FROM sales_contract c
@@ -361,7 +360,7 @@ type contractRow struct {
 	api.Contract
 	createdBy      uuid.UUID
 	sellerSignerID *uuid.UUID
-	signature      []byte
+	sellerSigKey   *string
 	cancelAt       *time.Time
 	price, amount  int64
 }
@@ -377,7 +376,7 @@ func scanContract(row pgx.Row) (contractRow, error) {
 	)
 	err := row.Scan(&c.Id, &c.Code, &c.BuyerPartnerId, &c.BuyerName, &c.BuyerContact, &c.BuyerEmail, &c.DistributorPartnerId,
 		&c.DistributorName, &c.PlanId, &product, &c.ProductName, &c.Unit, &c.Qty, &c.price, &c.amount, &from, &to, &status,
-		&c.signature, &c.SellerSignerName, &c.SellerSignedAt, &c.BuyerSignerName, &c.BuyerSignedAt, &eff, &c.cancelAt, &c.CancelReason,
+		&c.sellerSigKey, &c.SellerSignerName, &c.SellerSignedAt, &c.BuyerSignerName, &c.BuyerSignedAt, &eff, &c.cancelAt, &c.CancelReason,
 		&c.createdBy, &c.CreatedAt, &c.sellerSignerID, &c.LinkSentAt, &c.LinkExpiresAt)
 	if err != nil {
 		return c, err
@@ -396,13 +395,6 @@ func scanContract(row pgx.Row) (contractRow, error) {
 		if u.unit == c.Unit {
 			c.PriceUnit = u.perUnit
 		}
-	}
-	if len(c.signature) > 0 {
-		var sig api.Signature
-		if err := json.Unmarshal(c.signature, &sig); err != nil {
-			return c, fmt.Errorf("sales: đọc chữ ký: %w", err)
-		}
-		c.SellerSignature = &sig
 	}
 	return c, nil
 }
@@ -640,8 +632,8 @@ func (s *service) UpdateContract(ctx context.Context, htxID uuid.UUID, actor Act
 		if _, err := tx.Exec(ctx, `
 UPDATE sales_contract SET buyer_partner_id = $3, buyer_name = $4, buyer_contact = $5, buyer_email = $6, distributor_partner_id = $7,
   distributor_name = $8, plan_id = $9, product = $10, product_name = $11, unit = $12, qty = $13, price = $14, amount = $15,
-  deliver_from = $16, deliver_to = $17, status = 'pending', seller_signature = NULL, seller_signer_id = NULL, seller_signer_name = NULL,
-  seller_signed_at = NULL, buyer_signature = NULL, buyer_signer_name = NULL, buyer_signed_at = NULL, effective_on = NULL,
+  deliver_from = $16, deliver_to = $17, status = 'pending', seller_signature_key = NULL, seller_signer_id = NULL, seller_signer_name = NULL,
+  seller_signed_at = NULL, buyer_signature_key = NULL, buyer_signer_name = NULL, buyer_signed_at = NULL, effective_on = NULL,
   updated_by = $18, updated_at = $19
 WHERE htx_id = $1 AND id = $2`, htxID, id, buyerID, buyerName, v.buyerContact, v.buyerEmail, distID, distName, v.prod.plan.ID,
 			string(v.prod.kind), v.prod.name, v.prod.unit, v.qty.FloatString(3), v.price, v.amount, v.from, v.to, actor.ID, now); err != nil {
@@ -703,12 +695,21 @@ func (s *service) SignContract(ctx context.Context, htxID uuid.UUID, actor Actor
 	if err := fe.Err(); err != nil {
 		return api.Contract{}, err
 	}
-	sig, err := json.Marshal(in.Signature)
+	// Kiểm trạng thái trước khi ghi ảnh lên kho để không để lại tệp thừa; transaction kiểm lại.
+	cur, err := s.loadContract(ctx, s.repo.pool, htxID, id, false)
 	if err != nil {
-		return api.Contract{}, fmt.Errorf("sales: ghi chữ ký: %w", err)
+		return api.Contract{}, err
+	}
+	if cur.Status != api.ContractStatusPending {
+		return api.Contract{}, apperr.New(shared.CodeContractStatus)
+	}
+	key, err := s.storeSignature(ctx, htxID, id, "seller", in.Signature)
+	if err != nil {
+		return api.Contract{}, err
 	}
 	now := s.now()
 	signed := false
+	var oldKey *string
 	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		c, err := s.loadContract(ctx, tx, htxID, id, true)
 		if err != nil {
@@ -717,16 +718,17 @@ func (s *service) SignContract(ctx context.Context, htxID uuid.UUID, actor Actor
 		if c.Status != api.ContractStatusPending {
 			return apperr.New(shared.CodeContractStatus)
 		}
+		oldKey = c.sellerSigKey
 		names, err := userNames(ctx, tx, []uuid.UUID{actor.ID})
 		if err != nil {
 			return err
 		}
 		signed = c.BuyerSignedAt != nil
 		if _, err := tx.Exec(ctx, `
-UPDATE sales_contract SET seller_signature = $3, seller_signer_id = $4, seller_signer_name = $5, seller_signed_at = $6,
+UPDATE sales_contract SET seller_signature_key = $3, seller_signer_id = $4, seller_signer_name = $5, seller_signed_at = $6,
   status = CASE WHEN $7 THEN 'signed' ELSE status END, effective_on = CASE WHEN $7 THEN $8::date ELSE effective_on END,
   updated_by = $4, updated_at = $6
-WHERE htx_id = $1 AND id = $2`, htxID, id, sig, actor.ID, names[actor.ID], now, signed, vnToday(now)); err != nil {
+WHERE htx_id = $1 AND id = $2`, htxID, id, key, actor.ID, names[actor.ID], now, signed, vnToday(now)); err != nil {
 			return fmt.Errorf("sales: ký hợp đồng: %w", err)
 		}
 		after := map[string]any{"seller": "signed"}
@@ -736,7 +738,12 @@ WHERE htx_id = $1 AND id = $2`, htxID, id, sig, actor.ID, names[actor.ID], now, 
 		return audit(ctx, tx, htxID, &actor.ID, "contract.sign", "sales_contract", id, nil, map[string]any{"status": c.Status}, after, now)
 	})
 	if err != nil {
+		s.dropSignature(ctx, key)
 		return api.Contract{}, err
+	}
+	if oldKey != nil {
+		// Ký lại khi bên mua chưa ký: ảnh cũ không còn dùng.
+		s.dropSignature(ctx, *oldKey)
 	}
 	out, err := s.Contract(ctx, htxID, id)
 	if err != nil {

@@ -1,11 +1,13 @@
-// Package storage là kho ảnh S3/MinIO (G4-11): link ký sẵn để app tải ảnh lên và xem ảnh trực tiếp; API không
-// nhận, không trả tệp ảnh.
+// Package storage là kho ảnh S3/MinIO (G4-11): link ký sẵn để app tải ảnh lên và xem ảnh trực tiếp. Ảnh do máy chủ
+// tạo (ảnh chữ ký hợp đồng, G6-24) thì máy chủ ghi, đọc trực tiếp qua Put, Get.
 package storage
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"time"
 
@@ -75,4 +77,35 @@ func (s *S3) Exists(ctx context.Context, key string) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("storage: kiểm tệp: %w", err)
+}
+
+// Put ghi tệp do máy chủ tạo (ảnh chữ ký) lên kho. Không gọi trong transaction CSDL.
+func (s *S3) Put(ctx context.Context, key string, data []byte, contentType string) error {
+	if _, err := s.internal.PutObject(ctx, s.bucket, key, bytes.NewReader(data), int64(len(data)),
+		minio.PutObjectOptions{ContentType: contentType}); err != nil {
+		return fmt.Errorf("storage: ghi tệp: %w", err)
+	}
+	return nil
+}
+
+// Get đọc nội dung tệp trên kho.
+func (s *S3) Get(ctx context.Context, key string) ([]byte, error) {
+	obj, err := s.internal.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("storage: mở tệp: %w", err)
+	}
+	defer func() { _ = obj.Close() }()
+	data, err := io.ReadAll(obj)
+	if err != nil {
+		return nil, fmt.Errorf("storage: đọc tệp: %w", err)
+	}
+	return data, nil
+}
+
+// Remove xóa tệp (dọn ảnh chữ ký khi lưu hợp đồng thất bại).
+func (s *S3) Remove(ctx context.Context, key string) error {
+	if err := s.internal.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{}); err != nil {
+		return fmt.Errorf("storage: xóa tệp: %w", err)
+	}
+	return nil
 }

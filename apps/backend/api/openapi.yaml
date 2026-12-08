@@ -9034,8 +9034,6 @@ components:
         sellerSignedAt:
           type: string
           format: date-time
-        sellerSignature:
-          $ref: '#/components/schemas/Signature'
         buyerSignerName:
           type: string
         buyerSignedAt:

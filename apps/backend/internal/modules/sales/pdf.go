@@ -21,7 +21,8 @@ var (
 const pdfFont = "bevietnampro"
 
 // contractPDF dựng bản hợp đồng có chữ ký hai bên (FN-21 B5: "bản có chữ ký gửi email hai bên").
-func contractPDF(htx api.HtxProfile, c api.Contract, buyerSig api.Signature) ([]byte, error) {
+// sellerPNG, buyerPNG là ảnh chữ ký đọc từ kho tệp (G6-24); thiếu ảnh thì khung để trống, vẫn in tên người ký.
+func contractPDF(htx api.HtxProfile, c api.Contract, sellerPNG, buyerPNG []byte) ([]byte, error) {
 	f := fpdf.New("P", "mm", "A4", "")
 	f.AddUTF8FontFromBytes(pdfFont, "", fontRegular)
 	f.AddUTF8FontFromBytes(pdfFont, "B", fontBold)
@@ -79,8 +80,8 @@ func contractPDF(htx api.HtxProfile, c api.Contract, buyerSig api.Signature) ([]
 	const boxW, boxH = 80.0, 40.0
 	y := f.GetY()
 	left, right := 18.0, 18.0+boxW+14
-	sigBox(f, left, y, boxW, boxH, "BÊN BÁN", c.SellerSignature, c.SellerSignerName, c.SellerSignedAt != nil)
-	sigBox(f, right, y, boxW, boxH, "BÊN MUA", &buyerSig, c.BuyerSignerName, c.BuyerSignedAt != nil)
+	sigBox(f, left, y, boxW, boxH, "BÊN BÁN", "sig-seller", sellerPNG, c.SellerSignerName, c.SellerSignedAt != nil)
+	sigBox(f, right, y, boxW, boxH, "BÊN MUA", "sig-buyer", buyerPNG, c.BuyerSignerName, c.BuyerSignedAt != nil)
 	if err := f.Error(); err != nil {
 		return nil, fmt.Errorf("sales: dựng PDF: %w", err)
 	}
@@ -91,8 +92,8 @@ func contractPDF(htx api.HtxProfile, c api.Contract, buyerSig api.Signature) ([]
 	return buf.Bytes(), nil
 }
 
-// sigBox vẽ khung chữ ký: nét vẽ tay (tọa độ 0..1 trong khung) và tên người ký.
-func sigBox(f *fpdf.Fpdf, x, y, w, h float64, title string, sig *api.Signature, name *string, signed bool) {
+// sigBox vẽ khung chữ ký: ảnh PNG chữ ký (giữ tỉ lệ, canh giữa khung) và tên người ký.
+func sigBox(f *fpdf.Fpdf, x, y, w, h float64, title, imgName string, png []byte, name *string, signed bool) {
 	f.SetXY(x, y)
 	f.SetFont(pdfFont, "B", 10.5)
 	f.CellFormat(w, 6, title, "", 2, "C", false, 0, "")
@@ -100,15 +101,17 @@ func sigBox(f *fpdf.Fpdf, x, y, w, h float64, title string, sig *api.Signature, 
 	f.SetDrawColor(200, 200, 200)
 	f.SetLineWidth(0.2)
 	f.Rect(x, top, w, h, "D")
-	if signed && sig != nil {
-		f.SetDrawColor(20, 40, 90)
-		f.SetLineWidth(0.5)
-		f.SetLineCapStyle("round")
-		pad := 2.0
-		for _, st := range sig.Strokes {
-			for i := 1; i < len(st); i++ {
-				f.Line(x+pad+st[i-1][0]*(w-2*pad), top+pad+st[i-1][1]*(h-2*pad), x+pad+st[i][0]*(w-2*pad), top+pad+st[i][1]*(h-2*pad))
+	if signed && len(png) > 0 {
+		opt := fpdf.ImageOptions{ImageType: "PNG"}
+		info := f.RegisterImageOptionsReader(imgName, opt, bytes.NewReader(png))
+		if f.Ok() && info != nil && info.Width() > 0 && info.Height() > 0 {
+			pad := 2.0
+			bw, bh := w-2*pad, h-2*pad
+			iw, ih := bw, bw*info.Height()/info.Width()
+			if ih > bh {
+				ih, iw = bh, bh*info.Width()/info.Height()
 			}
+			f.ImageOptions(imgName, x+(w-iw)/2, top+(h-ih)/2, iw, ih, false, opt, 0, "")
 		}
 	}
 	f.SetXY(x, top+h+1)

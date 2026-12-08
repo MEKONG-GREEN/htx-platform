@@ -65,6 +65,10 @@ type Storage interface {
 	PresignPut(ctx context.Context, key string, ttl time.Duration) (string, error)
 	PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error)
 	Exists(ctx context.Context, key string) (bool, error)
+	// Put, Get, Remove: ảnh chữ ký hợp đồng do máy chủ tạo (G6-24). Không gọi trong transaction.
+	Put(ctx context.Context, key string, data []byte, contentType string) error
+	Get(ctx context.Context, key string) ([]byte, error)
+	Remove(ctx context.Context, key string) error
 }
 
 // Deps là phụ thuộc của module. Storage nil là chưa có kho ảnh. Now nil là time.Now. Dispatch nil là chạy việc gửi

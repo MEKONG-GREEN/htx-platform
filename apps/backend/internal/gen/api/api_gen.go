@@ -1687,11 +1687,8 @@ type Contract struct {
 	Qty Quantity `json:"qty"`
 
 	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
-	SeasonKind SeasonKind `json:"seasonKind"`
-	SeasonYear int        `json:"seasonYear"`
-
-	// SellerSignature Chữ ký vẽ bằng ngón tay, mỗi nét là dãy điểm [x, y] trong khung ký, tọa độ 0..1
-	SellerSignature  *Signature `json:"sellerSignature,omitempty"`
+	SeasonKind       SeasonKind `json:"seasonKind"`
+	SeasonYear       int        `json:"seasonYear"`
 	SellerSignedAt   *time.Time `json:"sellerSignedAt,omitempty"`
 	SellerSignerName *string    `json:"sellerSignerName,omitempty"`
 

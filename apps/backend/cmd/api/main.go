@@ -138,13 +138,17 @@ func run() error {
 	weather.New(pool, htxHandler.Service(), weatherProvider, logger, nil).Register(router, requireUser, memberView)
 	// Module nghiệp vụ đăng ký route sau auth.RequireUser(tokens) và access.NewGuard(pool).Require(module, mức).
 	// Sản xuất (FN-14..16): kế hoạch, nhật ký, sản lượng; ảnh nhật ký lên kho S3/MinIO.
-	var photos production.Storage
+	var (
+		photos production.Storage
+		// files: kho ảnh kèm ghi, đọc trực tiếp cho ảnh chữ ký hợp đồng (G6-24). Để nil interface khi chưa cấu hình.
+		files sales.Storage
+	)
 	if cfg.Storage.Enabled() {
 		s3, err := storage.New(cfg.Storage)
 		if err != nil {
 			return err
 		}
-		photos = s3
+		photos, files = s3, s3
 	} else {
 		logger.Warn("chưa cấu hình S3_ENDPOINT: ảnh nhật ký chỉ khai báo, tải lên trả PHOTO_STORAGE_UNAVAILABLE")
 	}
@@ -182,7 +186,7 @@ func run() error {
 	qrHandler := qr.New(qr.Deps{Pool: pool, Plans: productionHandler.Service(), Htx: htxHandler.Service(), Storage: photos,
 		WebURL: cfg.PublicWebURL})
 	salesHandler := sales.New(sales.Deps{Pool: pool, Plans: productionHandler.Service(), Catalog: catalogHandler.Service(),
-		Htx: htxHandler.Service(), Staff: staffHandler.Service(), Notify: notifications.Service(), Mailer: mailer, Storage: photos,
+		Htx: htxHandler.Service(), Staff: staffHandler.Service(), Notify: notifications.Service(), Mailer: mailer, Storage: files,
 		Qr: qrHandler.Service(), Logger: logger, Secret: cfg.Auth.JWTSecret, WebURL: cfg.PublicWebURL})
 	qrHandler.SetContracts(salesHandler.Service())
 	salesHandler.Register(router, requireUser, sales.Guards{

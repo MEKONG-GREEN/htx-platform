@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -92,6 +93,50 @@ func (f *fakeMailer) to(addr string) []mail.Message {
 type fakeStore struct {
 	mu   sync.Mutex
 	objs map[string]bool
+	data map[string][]byte
+	down bool // giả lập kho tệp không ghi được
+}
+
+func (f *fakeStore) Put(_ context.Context, key string, data []byte, _ string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.down {
+		return errors.New("kho tệp không phản hồi")
+	}
+	if f.data == nil {
+		f.data = map[string][]byte{}
+	}
+	f.data[key] = data
+	return nil
+}
+
+func (f *fakeStore) Get(_ context.Context, key string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.data[key]
+	if !ok {
+		return nil, errors.New("không có tệp")
+	}
+	return d, nil
+}
+
+func (f *fakeStore) Remove(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.data, key)
+	return nil
+}
+
+func (f *fakeStore) setDown(v bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.down = v
+}
+
+func (f *fakeStore) files() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.data)
 }
 
 func (f *fakeStore) PresignPut(_ context.Context, key string, _ time.Duration) (string, error) {
@@ -132,6 +177,7 @@ type env struct {
 	admin, mA, sA, mB string
 	clock             *time.Time
 	mailer            *fakeMailer
+	store             *fakeStore
 	logs              *syncBuffer
 
 	winter api.Season
@@ -254,7 +300,7 @@ func setup(t *testing.T) *env {
 	})
 	qrh.RegisterPublic(r)
 	e := &env{
-		t: t, pool: pool, router: r, clock: &clock, mailer: mailer, logs: logs,
+		t: t, pool: pool, router: r, clock: &clock, mailer: mailer, store: store, logs: logs,
 		admin: sign(adminID, true), mA: sign(managerA, false), sA: sign(staffA, false), mB: sign(managerB, false),
 	}
 	e.catalog()
@@ -427,6 +473,15 @@ func d(s string) openapi_types.Date {
 
 func ptr[T any](v T) *T { return &v }
 
+func (e *env) signatureKeys(htxID, contractID uuid.UUID) (seller, buyer *string) {
+	e.t.Helper()
+	if err := e.pool.QueryRow(context.Background(), `SELECT seller_signature_key, buyer_signature_key FROM sales_contract WHERE htx_id = $1 AND id = $2`,
+		htxID, contractID).Scan(&seller, &buyer); err != nil {
+		e.t.Fatal(err)
+	}
+	return seller, buyer
+}
+
 func (e *env) count(sql string, args ...any) int {
 	e.t.Helper()
 	var n int
@@ -594,10 +649,24 @@ func TestContract(t *testing.T) {
 		msgs := e.mailer.to(to)
 		if len(msgs) == 0 || len(msgs[len(msgs)-1].Attachments) != 1 || !bytes.HasPrefix(msgs[len(msgs)-1].Attachments[0].Data, []byte("%PDF")) {
 			t.Errorf("PDF gửi %s: %d email", to, len(msgs))
+		} else if n := bytes.Count(msgs[len(msgs)-1].Attachments[0].Data, []byte("/Subtype /Image")); n != 2 {
+			t.Errorf("PDF gửi %s có %d ảnh chữ ký, muốn 2", to, n)
 		}
 	}
 	if n := e.count(`SELECT count(*) FROM notification WHERE htx_id = $1 AND type = 'contract_signed'`, htxA); n != 2 {
 		t.Errorf("thông báo đã ký: %d", n)
+	}
+	// G6-24: ảnh chữ ký hai bên là PNG trong kho tệp (MinIO), CSDL chỉ giữ khóa.
+	sellerKey, buyerKey := e.signatureKeys(htxA, c1.Id)
+	prefix := "htx/" + htxA.String() + "/contract/" + c1.Id.String() + "/"
+	for _, k := range []*string{sellerKey, buyerKey} {
+		if k == nil || !strings.HasPrefix(*k, prefix) {
+			t.Fatalf("khóa ảnh chữ ký: %v", k)
+		}
+		png, err := e.store.Get(context.Background(), *k)
+		if err != nil || !bytes.HasPrefix(png, []byte("\x89PNG")) {
+			t.Errorf("ảnh chữ ký %s: %v", *k, err)
+		}
 	}
 
 	// AC-03: sửa hợp đồng Đã ký → Chờ ký, xóa hai chữ ký, link cũ hết hạn, gửi link mới.
@@ -606,6 +675,9 @@ func TestContract(t *testing.T) {
 	e.ok(write(http.MethodPut, "/v1/sales/contracts/"+c1.Id.String(), e.sA, htxA, upd), http.StatusOK, &edited)
 	if edited.Status != api.ContractStatusPending || edited.SellerSignedAt != nil || edited.BuyerSignedAt != nil || edited.Qty != "40" {
 		t.Fatalf("sửa hợp đồng đã ký: %+v", edited)
+	}
+	if sk, bk := e.signatureKeys(htxA, c1.Id); sk != nil || bk != nil {
+		t.Errorf("sửa hợp đồng chưa xóa chữ ký: %v %v", sk, bk)
 	}
 	link2 := e.lastLink()
 	if link2 == link1 {
@@ -619,12 +691,16 @@ func TestContract(t *testing.T) {
 	if otp == wrong {
 		wrong = "111111"
 	}
+	files := e.store.files()
 	for range 5 {
 		e.fail(public(http.MethodPost, "/v1/public/contract-links/"+link2+"/sign",
 			api.BuyerSignInput{Otp: wrong, SignerName: "X", Signature: signature, Agreed: true}), http.StatusBadRequest, shared.CodeOtpInvalid)
 	}
 	e.fail(public(http.MethodPost, "/v1/public/contract-links/"+link2+"/sign",
 		api.BuyerSignInput{Otp: otp, SignerName: "X", Signature: signature, Agreed: true}), http.StatusBadRequest, shared.CodeOtpInvalid)
+	if n := e.store.files(); n != files {
+		t.Errorf("OTP sai vẫn ghi ảnh lên kho: %d → %d tệp", files, n)
+	}
 	// OTP hết hạn sau 5 phút.
 	*e.clock = e.clock.Add(2 * time.Minute)
 	otp = e.otp(link2)
@@ -632,6 +708,11 @@ func TestContract(t *testing.T) {
 	e.fail(public(http.MethodPost, "/v1/public/contract-links/"+link2+"/sign",
 		api.BuyerSignInput{Otp: otp, SignerName: "X", Signature: signature, Agreed: true}), http.StatusBadRequest, shared.CodeOtpInvalid)
 	otp = e.otp(link2)
+	// Kho tệp lỗi: không ký được, OTP chưa bị dùng, thử lại được.
+	e.store.setDown(true)
+	e.fail(public(http.MethodPost, "/v1/public/contract-links/"+link2+"/sign",
+		api.BuyerSignInput{Otp: otp, SignerName: "X", Signature: signature, Agreed: true}), http.StatusServiceUnavailable, shared.CodePhotoStorageUnavailable)
+	e.store.setDown(false)
 	pub = e.buyerSign(link2, otp)
 	if pub.Status != api.ContractStatusSigned {
 		t.Errorf("bên mua ký sau: %+v", pub)
@@ -647,6 +728,14 @@ func TestContract(t *testing.T) {
 		t.Error("OTP lưu dạng rõ")
 	}
 
+	// Hợp đồng Đã ký: ký lại bị từ chối và không ghi thêm ảnh lên kho.
+	files = e.store.files()
+	e.fail(write(http.MethodPost, "/v1/sales/contracts/"+c1.Id.String()+"/sign", e.mA, htxA, api.SellerSignInput{Signature: signature, Agreed: true}),
+		http.StatusConflict, shared.CodeContractStatus)
+	if n := e.store.files(); n != files {
+		t.Errorf("ký lại hợp đồng đã ký vẫn ghi ảnh: %d → %d tệp", files, n)
+	}
+
 	// "Đã giao đủ": chỉ Quản lý HTX (BR-06, G6-07).
 	e.fail(write(http.MethodPost, "/v1/sales/contracts/"+c1.Id.String()+"/complete", e.sA, htxA, nil), http.StatusForbidden, shared.CodeForbidden)
 	var done api.Contract
@@ -659,6 +748,14 @@ func TestContract(t *testing.T) {
 	c2 := e.createContract(e.mA, "5")
 	if n := e.count(`SELECT count(*) FROM notification WHERE htx_id = $1 AND type = 'contract_pending'`, htxA); n != 1 {
 		t.Errorf("Quản lý HTX tự tạo không cần thông báo chờ ký: %d", n)
+	}
+	// G6-24: kho tệp lỗi thì Quản lý HTX ký nhận 503, hợp đồng vẫn Chờ ký.
+	e.store.setDown(true)
+	e.fail(write(http.MethodPost, "/v1/sales/contracts/"+c2.Id.String()+"/sign", e.mA, htxA, api.SellerSignInput{Signature: signature, Agreed: true}),
+		http.StatusServiceUnavailable, shared.CodePhotoStorageUnavailable)
+	e.store.setDown(false)
+	if sk, _ := e.signatureKeys(htxA, c2.Id); sk != nil {
+		t.Errorf("kho lỗi vẫn ghi khóa chữ ký: %v", *sk)
 	}
 	var cancelled api.Contract
 	if got := e.invalid(write(http.MethodPost, "/v1/sales/contracts/"+c2.Id.String()+"/cancel", e.sA, htxA, api.CancelInput{}))["reason"]; got != "Nhập lý do hủy" {

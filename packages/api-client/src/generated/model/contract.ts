@@ -10,7 +10,6 @@ import type { ContractStatus } from './contractStatus';
 import type { Money } from './money';
 import type { Quantity } from './quantity';
 import type { SeasonKind } from './seasonKind';
-import type { Signature } from './signature';
 
 export interface Contract {
   id: string;
@@ -43,7 +42,6 @@ export interface Contract {
   cancelReason?: string;
   sellerSignerName?: string;
   sellerSignedAt?: string;
-  sellerSignature?: Signature;
   buyerSignerName?: string;
   buyerSignedAt?: string;
   effectiveOn?: string;
