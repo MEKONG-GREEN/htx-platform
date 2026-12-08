@@ -202,7 +202,7 @@ func setup(t *testing.T) *env {
 	h := htx.New(pool, nowFn, cat.Service())
 	notes := notification.New(pool, nowFn)
 	lk := linking.New(linking.Deps{Pool: pool, Managers: h.Service(), Plans: fakePlans{}, Materials: fakeMaterials{}, Sales: fakeSales{},
-		Lots: fakeLots{}, Notify: notes.Service(), Logger: quiet, Now: nowFn})
+		Lots: fakeLots{}, Notify: notes.Service(), Logger: quiet, Now: nowFn, WebURL: "https://htx.test"})
 	lk.Register(r, requireUser, linking.Guards{
 		View: guard.Require(shared.ModuleLinking, shared.LevelView), Edit: guard.Require(shared.ModuleLinking, shared.LevelEdit),
 		Idempotency: idem, Admin: requireAdmin,
@@ -537,7 +537,7 @@ func TestViewAndGrants(t *testing.T) {
 		t.Fatalf("Giá vật tư = %+v", v.Rows)
 	}
 	e.ok(get(viewPath(l.Id, api.LinkDataTypeQrTrace), e.sA, htxA), http.StatusOK, &v)
-	if len(v.Lots) != 2 || v.Lots[0].Code != "QR0002" || *v.Rows[0].Owner != "2" || *v.Rows[0].Mine != "0" {
+	if len(v.Lots) != 2 || v.Lots[0].Code != "QR0002" || v.Lots[0].Url != "https://htx.test/t/QR0002" || *v.Rows[0].Owner != "2" || *v.Rows[0].Mine != "0" {
 		t.Fatalf("Truy xuất QR = %+v", v)
 	}
 	// AC-02: loại chưa duyệt thì không có.

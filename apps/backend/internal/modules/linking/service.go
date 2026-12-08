@@ -66,6 +66,7 @@ type service struct {
 	notify    Notifier
 	logger    *slog.Logger
 	now       func() time.Time
+	web       string
 }
 
 var _ Service = (*service)(nil)

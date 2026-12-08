@@ -85,6 +85,36 @@ export function Chips<T extends string>({
   );
 }
 
+/** Chip chọn nhiều (loại dữ liệu cho xem, G7). */
+export function MultiChips<T extends string>({
+  options,
+  value,
+  onToggle,
+}: {
+  options: readonly { value: T; label: string }[];
+  value: readonly T[];
+  onToggle: (v: T) => void;
+}) {
+  return (
+    <View style={s.chips}>
+      {options.map((o) => {
+        const on = value.includes(o.value);
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            onPress={() => onToggle(o.value)}
+            style={[s.chip, on && s.chipOn]}
+          >
+            <Text style={[s.chipText, on && s.chipTextOn]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Ô đánh dấu có nhãn. */
 export function Check({
   label,

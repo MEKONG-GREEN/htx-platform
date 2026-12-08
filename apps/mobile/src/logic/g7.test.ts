@@ -1,5 +1,5 @@
-import type { TaskSummary } from '@htx/api-client';
-import { vi as text } from '@htx/shared';
+import type { Link, LinkDataType, TaskSummary } from '@htx/api-client';
+import { formatVnd, vi as text } from '@htx/shared';
 import { describe, expect, it } from 'vitest';
 import {
   checkResult,
@@ -13,6 +13,16 @@ import {
   taskErr,
   type TaskForm,
 } from './task';
+import {
+  checkLink,
+  formatValue,
+  linkBadge,
+  linkSub,
+  linkTarget,
+  linkTitle,
+  rowLabel,
+  toggleType,
+} from './link';
 
 const form = (p: Partial<TaskForm> = {}): TaskForm => ({
   title: 'Thăm đồng ấp 3',
@@ -111,5 +121,92 @@ describe('FN-25 giao việc', () => {
       text.task.nextRemind,
       text.task.nextPhoto,
     ]);
+  });
+});
+
+describe('FN-26 liên kết HTX', () => {
+  const htxA = { id: 'a', name: 'HTX Tân Phú', provinceName: 'Vĩnh Long' };
+  const htxB = { id: 'b', name: 'HTX Long Thạnh', provinceName: 'Cần Thơ' };
+  const base: Link = {
+    id: 'l1',
+    viewer: htxA,
+    owner: htxB,
+    outgoing: true,
+    dataTypes: [],
+    requestedTypes: ['plan_calendar', 'material_price'],
+    months: 6,
+    reason: null,
+    status: 'pending_owner',
+    byAdmin: false,
+    parentId: null,
+    requestedAt: '2026-11-29T18:30:00Z',
+    requestedByName: 'Chị Lan',
+    ownerDecidedAt: null,
+    adminDecidedAt: null,
+    rejectReason: null,
+    rejectedByAdmin: false,
+    startsOn: null,
+    endsOn: null,
+    revokedAt: null,
+    pendingExtra: null,
+    actions: { decide: false, view: false, requestMore: false },
+  };
+
+  it('LienKetLoi: chưa chọn HTX, dữ liệu, thời hạn', () => {
+    expect(checkLink({ ownerHtxId: null, dataTypes: [], months: null, reason: '' })).toEqual({
+      ownerHtxId: text.link.err.htx,
+      dataTypes: 'Chọn ít nhất một loại dữ liệu',
+      months: text.link.err.months,
+    });
+    expect(checkLink({ ownerHtxId: 'b', dataTypes: ['diary'], months: 3, reason: '' })).toEqual({});
+  });
+
+  it('chọn loại giữ thứ tự danh mục', () => {
+    const all = ['plan_calendar', 'diary', 'yield'] as const;
+    expect(toggleType(all, ['yield'], 'plan_calendar')).toEqual(['plan_calendar', 'yield']);
+    expect(toggleType(all, ['yield', 'diary'], 'yield')).toEqual(['diary']);
+  });
+
+  it('dòng danh sách theo chiều và trạng thái (artboard DSLienKet)', () => {
+    const incoming = { ...base, outgoing: false };
+    expect(linkTitle(incoming)).toBe('HTX Tân Phú xin xem dữ liệu');
+    expect(linkSub(incoming)).toBe('Lịch vụ, giá vật tư · gửi 30/11');
+    expect(linkBadge(incoming)).toEqual({ text: 'Chờ duyệt', tone: 'danger' });
+    const active = {
+      ...base,
+      status: 'active' as const,
+      dataTypes: ['plan_calendar', 'yield'] as LinkDataType[],
+      endsOn: '2027-12-31',
+    };
+    expect(linkSub({ ...active, outgoing: false })).toBe(
+      'Chia sẻ lịch vụ, sản lượng · đến 12/2027',
+    );
+    expect(linkSub(active)).toBe('Bạn xem lịch vụ, sản lượng · đến 12/2027');
+    expect(linkTitle(active)).toBe('HTX Long Thạnh');
+    expect(linkSub({ ...base, status: 'pending_admin' })).toBe(
+      'Bạn xin lịch vụ, giá vật tư · HTX Long Thạnh đã đồng ý',
+    );
+    expect(linkBadge({ status: 'pending_admin', outgoing: true }).text).toBe('Chờ Admin duyệt');
+  });
+
+  it('bấm dòng: được xem thì sang XemLienKet', () => {
+    expect(linkTarget({ actions: { decide: false, view: true, requestMore: true } })).toBe(
+      '/XemLienKet',
+    );
+    expect(linkTarget({ actions: { decide: true, view: false, requestMore: false } })).toBe(
+      '/DuyetLienKet',
+    );
+  });
+
+  it('hiện số liệu theo kiểu (G7-12)', () => {
+    expect(formatValue('2026-11-18', 'date')).toBe('18/11/2026');
+    expect(formatValue('142.5', 'area')).toBe('142,5 ha');
+    expect(formatValue('71', 'percent')).toBe('71%');
+    expect(formatValue('5/9', 'ratio')).toBe('5/9');
+    expect(formatValue(null, 'text')).toBe('—');
+    expect(formatValue('12.5', 'quantity', 'tấn')).toBe('12,5 tấn');
+    expect(formatValue('350000', 'money', 'bao')).toBe(`${formatVnd(350000n)}/bao`);
+    expect(rowLabel({ metric: 'expected_yield', label: 'Lúa' })).toBe('Lúa · dự kiến');
+    expect(rowLabel({ metric: 'rice_area', label: null })).toBe('Diện tích lúa');
   });
 });

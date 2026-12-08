@@ -215,7 +215,7 @@ func run() error {
 	// Liên kết HTX (FN-26, FN-27); tài khoản Admin dùng quyền "Được xem dữ liệu của HTX" (FN-07 B4) của module này.
 	linkingHandler := linking.New(linking.Deps{Pool: pool, Managers: htxHandler.Service(), Plans: productionHandler.Service(),
 		Materials: inventoryHandler.Service(), Sales: salesHandler.Service(), Lots: qrHandler.Service(),
-		Notify: notifications.Service(), Logger: logger})
+		Notify: notifications.Service(), Logger: logger, WebURL: cfg.PublicWebURL})
 	linkingHandler.Register(router, requireUser, linking.Guards{
 		View: guard.Require(shared.ModuleLinking, shared.LevelView), Edit: guard.Require(shared.ModuleLinking, shared.LevelEdit),
 		Idempotency: idem, Admin: requireAdmin,

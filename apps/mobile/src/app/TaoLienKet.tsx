@@ -1,0 +1,157 @@
+import * as Crypto from 'expo-crypto';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import type { Link, LinkDataType, LinkInput, LinkMonths } from '@htx/api-client';
+import { ENUMS, vi } from '@htx/shared';
+import { space } from '@htx/ui-tokens';
+import { Button } from '@/components/Button';
+import { SelectField } from '@/components/SelectField';
+import { TextField } from '@/components/TextField';
+import { Chips, MultiChips } from '@/components/production';
+import {
+  AppBar,
+  ErrorBanner,
+  GhostButton,
+  LoadError,
+  Loading,
+  Screen,
+  SectionLabel,
+  Strip,
+} from '@/components/ui';
+import { useCreateLink, useLink, useLinkOptions } from '@/hooks/useLink';
+import { errorCount, fieldErrors } from '@/logic/area';
+import { loginErrorText } from '@/logic/auth';
+import { checkLink, toggleType, type LinkForm } from '@/logic/link';
+
+const MONTHS: LinkMonths[] = [3, 6, 12];
+
+/**
+ * Xin liên kết dữ liệu (TaoLienKet, FN-26 B2), trạng thái lỗi LienKetLoi. Mở với parentId là "Xin thêm dữ liệu" trên
+ * liên kết đang chạy (G7-16): HTX cố định, chỉ chọn loại chưa có, thời hạn giữ theo liên kết cũ.
+ */
+export default function TaoLienKet() {
+  const { parentId } = useLocalSearchParams<{ parentId?: string }>();
+  const parent = useLink(parentId);
+  if (parentId && parent.isPending) return <Loading />;
+  if (parentId && parent.isError) return <LoadError onRetry={() => void parent.refetch()} />;
+  return <Form parent={parentId ? parent.data : undefined} />;
+}
+
+function Form({ parent }: { parent: Link | undefined }) {
+  const opts = useLinkOptions();
+  const create = useCreateLink();
+  const [id] = useState(() => Crypto.randomUUID());
+  const [f, setF] = useState<LinkForm>({
+    ownerHtxId: parent?.owner.id ?? null,
+    dataTypes: [],
+    months: parent?.months ?? null,
+    reason: '',
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [banner, setBanner] = useState<string | null>(null);
+  const [queued, setQueued] = useState(false);
+  const set = (patch: Partial<LinkForm>) => setF((v) => ({ ...v, ...patch }));
+  const types = ENUMS.linkDataType.filter((t) => !parent?.dataTypes.includes(t));
+
+  const htxOptions = parent
+    ? [
+        {
+          value: parent.owner.id,
+          label: vi.link.htxOption(parent.owner.name, parent.owner.provinceName),
+        },
+      ]
+    : (opts.data ?? []).map((h) => ({
+        value: h.id,
+        label: vi.link.htxOption(h.name, h.provinceName),
+      }));
+
+  const send = () => {
+    const e = checkLink(f);
+    setErrors(e);
+    setBanner(errorCount(e) > 0 ? vi.form.errorCountSave(errorCount(e)) : null);
+    if (errorCount(e) > 0 || !f.ownerHtxId || !f.months) return;
+    const body: LinkInput = {
+      id,
+      ownerHtxId: f.ownerHtxId,
+      dataTypes: f.dataTypes,
+      months: f.months,
+      ...(f.reason.trim() ? { reason: f.reason.trim() } : {}),
+      ...(parent ? { parentId: parent.id } : {}),
+    };
+    create.mutate(body, {
+      onError: (err) => {
+        const fe = fieldErrors(err);
+        setErrors(fe);
+        setBanner(
+          errorCount(fe) > 0 ? vi.form.errorCountSave(errorCount(fe)) : loginErrorText(err),
+        );
+      },
+      onSuccess: (r) => {
+        if (r.status === 'queued') setQueued(true);
+        else router.replace({ pathname: '/LienKetXong', params: { id } });
+      },
+    });
+  };
+
+  return (
+    <Screen
+      bar={<AppBar title={parent ? vi.link.moreTitle : vi.link.newTitle} sub={vi.link.newSub} />}
+      footer={
+        <View style={{ flexDirection: 'row', gap: space[2] }}>
+          <View style={{ flex: 1 }}>
+            <GhostButton title={vi.link.cancel} onPress={() => router.back()} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              title={vi.link.send}
+              onPress={send}
+              loading={create.isPending}
+              disabled={queued}
+            />
+          </View>
+        </View>
+      }
+    >
+      {banner ? <ErrorBanner title={vi.form.errorTitle} text={banner} /> : null}
+      {queued ? <Strip text={vi.form.queued} /> : null}
+      <Strip text={vi.link.newStrip} />
+      <SelectField
+        label={vi.link.htx}
+        required
+        placeholder={vi.link.htxPlaceholder}
+        value={f.ownerHtxId}
+        options={htxOptions}
+        onChange={(v) => set({ ownerHtxId: v })}
+        disabled={!!parent}
+        error={errors.ownerHtxId}
+      />
+      <SectionLabel text={`${vi.link.dataTypes} *`} />
+      <MultiChips<LinkDataType>
+        options={types.map((t) => ({ value: t, label: vi.link.dataType[t] }))}
+        value={f.dataTypes}
+        onToggle={(t) => set({ dataTypes: toggleType(ENUMS.linkDataType, f.dataTypes, t) })}
+      />
+      {errors.dataTypes ? <ErrorBanner title={vi.link.dataTypes} text={errors.dataTypes} /> : null}
+      <SectionLabel text={vi.link.duration} />
+      {parent ? (
+        <Strip text={vi.link.months[parent.months] ?? ''} />
+      ) : (
+        <Chips<string>
+          options={MONTHS.map((m) => ({ value: String(m), label: vi.link.months[m] ?? '' }))}
+          value={f.months ? String(f.months) : null}
+          onChange={(v) => set({ months: Number(v) as LinkMonths })}
+        />
+      )}
+      {errors.months ? <ErrorBanner title={vi.link.duration} text={errors.months} /> : null}
+      <TextField
+        label={vi.link.reason}
+        multiline
+        placeholder={vi.link.reasonPlaceholder}
+        value={f.reason}
+        onChangeText={(v) => set({ reason: v })}
+        error={errors.reason}
+      />
+    </Screen>
+  );
+}

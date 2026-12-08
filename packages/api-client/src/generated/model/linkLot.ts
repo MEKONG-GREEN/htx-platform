@@ -7,8 +7,10 @@
  */
 
 export interface LinkLot {
-  /** Mã QR, mở trang truy xuất công khai /t/{code} */
+  /** Mã QR */
   code: string;
+  /** Trang truy xuất công khai {PUBLIC_WEB_URL}/t/{code} */
+  url: string;
   productName: string;
   createdAt: string;
 }

@@ -125,7 +125,8 @@ func (s *service) qrLots(ctx context.Context, htxID uuid.UUID) ([]api.LinkLot, e
 		if c.QrCode == nil || c.QrCreatedAt == nil {
 			continue
 		}
-		out = append(out, api.LinkLot{Code: *c.QrCode, ProductName: c.ProductName, CreatedAt: c.QrCreatedAt.UTC()})
+		out = append(out, api.LinkLot{Code: *c.QrCode, ProductName: c.ProductName, CreatedAt: c.QrCreatedAt.UTC(),
+			Url: s.web + "/t/" + *c.QrCode})
 	}
 	slices.SortStableFunc(out, func(a, b api.LinkLot) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	return out, nil

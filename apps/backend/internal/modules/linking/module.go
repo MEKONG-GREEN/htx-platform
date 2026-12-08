@@ -69,6 +69,8 @@ type Deps struct {
 	Notify    Notifier
 	Logger    *slog.Logger
 	Now       func() time.Time
+	// WebURL: gốc trang web công khai, dựng link truy xuất /t/{mã} cho tab Truy xuất QR.
+	WebURL string
 }
 
 // New dựng module.
@@ -80,5 +82,5 @@ func New(d Deps) *Handler {
 		d.Logger = slog.Default()
 	}
 	return &Handler{svc: &service{repo: &repository{pool: d.Pool}, managers: d.Managers, plans: d.Plans, materials: d.Materials,
-		sales: d.Sales, lots: d.Lots, notify: d.Notify, logger: d.Logger, now: d.Now}}
+		sales: d.Sales, lots: d.Lots, notify: d.Notify, logger: d.Logger, now: d.Now, web: d.WebURL}}
 }

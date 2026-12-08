@@ -10848,12 +10848,15 @@ components:
           description: Giá trị của HTX mình; null là chưa có
     LinkLot:
       type: object
-      required: [code, productName, createdAt]
+      required: [code, productName, createdAt, url]
       additionalProperties: false
       properties:
         code:
           type: string
-          description: Mã QR, mở trang truy xuất công khai /t/{code}
+          description: Mã QR
+        url:
+          type: string
+          description: Trang truy xuất công khai {PUBLIC_WEB_URL}/t/{code}
         productName:
           type: string
         createdAt:

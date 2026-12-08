@@ -3032,10 +3032,13 @@ type LinkList struct {
 
 // LinkLot defines model for LinkLot.
 type LinkLot struct {
-	// Code Mã QR, mở trang truy xuất công khai /t/{code}
+	// Code Mã QR
 	Code        string    `json:"code"`
 	CreatedAt   time.Time `json:"createdAt"`
 	ProductName string    `json:"productName"`
+
+	// Url Trang truy xuất công khai {PUBLIC_WEB_URL}/t/{code}
+	Url string `json:"url"`
 }
 
 // LinkMetric Dòng so sánh trên XemLienKet (G7-12). Lịch vụ: ngày bắt đầu, diện tích lúa, giống chính, % đã xuống giống, bước hiện tại. Nhật ký: số bước đã xác nhận, bước gần nhất, ngày bước gần nhất. Sản lượng: dự kiến, đã thu theo cây. Giá vật tư, giá bán theo mặt hàng. Truy xuất QR: số lô.
