@@ -22,3 +22,9 @@ export type PlanStatus = (typeof ENUMS.planStatus)[number];
 export type SeasonPlanStatus = (typeof ENUMS.seasonPlanStatus)[number];
 export type MachineSource = (typeof ENUMS.machineSource)[number];
 export type DiaryStepStatus = (typeof ENUMS.diaryStepStatus)[number];
+
+/** Kho vật tư (FN-17..19, G5). */
+export type StockSource = (typeof ENUMS.stockSource)[number];
+export type IssuePurpose = (typeof ENUMS.issuePurpose)[number];
+export type PaymentStatus = (typeof ENUMS.paymentStatus)[number];
+export type StocktakeReason = (typeof ENUMS.stocktakeReason)[number];

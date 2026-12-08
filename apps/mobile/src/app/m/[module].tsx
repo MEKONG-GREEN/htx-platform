@@ -19,6 +19,8 @@ export default function ModuleEntry() {
   }
   if (module === 'plan') return <Redirect href="/KeHoachNam" />;
   if (module === 'diary') return <Redirect href="/NKNam" />;
+  if (module === 'staff') return <Redirect href="/HoXaVien" />;
+  if (module === 'inventory') return <Redirect href="/TonVatTu" />;
   return (
     <Screen bar={<AppBar title={vi.home.tile[module as ModuleKey]} />}>
       <Empty text={vi.home.comingSoon} />
