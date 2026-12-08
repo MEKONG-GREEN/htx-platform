@@ -119,14 +119,14 @@ export default function ChiTietHo() {
                   : vi.staff.debtLeft(money(debt.data.remaining))}
               </Text>
               {debt.data.items.map((d) => (
-                <View key={d.issueId} style={[s.item, { gap: space[1] }]}>
+                <View key={d.id} style={[s.item, { gap: space[1] }]}>
                   <Text style={s.checkLabel}>
                     {vi.staff.debtRow(d.code, dmy(d.issuedOn), money(d.total))}
                   </Text>
                   <Text style={s.muted}>
                     {vi.staff.debtPaid(money(d.paid), money(d.remaining))}
                   </Text>
-                  {canWrite(home.data?.modules, 'inventory') ? (
+                  {canWrite(home.data?.modules, d.kind === 'service' ? 'service' : 'inventory') ? (
                     <GhostButton small title={vi.staff.pay} onPress={() => setPaying(d)} />
                   ) : null}
                 </View>
@@ -157,7 +157,8 @@ function PayModal({ item, onClose }: { item: DebtItem; onClose: () => void }) {
     }
     pay.mutate(
       {
-        issueId: item.issueId,
+        kind: item.kind,
+        id: item.id,
         body: { id, amount: (parseMoney(amount) ?? 0n).toString(), paidOn: todayVn() },
       },
       {

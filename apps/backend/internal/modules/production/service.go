@@ -58,6 +58,8 @@ type Service interface {
 	MaterialPlan(ctx context.Context, htxID, planID uuid.UUID) (api.PlanOption, error)
 	DiaryMaterials(ctx context.Context, htxID, planID uuid.UUID) (map[uuid.UUID]DiaryMaterial, error)
 	PlansOnParcels(ctx context.Context, htxID uuid.UUID, parcelIDs []uuid.UUID) ([]api.StaffPlan, error)
+	// CurrentSeason: vụ đang chạy theo hôm nay (G6-20), nil khi không có.
+	CurrentSeason(ctx context.Context, htxID uuid.UUID) (*api.SeasonWindow, error)
 }
 
 type service struct {

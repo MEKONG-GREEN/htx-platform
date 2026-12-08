@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
@@ -29,6 +30,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
+	servicemod "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/service"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/staff"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/weather"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/access"
@@ -156,12 +158,23 @@ func run() error {
 	staffHandler.Register(router, requireUser, staff.Guards{
 		View: guard.Require(shared.ModuleStaff, shared.LevelView), Edit: guard.Require(shared.ModuleStaff, shared.LevelEdit), Idempotency: idem,
 	})
-	inventory.New(inventory.Deps{Pool: pool, Catalog: catalogHandler.Service(), Htx: htxHandler.Service(), Staff: staffHandler.Service(),
-		Plans: productionHandler.Service(), Storage: photos}).
-		Register(router, requireUser, inventory.Guards{
-			View: guard.Require(shared.ModuleInventory, shared.LevelView), Edit: guard.Require(shared.ModuleInventory, shared.LevelEdit),
-			Idempotency: idem,
-		})
+	// Công nợ cán bộ gồm cả dịch vụ thuê máy (FN-20 BR-03); module dịch vụ lại gọi kho khi bán vật tư (G6-05) nên nối qua
+	// lớp trung gian.
+	debts := &serviceDebts{}
+	inventoryHandler := inventory.New(inventory.Deps{Pool: pool, Catalog: catalogHandler.Service(), Htx: htxHandler.Service(),
+		Staff: staffHandler.Service(), Plans: productionHandler.Service(), Storage: photos, Services: debts})
+	inventoryHandler.Register(router, requireUser, inventory.Guards{
+		View: guard.Require(shared.ModuleInventory, shared.LevelView), Edit: guard.Require(shared.ModuleInventory, shared.LevelEdit),
+		Idempotency: idem,
+	})
+	// Dịch vụ và báo cáo máy (FN-20).
+	serviceHandler := servicemod.New(servicemod.Deps{Pool: pool, Catalog: servicemod.FromCatalog(catalogHandler.Service()),
+		Staff: staffHandler.Service(), Stock: inventoryHandler.Service(), Seasons: productionHandler.Service(), Notify: notifications.Service()})
+	debts.target = serviceHandler.Service()
+	serviceHandler.Register(router, requireUser, servicemod.Guards{
+		View: guard.Require(shared.ModuleService, shared.LevelView), Edit: guard.Require(shared.ModuleService, shared.LevelEdit),
+		Idempotency: idem,
+	})
 
 	srv := httpserver.NewServer(fmt.Sprintf(":%d", cfg.Port), router)
 	errc := make(chan error, 1)
@@ -182,6 +195,17 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// serviceDebts nối inventory.ServiceDebts tới module dịch vụ dựng sau.
+type serviceDebts struct {
+	target interface {
+		StaffDebts(ctx context.Context, htxID, staffID uuid.UUID) ([]api.DebtItem, error)
+	}
+}
+
+func (d *serviceDebts) StaffDebts(ctx context.Context, htxID, staffID uuid.UUID) ([]api.DebtItem, error) {
+	return d.target.StaffDebts(ctx, htxID, staffID)
 }
 
 // healthcheck gọi /health của chính tiến trình api trong container; trả 0 khi status là ok (DB sống).

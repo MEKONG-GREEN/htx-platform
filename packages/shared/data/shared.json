@@ -78,7 +78,12 @@
       "crop_calendar",
       "process_version",
       "admin_review",
-      "link_result"
+      "link_result",
+      "service_charge",
+      "contract_pending",
+      "contract_signed",
+      "collection_appointment",
+      "weigh_review"
     ],
     "planStatus": ["draft", "in_progress", "closed"],
     "seasonPlanStatus": ["not_planned", "draft", "planned", "running", "closed"],
@@ -89,7 +94,18 @@
     "paymentStatus": ["paid", "debt"],
     "stocktakeStatus": ["draft", "saved"],
     "stocktakeReason": ["natural_loss", "rain_damage", "miscount", "other"],
-    "partnerKind": ["supplier", "buyer"]
+    "partnerKind": ["supplier", "buyer", "distributor"],
+    "serviceKind": ["material", "plow", "pump", "harvest", "custom"],
+    "serviceStatus": ["running", "done", "cancelled"],
+    "serviceTab": ["material", "machine", "other"],
+    "debtKind": ["issue", "service"],
+    "contractStatus": ["pending", "signed", "completed", "cancelled"],
+    "contractProduct": ["main", "straw"],
+    "contractTab": ["pending", "signed", "completed"],
+    "collectionStatus": ["waiting_weigh", "waiting_review", "done", "ended"],
+    "collectionVehicle": ["htx", "rented"],
+    "weighBatchStatus": ["draft", "waiting_review", "passed", "failed"],
+    "priceTrend": ["up", "down", "same"]
   },
   "errors": [
     {
@@ -216,6 +232,31 @@
       "code": "DOCUMENT_CANCELLED",
       "status": 409,
       "message": "Phiếu đã hủy"
+    },
+    {
+      "code": "CONTRACT_NOT_SIGNED",
+      "status": 409,
+      "message": "Chưa tạo được QR. Hợp đồng chưa ký đủ 2 bên. Ký xong mới tạo được mã."
+    },
+    {
+      "code": "CONTRACT_STATUS",
+      "status": 409,
+      "message": "Trạng thái hợp đồng đã thay đổi, vui lòng tải lại"
+    },
+    {
+      "code": "LINK_EXPIRED",
+      "status": 410,
+      "message": "Link đã hết hạn hoặc không còn hiệu lực. Liên hệ HTX để nhận link mới."
+    },
+    {
+      "code": "QR_EXPIRED",
+      "status": 410,
+      "message": "Mã đã hết hiệu lực"
+    },
+    {
+      "code": "STEP_LOCKED",
+      "status": 409,
+      "message": "Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho"
     },
     {
       "code": "INTERNAL_ERROR",

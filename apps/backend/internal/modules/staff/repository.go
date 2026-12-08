@@ -512,3 +512,23 @@ func trimArea(s *string) *string {
 	t := fmtQty(r)
 	return &t
 }
+
+func (r *repository) userIDs(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id, user_id FROM staff_profile WHERE htx_id = $1 AND id = ANY($2) AND user_id IS NOT NULL`, htxID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("staff: đọc tài khoản cán bộ: %w", err)
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]uuid.UUID{}
+	for rows.Next() {
+		var id, user uuid.UUID
+		if err := rows.Scan(&id, &user); err != nil {
+			return nil, fmt.Errorf("staff: đọc tài khoản cán bộ: %w", err)
+		}
+		out[id] = user
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("staff: đọc tài khoản cán bộ: %w", err)
+	}
+	return out, nil
+}

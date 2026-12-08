@@ -33,6 +33,11 @@ const (
 	CodeStocktakeRequired       ErrorCode = "STOCKTAKE_REQUIRED"
 	CodeStocktakeSaved          ErrorCode = "STOCKTAKE_SAVED"
 	CodeDocumentCancelled       ErrorCode = "DOCUMENT_CANCELLED"
+	CodeContractNotSigned       ErrorCode = "CONTRACT_NOT_SIGNED"
+	CodeContractStatus          ErrorCode = "CONTRACT_STATUS"
+	CodeLinkExpired             ErrorCode = "LINK_EXPIRED"
+	CodeQrExpired               ErrorCode = "QR_EXPIRED"
+	CodeStepLocked              ErrorCode = "STEP_LOCKED"
 	CodeInternalError           ErrorCode = "INTERNAL_ERROR"
 )
 
@@ -62,6 +67,11 @@ var errorStatus = map[ErrorCode]int{
 	CodeStocktakeRequired:       409,
 	CodeStocktakeSaved:          409,
 	CodeDocumentCancelled:       409,
+	CodeContractNotSigned:       409,
+	CodeContractStatus:          409,
+	CodeLinkExpired:             410,
+	CodeQrExpired:               410,
+	CodeStepLocked:              409,
 	CodeInternalError:           500,
 }
 
@@ -91,12 +101,17 @@ var errorMessage = map[ErrorCode]string{
 	CodeStocktakeRequired:       "Vụ chưa có lần kiểm kê kho nào đã lưu. Kiểm kê kho trước khi chốt vụ.",
 	CodeStocktakeSaved:          "Phiếu kiểm kê đã lưu không sửa được; sai thì lập phiếu kiểm kê mới",
 	CodeDocumentCancelled:       "Phiếu đã hủy",
+	CodeContractNotSigned:       "Chưa tạo được QR. Hợp đồng chưa ký đủ 2 bên. Ký xong mới tạo được mã.",
+	CodeContractStatus:          "Trạng thái hợp đồng đã thay đổi, vui lòng tải lại",
+	CodeLinkExpired:             "Link đã hết hạn hoặc không còn hiệu lực. Liên hệ HTX để nhận link mới.",
+	CodeQrExpired:               "Mã đã hết hiệu lực",
+	CodeStepLocked:              "Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho",
 	CodeInternalError:           "Có lỗi xảy ra, vui lòng thử lại",
 }
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeParcelAssigned, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeParcelAssigned, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeContractNotSigned, CodeContractStatus, CodeLinkExpired, CodeQrExpired, CodeStepLocked, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.
@@ -234,6 +249,126 @@ func DefaultPermissions(p Position) map[ModuleKey]PermissionLevel {
 	return map[ModuleKey]PermissionLevel{}
 }
 
+// CollectionStatus là giá trị của enum collectionStatus (danh mục dùng chung, ADR 0010).
+type CollectionStatus string
+
+// Giá trị của CollectionStatus, theo thứ tự hiển thị.
+const (
+	CollectionStatusWaitingWeigh  CollectionStatus = "waiting_weigh"
+	CollectionStatusWaitingReview CollectionStatus = "waiting_review"
+	CollectionStatusDone          CollectionStatus = "done"
+	CollectionStatusEnded         CollectionStatus = "ended"
+)
+
+// CollectionStatusValues trả mọi giá trị của CollectionStatus theo thứ tự hiển thị.
+func CollectionStatusValues() []CollectionStatus {
+	return []CollectionStatus{CollectionStatusWaitingWeigh, CollectionStatusWaitingReview, CollectionStatusDone, CollectionStatusEnded}
+}
+
+// Valid cho biết v có trong CollectionStatus.
+func (v CollectionStatus) Valid() bool {
+	switch v {
+	case CollectionStatusWaitingWeigh, CollectionStatusWaitingReview, CollectionStatusDone, CollectionStatusEnded:
+		return true
+	}
+	return false
+}
+
+// CollectionVehicle là giá trị của enum collectionVehicle (danh mục dùng chung, ADR 0010).
+type CollectionVehicle string
+
+// Giá trị của CollectionVehicle, theo thứ tự hiển thị.
+const (
+	CollectionVehicleHtx    CollectionVehicle = "htx"
+	CollectionVehicleRented CollectionVehicle = "rented"
+)
+
+// CollectionVehicleValues trả mọi giá trị của CollectionVehicle theo thứ tự hiển thị.
+func CollectionVehicleValues() []CollectionVehicle {
+	return []CollectionVehicle{CollectionVehicleHtx, CollectionVehicleRented}
+}
+
+// Valid cho biết v có trong CollectionVehicle.
+func (v CollectionVehicle) Valid() bool {
+	switch v {
+	case CollectionVehicleHtx, CollectionVehicleRented:
+		return true
+	}
+	return false
+}
+
+// ContractProduct là giá trị của enum contractProduct (danh mục dùng chung, ADR 0010).
+type ContractProduct string
+
+// Giá trị của ContractProduct, theo thứ tự hiển thị.
+const (
+	ContractProductMain  ContractProduct = "main"
+	ContractProductStraw ContractProduct = "straw"
+)
+
+// ContractProductValues trả mọi giá trị của ContractProduct theo thứ tự hiển thị.
+func ContractProductValues() []ContractProduct {
+	return []ContractProduct{ContractProductMain, ContractProductStraw}
+}
+
+// Valid cho biết v có trong ContractProduct.
+func (v ContractProduct) Valid() bool {
+	switch v {
+	case ContractProductMain, ContractProductStraw:
+		return true
+	}
+	return false
+}
+
+// ContractStatus là giá trị của enum contractStatus (danh mục dùng chung, ADR 0010).
+type ContractStatus string
+
+// Giá trị của ContractStatus, theo thứ tự hiển thị.
+const (
+	ContractStatusPending   ContractStatus = "pending"
+	ContractStatusSigned    ContractStatus = "signed"
+	ContractStatusCompleted ContractStatus = "completed"
+	ContractStatusCancelled ContractStatus = "cancelled"
+)
+
+// ContractStatusValues trả mọi giá trị của ContractStatus theo thứ tự hiển thị.
+func ContractStatusValues() []ContractStatus {
+	return []ContractStatus{ContractStatusPending, ContractStatusSigned, ContractStatusCompleted, ContractStatusCancelled}
+}
+
+// Valid cho biết v có trong ContractStatus.
+func (v ContractStatus) Valid() bool {
+	switch v {
+	case ContractStatusPending, ContractStatusSigned, ContractStatusCompleted, ContractStatusCancelled:
+		return true
+	}
+	return false
+}
+
+// ContractTab là giá trị của enum contractTab (danh mục dùng chung, ADR 0010).
+type ContractTab string
+
+// Giá trị của ContractTab, theo thứ tự hiển thị.
+const (
+	ContractTabPending   ContractTab = "pending"
+	ContractTabSigned    ContractTab = "signed"
+	ContractTabCompleted ContractTab = "completed"
+)
+
+// ContractTabValues trả mọi giá trị của ContractTab theo thứ tự hiển thị.
+func ContractTabValues() []ContractTab {
+	return []ContractTab{ContractTabPending, ContractTabSigned, ContractTabCompleted}
+}
+
+// Valid cho biết v có trong ContractTab.
+func (v ContractTab) Valid() bool {
+	switch v {
+	case ContractTabPending, ContractTabSigned, ContractTabCompleted:
+		return true
+	}
+	return false
+}
+
 // CropGroup là giá trị của enum cropGroup (danh mục dùng chung, ADR 0010).
 type CropGroup string
 
@@ -276,6 +411,29 @@ func CropLifecycleValues() []CropLifecycle {
 func (v CropLifecycle) Valid() bool {
 	switch v {
 	case CropLifecycleShort, CropLifecyclePerennial:
+		return true
+	}
+	return false
+}
+
+// DebtKind là giá trị của enum debtKind (danh mục dùng chung, ADR 0010).
+type DebtKind string
+
+// Giá trị của DebtKind, theo thứ tự hiển thị.
+const (
+	DebtKindIssue   DebtKind = "issue"
+	DebtKindService DebtKind = "service"
+)
+
+// DebtKindValues trả mọi giá trị của DebtKind theo thứ tự hiển thị.
+func DebtKindValues() []DebtKind {
+	return []DebtKind{DebtKindIssue, DebtKindService}
+}
+
+// Valid cho biết v có trong DebtKind.
+func (v DebtKind) Valid() bool {
+	switch v {
+	case DebtKindIssue, DebtKindService:
 		return true
 	}
 	return false
@@ -457,23 +615,28 @@ type NotificationType string
 
 // Giá trị của NotificationType, theo thứ tự hiển thị.
 const (
-	NotificationTypeTaskDue        NotificationType = "task_due"
-	NotificationTypeTaskOverdue    NotificationType = "task_overdue"
-	NotificationTypeCropCalendar   NotificationType = "crop_calendar"
-	NotificationTypeProcessVersion NotificationType = "process_version"
-	NotificationTypeAdminReview    NotificationType = "admin_review"
-	NotificationTypeLinkResult     NotificationType = "link_result"
+	NotificationTypeTaskDue               NotificationType = "task_due"
+	NotificationTypeTaskOverdue           NotificationType = "task_overdue"
+	NotificationTypeCropCalendar          NotificationType = "crop_calendar"
+	NotificationTypeProcessVersion        NotificationType = "process_version"
+	NotificationTypeAdminReview           NotificationType = "admin_review"
+	NotificationTypeLinkResult            NotificationType = "link_result"
+	NotificationTypeServiceCharge         NotificationType = "service_charge"
+	NotificationTypeContractPending       NotificationType = "contract_pending"
+	NotificationTypeContractSigned        NotificationType = "contract_signed"
+	NotificationTypeCollectionAppointment NotificationType = "collection_appointment"
+	NotificationTypeWeighReview           NotificationType = "weigh_review"
 )
 
 // NotificationTypeValues trả mọi giá trị của NotificationType theo thứ tự hiển thị.
 func NotificationTypeValues() []NotificationType {
-	return []NotificationType{NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult}
+	return []NotificationType{NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult, NotificationTypeServiceCharge, NotificationTypeContractPending, NotificationTypeContractSigned, NotificationTypeCollectionAppointment, NotificationTypeWeighReview}
 }
 
 // Valid cho biết v có trong NotificationType.
 func (v NotificationType) Valid() bool {
 	switch v {
-	case NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult:
+	case NotificationTypeTaskDue, NotificationTypeTaskOverdue, NotificationTypeCropCalendar, NotificationTypeProcessVersion, NotificationTypeAdminReview, NotificationTypeLinkResult, NotificationTypeServiceCharge, NotificationTypeContractPending, NotificationTypeContractSigned, NotificationTypeCollectionAppointment, NotificationTypeWeighReview:
 		return true
 	}
 	return false
@@ -484,19 +647,20 @@ type PartnerKind string
 
 // Giá trị của PartnerKind, theo thứ tự hiển thị.
 const (
-	PartnerKindSupplier PartnerKind = "supplier"
-	PartnerKindBuyer    PartnerKind = "buyer"
+	PartnerKindSupplier    PartnerKind = "supplier"
+	PartnerKindBuyer       PartnerKind = "buyer"
+	PartnerKindDistributor PartnerKind = "distributor"
 )
 
 // PartnerKindValues trả mọi giá trị của PartnerKind theo thứ tự hiển thị.
 func PartnerKindValues() []PartnerKind {
-	return []PartnerKind{PartnerKindSupplier, PartnerKindBuyer}
+	return []PartnerKind{PartnerKindSupplier, PartnerKindBuyer, PartnerKindDistributor}
 }
 
 // Valid cho biết v có trong PartnerKind.
 func (v PartnerKind) Valid() bool {
 	switch v {
-	case PartnerKindSupplier, PartnerKindBuyer:
+	case PartnerKindSupplier, PartnerKindBuyer, PartnerKindDistributor:
 		return true
 	}
 	return false
@@ -544,6 +708,30 @@ func PlanStatusValues() []PlanStatus {
 func (v PlanStatus) Valid() bool {
 	switch v {
 	case PlanStatusDraft, PlanStatusInProgress, PlanStatusClosed:
+		return true
+	}
+	return false
+}
+
+// PriceTrend là giá trị của enum priceTrend (danh mục dùng chung, ADR 0010).
+type PriceTrend string
+
+// Giá trị của PriceTrend, theo thứ tự hiển thị.
+const (
+	PriceTrendUp   PriceTrend = "up"
+	PriceTrendDown PriceTrend = "down"
+	PriceTrendSame PriceTrend = "same"
+)
+
+// PriceTrendValues trả mọi giá trị của PriceTrend theo thứ tự hiển thị.
+func PriceTrendValues() []PriceTrend {
+	return []PriceTrend{PriceTrendUp, PriceTrendDown, PriceTrendSame}
+}
+
+// Valid cho biết v có trong PriceTrend.
+func (v PriceTrend) Valid() bool {
+	switch v {
+	case PriceTrendUp, PriceTrendDown, PriceTrendSame:
 		return true
 	}
 	return false
@@ -648,6 +836,80 @@ func (v SeasonStatus) Valid() bool {
 	return false
 }
 
+// ServiceKind là giá trị của enum serviceKind (danh mục dùng chung, ADR 0010).
+type ServiceKind string
+
+// Giá trị của ServiceKind, theo thứ tự hiển thị.
+const (
+	ServiceKindMaterial ServiceKind = "material"
+	ServiceKindPlow     ServiceKind = "plow"
+	ServiceKindPump     ServiceKind = "pump"
+	ServiceKindHarvest  ServiceKind = "harvest"
+	ServiceKindCustom   ServiceKind = "custom"
+)
+
+// ServiceKindValues trả mọi giá trị của ServiceKind theo thứ tự hiển thị.
+func ServiceKindValues() []ServiceKind {
+	return []ServiceKind{ServiceKindMaterial, ServiceKindPlow, ServiceKindPump, ServiceKindHarvest, ServiceKindCustom}
+}
+
+// Valid cho biết v có trong ServiceKind.
+func (v ServiceKind) Valid() bool {
+	switch v {
+	case ServiceKindMaterial, ServiceKindPlow, ServiceKindPump, ServiceKindHarvest, ServiceKindCustom:
+		return true
+	}
+	return false
+}
+
+// ServiceStatus là giá trị của enum serviceStatus (danh mục dùng chung, ADR 0010).
+type ServiceStatus string
+
+// Giá trị của ServiceStatus, theo thứ tự hiển thị.
+const (
+	ServiceStatusRunning   ServiceStatus = "running"
+	ServiceStatusDone      ServiceStatus = "done"
+	ServiceStatusCancelled ServiceStatus = "cancelled"
+)
+
+// ServiceStatusValues trả mọi giá trị của ServiceStatus theo thứ tự hiển thị.
+func ServiceStatusValues() []ServiceStatus {
+	return []ServiceStatus{ServiceStatusRunning, ServiceStatusDone, ServiceStatusCancelled}
+}
+
+// Valid cho biết v có trong ServiceStatus.
+func (v ServiceStatus) Valid() bool {
+	switch v {
+	case ServiceStatusRunning, ServiceStatusDone, ServiceStatusCancelled:
+		return true
+	}
+	return false
+}
+
+// ServiceTab là giá trị của enum serviceTab (danh mục dùng chung, ADR 0010).
+type ServiceTab string
+
+// Giá trị của ServiceTab, theo thứ tự hiển thị.
+const (
+	ServiceTabMaterial ServiceTab = "material"
+	ServiceTabMachine  ServiceTab = "machine"
+	ServiceTabOther    ServiceTab = "other"
+)
+
+// ServiceTabValues trả mọi giá trị của ServiceTab theo thứ tự hiển thị.
+func ServiceTabValues() []ServiceTab {
+	return []ServiceTab{ServiceTabMaterial, ServiceTabMachine, ServiceTabOther}
+}
+
+// Valid cho biết v có trong ServiceTab.
+func (v ServiceTab) Valid() bool {
+	switch v {
+	case ServiceTabMaterial, ServiceTabMachine, ServiceTabOther:
+		return true
+	}
+	return false
+}
+
 // StockSource là giá trị của enum stockSource (danh mục dùng chung, ADR 0010).
 type StockSource string
 
@@ -720,6 +982,31 @@ func (v StocktakeStatus) Valid() bool {
 	return false
 }
 
+// WeighBatchStatus là giá trị của enum weighBatchStatus (danh mục dùng chung, ADR 0010).
+type WeighBatchStatus string
+
+// Giá trị của WeighBatchStatus, theo thứ tự hiển thị.
+const (
+	WeighBatchStatusDraft         WeighBatchStatus = "draft"
+	WeighBatchStatusWaitingReview WeighBatchStatus = "waiting_review"
+	WeighBatchStatusPassed        WeighBatchStatus = "passed"
+	WeighBatchStatusFailed        WeighBatchStatus = "failed"
+)
+
+// WeighBatchStatusValues trả mọi giá trị của WeighBatchStatus theo thứ tự hiển thị.
+func WeighBatchStatusValues() []WeighBatchStatus {
+	return []WeighBatchStatus{WeighBatchStatusDraft, WeighBatchStatusWaitingReview, WeighBatchStatusPassed, WeighBatchStatusFailed}
+}
+
+// Valid cho biết v có trong WeighBatchStatus.
+func (v WeighBatchStatus) Valid() bool {
+	switch v {
+	case WeighBatchStatusDraft, WeighBatchStatusWaitingReview, WeighBatchStatusPassed, WeighBatchStatusFailed:
+		return true
+	}
+	return false
+}
+
 // WorkUnit là giá trị của enum workUnit (danh mục dùng chung, ADR 0010).
 type WorkUnit string
 
@@ -772,27 +1059,38 @@ func (v YieldUnit) Valid() bool {
 // Enums trả mọi enum danh mục theo tên (cho test hợp đồng API).
 func Enums() map[string][]string {
 	return map[string][]string{
-		"cropGroup":        {"rice", "vegetable", "fruit"},
-		"cropLifecycle":    {"short", "perennial"},
-		"deliveryPoint":    {"field", "collection_point", "htx_warehouse"},
-		"diaryStepStatus":  {"pending", "confirmed"},
-		"farmingStage":     {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
-		"harvestMode":      {"single", "multiple"},
-		"issuePurpose":     {"plan", "sale", "other"},
-		"machineSource":    {"own", "rented", "staff"},
-		"materialGroup":    {"fertilizer", "pesticide", "seed", "fuel", "collection"},
-		"notificationType": {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result"},
-		"partnerKind":      {"supplier", "buyer"},
-		"paymentStatus":    {"paid", "debt"},
-		"planStatus":       {"draft", "in_progress", "closed"},
-		"processStatus":    {"draft", "active", "closed"},
-		"seasonKind":       {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
-		"seasonPlanStatus": {"not_planned", "draft", "planned", "running", "closed"},
-		"seasonStatus":     {"upcoming", "running", "closed"},
-		"stockSource":      {"purchase", "supplied", "support"},
-		"stocktakeReason":  {"natural_loss", "rain_damage", "miscount", "other"},
-		"stocktakeStatus":  {"draft", "saved"},
-		"workUnit":         {"ha", "machine_hour", "ton"},
-		"yieldUnit":        {"ton", "kg", "fruit", "bunch"},
+		"collectionStatus":  {"waiting_weigh", "waiting_review", "done", "ended"},
+		"collectionVehicle": {"htx", "rented"},
+		"contractProduct":   {"main", "straw"},
+		"contractStatus":    {"pending", "signed", "completed", "cancelled"},
+		"contractTab":       {"pending", "signed", "completed"},
+		"cropGroup":         {"rice", "vegetable", "fruit"},
+		"cropLifecycle":     {"short", "perennial"},
+		"debtKind":          {"issue", "service"},
+		"deliveryPoint":     {"field", "collection_point", "htx_warehouse"},
+		"diaryStepStatus":   {"pending", "confirmed"},
+		"farmingStage":      {"land_prep", "planting", "care_spraying", "irrigation", "harvest", "post_harvest"},
+		"harvestMode":       {"single", "multiple"},
+		"issuePurpose":      {"plan", "sale", "other"},
+		"machineSource":     {"own", "rented", "staff"},
+		"materialGroup":     {"fertilizer", "pesticide", "seed", "fuel", "collection"},
+		"notificationType":  {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result", "service_charge", "contract_pending", "contract_signed", "collection_appointment", "weigh_review"},
+		"partnerKind":       {"supplier", "buyer", "distributor"},
+		"paymentStatus":     {"paid", "debt"},
+		"planStatus":        {"draft", "in_progress", "closed"},
+		"priceTrend":        {"up", "down", "same"},
+		"processStatus":     {"draft", "active", "closed"},
+		"seasonKind":        {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
+		"seasonPlanStatus":  {"not_planned", "draft", "planned", "running", "closed"},
+		"seasonStatus":      {"upcoming", "running", "closed"},
+		"serviceKind":       {"material", "plow", "pump", "harvest", "custom"},
+		"serviceStatus":     {"running", "done", "cancelled"},
+		"serviceTab":        {"material", "machine", "other"},
+		"stockSource":       {"purchase", "supplied", "support"},
+		"stocktakeReason":   {"natural_loss", "rain_damage", "miscount", "other"},
+		"stocktakeStatus":   {"draft", "saved"},
+		"weighBatchStatus":  {"draft", "waiting_review", "passed", "failed"},
+		"workUnit":          {"ha", "machine_hour", "ton"},
+		"yieldUnit":         {"ton", "kg", "fruit", "bunch"},
 	}
 }

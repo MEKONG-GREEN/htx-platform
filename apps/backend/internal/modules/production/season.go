@@ -257,3 +257,29 @@ func deref(s *string) string {
 	}
 	return *s
 }
+
+// CurrentSeason trả vụ của HTX đang chạy theo hôm nay (giờ Việt Nam) theo khung vụ HTX, chưa chọn thì khung chuẩn
+// (G6-20: DSDichVu, DSThuGom không có nút chọn vụ). Mùa theo năm được ưu tiên hơn "Cả năm"; không có vụ nào thì nil.
+func (s *service) CurrentSeason(ctx context.Context, htxID uuid.UUID) (*api.SeasonWindow, error) {
+	all, err := s.seasons(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	frames, err := s.repo.htxSeasons(ctx, s.repo.pool, htxID)
+	if err != nil {
+		return nil, err
+	}
+	today := vnToday(s.now())
+	var best *api.SeasonWindow
+	for _, se := range all {
+		from, to := frame(se, frames)
+		if today.Before(from) || today.After(to) {
+			continue
+		}
+		w := &api.SeasonWindow{SeasonId: se.Id, Kind: se.Kind, Year: se.Year, StartsOn: date(from), EndsOn: date(to)}
+		if best == nil || seasonOrder(w.Kind) < seasonOrder(best.Kind) {
+			best = w
+		}
+	}
+	return best, nil
+}

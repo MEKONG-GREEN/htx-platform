@@ -65,13 +65,14 @@ type Service interface {
 }
 
 type service struct {
-	repo  *repository
-	cat   Catalog
-	htx   Htx
-	staff Staff
-	plans Plans
-	store Storage
-	now   func() time.Time
+	repo     *repository
+	cat      Catalog
+	htx      Htx
+	staff    Staff
+	plans    Plans
+	store    Storage
+	services ServiceDebts
+	now      func() time.Time
 }
 
 var _ Service = (*service)(nil)

@@ -5,10 +5,13 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { DebtKind } from './debtKind';
 import type { Money } from './money';
 
 export interface DebtItem {
-  issueId: string;
+  kind: DebtKind;
+  /** Id phiếu xuất (kind = issue) hoặc phiếu dịch vụ (kind = service); "Ghi đã thu" gọi đường dẫn theo loại */
+  id: string;
   code: string;
   issuedOn: string;
   total: Money;

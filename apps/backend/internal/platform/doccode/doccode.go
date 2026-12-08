@@ -18,9 +18,15 @@ const (
 	Receipt   = "PN"
 	Issue     = "PX"
 	Stocktake = "KK"
+	// G6: phiếu dịch vụ DV-2026-0001 (FN-20 B2), hợp đồng HD-0001 (không theo năm, như thiết kế), phiếu thu gom
+	// CT-TG-2026-0001 và phiếu cân CT-PCK-2026-0001 (FN-23, G6-14).
+	Service    = "DV"
+	Contract   = "HD"
+	Collection = "CT-TG"
+	Weigh      = "CT-PCK"
 )
 
-// Next cấp số tiếp theo. year = 0 với mã không theo năm (CB, DT).
+// Next cấp số tiếp theo. year = 0 với mã không theo năm (CB, DT, HD).
 func Next(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, kind string, year int) (string, error) {
 	var n int
 	if err := tx.QueryRow(ctx, `

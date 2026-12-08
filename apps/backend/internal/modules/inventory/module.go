@@ -54,6 +54,12 @@ type Storage interface {
 	Exists(ctx context.Context, key string) (bool, error)
 }
 
+// ServiceDebts trả khoản nợ dịch vụ thuê máy của cán bộ (FN-20 BR-03); service.Service thỏa. Nối qua lớp trung gian ở
+// main vì module dịch vụ cũng gọi kho (bán vật tư, G6-05).
+type ServiceDebts interface {
+	StaffDebts(ctx context.Context, htxID, staffID uuid.UUID) ([]api.DebtItem, error)
+}
+
 // Deps là phụ thuộc của module. Storage nil là chưa cấu hình kho ảnh. Now nil là time.Now.
 type Deps struct {
 	Pool    *pgxpool.Pool
@@ -62,7 +68,9 @@ type Deps struct {
 	Staff   Staff
 	Plans   Plans
 	Storage Storage
-	Now     func() time.Time
+	// Services nil là chưa có module dịch vụ: công nợ chỉ gồm phiếu bán vật tư.
+	Services ServiceDebts
+	Now      func() time.Time
 }
 
 // New dựng module.
@@ -71,7 +79,7 @@ func New(d Deps) *Handler {
 		d.Now = time.Now
 	}
 	return &Handler{svc: &service{repo: &repository{pool: d.Pool}, cat: d.Catalog, htx: d.Htx, staff: d.Staff, plans: d.Plans,
-		store: d.Storage, now: d.Now}}
+		store: d.Storage, services: d.Services, now: d.Now}}
 }
 
 // StocktakeChecker trả production.StocktakeChecker đọc phiếu kiểm kê đã lưu (FN-17 BR-05: chốt vụ cần kiểm kê).

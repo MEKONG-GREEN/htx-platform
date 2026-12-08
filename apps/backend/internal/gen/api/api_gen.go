@@ -48,6 +48,111 @@ func (e Activation) Valid() bool {
 	}
 }
 
+// Defines values for CollectionStatus.
+const (
+	CollectionStatusDone          CollectionStatus = "done"
+	CollectionStatusEnded         CollectionStatus = "ended"
+	CollectionStatusWaitingReview CollectionStatus = "waiting_review"
+	CollectionStatusWaitingWeigh  CollectionStatus = "waiting_weigh"
+)
+
+// Valid indicates whether the value is a known member of the CollectionStatus enum.
+func (e CollectionStatus) Valid() bool {
+	switch e {
+	case CollectionStatusDone:
+		return true
+	case CollectionStatusEnded:
+		return true
+	case CollectionStatusWaitingReview:
+		return true
+	case CollectionStatusWaitingWeigh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CollectionVehicle.
+const (
+	CollectionVehicleHtx    CollectionVehicle = "htx"
+	CollectionVehicleRented CollectionVehicle = "rented"
+)
+
+// Valid indicates whether the value is a known member of the CollectionVehicle enum.
+func (e CollectionVehicle) Valid() bool {
+	switch e {
+	case CollectionVehicleHtx:
+		return true
+	case CollectionVehicleRented:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractProduct.
+const (
+	ContractProductMain  ContractProduct = "main"
+	ContractProductStraw ContractProduct = "straw"
+)
+
+// Valid indicates whether the value is a known member of the ContractProduct enum.
+func (e ContractProduct) Valid() bool {
+	switch e {
+	case ContractProductMain:
+		return true
+	case ContractProductStraw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractStatus.
+const (
+	ContractStatusCancelled ContractStatus = "cancelled"
+	ContractStatusCompleted ContractStatus = "completed"
+	ContractStatusPending   ContractStatus = "pending"
+	ContractStatusSigned    ContractStatus = "signed"
+)
+
+// Valid indicates whether the value is a known member of the ContractStatus enum.
+func (e ContractStatus) Valid() bool {
+	switch e {
+	case ContractStatusCancelled:
+		return true
+	case ContractStatusCompleted:
+		return true
+	case ContractStatusPending:
+		return true
+	case ContractStatusSigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractTab.
+const (
+	ContractTabCompleted ContractTab = "completed"
+	ContractTabPending   ContractTab = "pending"
+	ContractTabSigned    ContractTab = "signed"
+)
+
+// Valid indicates whether the value is a known member of the ContractTab enum.
+func (e ContractTab) Valid() bool {
+	switch e {
+	case ContractTabCompleted:
+		return true
+	case ContractTabPending:
+		return true
+	case ContractTabSigned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CropGroup.
 const (
 	CropGroupFruit     CropGroup = "fruit"
@@ -108,6 +213,24 @@ func (e DayPart) Valid() bool {
 	}
 }
 
+// Defines values for DebtKind.
+const (
+	DebtKindIssue   DebtKind = "issue"
+	DebtKindService DebtKind = "service"
+)
+
+// Valid indicates whether the value is a known member of the DebtKind enum.
+func (e DebtKind) Valid() bool {
+	switch e {
+	case DebtKindIssue:
+		return true
+	case DebtKindService:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryPoint.
 const (
 	DeliveryPointCollectionPoint DeliveryPoint = "collection_point"
@@ -152,6 +275,8 @@ const (
 	ErrorCodeACCOUNTLOCKED           ErrorCode = "ACCOUNT_LOCKED"
 	ErrorCodeAREAEXCEEDSHTXLAND      ErrorCode = "AREA_EXCEEDS_HTX_LAND"
 	ErrorCodeCONFLICT                ErrorCode = "CONFLICT"
+	ErrorCodeCONTRACTNOTSIGNED       ErrorCode = "CONTRACT_NOT_SIGNED"
+	ErrorCodeCONTRACTSTATUS          ErrorCode = "CONTRACT_STATUS"
 	ErrorCodeDOCUMENTCANCELLED       ErrorCode = "DOCUMENT_CANCELLED"
 	ErrorCodeEMAILUNAVAILABLE        ErrorCode = "EMAIL_UNAVAILABLE"
 	ErrorCodeFORBIDDEN               ErrorCode = "FORBIDDEN"
@@ -160,6 +285,7 @@ const (
 	ErrorCodeINTERNALERROR           ErrorCode = "INTERNAL_ERROR"
 	ErrorCodeINVALIDCREDENTIALS      ErrorCode = "INVALID_CREDENTIALS"
 	ErrorCodeLASTMANAGER             ErrorCode = "LAST_MANAGER"
+	ErrorCodeLINKEXPIRED             ErrorCode = "LINK_EXPIRED"
 	ErrorCodeMODULEDISABLED          ErrorCode = "MODULE_DISABLED"
 	ErrorCodeNOTFOUND                ErrorCode = "NOT_FOUND"
 	ErrorCodeOTPDISABLED             ErrorCode = "OTP_DISABLED"
@@ -168,6 +294,8 @@ const (
 	ErrorCodePASSWORDCHANGEREQUIRED  ErrorCode = "PASSWORD_CHANGE_REQUIRED"
 	ErrorCodePHOTOSTORAGEUNAVAILABLE ErrorCode = "PHOTO_STORAGE_UNAVAILABLE"
 	ErrorCodePLANCLOSED              ErrorCode = "PLAN_CLOSED"
+	ErrorCodeQREXPIRED               ErrorCode = "QR_EXPIRED"
+	ErrorCodeSTEPLOCKED              ErrorCode = "STEP_LOCKED"
 	ErrorCodeSTOCKNEGATIVE           ErrorCode = "STOCK_NEGATIVE"
 	ErrorCodeSTOCKTAKEREQUIRED       ErrorCode = "STOCKTAKE_REQUIRED"
 	ErrorCodeSTOCKTAKESAVED          ErrorCode = "STOCKTAKE_SAVED"
@@ -186,6 +314,10 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeCONFLICT:
 		return true
+	case ErrorCodeCONTRACTNOTSIGNED:
+		return true
+	case ErrorCodeCONTRACTSTATUS:
+		return true
 	case ErrorCodeDOCUMENTCANCELLED:
 		return true
 	case ErrorCodeEMAILUNAVAILABLE:
@@ -202,6 +334,8 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeLASTMANAGER:
 		return true
+	case ErrorCodeLINKEXPIRED:
+		return true
 	case ErrorCodeMODULEDISABLED:
 		return true
 	case ErrorCodeNOTFOUND:
@@ -217,6 +351,10 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodePHOTOSTORAGEUNAVAILABLE:
 		return true
 	case ErrorCodePLANCLOSED:
+		return true
+	case ErrorCodeQREXPIRED:
+		return true
+	case ErrorCodeSTEPLOCKED:
 		return true
 	case ErrorCodeSTOCKNEGATIVE:
 		return true
@@ -416,12 +554,17 @@ func (e ModuleKey) Valid() bool {
 
 // Defines values for NotificationType.
 const (
-	NotificationTypeAdminReview    NotificationType = "admin_review"
-	NotificationTypeCropCalendar   NotificationType = "crop_calendar"
-	NotificationTypeLinkResult     NotificationType = "link_result"
-	NotificationTypeProcessVersion NotificationType = "process_version"
-	NotificationTypeTaskDue        NotificationType = "task_due"
-	NotificationTypeTaskOverdue    NotificationType = "task_overdue"
+	NotificationTypeAdminReview           NotificationType = "admin_review"
+	NotificationTypeCollectionAppointment NotificationType = "collection_appointment"
+	NotificationTypeContractPending       NotificationType = "contract_pending"
+	NotificationTypeContractSigned        NotificationType = "contract_signed"
+	NotificationTypeCropCalendar          NotificationType = "crop_calendar"
+	NotificationTypeLinkResult            NotificationType = "link_result"
+	NotificationTypeProcessVersion        NotificationType = "process_version"
+	NotificationTypeServiceCharge         NotificationType = "service_charge"
+	NotificationTypeTaskDue               NotificationType = "task_due"
+	NotificationTypeTaskOverdue           NotificationType = "task_overdue"
+	NotificationTypeWeighReview           NotificationType = "weigh_review"
 )
 
 // Valid indicates whether the value is a known member of the NotificationType enum.
@@ -429,15 +572,25 @@ func (e NotificationType) Valid() bool {
 	switch e {
 	case NotificationTypeAdminReview:
 		return true
+	case NotificationTypeCollectionAppointment:
+		return true
+	case NotificationTypeContractPending:
+		return true
+	case NotificationTypeContractSigned:
+		return true
 	case NotificationTypeCropCalendar:
 		return true
 	case NotificationTypeLinkResult:
 		return true
 	case NotificationTypeProcessVersion:
 		return true
+	case NotificationTypeServiceCharge:
+		return true
 	case NotificationTypeTaskDue:
 		return true
 	case NotificationTypeTaskOverdue:
+		return true
+	case NotificationTypeWeighReview:
 		return true
 	default:
 		return false
@@ -446,14 +599,17 @@ func (e NotificationType) Valid() bool {
 
 // Defines values for PartnerKind.
 const (
-	PartnerKindBuyer    PartnerKind = "buyer"
-	PartnerKindSupplier PartnerKind = "supplier"
+	PartnerKindBuyer       PartnerKind = "buyer"
+	PartnerKindDistributor PartnerKind = "distributor"
+	PartnerKindSupplier    PartnerKind = "supplier"
 )
 
 // Valid indicates whether the value is a known member of the PartnerKind enum.
 func (e PartnerKind) Valid() bool {
 	switch e {
 	case PartnerKindBuyer:
+		return true
+	case PartnerKindDistributor:
 		return true
 	case PartnerKindSupplier:
 		return true
@@ -543,6 +699,27 @@ func (e Position) Valid() bool {
 	case PositionStorekeeper:
 		return true
 	case PositionTechnician:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PriceTrend.
+const (
+	PriceTrendDown PriceTrend = "down"
+	PriceTrendSame PriceTrend = "same"
+	PriceTrendUp   PriceTrend = "up"
+)
+
+// Valid indicates whether the value is a known member of the PriceTrend enum.
+func (e PriceTrend) Valid() bool {
+	switch e {
+	case PriceTrendDown:
+		return true
+	case PriceTrendSame:
+		return true
+	case PriceTrendUp:
 		return true
 	default:
 		return false
@@ -696,6 +873,75 @@ func (e SeasonStatus) Valid() bool {
 	}
 }
 
+// Defines values for ServiceKind.
+const (
+	ServiceKindCustom   ServiceKind = "custom"
+	ServiceKindHarvest  ServiceKind = "harvest"
+	ServiceKindMaterial ServiceKind = "material"
+	ServiceKindPlow     ServiceKind = "plow"
+	ServiceKindPump     ServiceKind = "pump"
+)
+
+// Valid indicates whether the value is a known member of the ServiceKind enum.
+func (e ServiceKind) Valid() bool {
+	switch e {
+	case ServiceKindCustom:
+		return true
+	case ServiceKindHarvest:
+		return true
+	case ServiceKindMaterial:
+		return true
+	case ServiceKindPlow:
+		return true
+	case ServiceKindPump:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServiceStatus.
+const (
+	ServiceStatusCancelled ServiceStatus = "cancelled"
+	ServiceStatusDone      ServiceStatus = "done"
+	ServiceStatusRunning   ServiceStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the ServiceStatus enum.
+func (e ServiceStatus) Valid() bool {
+	switch e {
+	case ServiceStatusCancelled:
+		return true
+	case ServiceStatusDone:
+		return true
+	case ServiceStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServiceTab.
+const (
+	ServiceTabMachine  ServiceTab = "machine"
+	ServiceTabMaterial ServiceTab = "material"
+	ServiceTabOther    ServiceTab = "other"
+)
+
+// Valid indicates whether the value is a known member of the ServiceTab enum.
+func (e ServiceTab) Valid() bool {
+	switch e {
+	case ServiceTabMachine:
+		return true
+	case ServiceTabMaterial:
+		return true
+	case ServiceTabOther:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StockSource.
 const (
 	StockSourcePurchase StockSource = "purchase"
@@ -771,6 +1017,30 @@ func (e WeatherDayKind) Valid() bool {
 	case WeatherDayKindForecast:
 		return true
 	case WeatherDayKindObserved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeighBatchStatus.
+const (
+	WeighBatchStatusDraft         WeighBatchStatus = "draft"
+	WeighBatchStatusFailed        WeighBatchStatus = "failed"
+	WeighBatchStatusPassed        WeighBatchStatus = "passed"
+	WeighBatchStatusWaitingReview WeighBatchStatus = "waiting_review"
+)
+
+// Valid indicates whether the value is a known member of the WeighBatchStatus enum.
+func (e WeighBatchStatus) Valid() bool {
+	switch e {
+	case WeighBatchStatusDraft:
+		return true
+	case WeighBatchStatusFailed:
+		return true
+	case WeighBatchStatusPassed:
+		return true
+	case WeighBatchStatusWaitingReview:
 		return true
 	default:
 		return false
@@ -1132,6 +1402,12 @@ type ChangePasswordRequest struct {
 	NewPassword NewPassword `json:"newPassword"`
 }
 
+// CollectionStatus Phiếu thu gom (FN-23): Chờ cân, Chờ duyệt, Đã xong, Kết thúc – không nhập kho
+type CollectionStatus string
+
+// CollectionVehicle Xe thu gom: Xe HTX, Thuê ngoài
+type CollectionVehicle string
+
 // ConfirmResult defines model for ConfirmResult.
 type ConfirmResult struct {
 	NextStep *DiaryStep  `json:"nextStep,omitempty"`
@@ -1165,6 +1441,15 @@ type ConsumptionItem struct {
 	Norm Quantity `json:"norm"`
 	Unit string   `json:"unit"`
 }
+
+// ContractProduct Hàng bán theo hợp đồng (G6-10): sản phẩm chính của kế hoạch (đ/kg) hoặc rơm cuộn (đ/cuộn)
+type ContractProduct string
+
+// ContractStatus Trạng thái hợp đồng bán (FN-21 BR-01): Chờ ký, Đã ký, Hoàn thành, Đã hủy
+type ContractStatus string
+
+// ContractTab Tab DSSanPham: Chờ ký, Đã ký, Hoàn thành
+type ContractTab string
 
 // CreateParcel defines model for CreateParcel.
 type CreateParcel struct {
@@ -1233,9 +1518,14 @@ type DayPart string
 
 // DebtItem defines model for DebtItem.
 type DebtItem struct {
-	Code     string             `json:"code"`
-	IssueId  openapi_types.UUID `json:"issueId"`
+	Code string `json:"code"`
+
+	// Id Id phiếu xuất (kind = issue) hoặc phiếu dịch vụ (kind = service); "Ghi đã thu" gọi đường dẫn theo loại
+	Id       openapi_types.UUID `json:"id"`
 	IssuedOn openapi_types.Date `json:"issuedOn"`
+
+	// Kind Khoản nợ từ phiếu xuất bán vật tư hoặc từ phiếu dịch vụ thuê máy (FN-13 BR-03, FN-20 BR-03)
+	Kind DebtKind `json:"kind"`
 
 	// Paid Số tiền nguyên đồng, dạng chuỗi
 	Paid Money `json:"paid"`
@@ -1246,6 +1536,9 @@ type DebtItem struct {
 	// Total Số tiền nguyên đồng, dạng chuỗi
 	Total Money `json:"total"`
 }
+
+// DebtKind Khoản nợ từ phiếu xuất bán vật tư hoặc từ phiếu dịch vụ thuê máy (FN-13 BR-03, FN-20 BR-03)
+type DebtKind string
 
 // DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
 type DeliveryPoint string
@@ -1821,6 +2114,36 @@ type LoginResponse struct {
 	User         AuthUser     `json:"user"`
 }
 
+// MachineReport defines model for MachineReport.
+type MachineReport struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money `json:"amount"`
+
+	// Count Số lần làm dịch vụ (phiếu chưa hủy có loại máy)
+	Count       int                 `json:"count"`
+	Items       []MachineReportItem `json:"items"`
+	RentedCount int                 `json:"rentedCount"`
+	Year        int                 `json:"year"`
+	Years       []int               `json:"years"`
+}
+
+// MachineReportItem defines model for MachineReportItem.
+type MachineReportItem struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money `json:"amount"`
+
+	// AvgUnitPrice Số tiền nguyên đồng, dạng chuỗi
+	AvgUnitPrice  *Money             `json:"avgUnitPrice,omitempty"`
+	Count         int                `json:"count"`
+	MachineTypeId openapi_types.UUID `json:"machineTypeId"`
+	Name          string             `json:"name"`
+	OwnCount      int                `json:"ownCount"`
+	RentedCount   int                `json:"rentedCount"`
+
+	// WorkDays Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	WorkDays Quantity `json:"workDays"`
+}
+
 // MachineSource Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của cán bộ
 type MachineSource string
 
@@ -1860,6 +2183,12 @@ type MachineTypeList struct {
 	Page     int           `json:"page"`
 	PageSize int           `json:"pageSize"`
 	Total    int           `json:"total"`
+}
+
+// MachineTypeOption defines model for MachineTypeOption.
+type MachineTypeOption struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
 }
 
 // MachineUse defines model for MachineUse.
@@ -2406,6 +2735,9 @@ type PlanYear struct {
 // Position Chức vụ của Cán bộ HTX, chỉ dùng để gợi ý quyền mặc định
 type Position string
 
+// PriceTrend Biến động so với lần giá trước (FN-24): tăng, giảm, không đổi
+type PriceTrend string
+
 // ProcessCounts defines model for ProcessCounts.
 type ProcessCounts struct {
 	Active int `json:"active"`
@@ -2742,6 +3074,163 @@ type SeasonPlanStatus string
 
 // SeasonStatus Sắp tới, Đang chạy (tính theo ngày), Đã đóng (Admin đóng) (FN-01 B1)
 type SeasonStatus string
+
+// SeasonWindow defines model for SeasonWindow.
+type SeasonWindow struct {
+	EndsOn openapi_types.Date `json:"endsOn"`
+
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind     SeasonKind         `json:"kind"`
+	SeasonId openapi_types.UUID `json:"seasonId"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+	Year     int                `json:"year"`
+}
+
+// ServiceCounts defines model for ServiceCounts.
+type ServiceCounts struct {
+	All      int `json:"all"`
+	Machine  int `json:"machine"`
+	Material int `json:"material"`
+	Other    int `json:"other"`
+}
+
+// ServiceInput defines model for ServiceInput.
+type ServiceInput struct {
+	// CustomName Tên loại tự tạo (kind = custom)
+	CustomName *string `json:"customName,omitempty"`
+
+	// Id Id tạo trên máy; khi sửa thì bằng id trên đường dẫn
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind Loại dịch vụ: Bán vật tư, Thuê máy cày, Thuê máy bơm, Gặt lúa, loại tự tạo (FN-20 B2)
+	Kind ServiceKind `json:"kind"`
+
+	// MachineSource Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của cán bộ
+	MachineSource *MachineSource `json:"machineSource,omitempty"`
+
+	// MachineTypeId Loại máy (FN-03), bắt buộc với dịch vụ thuê máy và loại tự tạo (G6-01)
+	MachineTypeId *openapi_types.UUID `json:"machineTypeId,omitempty"`
+	MaterialId    *openapi_types.UUID `json:"materialId,omitempty"`
+	Note          *string             `json:"note,omitempty"`
+
+	// Payment Đã thu, Ghi nợ
+	Payment PaymentStatus `json:"payment"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty *Quantity `json:"qty,omitempty"`
+
+	// StaffId Cán bộ HTX nhận dịch vụ; chọn một trong staffId hoặc teamId (G6-03)
+	StaffId *openapi_types.UUID `json:"staffId,omitempty"`
+
+	// TeamId Tổ nhận dịch vụ thuê máy; chỉ Đã thu (G6-03)
+	TeamId *openapi_types.UUID `json:"teamId,omitempty"`
+
+	// UnitPrice Số tiền nguyên đồng, dạng chuỗi
+	UnitPrice Money `json:"unitPrice"`
+
+	// WorkDays Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	WorkDays *Quantity          `json:"workDays,omitempty"`
+	WorkOn   openapi_types.Date `json:"workOn"`
+}
+
+// ServiceKind Loại dịch vụ: Bán vật tư, Thuê máy cày, Thuê máy bơm, Gặt lúa, loại tự tạo (FN-20 B2)
+type ServiceKind string
+
+// ServiceList defines model for ServiceList.
+type ServiceList struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount   Money           `json:"amount"`
+	Counts   ServiceCounts   `json:"counts"`
+	Items    []ServiceTicket `json:"items"`
+	Page     int             `json:"page"`
+	PageSize int             `json:"pageSize"`
+	Season   *SeasonWindow   `json:"season,omitempty"`
+	Total    int             `json:"total"`
+
+	// WorkDays Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	WorkDays Quantity `json:"workDays"`
+}
+
+// ServiceOptions defines model for ServiceOptions.
+type ServiceOptions struct {
+	MachineTypes []MachineTypeOption `json:"machineTypes"`
+
+	// Materials Vật tư còn tồn trong kho của HTX
+	Materials []StockItem         `json:"materials"`
+	Staff     []StaffOption       `json:"staff"`
+	Teams     []ServiceTeamOption `json:"teams"`
+
+	// WarehouseName Kho bị trừ khi bán vật tư ("trừ kho ...")
+	WarehouseName string `json:"warehouseName"`
+}
+
+// ServiceStatus Đang làm (chưa qua ngày làm cuối), Xong, Đã hủy (G6-04)
+type ServiceStatus string
+
+// ServiceTab Tab DSDichVu: Bán vật tư, Thuê máy (cày, bơm, gặt), Khác (loại tự tạo)
+type ServiceTab string
+
+// ServiceTeamOption defines model for ServiceTeamOption.
+type ServiceTeamOption struct {
+	Id          openapi_types.UUID `json:"id"`
+	MemberCount int                `json:"memberCount"`
+	Name        string             `json:"name"`
+}
+
+// ServiceTicket defines model for ServiceTicket.
+type ServiceTicket struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount        Money              `json:"amount"`
+	CancelReason  *string            `json:"cancelReason,omitempty"`
+	Cancelled     bool               `json:"cancelled"`
+	Code          string             `json:"code"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	CreatedByName string             `json:"createdByName"`
+	CustomName    *string            `json:"customName,omitempty"`
+	Id            openapi_types.UUID `json:"id"`
+	IssueCode     *string            `json:"issueCode,omitempty"`
+
+	// IssueId Phiếu xuất "Bán cho cán bộ" của dịch vụ bán vật tư (G6-05)
+	IssueId *openapi_types.UUID `json:"issueId,omitempty"`
+
+	// Kind Loại dịch vụ: Bán vật tư, Thuê máy cày, Thuê máy bơm, Gặt lúa, loại tự tạo (FN-20 B2)
+	Kind ServiceKind `json:"kind"`
+
+	// MachineSource Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của cán bộ
+	MachineSource   *MachineSource      `json:"machineSource,omitempty"`
+	MachineTypeId   *openapi_types.UUID `json:"machineTypeId,omitempty"`
+	MachineTypeName *string             `json:"machineTypeName,omitempty"`
+	MaterialId      *openapi_types.UUID `json:"materialId,omitempty"`
+	MaterialName    *string             `json:"materialName,omitempty"`
+	MaterialUnit    *string             `json:"materialUnit,omitempty"`
+	Note            *string             `json:"note,omitempty"`
+
+	// Paid Số tiền nguyên đồng, dạng chuỗi
+	Paid Money `json:"paid"`
+
+	// Payment Đã thu, Ghi nợ
+	Payment PaymentStatus `json:"payment"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty           *Quantity `json:"qty,omitempty"`
+	RecipientName string    `json:"recipientName"`
+
+	// Remaining Số tiền nguyên đồng, dạng chuỗi
+	Remaining *Money              `json:"remaining,omitempty"`
+	StaffId   *openapi_types.UUID `json:"staffId,omitempty"`
+
+	// Status Đang làm (chưa qua ngày làm cuối), Xong, Đã hủy (G6-04)
+	Status          ServiceStatus       `json:"status"`
+	TeamId          *openapi_types.UUID `json:"teamId,omitempty"`
+	TeamMemberCount *int                `json:"teamMemberCount,omitempty"`
+
+	// UnitPrice Số tiền nguyên đồng, dạng chuỗi
+	UnitPrice Money `json:"unitPrice"`
+
+	// WorkDays Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	WorkDays *Quantity          `json:"workDays,omitempty"`
+	WorkOn   openapi_types.Date `json:"workOn"`
+}
 
 // SetOtpEnabledRequest defines model for SetOtpEnabledRequest.
 type SetOtpEnabledRequest struct {
@@ -3280,6 +3769,9 @@ type WeatherPart struct {
 	WindDir string `json:"windDir"`
 	WindKmh int    `json:"windKmh"`
 }
+
+// WeighBatchStatus Phiếu cân & lô (FN-23 B4, B5): Nháp, Chờ duyệt, Đạt, Không đạt
+type WeighBatchStatus string
 
 // WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
 type WorkUnit string
@@ -3949,6 +4441,85 @@ type PlanSendProcessFeedbackParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ServiceListParams defines parameters for ServiceList.
+type ServiceListParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// Tab Bỏ trống là tất cả
+	Tab      *ServiceTab `form:"tab,omitempty" json:"tab,omitempty"`
+	Page     *Page       `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize   `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceCreateParams defines parameters for ServiceCreate.
+type ServiceCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ServiceMachineReportParams defines parameters for ServiceMachineReport.
+type ServiceMachineReportParams struct {
+	// Year Bỏ trống là năm nay
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceMachineReportExportParams defines parameters for ServiceMachineReportExport.
+type ServiceMachineReportExportParams struct {
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceOptionsParams defines parameters for ServiceOptions.
+type ServiceOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceGetParams defines parameters for ServiceGet.
+type ServiceGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceUpdateParams defines parameters for ServiceUpdate.
+type ServiceUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ServiceCancelParams defines parameters for ServiceCancel.
+type ServiceCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ServiceAddPaymentParams defines parameters for ServiceAddPayment.
+type ServiceAddPaymentParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // StaffListParams defines parameters for StaffList.
 type StaffListParams struct {
 	// Q Tìm theo mã, họ tên, CCCD, SĐT
@@ -4267,6 +4838,18 @@ type PlanRemoveJSONRequestBody = ReasonInput
 
 // PlanSendProcessFeedbackJSONRequestBody defines body for PlanSendProcessFeedback for application/json ContentType.
 type PlanSendProcessFeedbackJSONRequestBody = ProcessFeedbackInput
+
+// ServiceCreateJSONRequestBody defines body for ServiceCreate for application/json ContentType.
+type ServiceCreateJSONRequestBody = ServiceInput
+
+// ServiceUpdateJSONRequestBody defines body for ServiceUpdate for application/json ContentType.
+type ServiceUpdateJSONRequestBody = ServiceInput
+
+// ServiceCancelJSONRequestBody defines body for ServiceCancel for application/json ContentType.
+type ServiceCancelJSONRequestBody = CancelInput
+
+// ServiceAddPaymentJSONRequestBody defines body for ServiceAddPayment for application/json ContentType.
+type ServiceAddPaymentJSONRequestBody = PaymentInput
 
 // StaffCreateJSONRequestBody defines body for StaffCreate for application/json ContentType.
 type StaffCreateJSONRequestBody = StaffInput

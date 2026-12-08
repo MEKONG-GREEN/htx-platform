@@ -14,6 +14,7 @@ import {
   stocktakeGet,
   stocktakeList,
   type CancelInput,
+  type DebtKind,
   type Issue,
   type IssueInput,
   type IssuePurpose,
@@ -216,10 +217,14 @@ export const useCancelIssue = () =>
     (i) => i.body,
   );
 
+/** Ghi đã thu: khoản nợ phiếu xuất bán vật tư hoặc dịch vụ thuê máy (FN-13 BR-03, FN-20 BR-03). */
 export const usePay = () =>
-  useWrite<{ issueId: string; body: PaymentInput }, Issue>(
+  useWrite<{ kind: DebtKind; id: string; body: PaymentInput }, unknown>(
     'POST',
-    (i) => `/v1/inventory/issues/${i.issueId}/payments`,
+    (i) =>
+      i.kind === 'service'
+        ? `/v1/services/${i.id}/payments`
+        : `/v1/inventory/issues/${i.id}/payments`,
     (i) => i.body,
   );
 

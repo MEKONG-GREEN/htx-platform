@@ -47,6 +47,8 @@ type Service interface {
 	Options(ctx context.Context, htxID uuid.UUID) (api.StaffOptionList, error)
 	// Active trả cán bộ đang làm việc; ngừng hoặc không thuộc HTX thì NOT_FOUND.
 	Active(ctx context.Context, htxID, id uuid.UUID) (api.StaffOption, error)
+	// UserIDs trả tài khoản app của cán bộ (để gửi thông báo, G6); cán bộ không có tài khoản thì không có trong map.
+	UserIDs(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 }
 
 type service struct {
@@ -371,6 +373,10 @@ func (s *service) Active(ctx context.Context, htxID, id uuid.UUID) (api.StaffOpt
 		return api.StaffOption{}, apperr.New(shared.CodeNotFound)
 	}
 	return items[0], nil
+}
+
+func (s *service) UserIDs(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return s.repo.userIDs(ctx, htxID, ids)
 }
 
 // auditView là phần hồ sơ ghi vào audit_log; không ghi SĐT, CCCD (dữ liệu cá nhân).

@@ -85,6 +85,7 @@ import type {
   LastRoleInput,
   LoginRequest,
   LoginResponse,
+  MachineReport,
   MachineType,
   MachineTypeInput,
   MachineTypeList,
@@ -138,6 +139,13 @@ import type {
   SaveProcessContent,
   Season,
   SeasonList,
+  ServiceInput,
+  ServiceList,
+  ServiceListParams,
+  ServiceMachineReportExportParams,
+  ServiceMachineReportParams,
+  ServiceOptions,
+  ServiceTicket,
   SetOtpEnabledRequest,
   StaffDebt,
   StaffInput,
@@ -1668,7 +1676,7 @@ export const getInventoryStaffDebtUrl = (params: InventoryStaffDebtParams,) => {
 }
 
 /**
- * Quyền: module Kho vật tư, Xem. Công nợ vật tư của một Cán bộ HTX = tổng phiếu bán Ghi nợ − đã thu (FN-13 BR-03); phiếu dịch vụ cộng ở G6.
+ * Quyền: module Kho vật tư, Xem. Công nợ của một Cán bộ HTX = phiếu bán vật tư và dịch vụ thuê máy Ghi nợ − đã thu (FN-13 BR-03, FN-20 BR-03).
  */
 export const inventoryStaffDebt = async (params: InventoryStaffDebtParams, options?: Parameters<typeof htxFetch>[1]): Promise<inventoryStaffDebtResponse> => {
 
@@ -5979,5 +5987,353 @@ export const harvestDelete = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type serviceListResponse200 = {
+  data: ServiceList
+  status: 200
+}
+
+export type serviceListResponseSuccess = (serviceListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type serviceListResponse = (serviceListResponseSuccess)
+
+export const getServiceListUrl = (params?: ServiceListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/services?${stringifiedParams}` : `/v1/services`
+}
+
+/**
+ * Quyền: module Dịch vụ, Xem. DSDichVu (FN-20 B1): phiếu dịch vụ của vụ đang chạy theo hôm nay (G6-20), tab Bán vật tư / Thuê máy / Khác, tổng ngày công và tiền dịch vụ (phiếu chưa hủy).
+ */
+export const serviceList = async (params?: ServiceListParams, options?: Parameters<typeof htxFetch>[1]): Promise<serviceListResponse> => {
+
+  return htxFetch<serviceListResponse>(getServiceListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type serviceCreateResponse201 = {
+  data: ServiceTicket
+  status: 201
+}
+
+export type serviceCreateResponseSuccess = (serviceCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type serviceCreateResponse = (serviceCreateResponseSuccess)
+
+export const getServiceCreateUrl = () => {
+
+
+
+
+  return `/v1/services`
+}
+
+/**
+ * Quyền: module Dịch vụ, Nhập. "Lưu dịch vụ" (FN-20 B2): tiền = số ngày công × giá mỗi ngày công hoặc số lượng × đơn giá (BR-01); máy Của HTX không trùng lịch ngày (BR-02, AC-01); bán vật tư tạo phiếu xuất "Bán cho cán bộ", không bán quá tồn (G6-05); số DV-yyyy-xxxx tự sinh.
+ */
+export const serviceCreate = async (serviceInput: ServiceInput, options?: Parameters<typeof htxFetch>[1]): Promise<serviceCreateResponse> => {
+
+  return htxFetch<serviceCreateResponse>(getServiceCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(serviceInput)
+  }
+);}
+
+
+
+export type serviceOptionsResponse200 = {
+  data: ServiceOptions
+  status: 200
+}
+
+export type serviceOptionsResponseSuccess = (serviceOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type serviceOptionsResponse = (serviceOptionsResponseSuccess)
+
+export const getServiceOptionsUrl = () => {
+
+
+
+
+  return `/v1/services/options`
+}
+
+/**
+ * Quyền: module Dịch vụ, Xem. Danh sách chọn của form dịch vụ: Cán bộ HTX đang làm việc, tổ, loại máy (FN-03), vật tư còn tồn.
+ */
+export const serviceOptions = async ( options?: Parameters<typeof htxFetch>[1]): Promise<serviceOptionsResponse> => {
+
+  return htxFetch<serviceOptionsResponse>(getServiceOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type serviceGetResponse200 = {
+  data: ServiceTicket
+  status: 200
+}
+
+export type serviceGetResponseSuccess = (serviceGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type serviceGetResponse = (serviceGetResponseSuccess)
+
+export const getServiceGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/services/${id}`
+}
+
+/**
+ * Quyền: module Dịch vụ, Xem. Chi tiết phiếu dịch vụ.
+ */
+export const serviceGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<serviceGetResponse> => {
+
+  return htxFetch<serviceGetResponse>(getServiceGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type serviceUpdateResponse200 = {
+  data: ServiceTicket
+  status: 200
+}
+
+export type serviceUpdateResponseSuccess = (serviceUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type serviceUpdateResponse = (serviceUpdateResponseSuccess)
+
+export const getServiceUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/services/${id}`
+}
+
+/**
+ * Quyền: module Dịch vụ, Nhập. "Lưu" ở SuaDichVu: kiểm như khi tạo; bán vật tư thì hủy phiếu xuất cũ bằng chứng từ đảo rồi lập phiếu mới. Phiếu đã ghi thu tiền không sửa được (G6-23).
+ */
+export const serviceUpdate = async (id: string,
+    serviceInput: ServiceInput, options?: Parameters<typeof htxFetch>[1]): Promise<serviceUpdateResponse> => {
+
+  return htxFetch<serviceUpdateResponse>(getServiceUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(serviceInput)
+  }
+);}
+
+
+
+export type serviceCancelResponse200 = {
+  data: ServiceTicket
+  status: 200
+}
+
+export type serviceCancelResponseSuccess = (serviceCancelResponse200) & {
+  headers: Headers;
+};
+;
+
+export type serviceCancelResponse = (serviceCancelResponseSuccess)
+
+export const getServiceCancelUrl = (id: string,) => {
+
+
+
+
+  return `/v1/services/${id}/cancel`
+}
+
+/**
+ * Quyền: module Dịch vụ, Nhập. "Hủy dịch vụ": trả lịch máy, hủy phiếu xuất kèm theo nên tồn được hoàn lại (AC-02); phiếu không xóa.
+ */
+export const serviceCancel = async (id: string,
+    cancelInput: CancelInput, options?: Parameters<typeof htxFetch>[1]): Promise<serviceCancelResponse> => {
+
+  return htxFetch<serviceCancelResponse>(getServiceCancelUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancelInput)
+  }
+);}
+
+
+
+export type serviceAddPaymentResponse201 = {
+  data: ServiceTicket
+  status: 201
+}
+
+export type serviceAddPaymentResponseSuccess = (serviceAddPaymentResponse201) & {
+  headers: Headers;
+};
+;
+
+export type serviceAddPaymentResponse = (serviceAddPaymentResponseSuccess)
+
+export const getServiceAddPaymentUrl = (id: string,) => {
+
+
+
+
+  return `/v1/services/${id}/payments`
+}
+
+/**
+ * Quyền: module Dịch vụ, Nhập. "Ghi đã thu" cho dịch vụ thuê máy Ghi nợ, thu đủ hoặc một phần (BR-03). Dịch vụ bán vật tư thu tiền ở phiếu xuất.
+ */
+export const serviceAddPayment = async (id: string,
+    paymentInput: PaymentInput, options?: Parameters<typeof htxFetch>[1]): Promise<serviceAddPaymentResponse> => {
+
+  return htxFetch<serviceAddPaymentResponse>(getServiceAddPaymentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(paymentInput)
+  }
+);}
+
+
+
+export type serviceMachineReportResponse200 = {
+  data: MachineReport
+  status: 200
+}
+
+export type serviceMachineReportResponseSuccess = (serviceMachineReportResponse200) & {
+  headers: Headers;
+};
+;
+
+export type serviceMachineReportResponse = (serviceMachineReportResponseSuccess)
+
+export const getServiceMachineReportUrl = (params?: ServiceMachineReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/services/machine-report?${stringifiedParams}` : `/v1/services/machine-report`
+}
+
+/**
+ * Quyền: module Dịch vụ, Xem. BaoCaoMay (FN-20 B3): theo năm, chỉ phiếu chưa hủy (BR-04); tiền theo đơn giá lưu trên phiếu (BR-05); nhóm theo loại máy FN-03 (G6-06).
+ */
+export const serviceMachineReport = async (params?: ServiceMachineReportParams, options?: Parameters<typeof htxFetch>[1]): Promise<serviceMachineReportResponse> => {
+
+  return htxFetch<serviceMachineReportResponse>(getServiceMachineReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type serviceMachineReportExportResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type serviceMachineReportExportResponseSuccess = (serviceMachineReportExportResponse200) & {
+  headers: Headers;
+};
+;
+
+export type serviceMachineReportExportResponse = (serviceMachineReportExportResponseSuccess)
+
+export const getServiceMachineReportExportUrl = (params?: ServiceMachineReportExportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/services/machine-report/export?${stringifiedParams}` : `/v1/services/machine-report/export`
+}
+
+/**
+ * Quyền: module Dịch vụ, Xem. "Xuất Excel" báo cáo máy móc của năm.
+ */
+export const serviceMachineReportExport = async (params?: ServiceMachineReportExportParams, options?: Parameters<typeof htxFetch>[1]): Promise<serviceMachineReportExportResponse> => {
+
+  return htxFetch<serviceMachineReportExportResponse>(getServiceMachineReportExportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}

@@ -15,4 +15,5 @@ export type PartnerKind = typeof PartnerKind[keyof typeof PartnerKind];
 export const PartnerKind = {
   supplier: 'supplier',
   buyer: 'buyer',
+  distributor: 'distributor',
 } as const;

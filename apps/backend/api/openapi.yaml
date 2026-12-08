@@ -17,6 +17,8 @@ tags:
     description: Hồ sơ Cán bộ HTX, thửa phụ trách, tổ (FN-13), module staff
   - name: inventory
     description: Kho vật tư, phiếu nhập, phiếu xuất, kiểm kê, công nợ vật tư (FN-17, FN-18, FN-19), module inventory
+  - name: service
+    description: Dịch vụ cho Cán bộ HTX và báo cáo máy móc (FN-20), module service
   - name: admin-htx
     description: HTX và module, chỉ Admin nền tảng (FN-06)
   - name: admin-accounts
@@ -869,7 +871,7 @@ paths:
     get:
       operationId: Inventory_staffDebt
       tags: [inventory]
-      description: 'Quyền: module Kho vật tư, Xem. Công nợ vật tư của một Cán bộ HTX = tổng phiếu bán Ghi nợ − đã thu (FN-13 BR-03); phiếu dịch vụ cộng ở G6.'
+      description: 'Quyền: module Kho vật tư, Xem. Công nợ của một Cán bộ HTX = phiếu bán vật tư và dịch vụ thuê máy Ghi nợ − đã thu (FN-13 BR-03, FN-20 BR-03).'
       security:
         - bearer: []
       parameters:
@@ -3296,6 +3298,198 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HarvestOverview'
+  /v1/services:
+    get:
+      operationId: Service_list
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Xem. DSDichVu (FN-20 B1): phiếu dịch vụ của vụ đang chạy theo hôm nay (G6-20), tab Bán vật tư / Thuê máy / Khác, tổng ngày công và tiền dịch vụ (phiếu chưa hủy).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Q'
+        - name: tab
+          in: query
+          description: Bỏ trống là tất cả
+          schema:
+            $ref: '#/components/schemas/ServiceTab'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceList'
+    post:
+      operationId: Service_create
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Nhập. "Lưu dịch vụ" (FN-20 B2): tiền = số ngày công × giá mỗi ngày công hoặc số lượng × đơn giá (BR-01); máy Của HTX không trùng lịch ngày (BR-02, AC-01); bán vật tư tạo phiếu xuất "Bán cho cán bộ", không bán quá tồn (G6-05); số DV-yyyy-xxxx tự sinh.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTicket'
+  /v1/services/options:
+    get:
+      operationId: Service_options
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Xem. Danh sách chọn của form dịch vụ: Cán bộ HTX đang làm việc, tổ, loại máy (FN-03), vật tư còn tồn.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOptions'
+  /v1/services/{id}:
+    get:
+      operationId: Service_get
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Xem. Chi tiết phiếu dịch vụ.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTicket'
+    put:
+      operationId: Service_update
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Nhập. "Lưu" ở SuaDichVu: kiểm như khi tạo; bán vật tư thì hủy phiếu xuất cũ bằng chứng từ đảo rồi lập phiếu mới. Phiếu đã ghi thu tiền không sửa được (G6-23).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTicket'
+  /v1/services/{id}/cancel:
+    post:
+      operationId: Service_cancel
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Nhập. "Hủy dịch vụ": trả lịch máy, hủy phiếu xuất kèm theo nên tồn được hoàn lại (AC-02); phiếu không xóa.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelInput'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTicket'
+  /v1/services/{id}/payments:
+    post:
+      operationId: Service_addPayment
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Nhập. "Ghi đã thu" cho dịch vụ thuê máy Ghi nợ, thu đủ hoặc một phần (BR-03). Dịch vụ bán vật tư thu tiền ở phiếu xuất.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentInput'
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTicket'
+  /v1/services/machine-report:
+    get:
+      operationId: Service_machineReport
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Xem. BaoCaoMay (FN-20 B3): theo năm, chỉ phiếu chưa hủy (BR-04); tiền theo đơn giá lưu trên phiếu (BR-05); nhóm theo loại máy FN-03 (G6-06).'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: year
+          in: query
+          description: Bỏ trống là năm nay
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineReport'
+  /v1/services/machine-report/export:
+    get:
+      operationId: Service_machineReportExport
+      tags: [service]
+      description: 'Quyền: module Dịch vụ, Xem. "Xuất Excel" báo cáo máy móc của năm.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - name: year
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: File .xlsx
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
 components:
   securitySchemes:
     bearer:
@@ -4662,6 +4856,11 @@ components:
         - STOCKTAKE_REQUIRED
         - STOCKTAKE_SAVED
         - DOCUMENT_CANCELLED
+        - CONTRACT_NOT_SIGNED
+        - CONTRACT_STATUS
+        - LINK_EXPIRED
+        - QR_EXPIRED
+        - STEP_LOCKED
         - INTERNAL_ERROR
     ApiError:
       type: object
@@ -5257,7 +5456,7 @@ components:
     PartnerKind:
       type: string
       description: Nhà cung cấp, Đơn vị mua
-      enum: [supplier, buyer]
+      enum: [supplier, buyer, distributor]
     StockItem:
       type: object
       required: [materialId, name, group, unit, qty, minQty, minCustom, low]
@@ -5942,12 +6141,15 @@ components:
           format: date
     DebtItem:
       type: object
-      required: [issueId, code, issuedOn, total, paid, remaining]
+      required: [kind, id, code, issuedOn, total, paid, remaining]
       additionalProperties: false
       properties:
-        issueId:
+        kind:
+          $ref: '#/components/schemas/DebtKind'
+        id:
           type: string
           format: uuid
+          description: Id phiếu xuất (kind = issue) hoặc phiếu dịch vụ (kind = service); "Ghi đã thu" gọi đường dẫn theo loại
         code:
           type: string
         issuedOn:
@@ -6546,7 +6748,20 @@ components:
       description: >-
         Loại thông báo (FN-28 luồng phụ): việc đến hạn, việc trễ, lịch thời vụ, áp dụng quy trình bản mới, yêu cầu
         xem lại từ Admin, kết quả liên kết
-      enum: [task_due, task_overdue, crop_calendar, process_version, admin_review, link_result]
+      enum:
+        [
+          task_due,
+          task_overdue,
+          crop_calendar,
+          process_version,
+          admin_review,
+          link_result,
+          service_charge,
+          contract_pending,
+          contract_signed,
+          collection_appointment,
+          weigh_review,
+        ]
     Notification:
       type: object
       required: [id, type, title, body, link, createdAt, readAt]
@@ -7571,3 +7786,327 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HarvestBatch'
+    ServiceKind:
+      type: string
+      description: 'Loại dịch vụ: Bán vật tư, Thuê máy cày, Thuê máy bơm, Gặt lúa, loại tự tạo (FN-20 B2)'
+      enum: [material, plow, pump, harvest, custom]
+    ServiceStatus:
+      type: string
+      description: 'Đang làm (chưa qua ngày làm cuối), Xong, Đã hủy (G6-04)'
+      enum: [running, done, cancelled]
+    ServiceTab:
+      type: string
+      description: 'Tab DSDichVu: Bán vật tư, Thuê máy (cày, bơm, gặt), Khác (loại tự tạo)'
+      enum: [material, machine, other]
+    DebtKind:
+      type: string
+      description: 'Khoản nợ từ phiếu xuất bán vật tư hoặc từ phiếu dịch vụ thuê máy (FN-13 BR-03, FN-20 BR-03)'
+      enum: [issue, service]
+    SeasonWindow:
+      type: object
+      required: [seasonId, kind, year, startsOn, endsOn]
+      additionalProperties: false
+      properties:
+        seasonId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/SeasonKind'
+        year:
+          type: integer
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+    ServiceInput:
+      type: object
+      required: [id, kind, workOn, unitPrice, payment]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id tạo trên máy; khi sửa thì bằng id trên đường dẫn
+        kind:
+          $ref: '#/components/schemas/ServiceKind'
+        customName:
+          type: string
+          maxLength: 100
+          description: Tên loại tự tạo (kind = custom)
+        staffId:
+          type: string
+          format: uuid
+          description: Cán bộ HTX nhận dịch vụ; chọn một trong staffId hoặc teamId (G6-03)
+        teamId:
+          type: string
+          format: uuid
+          description: Tổ nhận dịch vụ thuê máy; chỉ Đã thu (G6-03)
+        workOn:
+          type: string
+          format: date
+        workDays:
+          $ref: '#/components/schemas/Quantity'
+        machineTypeId:
+          type: string
+          format: uuid
+          description: Loại máy (FN-03), bắt buộc với dịch vụ thuê máy và loại tự tạo (G6-01)
+        machineSource:
+          $ref: '#/components/schemas/MachineSource'
+        materialId:
+          type: string
+          format: uuid
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        unitPrice:
+          $ref: '#/components/schemas/Money'
+        payment:
+          $ref: '#/components/schemas/PaymentStatus'
+        note:
+          type: string
+          maxLength: 500
+    ServiceTicket:
+      type: object
+      required:
+        [
+          id,
+          code,
+          kind,
+          recipientName,
+          workOn,
+          unitPrice,
+          amount,
+          payment,
+          paid,
+          status,
+          cancelled,
+          createdAt,
+          createdByName,
+        ]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ServiceKind'
+        customName:
+          type: string
+        staffId:
+          type: string
+          format: uuid
+        teamId:
+          type: string
+          format: uuid
+        recipientName:
+          type: string
+        teamMemberCount:
+          type: integer
+        workOn:
+          type: string
+          format: date
+        workDays:
+          $ref: '#/components/schemas/Quantity'
+        machineTypeId:
+          type: string
+          format: uuid
+        machineTypeName:
+          type: string
+        machineSource:
+          $ref: '#/components/schemas/MachineSource'
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+        materialUnit:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        unitPrice:
+          $ref: '#/components/schemas/Money'
+        amount:
+          $ref: '#/components/schemas/Money'
+        payment:
+          $ref: '#/components/schemas/PaymentStatus'
+        paid:
+          $ref: '#/components/schemas/Money'
+        remaining:
+          $ref: '#/components/schemas/Money'
+        issueId:
+          type: string
+          format: uuid
+          description: Phiếu xuất "Bán cho cán bộ" của dịch vụ bán vật tư (G6-05)
+        issueCode:
+          type: string
+        note:
+          type: string
+        status:
+          $ref: '#/components/schemas/ServiceStatus'
+        cancelled:
+          type: boolean
+        cancelReason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdByName:
+          type: string
+    ServiceCounts:
+      type: object
+      required: [all, material, machine, other]
+      additionalProperties: false
+      properties:
+        all:
+          type: integer
+        material:
+          type: integer
+        machine:
+          type: integer
+        other:
+          type: integer
+    ServiceList:
+      type: object
+      required: [items, total, page, pageSize, counts, workDays, amount]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceTicket'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/ServiceCounts'
+        workDays:
+          $ref: '#/components/schemas/Quantity'
+        amount:
+          $ref: '#/components/schemas/Money'
+    ServiceTeamOption:
+      type: object
+      required: [id, name, memberCount]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        memberCount:
+          type: integer
+    MachineTypeOption:
+      type: object
+      required: [id, name]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    ServiceOptions:
+      type: object
+      required: [warehouseName, staff, teams, machineTypes, materials]
+      additionalProperties: false
+      properties:
+        warehouseName:
+          type: string
+          description: Kho bị trừ khi bán vật tư ("trừ kho ...")
+        staff:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffOption'
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceTeamOption'
+        machineTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineTypeOption'
+        materials:
+          type: array
+          description: Vật tư còn tồn trong kho của HTX
+          items:
+            $ref: '#/components/schemas/StockItem'
+    MachineReportItem:
+      type: object
+      required: [machineTypeId, name, count, ownCount, rentedCount, workDays, amount]
+      additionalProperties: false
+      properties:
+        machineTypeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        count:
+          type: integer
+        ownCount:
+          type: integer
+        rentedCount:
+          type: integer
+        workDays:
+          $ref: '#/components/schemas/Quantity'
+        avgUnitPrice:
+          $ref: '#/components/schemas/Money'
+        amount:
+          $ref: '#/components/schemas/Money'
+    MachineReport:
+      type: object
+      required: [year, years, count, rentedCount, amount, items]
+      additionalProperties: false
+      properties:
+        year:
+          type: integer
+        years:
+          type: array
+          items:
+            type: integer
+        count:
+          type: integer
+          description: Số lần làm dịch vụ (phiếu chưa hủy có loại máy)
+        rentedCount:
+          type: integer
+        amount:
+          $ref: '#/components/schemas/Money'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineReportItem'
+    ContractStatus:
+      type: string
+      description: 'Trạng thái hợp đồng bán (FN-21 BR-01): Chờ ký, Đã ký, Hoàn thành, Đã hủy'
+      enum: [pending, signed, completed, cancelled]
+    ContractProduct:
+      type: string
+      description: 'Hàng bán theo hợp đồng (G6-10): sản phẩm chính của kế hoạch (đ/kg) hoặc rơm cuộn (đ/cuộn)'
+      enum: [main, straw]
+    ContractTab:
+      type: string
+      description: 'Tab DSSanPham: Chờ ký, Đã ký, Hoàn thành'
+      enum: [pending, signed, completed]
+    CollectionStatus:
+      type: string
+      description: 'Phiếu thu gom (FN-23): Chờ cân, Chờ duyệt, Đã xong, Kết thúc – không nhập kho'
+      enum: [waiting_weigh, waiting_review, done, ended]
+    CollectionVehicle:
+      type: string
+      description: 'Xe thu gom: Xe HTX, Thuê ngoài'
+      enum: [htx, rented]
+    WeighBatchStatus:
+      type: string
+      description: 'Phiếu cân & lô (FN-23 B4, B5): Nháp, Chờ duyệt, Đạt, Không đạt'
+      enum: [draft, waiting_review, passed, failed]
+    PriceTrend:
+      type: string
+      description: 'Biến động so với lần giá trước (FN-24): tăng, giảm, không đổi'
+      enum: [up, down, same]

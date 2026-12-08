@@ -16,6 +16,11 @@ const kind: Record<NotificationType, { bg: string; fg: string; icon: string }> =
   process_version: { bg: color.primarySoft, fg: color.primary, icon: '≡' },
   admin_review: { bg: color.neutralSoft, fg: color.textMuted, icon: '•' },
   link_result: { bg: color.neutralSoft, fg: color.textMuted, icon: '⇄' },
+  service_charge: { bg: color.secondarySoft, fg: color.secondary, icon: '₫' },
+  contract_pending: { bg: color.dangerSoft, fg: color.danger, icon: '✎' },
+  contract_signed: { bg: color.primarySoft, fg: color.primary, icon: '✓' },
+  collection_appointment: { bg: color.secondarySoft, fg: color.secondary, icon: '◷' },
+  weigh_review: { bg: color.dangerSoft, fg: color.danger, icon: '⚖' },
 };
 
 /** Artboard ThongBao (FN-28 luồng phụ): Tất cả / Chưa đọc, "Đọc tất cả", bấm mở đúng màn. */

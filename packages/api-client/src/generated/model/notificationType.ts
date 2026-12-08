@@ -19,4 +19,9 @@ export const NotificationType = {
   process_version: 'process_version',
   admin_review: 'admin_review',
   link_result: 'link_result',
+  service_charge: 'service_charge',
+  contract_pending: 'contract_pending',
+  contract_signed: 'contract_signed',
+  collection_appointment: 'collection_appointment',
+  weigh_review: 'weigh_review',
 } as const;

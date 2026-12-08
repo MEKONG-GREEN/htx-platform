@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 	"time"
 
@@ -494,7 +495,8 @@ ORDER BY i.issued_on DESC, i.code DESC LIMIT $4 OFFSET $5`, append(args, size, (
 	return out, nil
 }
 
-// StaffDebt là công nợ vật tư của cán bộ = tổng phiếu bán Ghi nợ − đã thu (FN-13 BR-03); phiếu đã hủy không tính.
+// StaffDebt là công nợ của cán bộ = phiếu bán Ghi nợ − đã thu (FN-13 BR-03), cộng dịch vụ thuê máy Ghi nợ (FN-20 BR-03);
+// phiếu đã hủy không tính.
 func (s *service) StaffDebt(ctx context.Context, htxID, staffID uuid.UUID) (api.StaffDebt, error) {
 	out := api.StaffDebt{StaffId: staffID, Items: []api.DebtItem{}}
 	rows, err := s.repo.pool.Query(ctx, `
@@ -514,18 +516,40 @@ ORDER BY i.issued_on DESC, i.code DESC`, htxID, staffID)
 			issued      time.Time
 			total, paid int64
 		)
-		if err := rows.Scan(&d.IssueId, &d.Code, &issued, &total, &paid); err != nil {
+		if err := rows.Scan(&d.Id, &d.Code, &issued, &total, &paid); err != nil {
 			return out, fmt.Errorf("inventory: đọc công nợ: %w", err)
 		}
 		if total-paid <= 0 {
 			continue
 		}
-		d.IssuedOn, d.Total, d.Paid, d.Remaining = date(issued), money(total), money(paid), money(total-paid)
+		d.Kind, d.IssuedOn, d.Total, d.Paid, d.Remaining = api.DebtKindIssue, date(issued), money(total), money(paid), money(total-paid)
 		remaining += total - paid
 		out.Items = append(out.Items, d)
 	}
 	if err := rows.Err(); err != nil {
 		return out, fmt.Errorf("inventory: đọc công nợ: %w", err)
+	}
+	rows.Close()
+	// Dịch vụ thuê máy Ghi nợ (FN-20 BR-03); bán vật tư qua dịch vụ đã nằm ở phiếu xuất (G6-05).
+	if s.services != nil {
+		more, err := s.services.StaffDebts(ctx, htxID, staffID)
+		if err != nil {
+			return out, err
+		}
+		for _, d := range more {
+			r, ok := new(big.Int).SetString(d.Remaining, 10)
+			if !ok {
+				return out, fmt.Errorf("inventory: công nợ dịch vụ không hợp lệ: %q", d.Remaining)
+			}
+			remaining += r.Int64()
+			out.Items = append(out.Items, d)
+		}
+		slices.SortStableFunc(out.Items, func(a, b api.DebtItem) int {
+			if c := b.IssuedOn.Compare(a.IssuedOn.Time); c != 0 {
+				return c
+			}
+			return strings.Compare(b.Code, a.Code)
+		})
 	}
 	out.Remaining = money(remaining)
 	return out, nil
