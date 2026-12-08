@@ -1,4 +1,5 @@
 import {
+  CORE_MODULES,
   DEFAULT_PERMISSIONS_DATA,
   MODULES,
   PERMISSION_LEVELS,
@@ -12,8 +13,9 @@ import {
  * ROLES: vai trò trong HTX (ADR 0008). manager (Quản lý HTX) có quyền edit mọi module đã bật;
  *   staff (Cán bộ HTX) có quyền theo từng module do Admin cấp. Admin là cờ isPlatformAdmin, không thuộc HTX.
  * POSITIONS: chức vụ của Cán bộ HTX; chỉ dùng để gợi ý sẵn quyền (DEFAULT_PERMISSIONS).
+ * CORE_MODULES: 3 module lõi luôn bật với mọi HTX, không tắt được (FN-06 BR-06).
  */
-export { MODULES, PERMISSION_LEVELS, POSITIONS, ROLES };
+export { CORE_MODULES, MODULES, PERMISSION_LEVELS, POSITIONS, ROLES };
 
 export type ModuleKey = (typeof MODULES)[number];
 

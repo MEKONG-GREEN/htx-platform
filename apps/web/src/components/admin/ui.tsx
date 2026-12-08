@@ -223,19 +223,24 @@ export function Toast({
   sub,
   next = [],
   closeHref,
+  error,
 }: {
   title: string;
   sub?: string;
   next?: string[];
   closeHref: string;
+  /** Thông báo lỗi (viền, chữ đỏ, không có dấu ✓). */
+  error?: boolean;
 }) {
   return (
     <div
-      role="status"
-      className="absolute top-[88px] right-7 z-30 flex w-[400px] flex-col gap-1.5 rounded-lg border-l-4 border-primary bg-surface px-4 py-3.5 shadow-lg"
+      role={error ? 'alert' : 'status'}
+      className={`absolute top-[88px] right-7 z-30 flex w-[400px] flex-col gap-1.5 rounded-lg border-l-4 bg-surface px-4 py-3.5 shadow-lg ${error ? 'border-danger' : 'border-primary'}`}
     >
       <div className="flex items-start gap-2">
-        <b className="flex-1 text-[15px] text-primary">✓ {title}</b>
+        <b className={`flex-1 text-[15px] ${error ? 'text-danger' : 'text-primary'}`}>
+          {error ? title : `✓ ${title}`}
+        </b>
         <Link href={closeHref} className="text-text-muted" aria-label={vi.admin.close}>
           ×
         </Link>

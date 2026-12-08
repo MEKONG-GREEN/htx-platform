@@ -6,7 +6,13 @@
  * OpenAPI spec version: 1
  */
 import type {
+  Account,
+  AccountCreated,
+  AccountInput,
+  AccountList,
+  AccountUpdate,
   AdmUnitList,
+  AdminAccountsListParams,
   AdminCatalogListByproductPricesParams,
   AdminCatalogListMachineTypesParams,
   AdminCatalogListMaterialsParams,
@@ -14,6 +20,7 @@ import type {
   AdminCatalogListSeasonsParams,
   AdminCatalogListVarietiesParams,
   AdminCatalogSeasonDefaultsParams,
+  AdminHtxListParams,
   AuthSettings,
   Byproduct,
   ByproductInput,
@@ -36,6 +43,9 @@ import type {
   CropList,
   ForgotPasswordRequest,
   HealthStatus,
+  HtxDetail,
+  HtxInput,
+  HtxList,
   LoginRequest,
   LoginResponse,
   MachineType,
@@ -45,10 +55,14 @@ import type {
   MaterialInput,
   MaterialList,
   Membership,
+  OtpSettingHistory,
+  PasswordResult,
+  PasswordResults,
   ProcessDetail,
   ProcessList,
   RefreshRequest,
   ResetPasswordRequest,
+  ResetPasswordsInput,
   SaveProcessContent,
   Season,
   SeasonList,
@@ -56,6 +70,7 @@ import type {
   StaffListParams,
   StaffProfile,
   StaffProfileList,
+  StatusInput,
   UpdateSeason,
   Variety,
   VarietyInput,
@@ -578,6 +593,528 @@ export const getStaffGetUrl = (id: string,) => {
 export const staffGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<staffGetResponse> => {
 
   return htxFetch<staffGetResponse>(getStaffGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminHtxListResponse200 = {
+  data: HtxList
+  status: 200
+}
+
+export type adminHtxListResponseSuccess = (adminHtxListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminHtxListResponse = (adminHtxListResponseSuccess)
+
+export const getAdminHtxListUrl = (params?: AdminHtxListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/htx?${stringifiedParams}` : `/v1/admin/htx`
+}
+
+/**
+ * Quyền: Admin nền tảng. Danh sách HTX (FN-06 B1): tên, số ĐKKD, địa bàn, module đang bật, số người dùng, trạng thái.
+ */
+export const adminHtxList = async (params?: AdminHtxListParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminHtxListResponse> => {
+
+  return htxFetch<adminHtxListResponse>(getAdminHtxListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminHtxCreateResponse201 = {
+  data: HtxDetail
+  status: 201
+}
+
+export type adminHtxCreateResponseSuccess = (adminHtxCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminHtxCreateResponse = (adminHtxCreateResponseSuccess)
+
+export const getAdminHtxCreateUrl = () => {
+
+
+
+
+  return `/v1/admin/htx`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tạo HTX (FN-06 B2). 3 module lõi luôn bật dù không gửi lên (BR-06). Trùng số ĐKKD, thiếu địa chỉ, xã không thuộc tỉnh, SĐT đại diện không đủ 10 số trả VALIDATION_FAILED.
+ */
+export const adminHtxCreate = async (htxInput: HtxInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminHtxCreateResponse> => {
+
+  return htxFetch<adminHtxCreateResponse>(getAdminHtxCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(htxInput)
+  }
+);}
+
+
+
+export type adminHtxGetResponse200 = {
+  data: HtxDetail
+  status: 200
+}
+
+export type adminHtxGetResponseSuccess = (adminHtxGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminHtxGetResponse = (adminHtxGetResponseSuccess)
+
+export const getAdminHtxGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/htx/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Hồ sơ HTX và module đang bật (FN-06 B4).
+ */
+export const adminHtxGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminHtxGetResponse> => {
+
+  return htxFetch<adminHtxGetResponse>(getAdminHtxGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminHtxUpdateResponse200 = {
+  data: HtxDetail
+  status: 200
+}
+
+export type adminHtxUpdateResponseSuccess = (adminHtxUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminHtxUpdateResponse = (adminHtxUpdateResponseSuccess)
+
+export const getAdminHtxUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/htx/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Sửa HTX và đổi module bật (FN-06 luồng phụ). Tắt module thì người dùng mất quyền module đó ngay, dữ liệu cũ giữ nguyên (BR-03); module lõi không tắt được.
+ */
+export const adminHtxUpdate = async (id: string,
+    htxInput: HtxInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminHtxUpdateResponse> => {
+
+  return htxFetch<adminHtxUpdateResponse>(getAdminHtxUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(htxInput)
+  }
+);}
+
+
+
+export type adminHtxSetStatusResponse200 = {
+  data: HtxDetail
+  status: 200
+}
+
+export type adminHtxSetStatusResponseSuccess = (adminHtxSetStatusResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminHtxSetStatusResponse = (adminHtxSetStatusResponseSuccess)
+
+export const getAdminHtxSetStatusUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/htx/${id}/status`
+}
+
+/**
+ * Quyền: Admin nền tảng. Ngừng hoạt động hoặc hoạt động lại; HTX không xóa (BR-04). HTX ngừng thì người dùng của HTX không vào được dữ liệu HTX.
+ */
+export const adminHtxSetStatus = async (id: string,
+    statusInput: StatusInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminHtxSetStatusResponse> => {
+
+  return htxFetch<adminHtxSetStatusResponse>(getAdminHtxSetStatusUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(statusInput)
+  }
+);}
+
+
+
+export type adminAccountsListResponse200 = {
+  data: AccountList
+  status: 200
+}
+
+export type adminAccountsListResponseSuccess = (adminAccountsListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsListResponse = (adminAccountsListResponseSuccess)
+
+export const getAdminAccountsListUrl = (params?: AdminAccountsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/accounts?${stringifiedParams}` : `/v1/admin/accounts`
+}
+
+/**
+ * Quyền: Admin nền tảng. Danh sách tài khoản (FN-08 B1); lọc theo htxId là tab Người dùng của HTX (FN-07 B1).
+ */
+export const adminAccountsList = async (params?: AdminAccountsListParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsListResponse> => {
+
+  return htxFetch<adminAccountsListResponse>(getAdminAccountsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminAccountsCreateResponse201 = {
+  data: AccountCreated
+  status: 201
+}
+
+export type adminAccountsCreateResponseSuccess = (adminAccountsCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsCreateResponse = (adminAccountsCreateResponseSuccess)
+
+export const getAdminAccountsCreateUrl = () => {
+
+
+
+
+  return `/v1/admin/accounts`
+}
+
+/**
+ * Quyền: Admin nền tảng. Tạo tài khoản (FN-07 B2–B5, FN-08 B2–B3). Công tắc OTP Bật: gửi mật khẩu tạm qua email, lần đầu đăng nhập phải đổi. Tắt: dùng mật khẩu Admin nhập hoặc hệ thống tạo, trả một lần trong response.
+ */
+export const adminAccountsCreate = async (accountInput: AccountInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsCreateResponse> => {
+
+  return htxFetch<adminAccountsCreateResponse>(getAdminAccountsCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(accountInput)
+  }
+);}
+
+
+
+export type adminAccountsResetPasswordResponse200 = {
+  data: PasswordResults
+  status: 200
+}
+
+export type adminAccountsResetPasswordResponseSuccess = (adminAccountsResetPasswordResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsResetPasswordResponse = (adminAccountsResetPasswordResponseSuccess)
+
+export const getAdminAccountsResetPasswordUrl = () => {
+
+
+
+
+  return `/v1/admin/accounts/reset-password`
+}
+
+/**
+ * Quyền: Admin nền tảng. Đặt lại mật khẩu cho một hoặc nhiều tài khoản (FN-08 luồng phụ). Công tắc OTP Bật: gửi mật khẩu tạm qua email. Tắt: dùng mật khẩu Admin nhập (chung cho các tài khoản đã chọn) hoặc tạo ngẫu nhiên từng tài khoản. Mọi phiên đăng nhập cũ bị thu hồi.
+ */
+export const adminAccountsResetPassword = async (resetPasswordsInput: ResetPasswordsInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsResetPasswordResponse> => {
+
+  return htxFetch<adminAccountsResetPasswordResponse>(getAdminAccountsResetPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(resetPasswordsInput)
+  }
+);}
+
+
+
+export type adminAccountsGetResponse200 = {
+  data: Account
+  status: 200
+}
+
+export type adminAccountsGetResponseSuccess = (adminAccountsGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsGetResponse = (adminAccountsGetResponseSuccess)
+
+export const getAdminAccountsGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/accounts/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng.
+ */
+export const adminAccountsGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsGetResponse> => {
+
+  return htxFetch<adminAccountsGetResponse>(getAdminAccountsGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminAccountsUpdateResponse200 = {
+  data: Account
+  status: 200
+}
+
+export type adminAccountsUpdateResponseSuccess = (adminAccountsUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsUpdateResponse = (adminAccountsUpdateResponseSuccess)
+
+export const getAdminAccountsUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/accounts/${id}`
+}
+
+/**
+ * Quyền: Admin nền tảng. Sửa họ tên, email, vai trò trong HTX, chức vụ, quyền module (FN-07 luồng phụ, FN-08 luồng phụ). Không đổi SĐT, HTX, không đổi giữa Admin và vai trò HTX. Hạ Quản lý HTX đang hoạt động cuối cùng trả LAST_MANAGER.
+ */
+export const adminAccountsUpdate = async (id: string,
+    accountUpdate: AccountUpdate, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsUpdateResponse> => {
+
+  return htxFetch<adminAccountsUpdateResponse>(getAdminAccountsUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(accountUpdate)
+  }
+);}
+
+
+
+export type adminAccountsSetStatusResponse200 = {
+  data: Account
+  status: 200
+}
+
+export type adminAccountsSetStatusResponseSuccess = (adminAccountsSetStatusResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsSetStatusResponse = (adminAccountsSetStatusResponseSuccess)
+
+export const getAdminAccountsSetStatusUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/accounts/${id}/status`
+}
+
+/**
+ * Quyền: Admin nền tảng. Khóa hoặc mở khóa (FN-07 BR-04, FN-08 BR-02). Khóa thì không đăng nhập được, mọi phiên bị thu hồi, dữ liệu đã nhập giữ nguyên. Khóa Quản lý HTX đang hoạt động cuối cùng trả LAST_MANAGER; Admin không tự khóa mình.
+ */
+export const adminAccountsSetStatus = async (id: string,
+    statusInput: StatusInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsSetStatusResponse> => {
+
+  return htxFetch<adminAccountsSetStatusResponse>(getAdminAccountsSetStatusUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(statusInput)
+  }
+);}
+
+
+
+export type adminAccountsResendActivationResponse200 = {
+  data: PasswordResult
+  status: 200
+}
+
+export type adminAccountsResendActivationResponseSuccess = (adminAccountsResendActivationResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminAccountsResendActivationResponse = (adminAccountsResendActivationResponseSuccess)
+
+export const getAdminAccountsResendActivationUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/accounts/${id}/resend-activation`
+}
+
+/**
+ * Quyền: Admin nền tảng. Gửi lại email mật khẩu tạm (FN-07 ngoại lệ "gửi email thất bại"): tạo mật khẩu tạm mới, bắt đổi ở lần đăng nhập tới. Công tắc OTP Tắt trả OTP_DISABLED; tài khoản không có email trả VALIDATION_FAILED.
+ */
+export const adminAccountsResendActivation = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminAccountsResendActivationResponse> => {
+
+  return htxFetch<adminAccountsResendActivationResponse>(getAdminAccountsResendActivationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type adminSettingsOtpHistoryResponse200 = {
+  data: OtpSettingHistory
+  status: 200
+}
+
+export type adminSettingsOtpHistoryResponseSuccess = (adminSettingsOtpHistoryResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminSettingsOtpHistoryResponse = (adminSettingsOtpHistoryResponseSuccess)
+
+export const getAdminSettingsOtpHistoryUrl = () => {
+
+
+
+
+  return `/v1/admin/settings/otp/history`
+}
+
+/**
+ * Quyền: Admin nền tảng. Lịch sử bật/tắt công tắc OTP: người, thời điểm, lý do (FN-08 BR-04), mới nhất trước.
+ */
+export const adminSettingsOtpHistory = async ( options?: Parameters<typeof htxFetch>[1]): Promise<adminSettingsOtpHistoryResponse> => {
+
+  return htxFetch<adminSettingsOtpHistoryResponse>(getAdminSettingsOtpHistoryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type adminCatalogListCommunesResponse200 = {
+  data: AdmUnitList
+  status: 200
+}
+
+export type adminCatalogListCommunesResponseSuccess = (adminCatalogListCommunesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminCatalogListCommunesResponse = (adminCatalogListCommunesResponseSuccess)
+
+export const getAdminCatalogListCommunesUrl = (code: string,) => {
+
+
+
+
+  return `/v1/admin/catalog/provinces/${code}/communes`
+}
+
+/**
+ * Quyền: Admin nền tảng. Xã/phường còn hiệu lực của một tỉnh (ĐVHC 2025), để chọn địa chỉ HTX (FN-06 BR-07).
+ */
+export const adminCatalogListCommunes = async (code: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogListCommunesResponse> => {
+
+  return htxFetch<adminCatalogListCommunesResponse>(getAdminCatalogListCommunesUrl(code),
   {
     ...options,
     method: 'GET'

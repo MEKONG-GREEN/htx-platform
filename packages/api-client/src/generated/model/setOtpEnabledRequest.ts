@@ -14,4 +14,6 @@ export interface SetOtpEnabledRequest {
      * @maxLength 500
      */
   reason: string;
+  /** Khi bật lại: bắt đổi mật khẩu ở lần đăng nhập tới cho các tài khoản Admin đặt mật khẩu lúc Tắt (FN-08 luồng phụ) */
+  requirePasswordChange?: boolean;
 }

@@ -4,7 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { vi } from '@htx/shared';
 
-const ITEMS = [
+const MANAGE = [
+  { href: '/admin/htx', label: vi.admin.navHtx },
+  { href: '/admin/accounts', label: vi.admin.navAccounts },
+  { href: '/admin/settings/otp', label: vi.admin.navOtp },
+];
+
+const CATALOG = [
   { href: '/admin/catalog/seasons', label: vi.catalog.season.nav },
   { href: '/admin/catalog/processes', label: vi.catalog.process.nav },
   { href: '/admin/catalog/varieties', label: vi.catalog.variety.nav },
@@ -28,10 +34,27 @@ export function Sidebar() {
           </small>
         </b>
       </div>
+      <Section title={vi.admin.navManage} items={MANAGE} path={path} />
+      <Section title={vi.admin.navCatalog} items={CATALOG} path={path} />
+    </aside>
+  );
+}
+
+function Section({
+  title,
+  items,
+  path,
+}: {
+  title: string;
+  items: { href: string; label: string }[];
+  path: string;
+}) {
+  return (
+    <>
       <div className="px-2.5 pt-3 pb-1 text-[11px] font-bold tracking-[.08em] text-sidebar-muted uppercase">
-        {vi.admin.navCatalog}
+        {title}
       </div>
-      {ITEMS.map((item) => {
+      {items.map((item) => {
         const on = path.startsWith(item.href);
         return (
           <Link
@@ -46,6 +69,6 @@ export function Sidebar() {
           </Link>
         );
       })}
-    </aside>
+    </>
   );
 }

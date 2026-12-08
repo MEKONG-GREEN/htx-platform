@@ -1,0 +1,392 @@
+'use client';
+
+import Link from 'next/link';
+import { startTransition, useActionState, useState } from 'react';
+import type { Account, AccountRole } from '@htx/api-client';
+import {
+  DEFAULT_PERMISSIONS,
+  MODULES,
+  type ModuleKey,
+  POSITIONS,
+  type PermissionLevel,
+  type Position,
+  vi,
+} from '@htx/shared';
+import {
+  DangerZone,
+  DrawerFooter,
+  ErrorBanner,
+  Field,
+  FormGrid,
+  Input,
+  Select,
+  Strip,
+  dangerButton,
+  useDrawerForm,
+} from '@/components/admin/form';
+import {
+  type AccountState,
+  createAccount,
+  resendActivation,
+  resetPassword,
+  setAccountStatus,
+  updateAccount,
+} from './actions';
+
+const t = vi.account;
+
+/** HTX chọn được khi tạo tài khoản, kèm module đã bật để khóa ô quyền module chưa bật (FN-07 B3). */
+export interface HtxOption {
+  id: string;
+  name: string;
+  enabledModules: ModuleKey[];
+}
+
+/** Kết quả một lần: mật khẩu (công tắc OTP Tắt) hoặc trạng thái gửi email. */
+function Result({
+  state,
+  title,
+  doneHref,
+}: {
+  state: AccountState;
+  title: string;
+  doneHref: string;
+}) {
+  const r = state.result;
+  if (!r) return null;
+  return (
+    <div className="flex flex-1 flex-col gap-3 px-6 py-5" role="status">
+      <b className="text-[15px] text-primary">✓ {title}</b>
+      {r.password ? (
+        <>
+          <span className="text-[13px] text-text-secondary">{t.resultPassword}</span>
+          <code className="rounded-md bg-background px-3.5 py-2.5 text-lg font-bold tracking-wider select-all">
+            {r.password}
+          </code>
+        </>
+      ) : (
+        <span className="text-[13px] text-text-secondary">
+          {r.emailSent ? t.resultEmailSent : t.resultEmailFailed}
+        </span>
+      )}
+      <Link href={doneHref} className="adm-btn self-start">
+        {t.done}
+      </Link>
+    </div>
+  );
+}
+
+/** Bảng quyền theo module: Không / Xem / Nhập; module HTX chưa bật hiện khóa "HTX chưa bật". */
+function PermissionMatrix({
+  enabled,
+  initial,
+  errors,
+}: {
+  enabled: readonly ModuleKey[];
+  initial: Partial<Record<string, PermissionLevel>>;
+  errors: Record<string, string>;
+}) {
+  const levels: PermissionLevel[] = ['none', 'view', 'edit'];
+  return (
+    <div className="flex flex-col divide-y divide-divider rounded-md border border-border">
+      {MODULES.map((m) => {
+        const on = enabled.includes(m);
+        const err = errors[`permissions.${m}`];
+        return (
+          <div key={m} className="flex items-center gap-3 px-3 py-2">
+            <span className={`flex-1 text-[13px] ${on ? 'font-semibold' : 'text-text-disabled'}`}>
+              {vi.module[m]}
+              {err ? <span className="ml-2 text-xs text-danger">{err}</span> : null}
+            </span>
+            {on ? (
+              <div className="flex gap-1.5" role="radiogroup" aria-label={vi.module[m]}>
+                {levels.map((l) => (
+                  <label key={l} className="cursor-pointer">
+                    <input
+                      type="radio"
+                      name={`perm.${m}`}
+                      value={l}
+                      defaultChecked={(initial[m] ?? 'none') === l}
+                      className="peer sr-only"
+                    />
+                    <span className="adm-chip inline-flex items-center peer-checked:border-primary peer-checked:bg-primary peer-checked:text-surface">
+                      {vi.permission[l]}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <span className="text-xs text-text-muted">🔒 {t.moduleOff}</span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Thêm, sửa tài khoản (FN-07 B2–B5, FN-08 B2). fixedHtx: tab Người dùng của một HTX (chỉ vai trò trong HTX);
+ * htxOptions: màn Tài khoản (có vai trò Admin và ô chọn HTX).
+ */
+export function AccountForm({
+  value,
+  fixedHtx,
+  htxOptions = [],
+  otpOn,
+  path,
+  back,
+  cancelHref,
+}: {
+  value?: Account;
+  fixedHtx?: HtxOption;
+  htxOptions?: HtxOption[];
+  otpOn: boolean;
+  path: string;
+  back: string;
+  cancelHref: string;
+}) {
+  const { state, onSubmit, pending } = useDrawerForm(value ? updateAccount : createAccount);
+  const err = state.errors ?? {};
+  const [role, setRole] = useState<AccountRole>(value?.role ?? 'staff');
+  const [htxId, setHtxId] = useState(value?.htxId ?? fixedHtx?.id ?? '');
+  const [position, setPosition] = useState<Position | ''>(value?.position ?? '');
+  const htx = fixedHtx ?? htxOptions.find((h) => h.id === htxId);
+  const enabled = htx?.enabledModules ?? [];
+  const initialPerms: Partial<Record<string, PermissionLevel>> =
+    value && value.role === 'staff' && position === (value.position ?? '')
+      ? value.permissions
+      : position
+        ? DEFAULT_PERMISSIONS[position]
+        : {};
+  const roles: AccountRole[] = value
+    ? value.role === 'admin'
+      ? ['admin']
+      : ['manager', 'staff']
+    : fixedHtx
+      ? ['manager', 'staff']
+      : ['admin', 'manager', 'staff'];
+
+  if (state.result) {
+    return <Result state={state} title={t.created(state.result.name)} doneHref={cancelHref} />;
+  }
+  return (
+    <>
+      <form id="account" onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+        {value ? <input type="hidden" name="id" value={value.id} /> : null}
+        <input type="hidden" name="back" value={back} />
+        <input type="hidden" name="path" value={path} />
+        {fixedHtx ? <input type="hidden" name="htxId" value={fixedHtx.id} /> : null}
+        <ErrorBanner errors={state.errors} message={state.message} />
+        {value ? null : <Strip>{otpOn ? t.otpOnNote : t.otpOffNote}</Strip>}
+        <FormGrid>
+          <Field label={t.fullName} required wide error={err.fullName} htmlFor="fullName">
+            <Input name="fullName" defaultValue={value?.fullName} bad={!!err.fullName} />
+          </Field>
+          <Field
+            label={t.phone}
+            required={!value}
+            error={err.phone}
+            hint={value ? t.phoneLocked : undefined}
+            htmlFor="phone"
+          >
+            {value ? (
+              <span className="adm-inp py-2.5 text-text-muted">{value.phone}</span>
+            ) : (
+              <Input
+                name="phone"
+                inputMode="numeric"
+                placeholder={vi.auth.phonePlaceholder}
+                bad={!!err.phone}
+              />
+            )}
+          </Field>
+          <Field
+            label={t.email}
+            required={otpOn && !value}
+            error={err.email}
+            hint={otpOn ? t.emailHintOn : t.emailHintOff}
+            htmlFor="email"
+          >
+            <Input
+              name="email"
+              type="email"
+              defaultValue={value?.email ?? undefined}
+              bad={!!err.email}
+            />
+          </Field>
+          <Field label={t.roleLabel} required error={err.role} htmlFor="role">
+            <Select
+              name="role"
+              defaultValue={role}
+              options={roles.map((r) => ({ value: r, label: t.role[r] }))}
+              onChange={(v) => setRole(v as AccountRole)}
+              bad={!!err.role}
+            />
+          </Field>
+          {role !== 'admin' && !fixedHtx ? (
+            <Field label={t.htx} required error={err.htxId} htmlFor="htxId">
+              {value ? (
+                <span className="adm-inp py-2.5 text-text-muted">{value.htxName}</span>
+              ) : (
+                <Select
+                  name="htxId"
+                  defaultValue={htxId}
+                  placeholder={vi.admin.choose}
+                  options={htxOptions.map((h) => ({ value: h.id, label: h.name }))}
+                  onChange={setHtxId}
+                  bad={!!err.htxId}
+                />
+              )}
+            </Field>
+          ) : null}
+          {role === 'staff' ? (
+            <Field label={t.position} hint={t.positionHint} error={err.position} htmlFor="position">
+              <Select
+                name="position"
+                defaultValue={position}
+                placeholder={vi.admin.choose}
+                options={POSITIONS.map((p) => ({ value: p, label: vi.position[p] }))}
+                onChange={(v) => setPosition(v as Position | '')}
+                bad={!!err.position}
+              />
+            </Field>
+          ) : null}
+          {!value && !otpOn ? (
+            <Field
+              label={t.password}
+              wide
+              hint={t.passwordHint}
+              error={err.password}
+              htmlFor="password"
+            >
+              <Input name="password" type="text" bad={!!err.password} />
+            </Field>
+          ) : null}
+          <Field label={t.permissions} wide error={err.permissions}>
+            {role === 'admin' ? (
+              <span className="text-[13px] text-text-muted">{t.adminPerms}</span>
+            ) : role === 'manager' ? (
+              <span className="text-[13px] text-text-muted">{t.managerPerms}</span>
+            ) : htx ? (
+              <PermissionMatrix
+                key={`${htx.id}-${position}`}
+                enabled={enabled}
+                initial={initialPerms}
+                errors={err}
+              />
+            ) : (
+              <span className="text-[13px] text-text-muted">
+                {vi.admin.choose} {t.htx}
+              </span>
+            )}
+          </Field>
+        </FormGrid>
+      </form>
+      {value ? <AccountActions value={value} otpOn={otpOn} path={path} back={back} /> : null}
+      <DrawerFooter
+        cancelHref={cancelHref}
+        saveLabel={value ? vi.admin.saveChanges : fixedHtx ? t.titleNewUser : t.titleNew}
+        pending={pending}
+        form="account"
+      />
+    </>
+  );
+}
+
+/** Khóa/mở khóa, đặt lại mật khẩu, gửi lại email (FN-07, FN-08 luồng phụ). */
+function AccountActions({
+  value,
+  otpOn,
+  path,
+  back,
+}: {
+  value: Account;
+  otpOn: boolean;
+  path: string;
+  back: string;
+}) {
+  const [reset, resetAction, resetting] = useActionState<AccountState, FormData>(resetPassword, {});
+  const [resend, resendAction, resending] = useActionState<AccountState, FormData>(
+    resendActivation,
+    {},
+  );
+  const run = (action: (f: FormData) => void) => () => {
+    const f = new FormData();
+    f.set('id', value.id);
+    const pw = document.getElementById('reset-password');
+    if (pw instanceof HTMLInputElement && pw.value) f.set('password', pw.value);
+    startTransition(() => action(f));
+  };
+  const done = reset.result ?? resend.result;
+  const message = reset.message ?? resend.message;
+  return (
+    <div className="flex flex-none flex-col gap-2.5 border-t border-divider px-6 py-3.5">
+      {done ? (
+        <div role="status" className="rounded-md bg-primary-soft px-3.5 py-2.5 text-[13px]">
+          <b>{t.resetDone}</b>{' '}
+          {done.password ? (
+            <>
+              {t.resultPassword}{' '}
+              <code className="font-bold tracking-wider select-all">{done.password}</code>
+            </>
+          ) : done.emailSent ? (
+            t.resultEmailSent
+          ) : (
+            t.resultEmailFailed
+          )}
+        </div>
+      ) : null}
+      {message && !done ? (
+        <div role="alert" className="text-[13px] text-danger">
+          {message}
+        </div>
+      ) : null}
+      <DangerZone note={t.resetNote}>
+        {otpOn ? null : (
+          <input
+            id="reset-password"
+            placeholder={t.password}
+            aria-label={t.password}
+            className="adm-inp w-40 py-1.5"
+          />
+        )}
+        <button
+          type="button"
+          onClick={run(resetAction)}
+          className={dangerButton}
+          disabled={resetting}
+        >
+          {t.reset}
+        </button>
+      </DangerZone>
+      {otpOn && value.activationEmailFailed ? (
+        <DangerZone note={t.resendNote}>
+          <button
+            type="button"
+            onClick={run(resendAction)}
+            className={dangerButton}
+            disabled={resending}
+          >
+            {t.resend}
+          </button>
+        </DangerZone>
+      ) : null}
+      <form action={setAccountStatus}>
+        <input type="hidden" name="id" value={value.id} />
+        <input type="hidden" name="path" value={path} />
+        <input type="hidden" name="back" value={back} />
+        <input
+          type="hidden"
+          name="status"
+          value={value.status === 'active' ? 'inactive' : 'active'}
+        />
+        <DangerZone note={value.status === 'active' ? t.lockNote : t.unlockNote}>
+          <button type="submit" className={dangerButton}>
+            {value.status === 'active' ? t.lock : t.unlock}
+          </button>
+        </DangerZone>
+      </form>
+    </div>
+  );
+}
