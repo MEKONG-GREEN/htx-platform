@@ -80,3 +80,24 @@ Kế hoạch G2 và các đề xuất dưới đây đã được chủ dự án
 | O-08 | "Được xem dữ liệu của HTX" (HTX đã liên kết)                                                   | Dời sang G7 cùng liên kết HTX                                                                      | FN-07 B4, BR-03               |
 | O-09 | Cột "Mã HTX" trong file Excel tạo hàng loạt: HTX chưa có mã riêng                              | **Đã chốt 08/12**: dùng số ĐKKD (duy nhất, BR-01), không phân biệt hoa thường                      | FN-08 B4                      |
 | O-10 | Menu Admin theo thiết kế (Q-14) không có chỗ cho Cấu hình OTP và Tạo hàng loạt                 | **Đã chốt 08/12**: Cấu hình OTP là mục trong nhóm Tổ chức; Tạo hàng loạt là nút trên màn Tài khoản | Q-14, FN-08                   |
+
+### G3 (FN-09..12, FN-28, FN-29)
+
+Diệu duyệt 08/12 kế hoạch G3 và G3-01..06. Các điểm còn lại làm theo quy tắc "thiết kế trước, rồi BRD"; điểm đánh dấu
+**cần xác nhận** là chỗ cả hai nguồn chưa nói rõ.
+
+| Mã    | Nội dung                                          | Cách làm                                                                                                                                                     | Nguồn                     |
+| ----- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| G3-01 | "Số cán bộ" (BRD) hay "Số nông hộ" (thiết kế)     | **Đã chốt 08/12**: Số nông hộ                                                                                                                                | FN-12 B2, KhaiBaoHTX, D18 |
+| G3-02 | Vị trí trụ sở cho thời tiết                       | **Đã chốt 08/12**: GPS trên máy (expo-location) và sửa tay vĩ độ, kinh độ; không bản đồ                                                                      | FN-29 điều kiện           |
+| G3-03 | Cán bộ phụ trách thửa                             | **Đã chốt 08/12**: làm ở G5 cùng hồ sơ cán bộ                                                                                                                | FN-12 B4                  |
+| G3-04 | Thư viện bản đồ                                   | **Đã chốt 08/12**: chưa dùng ở G3                                                                                                                            | FN-12 B4                  |
+| G3-05 | Văn bản điều khoản                                | **Đã chốt 08/12**: lưu DB theo phiên bản; hiện là văn bản giữ chỗ `0-giu-cho`, chờ văn bản chính thức                                                        | FN-12 B1, BR-05           |
+| G3-06 | Nhà cung cấp thời tiết                            | **Đã chốt 08/12**: interface `weather.Provider` + mock (`WEATHER_PROVIDER=mock`, cấm ở production); bản lưu gần nhất ở `weather_snapshot`, lấy lại sau 1 giờ | FN-29 BR-01, IX.1         |
+| G3-07 | Loại đất ban đầu                                  | Lúa, Cây ăn trái, Hoa màu (theo KhaiBaoHTX); BRD B3 có thêm Cây công nghiệp, Admin thêm được ở màn Loại đất                                                  | FN-12 B3, Q-07            |
+| G3-08 | Mã thửa tự sinh                                   | `T001`, `T002`… theo HTX. **Cần xác nhận** nếu có quy ước mã khác                                                                                            | FN-12 B4                  |
+| G3-09 | Thanh dưới trang chủ                              | Theo thiết kế: Trang chủ, Nông hộ, Công việc, Bán hàng, Báo cáo (BRD B5: Trang chủ, Vụ mùa, Thu gom, Kho & máy, HTX)                                         | FN-28 B5, TrangChuDaiDien |
+| G3-10 | Mở màn Thông báo từ đâu                           | Thiết kế không có nút chuông; thêm nút chuông kèm số chưa đọc ở đầu trang chủ. **Cần xác nhận**                                                              | FN-28 luồng phụ, ThongBao |
+| G3-11 | Module chưa có màn (G4–G7) bấm từ lưới            | Hiện "Chức năng này có ở bản cập nhật sau." tới khi có màn                                                                                                   | FN-28 B4                  |
+| G3-12 | Quên mật khẩu: thiết kế ghi SMS                   | Theo BRD FN-10 và quy tắc dự án: OTP qua email; câu "Nếu tài khoản tồn tại, mã đã được gửi tới email"                                                        | FN-10 B1, ngoại lệ        |
+| G3-13 | Màn điều khoản, danh sách thửa, lịch sử diện tích | Thiết kế chưa có artboard; dựng theo khung form chung (DieuKhoan, ThuaDat, mục lịch sử trong HoSoHTX)                                                        | FN-12 B1, B4, luồng phụ   |

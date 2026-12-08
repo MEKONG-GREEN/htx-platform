@@ -16,6 +16,7 @@ const CATALOG = [
   { href: '/admin/catalog/varieties', label: vi.catalog.variety.nav },
   { href: '/admin/catalog/materials', label: vi.catalog.material.nav },
   { href: '/admin/catalog/byproducts', label: vi.catalog.byproduct.nav },
+  { href: '/admin/catalog/land-types', label: vi.catalog.landType.nav },
 ];
 
 /**
