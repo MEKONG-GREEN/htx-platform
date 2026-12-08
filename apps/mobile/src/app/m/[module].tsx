@@ -7,7 +7,7 @@ import { moduleAccess } from '@/logic/home';
 
 /**
  * Cửa vào module từ lưới, thanh dưới, thông báo hoặc đường dẫn. Không đủ quyền thì sang KhongCoQuyen trước khi gọi
- * dữ liệu module (FN-28 AC-02). Kế hoạch, nhật ký sang màn G4; module khác làm ở G5–G7.
+ * dữ liệu module (FN-28 AC-02). Kế hoạch, nhật ký sang màn G4; dịch vụ, bán hàng, QR sang màn G6; module khác làm ở G7.
  */
 export default function ModuleEntry() {
   const { module } = useLocalSearchParams<{ module: string }>();
@@ -21,6 +21,9 @@ export default function ModuleEntry() {
   if (module === 'diary') return <Redirect href="/NKNam" />;
   if (module === 'staff') return <Redirect href="/HoXaVien" />;
   if (module === 'inventory') return <Redirect href="/TonVatTu" />;
+  if (module === 'service') return <Redirect href="/DSDichVu" />;
+  if (module === 'sales') return <Redirect href="/DSSanPham" />;
+  if (module === 'qr') return <Redirect href="/DSLoQR" />;
   return (
     <Screen bar={<AppBar title={vi.home.tile[module as ModuleKey]} />}>
       <Empty text={vi.home.comingSoon} />

@@ -28,3 +28,12 @@ export type StockSource = (typeof ENUMS.stockSource)[number];
 export type IssuePurpose = (typeof ENUMS.issuePurpose)[number];
 export type PaymentStatus = (typeof ENUMS.paymentStatus)[number];
 export type StocktakeReason = (typeof ENUMS.stocktakeReason)[number];
+
+/** Dịch vụ, hợp đồng, thu gom, bảng giá (FN-20..24, G6). */
+export type ServiceKind = (typeof ENUMS.serviceKind)[number];
+export type ServiceStatus = (typeof ENUMS.serviceStatus)[number];
+export type ContractStatus = (typeof ENUMS.contractStatus)[number];
+export type CollectionStatus = (typeof ENUMS.collectionStatus)[number];
+export type CollectionVehicle = (typeof ENUMS.collectionVehicle)[number];
+export type WeighBatchStatus = (typeof ENUMS.weighBatchStatus)[number];
+export type PriceTrend = (typeof ENUMS.priceTrend)[number];

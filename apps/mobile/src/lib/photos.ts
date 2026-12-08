@@ -8,6 +8,10 @@ import {
   diaryPhotoUploadUrl,
   receiptPhotoUploaded,
   receiptPhotoUploadUrl,
+  weighBatchPhotoUploaded,
+  weighBatchPhotoUploadUrl,
+  weighSamplePhotoUploaded,
+  weighSamplePhotoUploadUrl,
   type PhotoInput,
 } from '@htx/api-client';
 
@@ -17,12 +21,49 @@ import {
  * xác nhận được cả khi mất mạng; tệp tải lên kho sau bằng link ký sẵn, xong thì xóa bản trên máy.
  *
  * Ảnh hóa đơn phiếu nhập (G5-13) dùng chung hàng đợi: cột step_id giữ "receipt:<id phiếu>" để chọn đúng API tải lên.
+ * Ảnh cuộn cân mẫu và ảnh hiện trường của lô (FN-23, G6) dùng "sample:<id lô>" và "batch:<id lô>".
  */
 
 const RECEIPT = 'receipt:';
+const SAMPLE = 'sample:';
+const BATCH = 'batch:';
 
 /** Chủ của ảnh hóa đơn trong hàng đợi. */
 export const receiptOwner = (receiptId: string) => `${RECEIPT}${receiptId}`;
+/** Chủ của ảnh cuộn mẫu, ảnh hiện trường của lô cân trong hàng đợi. */
+export const sampleOwner = (batchId: string) => `${SAMPLE}${batchId}`;
+export const batchOwner = (batchId: string) => `${BATCH}${batchId}`;
+
+/** API xin link tải lên và báo đã lên theo chủ của ảnh. */
+function apisFor(owner: string): {
+  url: (id: string, headers: Record<string, string>) => Promise<string>;
+  done: (id: string, headers: Record<string, string>) => Promise<unknown>;
+} {
+  if (owner.startsWith(RECEIPT)) {
+    return {
+      url: async (id, headers) => (await receiptPhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
+      done: (id, headers) => receiptPhotoUploaded(id, {}, { headers }),
+    };
+  }
+  if (owner.startsWith(SAMPLE)) {
+    return {
+      url: async (id, headers) =>
+        (await weighSamplePhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
+      done: (id, headers) => weighSamplePhotoUploaded(id, {}, { headers }),
+    };
+  }
+  if (owner.startsWith(BATCH)) {
+    return {
+      url: async (id, headers) =>
+        (await weighBatchPhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
+      done: (id, headers) => weighBatchPhotoUploaded(id, {}, { headers }),
+    };
+  }
+  return {
+    url: async (id, headers) => (await diaryPhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
+    done: (id, headers) => diaryPhotoUploaded(id, {}, { headers }),
+  };
+}
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -115,20 +156,15 @@ export async function uploadPending(): Promise<number> {
     try {
       const file = new File(it.uri);
       if (file.exists) {
-        const receipt = it.step_id.startsWith(RECEIPT);
-        const up = (
-          receipt
-            ? await receiptPhotoUploadUrl(it.id, {}, { headers })
-            : await diaryPhotoUploadUrl(it.id, {}, { headers })
-        ).data;
-        const res = await file.upload(up.uploadUrl, {
+        const api = apisFor(it.step_id);
+        const uploadUrl = await api.url(it.id, headers);
+        const res = await file.upload(uploadUrl, {
           httpMethod: 'PUT',
           mimeType: 'image/jpeg',
           headers: { 'Content-Type': 'image/jpeg' },
         });
         if (res.status < 200 || res.status > 299) continue;
-        if (receipt) await receiptPhotoUploaded(it.id, {}, { headers });
-        else await diaryPhotoUploaded(it.id, {}, { headers });
+        await api.done(it.id, headers);
         file.delete();
       }
       await d.runAsync('DELETE FROM photo_queue WHERE id = ?', it.id);
