@@ -72,6 +72,8 @@ export const useNotifications = (unreadOnly: boolean) =>
   useQuery({
     queryKey: ['notifications', unreadOnly],
     queryFn: async () => (await notificationList(unreadOnly ? { unread: true } : undefined)).data,
+    // Hỏi lại mỗi 30 giây khi app đang mở để thấy việc mới giao (G7, thay cho đẩy thông báo).
+    refetchInterval: 30_000,
   });
 
 export const useWeatherMonth = (year: number, month: number) =>

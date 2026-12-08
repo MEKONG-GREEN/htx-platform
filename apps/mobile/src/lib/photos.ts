@@ -7,6 +7,8 @@ import {
   diaryPhotoUploaded,
   diaryPhotoUploadUrl,
   receiptPhotoUploaded,
+  taskPhotoUploaded,
+  taskPhotoUploadUrl,
   receiptPhotoUploadUrl,
   weighBatchPhotoUploaded,
   weighBatchPhotoUploadUrl,
@@ -22,17 +24,21 @@ import {
  *
  * Ảnh hóa đơn phiếu nhập (G5-13) dùng chung hàng đợi: cột step_id giữ "receipt:<id phiếu>" để chọn đúng API tải lên.
  * Ảnh cuộn cân mẫu và ảnh hiện trường của lô (FN-23, G6) dùng "sample:<id lô>" và "batch:<id lô>".
+ * Ảnh kết quả việc được giao (FN-25, G7) dùng "task:<id việc>".
  */
 
 const RECEIPT = 'receipt:';
 const SAMPLE = 'sample:';
 const BATCH = 'batch:';
+const TASK = 'task:';
 
 /** Chủ của ảnh hóa đơn trong hàng đợi. */
 export const receiptOwner = (receiptId: string) => `${RECEIPT}${receiptId}`;
 /** Chủ của ảnh cuộn mẫu, ảnh hiện trường của lô cân trong hàng đợi. */
 export const sampleOwner = (batchId: string) => `${SAMPLE}${batchId}`;
 export const batchOwner = (batchId: string) => `${BATCH}${batchId}`;
+/** Chủ của ảnh kết quả việc được giao trong hàng đợi. */
+export const taskOwner = (taskId: string) => `${TASK}${taskId}`;
 
 /** API xin link tải lên và báo đã lên theo chủ của ảnh. */
 function apisFor(owner: string): {
@@ -50,6 +56,12 @@ function apisFor(owner: string): {
       url: async (id, headers) =>
         (await weighSamplePhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
       done: (id, headers) => weighSamplePhotoUploaded(id, {}, { headers }),
+    };
+  }
+  if (owner.startsWith(TASK)) {
+    return {
+      url: async (id, headers) => (await taskPhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
+      done: (id, headers) => taskPhotoUploaded(id, {}, { headers }),
     };
   }
   if (owner.startsWith(BATCH)) {

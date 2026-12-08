@@ -6,11 +6,14 @@ import { vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { fonts, LoadError, Loading } from '@/components/ui';
 import { useHome, useWeatherDay } from '@/hooks/usePlatform';
-import { dayTitle, homeTiles, isoDay, type Tile } from '@/logic/home';
+import { useMyTasks, useTasks } from '@/hooks/useTask';
+import { dayTitle, homeTiles, isoDay, moduleAccess, type Tile } from '@/logic/home';
+import { taskBadge, taskRow } from '@/logic/task';
 
 /**
  * Trang chủ HTX (FN-28): Quản lý HTX dùng artboard TrangChuDaiDien (lưới 4 cột), Cán bộ HTX dùng TrangChuGioiHan
- * (lưới 3 cột, nhãn "Chỉ xem"). Thẻ vụ và "Việc cần xử lý" có từ G4.
+ * (lưới 3 cột, nhãn "Chỉ xem"). "Việc của bạn" (G7, FN-25) hiện việc giao cho mình hoặc tổ mình; Quản lý HTX có thêm
+ * "Việc cần xử lý" là việc đã gửi kết quả chờ duyệt.
  */
 export default function TrangChu() {
   const home = useHome();
@@ -31,6 +34,8 @@ export function TrangChuDaiDien({ home }: { home: HomeInfo }) {
   const nav: ModuleKey[] = ['staff', 'task', 'sales', 'report'];
   return (
     <Shell home={home} nav={nav} accountLabel={vi.home.switchRole}>
+      <ToReview home={home} />
+      <MyTasks home={home} />
       <Grid tiles={tiles} columns={4} label={(m) => vi.home.tile[m]} profileViewOnly={false} />
     </Shell>
   );
@@ -41,6 +46,7 @@ export function TrangChuGioiHan({ home }: { home: HomeInfo }) {
   const enabled = home.modules.filter((m) => m.enabled).length;
   return (
     <Shell home={home} nav={tiles.slice(0, 3).map((t) => t.module)} accountLabel={vi.home.account}>
+      <MyTasks home={home} />
       <Grid tiles={tiles} columns={3} label={(m) => vi.home.tileShort[m]} profileViewOnly />
       <View style={styles.note}>
         <Text style={styles.noteText}>{vi.home.limitedNote(enabled, home.htxName)}</Text>
@@ -118,6 +124,73 @@ function NavItem({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+const openTask = (id: string) => router.push({ pathname: '/ChiTietViec', params: { id } });
+
+/** "Việc của bạn": việc giao cho mình hoặc tổ mình chưa duyệt, chưa hủy; hỏi lại mỗi 30 giây (G7-09). */
+function MyTasks({ home }: { home: HomeInfo }) {
+  const enabled = home.modules.some((m) => m.module === 'task' && m.enabled);
+  const mine = useMyTasks(enabled);
+  const items = mine.data?.items ?? [];
+  if (!enabled || (home.role === 'manager' && items.length === 0)) return null;
+  return (
+    <View style={styles.tasks}>
+      <View style={styles.tasksHead}>
+        <Text style={styles.tasksTitle}>{vi.task.mine}</Text>
+        {items.length > 0 ? (
+          <Text style={styles.tasksCount}>{vi.task.toReviewCount(items.length)}</Text>
+        ) : null}
+      </View>
+      {items.length === 0 ? <Text style={styles.weatherSub}>{vi.task.mineEmpty}</Text> : null}
+      {items.slice(0, 5).map((t, i) => (
+        <Pressable
+          key={t.id}
+          accessibilityRole="button"
+          onPress={() => openTask(t.id)}
+          style={styles.taskRow}
+        >
+          <Text style={styles.taskNo}>{i + 1}</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.weatherMain}>{t.title}</Text>
+            <Text style={styles.weatherSub}>
+              {taskRow(t)} · {taskBadge(t).text}
+            </Text>
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** "Việc cần xử lý" (TrangChuDaiDien): việc đã gửi kết quả, chờ Quản lý HTX duyệt (FN-25 B5). */
+function ToReview({ home }: { home: HomeInfo }) {
+  const ok = moduleAccess(home, 'task') === 'ok';
+  const list = useTasks('', 'active', ok);
+  const items = (list.data?.items ?? []).filter((t) => t.status === 'submitted');
+  if (!ok || items.length === 0) return null;
+  return (
+    <View style={styles.tasks}>
+      <View style={styles.tasksHead}>
+        <Text style={styles.tasksTitle}>{vi.task.toReview}</Text>
+        <Text style={styles.tasksCount}>{vi.task.toReviewCount(items.length)}</Text>
+      </View>
+      {items.slice(0, 5).map((t, i) => (
+        <Pressable
+          key={t.id}
+          accessibilityRole="button"
+          onPress={() => openTask(t.id)}
+          style={styles.taskRow}
+        >
+          <Text style={styles.taskNo}>{i + 1}</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.weatherMain}>{t.title}</Text>
+            <Text style={styles.weatherSub}>{vi.task.toReviewSub(t.recipientName)}</Text>
+          </View>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -295,6 +368,28 @@ const styles = StyleSheet.create({
   bannerBtn: { minHeight: size.touchTarget, justifyContent: 'center', paddingHorizontal: space[2] },
   bannerBtnText: { color: color.primary, fontSize: fontSize.small, fontFamily: fonts.bold },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  tasks: {
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    padding: space[3],
+    gap: space[2],
+  },
+  tasksHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  tasksTitle: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.heavy },
+  tasksCount: { fontSize: fontSize.small, color: color.danger, fontFamily: fonts.bold },
+  taskRow: {
+    flexDirection: 'row',
+    gap: space[3],
+    alignItems: 'center',
+    minHeight: size.touchTarget,
+  },
+  taskNo: {
+    width: 24,
+    textAlign: 'center',
+    fontSize: fontSize.small,
+    color: color.primary,
+    fontFamily: fonts.bold,
+  },
   tile: {
     backgroundColor: color.surface,
     borderRadius: radius.lg,
