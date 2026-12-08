@@ -16,3 +16,9 @@ export type FarmingStage = (typeof ENUMS.farmingStage)[number];
 export type WorkUnit = (typeof ENUMS.workUnit)[number];
 export type DeliveryPoint = (typeof ENUMS.deliveryPoint)[number];
 export type ProcessStatus = (typeof ENUMS.processStatus)[number];
+
+/** Kế hoạch, nhật ký, sản lượng (FN-14..16, G4). */
+export type PlanStatus = (typeof ENUMS.planStatus)[number];
+export type SeasonPlanStatus = (typeof ENUMS.seasonPlanStatus)[number];
+export type MachineSource = (typeof ENUMS.machineSource)[number];
+export type DiaryStepStatus = (typeof ENUMS.diaryStepStatus)[number];

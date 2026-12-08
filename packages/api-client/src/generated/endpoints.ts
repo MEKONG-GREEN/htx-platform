@@ -39,6 +39,8 @@ import type {
   CatalogListProcessesParams,
   CatalogListVarietiesParams,
   ChangePasswordRequest,
+  ConfirmResult,
+  ConfirmSteps,
   CreateParcel,
   CreateProcess,
   CreateSeasonYear,
@@ -46,7 +48,16 @@ import type {
   Crop,
   CropInput,
   CropList,
+  DiaryPhoto,
+  DiaryPlansParams,
+  DiarySeasonList,
+  DiarySeasonsParams,
+  DiaryStep,
+  DiaryStepDetail,
+  DiaryStepList,
   ForgotPasswordRequest,
+  HarvestInput,
+  HarvestOverview,
   HealthStatus,
   HomeInfo,
   HtxDetail,
@@ -55,7 +66,9 @@ import type {
   HtxProfile,
   HtxProfileInput,
   HtxProfileListParcelsParams,
+  HtxSeasonInput,
   LandAreaHistory,
+  LandFree,
   LandType,
   LandTypeInput,
   LandTypeList,
@@ -78,9 +91,28 @@ import type {
   ParcelList,
   PasswordResult,
   PasswordResults,
+  PhotoInput,
+  PhotoUpload,
+  PlanCopySourcesParams,
+  PlanDetail,
+  PlanDetailList,
+  PlanInput,
+  PlanLandFreeParams,
+  PlanParcelOptionList,
+  PlanParcelOptionsParams,
+  PlanProcessOptionList,
+  PlanProcessOptionsParams,
+  PlanSeasonDetail,
+  PlanSeasonSummary,
+  PlanSummaryList,
+  PlanYear,
+  PlanYearParams,
   ProcessDetail,
+  ProcessFeedbackInput,
   ProcessList,
+  ReasonInput,
   RefreshRequest,
+  Removed,
   ResetPasswordRequest,
   ResetPasswordsInput,
   SaveProcessContent,
@@ -93,6 +125,7 @@ import type {
   StatusInput,
   Terms,
   UnreadCount,
+  UpdateDiaryStep,
   UpdateSeason,
   Variety,
   VarietyInput,
@@ -3639,5 +3672,1146 @@ export const catalogListLandTypes = async ( options?: Parameters<typeof htxFetch
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type planYearResponse200 = {
+  data: PlanYear
+  status: 200
+}
+
+export type planYearResponseSuccess = (planYearResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planYearResponse = (planYearResponseSuccess)
+
+export const getPlanYearUrl = (params?: PlanYearParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/plans?${stringifiedParams}` : `/v1/plans`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Xem. KeHoachNam: mùa vụ của năm sản xuất kèm trạng thái lập kế hoạch của HTX, dòng thời gian theo cây (FN-14 B1).
+ */
+export const planYear = async (params?: PlanYearParams, options?: Parameters<typeof htxFetch>[1]): Promise<planYearResponse> => {
+
+  return htxFetch<planYearResponse>(getPlanYearUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type planCreateResponse201 = {
+  data: PlanDetail
+  status: 201
+}
+
+export type planCreateResponseSuccess = (planCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type planCreateResponse = (planCreateResponseSuccess)
+
+export const getPlanCreateUrl = () => {
+
+
+
+
+  return `/v1/plans`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Nhập. Lưu kế hoạch (KHBuoc3 "Lưu kế hoạch"): kiểm đất còn trống (AC-01), thửa chồng thời gian (AC-05), sinh N bước nhật ký theo bản quy trình đang dùng (AC-02). id do máy tạo.
+ */
+export const planCreate = async (planInput: PlanInput, options?: Parameters<typeof htxFetch>[1]): Promise<planCreateResponse> => {
+
+  return htxFetch<planCreateResponse>(getPlanCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(planInput)
+  }
+);}
+
+
+
+export type planSeasonResponse200 = {
+  data: PlanSeasonDetail
+  status: 200
+}
+
+export type planSeasonResponseSuccess = (planSeasonResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planSeasonResponse = (planSeasonResponseSuccess)
+
+export const getPlanSeasonUrl = (id: string,) => {
+
+
+
+
+  return `/v1/plans/seasons/${id}`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Xem. TaoVuKeHoach: "Đã xếp x / tổng ha" và các kế hoạch của mùa vụ.
+ */
+export const planSeason = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<planSeasonResponse> => {
+
+  return htxFetch<planSeasonResponse>(getPlanSeasonUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type planSaveSeasonResponse200 = {
+  data: PlanSeasonSummary
+  status: 200
+}
+
+export type planSaveSeasonResponseSuccess = (planSaveSeasonResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planSaveSeasonResponse = (planSaveSeasonResponseSuccess)
+
+export const getPlanSaveSeasonUrl = (id: string,) => {
+
+
+
+
+  return `/v1/plans/seasons/${id}`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Nhập. KHBuoc1: ngày bắt đầu, kết thúc vụ của HTX (G4-03). Mùa vụ phải chưa đóng.
+ */
+export const planSaveSeason = async (id: string,
+    htxSeasonInput: HtxSeasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<planSaveSeasonResponse> => {
+
+  return htxFetch<planSaveSeasonResponse>(getPlanSaveSeasonUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(htxSeasonInput)
+  }
+);}
+
+
+
+export type planLandFreeResponse200 = {
+  data: LandFree
+  status: 200
+}
+
+export type planLandFreeResponseSuccess = (planLandFreeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planLandFreeResponse = (planLandFreeResponseSuccess)
+
+export const getPlanLandFreeUrl = (params: PlanLandFreeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/plans/land-free?${stringifiedParams}` : `/v1/plans/land-free`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Xem. "Đất … còn trống" (BR-02): diện tích loại đất đã khai trừ các kế hoạch cùng loại chồng thời gian; mùa Cả năm chiếm cả khung vụ.
+ */
+export const planLandFree = async (params: PlanLandFreeParams, options?: Parameters<typeof htxFetch>[1]): Promise<planLandFreeResponse> => {
+
+  return htxFetch<planLandFreeResponse>(getPlanLandFreeUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type planParcelOptionsResponse200 = {
+  data: PlanParcelOptionList
+  status: 200
+}
+
+export type planParcelOptionsResponseSuccess = (planParcelOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planParcelOptionsResponse = (planParcelOptionsResponseSuccess)
+
+export const getPlanParcelOptionsUrl = (params: PlanParcelOptionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/plans/parcel-options?${stringifiedParams}` : `/v1/plans/parcel-options`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Xem. Thửa đang dùng của HTX để chọn ở KHBuoc2 (G4-01), kèm kế hoạch khác đang chiếm thửa trong khoảng thời gian (BR-03).
+ */
+export const planParcelOptions = async (params: PlanParcelOptionsParams, options?: Parameters<typeof htxFetch>[1]): Promise<planParcelOptionsResponse> => {
+
+  return htxFetch<planParcelOptionsResponse>(getPlanParcelOptionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type planProcessOptionsResponse200 = {
+  data: PlanProcessOptionList
+  status: 200
+}
+
+export type planProcessOptionsResponseSuccess = (planProcessOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planProcessOptionsResponse = (planProcessOptionsResponseSuccess)
+
+export const getPlanProcessOptionsUrl = (params: PlanProcessOptionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/plans/process-options?${stringifiedParams}` : `/v1/plans/process-options`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Xem. KHBuoc3: quy trình Đang dùng Admin soạn cho cây của giống, quy trình riêng của giống đánh dấu gợi ý (FN-14 B4).
+ */
+export const planProcessOptions = async (params: PlanProcessOptionsParams, options?: Parameters<typeof htxFetch>[1]): Promise<planProcessOptionsResponse> => {
+
+  return htxFetch<planProcessOptionsResponse>(getPlanProcessOptionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type planProcessOptionResponse200 = {
+  data: ProcessDetail
+  status: 200
+}
+
+export type planProcessOptionResponseSuccess = (planProcessOptionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planProcessOptionResponse = (planProcessOptionResponseSuccess)
+
+export const getPlanProcessOptionUrl = (id: string,) => {
+
+
+
+
+  return `/v1/plans/process-options/${id}`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Xem. ChonQuyTrinh: giai đoạn và bước của bản đang dùng.
+ */
+export const planProcessOption = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<planProcessOptionResponse> => {
+
+  return htxFetch<planProcessOptionResponse>(getPlanProcessOptionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type planCopySourcesResponse200 = {
+  data: PlanDetailList
+  status: 200
+}
+
+export type planCopySourcesResponseSuccess = (planCopySourcesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planCopySourcesResponse = (planCopySourcesResponseSuccess)
+
+export const getPlanCopySourcesUrl = (params: PlanCopySourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/plans/copy-sources?${stringifiedParams}` : `/v1/plans/copy-sources`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Xem. "Chép từ cùng vụ năm trước" (G4-13): kế hoạch cùng loại mùa của năm sản xuất trước.
+ */
+export const planCopySources = async (params: PlanCopySourcesParams, options?: Parameters<typeof htxFetch>[1]): Promise<planCopySourcesResponse> => {
+
+  return htxFetch<planCopySourcesResponse>(getPlanCopySourcesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type planGetResponse200 = {
+  data: PlanDetail
+  status: 200
+}
+
+export type planGetResponseSuccess = (planGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planGetResponse = (planGetResponseSuccess)
+
+export const getPlanGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/plans/${id}`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Xem. Kế hoạch của HTX khác trả 404.
+ */
+export const planGet = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<planGetResponse> => {
+
+  return htxFetch<planGetResponse>(getPlanGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type planUpdateResponse200 = {
+  data: PlanDetail
+  status: 200
+}
+
+export type planUpdateResponseSuccess = (planUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planUpdateResponse = (planUpdateResponseSuccess)
+
+export const getPlanUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/plans/${id}`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Nhập. SuaVuKeHoach. Kế hoạch đã có bước nhật ký xác nhận chỉ sửa được thời gian (AC-03); kế hoạch đã chốt không sửa được.
+ */
+export const planUpdate = async (id: string,
+    planInput: PlanInput, options?: Parameters<typeof htxFetch>[1]): Promise<planUpdateResponse> => {
+
+  return htxFetch<planUpdateResponse>(getPlanUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(planInput)
+  }
+);}
+
+
+
+export type planRemoveResponse200 = {
+  data: Removed
+  status: 200
+}
+
+export type planRemoveResponseSuccess = (planRemoveResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planRemoveResponse = (planRemoveResponseSuccess)
+
+export const getPlanRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/plans/${id}/remove`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Nhập. "Bỏ khỏi kế hoạch": chỉ khi chưa có bước nhật ký nào xác nhận.
+ */
+export const planRemove = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<planRemoveResponse> => {
+
+  return htxFetch<planRemoveResponse>(getPlanRemoveUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type planCloseResponse200 = {
+  data: PlanDetail
+  status: 200
+}
+
+export type planCloseResponseSuccess = (planCloseResponse200) & {
+  headers: Headers;
+};
+;
+
+export type planCloseResponse = (planCloseResponseSuccess)
+
+export const getPlanCloseUrl = (id: string,) => {
+
+
+
+
+  return `/v1/plans/${id}/close`
+}
+
+/**
+ * Quyền: Quản lý HTX (BR-07). "Chốt vụ": khóa nhật ký, sản lượng của kế hoạch; ghi số bước đến hạn chưa xác nhận (bỏ trống). App hỏi lại trước khi gọi.
+ */
+export const planClose = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<planCloseResponse> => {
+
+  return htxFetch<planCloseResponse>(getPlanCloseUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type planSendProcessFeedbackResponse201 = {
+  data: Removed
+  status: 201
+}
+
+export type planSendProcessFeedbackResponseSuccess = (planSendProcessFeedbackResponse201) & {
+  headers: Headers;
+};
+;
+
+export type planSendProcessFeedbackResponse = (planSendProcessFeedbackResponseSuccess)
+
+export const getPlanSendProcessFeedbackUrl = () => {
+
+
+
+
+  return `/v1/process-feedback`
+}
+
+/**
+ * Quyền: module Kế hoạch sản xuất, Nhập. ChonQuyTrinh "Gửi góp ý" cho Admin (G4-12).
+ */
+export const planSendProcessFeedback = async (processFeedbackInput: ProcessFeedbackInput, options?: Parameters<typeof htxFetch>[1]): Promise<planSendProcessFeedbackResponse> => {
+
+  return htxFetch<planSendProcessFeedbackResponse>(getPlanSendProcessFeedbackUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(processFeedbackInput)
+  }
+);}
+
+
+
+export type diarySeasonsResponse200 = {
+  data: DiarySeasonList
+  status: 200
+}
+
+export type diarySeasonsResponseSuccess = (diarySeasonsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diarySeasonsResponse = (diarySeasonsResponseSuccess)
+
+export const getDiarySeasonsUrl = (params?: DiarySeasonsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/diary/seasons?${stringifiedParams}` : `/v1/diary/seasons`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Xem. NKNam: vụ có kế hoạch của năm, số việc đến hạn / sắp tới / đã xác nhận (FN-15 B1).
+ */
+export const diarySeasons = async (params?: DiarySeasonsParams, options?: Parameters<typeof htxFetch>[1]): Promise<diarySeasonsResponse> => {
+
+  return htxFetch<diarySeasonsResponse>(getDiarySeasonsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type diaryPlansResponse200 = {
+  data: PlanSummaryList
+  status: 200
+}
+
+export type diaryPlansResponseSuccess = (diaryPlansResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diaryPlansResponse = (diaryPlansResponseSuccess)
+
+export const getDiaryPlansUrl = (params: DiaryPlansParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/diary/plans?${stringifiedParams}` : `/v1/diary/plans`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Xem. NKCay: kế hoạch (giống) của vụ kèm tiến độ (FN-15 B2).
+ */
+export const diaryPlans = async (params: DiaryPlansParams, options?: Parameters<typeof htxFetch>[1]): Promise<diaryPlansResponse> => {
+
+  return htxFetch<diaryPlansResponse>(getDiaryPlansUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type diaryStepsResponse200 = {
+  data: DiaryStepList
+  status: 200
+}
+
+export type diaryStepsResponseSuccess = (diaryStepsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diaryStepsResponse = (diaryStepsResponseSuccess)
+
+export const getDiaryStepsUrl = (id: string,) => {
+
+
+
+
+  return `/v1/diary/plans/${id}/steps`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Xem. NKVu: các bước theo giai đoạn (FN-15 B3).
+ */
+export const diarySteps = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<diaryStepsResponse> => {
+
+  return htxFetch<diaryStepsResponse>(getDiaryStepsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type diaryConfirmResponse200 = {
+  data: ConfirmResult
+  status: 200
+}
+
+export type diaryConfirmResponseSuccess = (diaryConfirmResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diaryConfirmResponse = (diaryConfirmResponseSuccess)
+
+export const getDiaryConfirmUrl = () => {
+
+
+
+
+  return `/v1/diary/confirmations`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. "Xác nhận đã làm" một hoặc nhiều bước cùng ngày làm (AC-01). Bước bắt buộc ảnh chưa có ảnh thì chặn (AC-02). Vật tư chỉ ghi nhận, không đổi tồn kho (AC-03). Chạy được offline: gửi lại cùng Idempotency-Key không tạo trùng (AC-05).
+ */
+export const diaryConfirm = async (confirmSteps: ConfirmSteps, options?: Parameters<typeof htxFetch>[1]): Promise<diaryConfirmResponse> => {
+
+  return htxFetch<diaryConfirmResponse>(getDiaryConfirmUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(confirmSteps)
+  }
+);}
+
+
+
+export type diaryStepResponse200 = {
+  data: DiaryStepDetail
+  status: 200
+}
+
+export type diaryStepResponseSuccess = (diaryStepResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diaryStepResponse = (diaryStepResponseSuccess)
+
+export const getDiaryStepUrl = (id: string,) => {
+
+
+
+
+  return `/v1/diary/steps/${id}`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Xem. NKChiTiet: bước kèm ảnh (link xem có hạn).
+ */
+export const diaryStep = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<diaryStepResponse> => {
+
+  return htxFetch<diaryStepResponse>(getDiaryStepUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type diaryUpdateStepResponse200 = {
+  data: DiaryStep
+  status: 200
+}
+
+export type diaryUpdateStepResponseSuccess = (diaryUpdateStepResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diaryUpdateStepResponse = (diaryUpdateStepResponseSuccess)
+
+export const getDiaryUpdateStepUrl = (id: string,) => {
+
+
+
+
+  return `/v1/diary/steps/${id}`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. SuaNhatKy. Kế hoạch đã chốt: chỉ Quản lý HTX sửa, bắt buộc lý do (phiếu điều chỉnh, FN-14 AC-04).
+ */
+export const diaryUpdateStep = async (id: string,
+    updateDiaryStep: UpdateDiaryStep, options?: Parameters<typeof htxFetch>[1]): Promise<diaryUpdateStepResponse> => {
+
+  return htxFetch<diaryUpdateStepResponse>(getDiaryUpdateStepUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateDiaryStep)
+  }
+);}
+
+
+
+export type diaryUnconfirmResponse200 = {
+  data: DiaryStep
+  status: 200
+}
+
+export type diaryUnconfirmResponseSuccess = (diaryUnconfirmResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diaryUnconfirmResponse = (diaryUnconfirmResponseSuccess)
+
+export const getDiaryUnconfirmUrl = (id: string,) => {
+
+
+
+
+  return `/v1/diary/steps/${id}/unconfirm`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. "Bỏ xác nhận": bước quay lại danh sách cần làm.
+ */
+export const diaryUnconfirm = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<diaryUnconfirmResponse> => {
+
+  return htxFetch<diaryUnconfirmResponse>(getDiaryUnconfirmUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type diaryAddPhotoResponse201 = {
+  data: DiaryPhoto
+  status: 201
+}
+
+export type diaryAddPhotoResponseSuccess = (diaryAddPhotoResponse201) & {
+  headers: Headers;
+};
+;
+
+export type diaryAddPhotoResponse = (diaryAddPhotoResponseSuccess)
+
+export const getDiaryAddPhotoUrl = (id: string,) => {
+
+
+
+
+  return `/v1/diary/steps/${id}/photos`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. Khai báo ảnh của bước (id do máy tạo, tối đa 5 ảnh) và nhận link tải lên có hạn. Ảnh đã khai báo tính cho bước bắt buộc ảnh kể cả khi tệp chưa lên kho (chạy offline).
+ */
+export const diaryAddPhoto = async (id: string,
+    photoInput: PhotoInput, options?: Parameters<typeof htxFetch>[1]): Promise<diaryAddPhotoResponse> => {
+
+  return htxFetch<diaryAddPhotoResponse>(getDiaryAddPhotoUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(photoInput)
+  }
+);}
+
+
+
+export type diaryPhotoUploadUrlResponse200 = {
+  data: PhotoUpload
+  status: 200
+}
+
+export type diaryPhotoUploadUrlResponseSuccess = (diaryPhotoUploadUrlResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diaryPhotoUploadUrlResponse = (diaryPhotoUploadUrlResponseSuccess)
+
+export const getDiaryPhotoUploadUrlUrl = (id: string,) => {
+
+
+
+
+  return `/v1/diary/photos/${id}/upload-url`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. Link PUT tệp ảnh lên kho, hết hạn sau 15 phút.
+ */
+export const diaryPhotoUploadUrl = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<diaryPhotoUploadUrlResponse> => {
+
+  return htxFetch<diaryPhotoUploadUrlResponse>(getDiaryPhotoUploadUrlUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type diaryPhotoUploadedResponse200 = {
+  data: DiaryPhoto
+  status: 200
+}
+
+export type diaryPhotoUploadedResponseSuccess = (diaryPhotoUploadedResponse200) & {
+  headers: Headers;
+};
+;
+
+export type diaryPhotoUploadedResponse = (diaryPhotoUploadedResponseSuccess)
+
+export const getDiaryPhotoUploadedUrl = (id: string,) => {
+
+
+
+
+  return `/v1/diary/photos/${id}/uploaded`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. Báo tệp đã lên kho; server kiểm tệp có trên kho.
+ */
+export const diaryPhotoUploaded = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<diaryPhotoUploadedResponse> => {
+
+  return htxFetch<diaryPhotoUploadedResponse>(getDiaryPhotoUploadedUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type harvestPlansResponse200 = {
+  data: PlanSummaryList
+  status: 200
+}
+
+export type harvestPlansResponseSuccess = (harvestPlansResponse200) & {
+  headers: Headers;
+};
+;
+
+export type harvestPlansResponse = (harvestPlansResponseSuccess)
+
+export const getHarvestPlansUrl = () => {
+
+
+
+
+  return `/v1/harvests/plans`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Xem. Kế hoạch đã tới bước Thu hoạch hoặc đã có đợt thu (DSSanLuong).
+ */
+export const harvestPlans = async ( options?: Parameters<typeof htxFetch>[1]): Promise<harvestPlansResponse> => {
+
+  return htxFetch<harvestPlansResponse>(getHarvestPlansUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type harvestOverviewResponse200 = {
+  data: HarvestOverview
+  status: 200
+}
+
+export type harvestOverviewResponseSuccess = (harvestOverviewResponse200) & {
+  headers: Headers;
+};
+;
+
+export type harvestOverviewResponse = (harvestOverviewResponseSuccess)
+
+export const getHarvestOverviewUrl = (id: string,) => {
+
+
+
+
+  return `/v1/harvests/plans/${id}`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Xem. Đợt thu của kế hoạch, đã thu, tổng đến nay (FN-16 B1, AC-01).
+ */
+export const harvestOverview = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<harvestOverviewResponse> => {
+
+  return htxFetch<harvestOverviewResponse>(getHarvestOverviewUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type harvestFinishResponse200 = {
+  data: HarvestOverview
+  status: 200
+}
+
+export type harvestFinishResponseSuccess = (harvestFinishResponse200) & {
+  headers: Headers;
+};
+;
+
+export type harvestFinishResponse = (harvestFinishResponseSuccess)
+
+export const getHarvestFinishUrl = (id: string,) => {
+
+
+
+
+  return `/v1/harvests/plans/${id}/finish`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. "Kết thúc thu hoạch" của giống thu nhiều đợt (BR-02, G4-10).
+ */
+export const harvestFinish = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<harvestFinishResponse> => {
+
+  return htxFetch<harvestFinishResponse>(getHarvestFinishUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
+  }
+);}
+
+
+
+export type harvestCreateResponse201 = {
+  data: HarvestOverview
+  status: 201
+}
+
+export type harvestCreateResponseSuccess = (harvestCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type harvestCreateResponse = (harvestCreateResponseSuccess)
+
+export const getHarvestCreateUrl = () => {
+
+
+
+
+  return `/v1/harvests`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. "Lưu sản lượng" một đợt (id do máy tạo, chạy offline). Giống thu một lần: tổng diện tích thu không vượt diện tích kế hoạch, thu đủ thì bước Thu hoạch tự xác nhận (AC-02). Độ ẩm chỉ với lúa (AC-04).
+ */
+export const harvestCreate = async (harvestInput: HarvestInput, options?: Parameters<typeof htxFetch>[1]): Promise<harvestCreateResponse> => {
+
+  return htxFetch<harvestCreateResponse>(getHarvestCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(harvestInput)
+  }
+);}
+
+
+
+export type harvestUpdateResponse200 = {
+  data: HarvestOverview
+  status: 200
+}
+
+export type harvestUpdateResponseSuccess = (harvestUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type harvestUpdateResponse = (harvestUpdateResponseSuccess)
+
+export const getHarvestUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/v1/harvests/${id}`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. SuaSanLuong. Kế hoạch đã chốt: chỉ Quản lý HTX, bắt buộc lý do.
+ */
+export const harvestUpdate = async (id: string,
+    harvestInput: HarvestInput, options?: Parameters<typeof htxFetch>[1]): Promise<harvestUpdateResponse> => {
+
+  return htxFetch<harvestUpdateResponse>(getHarvestUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(harvestInput)
+  }
+);}
+
+
+
+export type harvestDeleteResponse200 = {
+  data: HarvestOverview
+  status: 200
+}
+
+export type harvestDeleteResponseSuccess = (harvestDeleteResponse200) & {
+  headers: Headers;
+};
+;
+
+export type harvestDeleteResponse = (harvestDeleteResponseSuccess)
+
+export const getHarvestDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/v1/harvests/${id}/delete`
+}
+
+/**
+ * Quyền: module Nhật ký, sản lượng, Nhập. "Xóa sản lượng ngày này" (chỉ khi ghi nhầm).
+ */
+export const harvestDelete = async (id: string,
+    reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<harvestDeleteResponse> => {
+
+  return htxFetch<harvestDeleteResponse>(getHarvestDeleteUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reasonInput)
   }
 );}
