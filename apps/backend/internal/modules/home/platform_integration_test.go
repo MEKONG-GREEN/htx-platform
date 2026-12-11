@@ -575,16 +575,6 @@ func TestAdmUnitCatalog(t *testing.T) {
 	}
 }
 
-func sameJSON(a, b []byte) bool {
-	var x, y any
-	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
-		return false
-	}
-	ja, _ := json.Marshal(x)
-	jb, _ := json.Marshal(y)
-	return bytes.Equal(ja, jb)
-}
-
 // Tổng diện tích vượt cột NUMERIC(12,3) của htx_land_version: báo lỗi nhập, không lỗi hệ thống.
 func TestFN12TotalAreaTooLarge(t *testing.T) {
 	e := setup(t)

@@ -131,11 +131,11 @@ func toXLSX(cols []col, rows []row) ([]byte, error) {
 		line := make([]any, 0, len(cols))
 		for _, c := range cols {
 			v := r.cells[c.key]
-			switch {
-			case c.kind == kMoney:
+			switch c.kind {
+			case kMoney:
 				line = append(line, vnfmt.MoneyCell(v))
 				continue
-			case c.kind == kStatus:
+			case kStatus:
 				if l, ok := statusLabels[v]; ok {
 					v = l
 				}

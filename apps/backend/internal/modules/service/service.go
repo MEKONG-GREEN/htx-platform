@@ -58,14 +58,6 @@ type service struct {
 
 var _ Service = (*service)(nil)
 
-// kindLabels là tên loại dịch vụ trong thông báo (FN-20 B2, PhieuDichVu); app dùng nhãn trong vi.ts.
-var kindLabels = map[api.ServiceKind]string{
-	api.ServiceKindMaterial: "Bán vật tư",
-	api.ServiceKindPlow:     "Thuê máy cày",
-	api.ServiceKindPump:     "Thuê máy bơm",
-	api.ServiceKindHarvest:  "Gặt lúa",
-}
-
 type values struct {
 	kind          api.ServiceKind
 	customName    *string

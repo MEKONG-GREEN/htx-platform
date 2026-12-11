@@ -128,7 +128,7 @@ func (r *repository) saveCrop(ctx context.Context, actor uuid.UUID, id *uuid.UUI
 	var out api.Crop
 	err := r.inTx(ctx, func(tx pgx.Tx) error {
 		var before *api.Crop
-		cid := uuid.Nil
+		var cid uuid.UUID
 		if id == nil {
 			nid, err := uuid.NewV7()
 			if err != nil {

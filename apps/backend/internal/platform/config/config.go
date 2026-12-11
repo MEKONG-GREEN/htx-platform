@@ -30,8 +30,8 @@ const (
 	defaultRefreshTTL = 30 * 24 * time.Hour
 	// minJWTSecretLen: HS256 cần khóa ít nhất 256 bit.
 	minJWTSecretLen = 32
-	// sampleJWTSecret là khóa mẫu công khai trong .env.example; production phải từ chối.
-	sampleJWTSecret     = "dev-only-secret-change-me-dev-only-secret"
+	// envExampleJWTKey là giá trị mẫu công khai của API_JWT_SECRET trong .env.example; production phải từ chối.
+	envExampleJWTKey    = "dev-only-secret-change-me-dev-only-secret"
 	devOnlySecretPrefix = "dev-only"
 )
 
@@ -382,7 +382,7 @@ func loadAuth(getenv Getenv, env string) (Auth, error) {
 
 // isSampleJWTSecret nhận ra khóa mẫu công khai của .env.example (hoặc khóa bắt đầu bằng "dev-only").
 func isSampleJWTSecret(secret string) bool {
-	return secret == sampleJWTSecret || strings.HasPrefix(strings.ToLower(secret), devOnlySecretPrefix)
+	return secret == envExampleJWTKey || strings.HasPrefix(strings.ToLower(secret), devOnlySecretPrefix)
 }
 
 // parseLevel nhận tên mức log của slog và tên quen dùng khác (trace, fatal) cho biến API_LOG_LEVEL.
