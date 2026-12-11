@@ -303,9 +303,10 @@ func TestLoadAPIRejectsSampleJWTSecretInProduction(t *testing.T) {
 	if _, err := config.LoadAPI(env(map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": sample})); err != nil {
 		t.Fatalf("development phải nhận khóa mẫu: %v", err)
 	}
-	c, err := config.LoadAPI(env(prodEnv(map[string]string{"API_TRUSTED_PROXIES": "10.0.0.5", "API_JWT_SECRET": "q8Zr3Kx7Lw2Np9Tv4Hs6Jd1Fb5Gm0Yc8Ue3Ra7Wx"})))
+	// Giá trị test lặp ký tự cho rõ là khóa giả (khóa thật ở production là chuỗi ngẫu nhiên).
+	c, err := config.LoadAPI(env(prodEnv(map[string]string{"API_TRUSTED_PROXIES": "10.0.0.5", "API_JWT_SECRET": strings.Repeat("k", 40)})))
 	if err != nil || len(c.Auth.JWTSecret) != 40 {
-		t.Fatalf("production phải nhận khóa ngẫu nhiên 40 ký tự: %v", err)
+		t.Fatalf("production phải nhận khóa riêng 40 ký tự: %v", err)
 	}
 }
 
