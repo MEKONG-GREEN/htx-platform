@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ApiClientError, type HtxProfile, type HtxProfileInput } from '@htx/api-client';
-import { formatArea, formatNumber, vi } from '@htx/shared';
-import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
+import { formatArea, vi } from '@htx/shared';
+import { color, fontSize, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
+import { LandUseEditor } from '@/components/LandUseEditor';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
 import {
@@ -17,50 +18,37 @@ import {
   LoadError,
   Loading,
   Screen,
-  SectionLabel,
   Strip,
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
 import {
   useCommunes,
-  useLandTypes,
+  useCrops,
   useProfile,
   useProvinces,
   useSaveProfile,
 } from '@/hooks/usePlatform';
 import {
-  addableTypes,
   checkAreas,
   errorCount,
+  errorListText,
   fieldErrors,
-  initialRows,
-  totalArea,
-  type AreaRow,
   type FieldErrors,
+  type LandUseRow,
 } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 
 /** Artboard KhaiBaoHTX, KhaiBaoHTXLoi, KhaiBaoHTXXong (FN-12 B2, B3, B5). Chỉ Quản lý HTX vào được màn này. */
 export default function KhaiBaoHTX() {
   const profile = useProfile();
-  const types = useLandTypes();
-  if (profile.isPending || types.isPending) return <Loading />;
-  if (profile.isError || types.isError) {
-    return (
-      <LoadError
-        onRetry={() => {
-          void profile.refetch();
-          void types.refetch();
-        }}
-      />
-    );
-  }
-  return <Form profile={profile.data} rows={initialRows(profile.data, types.data)} />;
+  if (profile.isPending) return <Loading />;
+  if (profile.isError) return <LoadError onRetry={() => void profile.refetch()} />;
+  return <Form profile={profile.data} />;
 }
 
-function Form({ profile, rows: firstRows }: { profile: HtxProfile; rows: AreaRow[] }) {
-  const types = useLandTypes();
+function Form({ profile }: { profile: HtxProfile }) {
   const provinces = useProvinces();
+  const crops = useCrops();
   const [f, setF] = useState({
     registrationNo: profile.registrationNo ?? '',
     provinceCode: profile.provinceCode ?? '',
@@ -73,9 +61,11 @@ function Form({ profile, rows: firstRows }: { profile: HtxProfile; rows: AreaRow
     hqLat: profile.hqLat ?? '',
     hqLng: profile.hqLng ?? '',
   });
-  const [rows, setRows] = useState<AreaRow[]>(firstRows);
+  // Diện tích theo cây trồng của phiên bản hiện hành; khai trước khi có cây trồng thì để trống cho nhập lại.
+  const [areas, setAreas] = useState<LandUseRow[]>(() =>
+    profile.areas.map((a) => ({ cropId: a.cropId, areaHa: a.areaHa })),
+  );
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [picking, setPicking] = useState(false);
   const [done, setDone] = useState<{ profile: HtxProfile | null } | null>(null);
   const communes = useCommunes(f.provinceCode || null);
   const save = useSaveProfile();
@@ -83,7 +73,7 @@ function Form({ profile, rows: firstRows }: { profile: HtxProfile; rows: AreaRow
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   const submit = () => {
-    const local = checkAreas(rows);
+    const local = checkAreas(areas);
     setErrors(local);
     if (errorCount(local) > 0) return;
     const opt = (s: string) => (s.trim() ? s.trim() : undefined);
@@ -98,10 +88,7 @@ function Form({ profile, rows: firstRows }: { profile: HtxProfile; rows: AreaRow
       householdCount: f.householdCount.trim() ? Number(f.householdCount) : null,
       hqLat: opt(f.hqLat),
       hqLng: opt(f.hqLng),
-      landAreas: rows.map((r) => ({
-        landTypeId: r.landTypeId,
-        areaHa: r.areaHa.trim().replace(',', '.'),
-      })),
+      areas: areas.map((a) => ({ cropId: a.cropId, areaHa: a.areaHa.trim().replace(',', '.') })),
     };
     save.mutate(body, {
       onSuccess: (r) => setDone({ profile: r.status === 'sent' ? r.data : null }),
@@ -124,7 +111,6 @@ function Form({ profile, rows: firstRows }: { profile: HtxProfile; rows: AreaRow
 
   const n = errorCount(errors);
   const other = save.isError && n === 0 ? loginErrorText(save.error) : null;
-  const can = addableTypes(rows, types.data ?? []);
 
   return (
     <Screen
@@ -132,7 +118,7 @@ function Form({ profile, rows: firstRows }: { profile: HtxProfile; rows: AreaRow
       footer={<Button title={vi.declare.save} onPress={submit} loading={save.isPending} />}
     >
       {n > 0 ? (
-        <ErrorBanner text={vi.form.errorCount(n)} />
+        <ErrorBanner text={errorListText(errors, vi.form.errorCount(n))} />
       ) : other ? (
         <ErrorBanner text={other} />
       ) : (
@@ -207,8 +193,26 @@ function Form({ profile, rows: firstRows }: { profile: HtxProfile; rows: AreaRow
           right={<Text style={styles.unit}>{vi.declare.householdUnit}</Text>}
         />
       </Card>
+      <LandUseEditor
+        rows={areas}
+        crops={[
+          ...(crops.data ?? []),
+          // Cây đã khai nhưng Admin ẩn sau đó: vẫn hiện tên trên dòng của nó.
+          ...profile.areas
+            .filter((a) => !(crops.data ?? []).some((c) => c.id === a.cropId))
+            .map((a) => ({
+              id: a.cropId,
+              name: a.cropName,
+              cropGroupName: '',
+              hidden: true,
+            })),
+        ]}
+        cropsFailed={crops.isError}
+        errors={errors}
+        onChange={setAreas}
+      />
       <Card>
-        <SectionLabel text={vi.declare.location} />
+        <Text style={styles.sec}>{vi.declare.location}</Text>
         <View style={{ flexDirection: 'row', gap: space[2] }}>
           <View style={{ flex: 1 }}>
             <TextField
@@ -240,63 +244,6 @@ function Form({ profile, rows: firstRows }: { profile: HtxProfile; rows: AreaRow
         />
         {gps.denied ? <Text style={styles.hint}>{vi.declare.gpsDenied}</Text> : null}
       </Card>
-      <Card>
-        <SectionLabel text={vi.declare.areaTitle} />
-        {rows.map((r, i) => (
-          <View
-            key={r.landTypeId}
-            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}
-          >
-            <View style={{ flex: 1 }}>
-              <TextField
-                label={r.name}
-                placeholder={vi.declare.areaPlaceholder}
-                keyboardType="decimal-pad"
-                value={r.areaHa}
-                onChangeText={(v) =>
-                  setRows((xs) => xs.map((x, j) => (j === i ? { ...x, areaHa: v } : x)))
-                }
-                error={errors[`landAreas.${i}.areaHa`] ?? errors[`landAreas.${i}.landTypeId`]}
-                right={<Text style={styles.unit}>{vi.declare.ha}</Text>}
-              />
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={vi.declare.removeType}
-              onPress={() => setRows((xs) => xs.filter((_, j) => j !== i))}
-              style={styles.remove}
-            >
-              <Text style={styles.removeText}>×</Text>
-            </Pressable>
-          </View>
-        ))}
-        {can.length > 0 ? (
-          picking ? (
-            <SelectField
-              label={vi.declare.pickType}
-              value={null}
-              options={can.map((t) => ({ value: t.id, label: t.name }))}
-              onChange={(id) => {
-                const t = can.find((x) => x.id === id);
-                if (t) setRows((xs) => [...xs, { landTypeId: t.id, name: t.name, areaHa: '' }]);
-                setPicking(false);
-              }}
-            />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setPicking(true)}
-              style={styles.add}
-            >
-              <Text style={styles.addText}>{vi.declare.addType}</Text>
-            </Pressable>
-          )
-        ) : null}
-        <View style={styles.total}>
-          <Text style={styles.totalLabel}>{vi.declare.total}</Text>
-          <Text style={styles.totalValue}>{formatArea(totalArea(rows.map((r) => r.areaHa)))}</Text>
-        </View>
-      </Card>
     </Screen>
   );
 }
@@ -315,14 +262,6 @@ function KhaiBaoHTXXong({
     ? [
         [vi.declare.doneRepresentative, `${saved.representative} · ${saved.representativePhone}`],
         [vi.declare.doneArea, formatArea(saved.totalAreaHa)],
-        ...(saved.landAreas.length > 0
-          ? ([
-              [
-                saved.landAreas.map((a) => a.landTypeName).join(', '),
-                `${saved.landAreas.map((a) => formatNumber(a.areaHa)).join(' · ')} ${vi.declare.ha}`,
-              ],
-            ] as [string, string][])
-          : []),
         ...(saved.householdCount != null
           ? ([[vi.declare.doneHouseholds, vi.profile.householdsValue(saved.householdCount)]] as [
               string,
@@ -334,6 +273,8 @@ function KhaiBaoHTXXong({
   return (
     <DoneView
       bar={vi.declare.doneBar}
+      // Không muốn lập kế hoạch hay nhập hồ sơ thành viên ngay thì "<" về Trang chủ.
+      onBack={() => router.replace('/TrangChu')}
       title={vi.declare.doneTitle(saved?.name ?? fallbackName)}
       sub={queued ? vi.form.queued : saved?.address}
       rows={rows}
@@ -351,6 +292,14 @@ function KhaiBaoHTXXong({
 }
 
 const styles = StyleSheet.create({
+  sec: {
+    fontSize: fontSize.caption,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: color.textSecondary,
+    fontFamily: fonts.heavy,
+    paddingTop: space[2],
+  },
   unit: {
     fontSize: fontSize.small,
     color: color.textMuted,
@@ -358,31 +307,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[2],
   },
   hint: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
-  remove: {
-    width: size.touchTarget,
-    height: size.touchTarget,
-    marginTop: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  removeText: { fontSize: fontSize.heading, color: color.textMuted },
-  add: {
-    minHeight: size.touchTarget,
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: color.primaryBorder,
-    paddingHorizontal: space[3],
-  },
-  addText: { fontSize: fontSize.small, color: color.primary, fontFamily: fonts.bold },
-  total: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: color.divider,
-    paddingTop: space[3],
-  },
-  totalLabel: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
-  totalValue: { fontSize: fontSize.body, color: color.primary, fontFamily: fonts.heavy },
 });

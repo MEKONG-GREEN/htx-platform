@@ -1,31 +1,31 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { WeighBatch } from '@htx/api-client';
 import { formatNumber, vi } from '@htx/shared';
-import { radius, space } from '@htx/ui-tokens';
+import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
-import { Badge, Chips, s } from '@/components/production';
+import { Icon } from '@/components/icons';
+import { Badge } from '@/components/production';
 import {
   AppBar,
   Card,
   ErrorBanner,
-  GhostButton,
   KV,
   LinkButton,
   LoadError,
   Loading,
   Screen,
-  SectionLabel,
   Strip,
+  fonts,
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
 import { useHome } from '@/hooks/usePlatform';
 import { htx } from '@/hooks/useProduction';
 import { useAddBatchPhoto, useReviewBatch, useWeighBatch } from '@/hooks/useSales';
 import { batchOwner, queueUpload, takePhoto } from '@/lib/photos';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dmy, isManager } from '@/logic/production';
 import { checkReview } from '@/logic/sales';
@@ -54,8 +54,10 @@ function Review({ batch: b }: { batch: WeighBatch }) {
   const [showSamples, setShowSamples] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
+  // Mất mạng: kết quả duyệt nằm trong hàng đợi; ở lại màn báo cho người duyệt, ẩn nút để không gửi lại.
+  const [queued, setQueued] = useState(false);
   const manager = isManager(home.data);
-  const open = b.status === 'waiting_review' && manager;
+  const open = b.status === 'waiting_review' && manager && !queued;
   const failed = b.samples.filter((x) => !x.passed).length;
 
   const send = (r: Result | 'returned') => {
@@ -69,11 +71,12 @@ function Review({ batch: b }: { batch: WeighBatch }) {
         onError: (err) => {
           const f = fieldErrors(err);
           setErrors(f);
-          setBanner(
-            errorCount(f) > 0 ? vi.form.errorCountSave(errorCount(f)) : loginErrorText(err),
-          );
+          setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(err));
         },
-        onSuccess: () => router.replace('/DSThuGom'),
+        onSuccess: (res) => {
+          if (res.status === 'queued') setQueued(true);
+          else router.replace('/DSThuGom');
+        },
       },
     );
   };
@@ -92,11 +95,11 @@ function Review({ batch: b }: { batch: WeighBatch }) {
     );
   };
 
-  const stat = (label: string, value: string) => (
-    <Card style={{ flex: 1, gap: space[1], alignItems: 'center' }}>
-      <Text style={s.checkLabel}>{value}</Text>
-      <Text style={s.muted}>{label}</Text>
-    </Card>
+  const stat = (label: string, value: string, ok = false) => (
+    <View style={st.stat}>
+      <Text style={[st.statValue, ok && { color: color.primary }]}>{value}</Text>
+      <Text style={st.statLabel}>{label}</Text>
+    </View>
   );
 
   return (
@@ -106,20 +109,31 @@ function Review({ batch: b }: { batch: WeighBatch }) {
           title={vi.weigh.reviewTitle}
           sub={b.code}
           right={
-            <Badge
-              text={vi.weigh.status[b.status]}
-              tone={b.status === 'passed' ? 'ok' : 'danger'}
-            />
+            <View style={st.barBadge}>
+              <Badge
+                text={vi.weigh.status[b.status]}
+                tone={
+                  b.status === 'passed' ? 'ok' : b.status === 'waiting_review' ? 'info' : 'danger'
+                }
+              />
+            </View>
           }
         />
       }
       footer={
         open ? (
-          <View style={[s.row, { gap: space[2] }]}>
-            <View style={{ flex: 1 }}>
-              <GhostButton title={vi.weigh.returnFix} onPress={() => send('returned')} />
-            </View>
-            <View style={{ flex: 1 }}>
+          <View style={st.foot}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => send('returned')}
+              style={({ pressed }) => [
+                st.returnBtn,
+                pressed && { backgroundColor: color.dangerSoft },
+              ]}
+            >
+              <Text style={st.returnText}>{vi.weigh.returnFix}</Text>
+            </Pressable>
+            <View style={{ flex: 1.5 }}>
               <Button
                 title={vi.weigh.approve}
                 onPress={() => result && send(result)}
@@ -132,6 +146,7 @@ function Review({ batch: b }: { batch: WeighBatch }) {
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
+      {queued ? <Strip text={vi.form.queued} /> : null}
       {!manager ? <Strip text={vi.weigh.managerOnly} /> : null}
       {b.reviewedByName ? (
         <Strip text={vi.weigh.reviewed(vi.weigh.status[b.status], b.reviewedByName)} />
@@ -144,75 +159,177 @@ function Review({ batch: b }: { batch: WeighBatch }) {
           [vi.weigh.tickets, vi.weigh.ticketsValue(b.tickets.length, formatNumber(b.totalRolls))],
         ]}
       />
-      <View style={[s.row, { gap: space[2] }]}>
-        {stat(vi.weigh.statSamples, String(b.samples.length))}
-        {stat(vi.weigh.statPassed, String(b.passedCount))}
-        {stat(vi.weigh.statAvg, b.avgKg ? vi.weigh.statAvgValue(formatNumber(b.avgKg)) : '–')}
-      </View>
-      <Card style={{ gap: space[1] }}>
-        <Text style={s.checkLabel}>{vi.weigh.needConfirm}</Text>
-        <Text style={s.muted}>
-          {failed > 0 ? vi.weigh.failedCount(failed) : vi.weigh.allPassed}
-        </Text>
+      <Card style={{ gap: 10 }}>
+        <View style={st.stats}>
+          {stat(vi.weigh.statSamples, String(b.samples.length))}
+          {stat(vi.weigh.statPassed, String(b.passedCount), true)}
+          {stat(vi.weigh.statAvg, b.avgKg ? vi.weigh.statAvgValue(formatNumber(b.avgKg)) : '–')}
+        </View>
+        <View style={st.confirmRow}>
+          <Badge text={vi.weigh.needConfirm} tone={failed > 0 ? 'danger' : 'ok'} />
+          <Text style={st.muted}>
+            {failed > 0 ? vi.weigh.failedCount(failed) : vi.weigh.allPassed}
+          </Text>
+        </View>
         <LinkButton
           title={showSamples ? vi.weigh.hideSamples : vi.weigh.viewSamples(b.samples.length)}
           onPress={() => setShowSamples((v) => !v)}
         />
-      </Card>
-      {showSamples
-        ? b.samples.map((x) => (
-            <View key={x.id} style={[s.item, s.row, { gap: space[2] }]}>
-              {x.photo.url ? (
-                <Image
-                  source={{ uri: x.photo.url }}
-                  style={{ width: 56, height: 56, borderRadius: radius.md }}
+        {showSamples
+          ? b.samples.map((x) => (
+              <View key={x.id} style={st.sample}>
+                {x.photo.url ? <Image source={{ uri: x.photo.url }} style={st.thumb} /> : null}
+                <Text style={st.sampleText}>
+                  {vi.weigh.sampleRow(x.rollNo, formatNumber(x.weightKg), x.tight)}
+                </Text>
+                <Badge
+                  text={x.passed ? vi.weigh.passed : vi.weigh.failed}
+                  tone={x.passed ? 'ok' : 'danger'}
                 />
-              ) : null}
-              <Text style={[s.strong, { flex: 1 }]}>
-                {vi.weigh.sampleRow(x.rollNo, formatNumber(x.weightKg), x.tight)}
-              </Text>
-              <Badge
-                text={x.passed ? vi.weigh.passed : vi.weigh.failed}
-                tone={x.passed ? 'ok' : 'danger'}
-              />
-            </View>
-          ))
-        : null}
+              </View>
+            ))
+          : null}
+      </Card>
       {open ? (
         <>
-          <SectionLabel text={vi.weigh.lotResult} />
-          <Chips<Result>
-            options={[
-              { value: 'passed', label: vi.weigh.lotPassed },
-              { value: 'failed', label: vi.weigh.lotFailed },
-            ]}
-            value={result}
-            onChange={setResult}
-          />
-          {errors.result ? <ErrorBanner title={vi.weigh.lotResult} text={errors.result} /> : null}
+          <View style={{ gap: space[2] }}>
+            <Text style={st.label}>
+              {vi.weigh.lotResult}
+              <Text style={st.star}> *</Text>
+            </Text>
+            <View style={st.options} accessibilityRole="radiogroup">
+              {(['passed', 'failed'] as const).map((v) => {
+                const on = result === v;
+                return (
+                  <Pressable
+                    key={v}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setResult(v)}
+                    style={[st.option, on && st.optionOn, errors.result ? st.bad : null]}
+                  >
+                    {on ? (
+                      <Icon name="check" size={20} strokeWidth={2.4} color={color.textOnPrimary} />
+                    ) : null}
+                    <Text style={[st.optionText, on && st.optionTextOn]}>
+                      {v === 'passed' ? vi.weigh.lotPassed : vi.weigh.lotFailed}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {errors.result ? <Text style={st.err}>{errors.result}</Text> : null}
+          </View>
           <TextField
             label={vi.weigh.note}
             multiline
             value={note}
             onChangeText={setNote}
             error={errors.note}
+            style={st.area}
           />
-          <GhostButton title={vi.weigh.sitePhotos(b.photos.length)} onPress={() => void shoot()} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void shoot()}
+            style={({ pressed }) => [
+              st.photoBtn,
+              pressed && { backgroundColor: color.primarySoft },
+            ]}
+          >
+            <Icon name="camera" size={20} color={color.primary} />
+            <Text style={st.photoText}>{vi.weigh.sitePhotos(b.photos.length)}</Text>
+          </Pressable>
         </>
       ) : null}
       {b.photos.length > 0 ? (
-        <View style={[s.row, { flexWrap: 'wrap', gap: space[2] }]}>
+        <View style={st.photos}>
           {b.photos.map((p) =>
-            p.url ? (
-              <Image
-                key={p.id}
-                source={{ uri: p.url }}
-                style={{ width: 72, height: 72, borderRadius: radius.md }}
-              />
-            ) : null,
+            p.url ? <Image key={p.id} source={{ uri: p.url }} style={st.photo} /> : null,
           )}
         </View>
       ) : null}
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  barBadge: { marginRight: space[2] },
+  foot: { flexDirection: 'row', gap: 10 },
+  returnBtn: {
+    flex: 1,
+    minHeight: size.buttonHeight,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: color.dangerBorder,
+    backgroundColor: color.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space[2],
+  },
+  returnText: { fontSize: fontSize.body, color: color.danger, fontFamily: fonts.bold },
+  stats: { flexDirection: 'row', gap: space[2] },
+  stat: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: space[1],
+    borderRadius: radius.lg,
+    backgroundColor: color.surfaceAlt,
+  },
+  statValue: { fontSize: 22, letterSpacing: -0.6, color: color.text, fontFamily: fonts.heavy },
+  statLabel: {
+    fontSize: fontSize.small,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+    textAlign: 'center',
+  },
+  confirmRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[2] },
+  muted: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
+  sample: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingVertical: space[2],
+    borderTopWidth: 1,
+    borderTopColor: color.divider,
+  },
+  thumb: { width: 56, height: 56, borderRadius: radius.md },
+  sampleText: { flex: 1, fontSize: 15, color: color.text, fontFamily: fonts.bold },
+  label: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  star: { color: color.danger },
+  options: { flexDirection: 'row', gap: 10 },
+  option: {
+    flex: 1,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[2],
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    paddingHorizontal: space[2],
+  },
+  optionOn: { backgroundColor: color.primary, borderColor: color.primary },
+  optionText: { fontSize: fontSize.body, color: color.textMuted, fontFamily: fonts.bold },
+  optionTextOn: { color: color.textOnPrimary },
+  bad: { borderColor: color.danger },
+  err: { fontSize: fontSize.small, color: color.danger, fontFamily: fonts.bold },
+  area: { minHeight: 84, paddingTop: 12, textAlignVertical: 'top' },
+  photoBtn: {
+    minHeight: size.buttonHeight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[2],
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: color.primaryBorder,
+    backgroundColor: color.rowHighlight,
+  },
+  photoText: { fontSize: 15, color: color.primary, fontFamily: fonts.bold },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  photo: { width: 72, height: 72, borderRadius: radius.md },
+});

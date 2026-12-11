@@ -1,20 +1,22 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatArea, formatDate, formatNumber, vi } from '@htx/shared';
+import { formatArea, formatDate, vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import {
   AppBar,
   Card,
+  cardShadow,
   Empty,
   fonts,
+  KV,
   LoadError,
   Loading,
   Screen,
   SectionLabel,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { useLandHistory, useProfile } from '@/hooks/usePlatform';
-import { parseArea } from '@/logic/area';
 
 /** Artboard HoSoHTX (FN-12 B6). Nút "Sửa" chỉ hiện với Quản lý HTX (BR-02, AC-03). */
 export default function HoSoHTX() {
@@ -23,8 +25,6 @@ export default function HoSoHTX() {
   if (profile.isPending) return <Loading />;
   if (profile.isError) return <LoadError onRetry={() => void profile.refetch()} />;
   const p = profile.data;
-  const total = parseArea(p.totalAreaHa) ?? 0n;
-  const pct = (a: string) => (total > 0n ? Number(((parseArea(a) ?? 0n) * 100n) / total) : 0);
 
   return (
     <Screen
@@ -54,26 +54,24 @@ export default function HoSoHTX() {
           ) : null}
         </Card>
       ) : null}
-      <Card style={{ gap: space[2] }}>
+      <Card style={styles.idCard}>
         <Text style={styles.name}>{p.name}</Text>
         <Text style={styles.muted}>{p.address}</Text>
         {p.representative ? (
           <View style={styles.rep}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {p.representative.trim().split(/\s+/).at(-1)?.charAt(0) ?? ''}
-              </Text>
+              <Text style={styles.avatarText}>{initials(p.representative)}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.strong}>{p.representative}</Text>
-              <Text style={styles.muted}>
+              <Text style={styles.repName}>{p.representative}</Text>
+              <Text style={styles.caption}>
                 {vi.profile.representativeLine(p.representativePhone ?? '')}
               </Text>
             </View>
           </View>
         ) : null}
       </Card>
-      <View style={{ flexDirection: 'row', gap: space[2] }}>
+      <View style={styles.stats}>
         <Stat value={formatArea(p.totalAreaHa)} label={vi.profile.totalArea} />
         <Stat
           value={
@@ -82,37 +80,19 @@ export default function HoSoHTX() {
           label={vi.profile.households}
         />
       </View>
-      <Card>
-        <SectionLabel text={`${vi.profile.areaByType} (${vi.declare.ha})`} />
-        {p.landAreas.length === 0 ? <Empty /> : null}
-        {p.landAreas.map((a) => (
-          <View key={a.landTypeId} style={{ gap: 4 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={styles.strong}>{a.landTypeName}</Text>
-              <Text style={styles.strong}>{formatNumber(a.areaHa)}</Text>
-            </View>
-            <View style={styles.track}>
-              <View style={[styles.fill, { width: `${pct(a.areaHa)}%` }]} />
-            </View>
-          </View>
-        ))}
+      {p.areas.length > 0 ? (
+        <>
+          <SectionLabel text={vi.declare.areaTitle} />
+          <KV rows={p.areas.map((a) => [a.cropName, formatArea(a.areaHa)])} />
+        </>
+      ) : null}
+      <Card style={styles.links}>
+        <LinkRow
+          title={vi.report.menu.stats.title}
+          sub={vi.report.menu.stats.sub}
+          onPress={() => router.push('/ThongKeVu')}
+        />
       </Card>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/ThuaDat')}
-        style={styles.row}
-      >
-        <Text style={[styles.strong, { flex: 1 }]}>{vi.profile.parcels}</Text>
-        <Text style={styles.muted}>{vi.profile.parcelCount(p.parcelCount)} ›</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/ThongKeVu')}
-        style={styles.row}
-      >
-        <Text style={[styles.strong, { flex: 1 }]}>{vi.report.menu.stats.title}</Text>
-        <Text style={styles.muted}>{vi.report.menu.stats.sub} ›</Text>
-      </Pressable>
       <Card style={{ gap: space[2] }}>
         <SectionLabel text={vi.profile.history} />
         {history.isPending ? <Loading /> : null}
@@ -124,9 +104,6 @@ export default function HoSoHTX() {
             <Text style={styles.muted}>
               {vi.profile.historyItem(formatDate(h.effectiveOn), h.createdByName)}
             </Text>
-            <Text style={styles.muted}>
-              {h.items.map((i) => `${i.landTypeName} ${formatNumber(i.areaHa)}`).join(' · ')}
-            </Text>
           </View>
         ))}
       </Card>
@@ -134,46 +111,99 @@ export default function HoSoHTX() {
   );
 }
 
+/** Chữ viết tắt người đại diện: chữ đầu của từ đầu và từ cuối ("Trần Văn Hùng" thành "TH"). */
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+  const first = words[0]?.charAt(0) ?? '';
+  const last = words.length > 1 ? (words.at(-1)?.charAt(0) ?? '') : '';
+  return (first + last).toUpperCase();
+}
+
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <Card style={{ flex: 1, gap: 2 }}>
-      <Text style={styles.stat}>{value}</Text>
-      <Text style={styles.muted}>{label}</Text>
-    </Card>
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.caption}>{label}</Text>
+    </View>
+  );
+}
+
+/** Dòng liên kết (.lk): tiêu đề đậm, dòng phụ, mũi tên xám; `line` vẽ vạch ngăn phía trên. */
+function LinkRow({
+  title,
+  sub,
+  line = false,
+  onPress,
+}: {
+  title: string;
+  sub: string;
+  line?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.lk, line && styles.lkLine, pressed && styles.pressed]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.lkTitle}>{title}</Text>
+        <Text style={styles.caption}>{sub}</Text>
+      </View>
+      <Icon name="chevron" size={20} color={color.textMuted} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   edit: { minHeight: size.touchTarget, justifyContent: 'center', paddingHorizontal: space[3] },
   editText: { color: color.primary, fontSize: fontSize.body, fontFamily: fonts.bold },
-  name: { fontSize: fontSize.title, color: color.text, fontFamily: fonts.heavy },
+  idCard: { paddingVertical: space[3], gap: space[1] },
+  name: { fontSize: 20, letterSpacing: -0.4, color: color.text, fontFamily: fonts.bold },
   muted: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
+  caption: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
   strong: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
-  rep: { flexDirection: 'row', gap: space[3], alignItems: 'center', paddingTop: space[2] },
+  rep: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    marginTop: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: color.divider,
+  },
   avatar: {
     width: 40,
     height: 40,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: color.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: color.primary, fontSize: fontSize.body, fontFamily: fonts.bold },
-  stat: { fontSize: fontSize.title, color: color.text, fontFamily: fonts.heavy },
-  track: {
-    height: 8,
-    borderRadius: radius.pill,
-    backgroundColor: color.neutralSoft,
-    overflow: 'hidden',
-  },
-  fill: { height: 8, borderRadius: radius.pill, backgroundColor: color.primary },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 56,
+  avatarText: { color: color.primary, fontSize: fontSize.body, fontFamily: fonts.heavy },
+  repName: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  stats: { flexDirection: 'row', gap: 10 },
+  stat: {
+    flex: 1,
+    gap: 2,
     backgroundColor: color.surface,
     borderRadius: radius.lg,
-    paddingHorizontal: space[4],
+    paddingVertical: space[3],
+    paddingHorizontal: 14,
+    ...cardShadow,
   },
+  statValue: { fontSize: 22, letterSpacing: -0.4, color: color.text, fontFamily: fonts.heavy },
+  links: { gap: 0, paddingVertical: space[1] },
+  lk: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    minHeight: 56,
+    paddingVertical: space[2],
+  },
+  lkLine: { borderTopWidth: 1, borderTopColor: color.divider },
+  lkTitle: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  pressed: { opacity: 0.7 },
   hist: { borderTopWidth: 1, borderTopColor: color.divider, paddingTop: space[2], gap: 2 },
 });

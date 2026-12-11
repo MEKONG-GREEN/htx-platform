@@ -1,24 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   catalogListCommunes,
-  catalogListLandTypes,
+  catalogListCropGroups,
+  catalogListCrops,
   catalogListProvinces,
   htxProfileGet,
   htxProfileLandAreaHistory,
-  htxProfileListParcels,
   htxProfileTerms,
   meHome,
   notificationList,
   weatherDay,
   weatherMonth,
   type AcceptTermsInput,
-  type CreateParcel,
   type HtxProfile,
   type HtxProfileInput,
   type MarkReadInput,
-  type Parcel,
-  type ParcelInput,
-  type RecordStatus,
   type Terms,
   type UnreadCount,
 } from '@htx/api-client';
@@ -37,12 +33,6 @@ export const useProfile = () =>
 export const useTerms = () =>
   useQuery({ queryKey: ['htx', 'terms'], queryFn: async () => (await htxProfileTerms()).data });
 
-export const useLandTypes = () =>
-  useQuery({
-    queryKey: ['catalog', 'land-types'],
-    queryFn: async () => (await catalogListLandTypes()).data.items,
-  });
-
 export const useProvinces = () =>
   useQuery({
     queryKey: ['catalog', 'provinces'],
@@ -56,16 +46,24 @@ export const useCommunes = (province: string | null) =>
     queryFn: async () => (await catalogListCommunes(province ?? '')).data.items,
   });
 
+/** Danh mục cây trồng đang hiện (FN-02) để khai diện tích sản xuất theo cây. */
+export const useCrops = () =>
+  useQuery({
+    queryKey: ['catalog', 'crops'],
+    queryFn: async () => (await catalogListCrops()).data.items,
+  });
+
+/** Danh mục nhóm cây (Admin thêm được, Q-17): tên nhóm cho chip lọc, dòng cây trồng. */
+export const useCropGroups = () =>
+  useQuery({
+    queryKey: ['catalog', 'crop-groups'],
+    queryFn: async () => (await catalogListCropGroups()).data.items,
+  });
+
 export const useLandHistory = () =>
   useQuery({
     queryKey: ['htx', 'land-history'],
     queryFn: async () => (await htxProfileLandAreaHistory()).data.items,
-  });
-
-export const useParcels = () =>
-  useQuery({
-    queryKey: ['htx', 'parcels'],
-    queryFn: async () => (await htxProfileListParcels()).data.items,
   });
 
 export const useNotifications = (unreadOnly: boolean) =>
@@ -127,30 +125,6 @@ export const useSaveProfile = () =>
     () => '/v1/htx/profile',
     (b) => b,
     [['htx'], ['home']],
-  );
-
-export const useCreateParcel = () =>
-  useWrite<CreateParcel, Parcel>(
-    'POST',
-    () => '/v1/htx/parcels',
-    (b) => b,
-    [['htx']],
-  );
-
-export const useUpdateParcel = () =>
-  useWrite<{ id: string; body: ParcelInput }, Parcel>(
-    'PUT',
-    (i) => `/v1/htx/parcels/${i.id}`,
-    (i) => i.body,
-    [['htx']],
-  );
-
-export const useParcelStatus = () =>
-  useWrite<{ id: string; status: RecordStatus }, Parcel>(
-    'PUT',
-    (i) => `/v1/htx/parcels/${i.id}/status`,
-    (i) => ({ status: i.status }),
-    [['htx']],
   );
 
 export const useMarkRead = () =>

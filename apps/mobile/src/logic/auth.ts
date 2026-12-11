@@ -1,5 +1,5 @@
 import { ApiClientError, type Membership } from '@htx/api-client';
-import { vi } from '@htx/shared';
+import { refreshRejected, vi } from '@htx/shared';
 
 /** Câu lỗi đăng nhập (FN-09 ngoại lệ, AC-02: sai mật khẩu hiện số lần thử còn lại). */
 export function loginErrorText(err: unknown): string {
@@ -70,4 +70,29 @@ export function roleCards(memberships: readonly Membership[]): RoleCard[] {
           : m.htxName;
     return { role, label: vi.role[role], membership: m, last: m?.lastSelectedAt != null, sub };
   });
+}
+
+/** Tài khoản chỉ được gán một vai trò thì vào thẳng vai trò đó, bỏ qua màn Chọn vai trò. */
+export function onlyRole(cards: readonly RoleCard[]): RoleCard | null {
+  const assigned = cards.filter((c) => c.membership);
+  return assigned.length === 1 ? (assigned[0] ?? null) : null;
+}
+
+/**
+ * HTX đang chọn phải thuộc tài khoản đang đăng nhập. Bản cũ có lỗi ghi nhầm HTX của tài khoản đăng nhập trước
+ * (mọi API trả 403): gặp thì quay về HTX đầu tiên và cho chọn lại vai trò.
+ */
+export function validHtx<
+  T extends { htxId: string | null; roleChosen: boolean; memberships: { htxId: string }[] },
+>(session: T): T {
+  if (session.memberships.some((m) => m.htxId === session.htxId)) return session;
+  return { ...session, htxId: session.memberships[0]?.htxId ?? null, roleChosen: false };
+}
+
+/**
+ * Làm mới phiên lỗi thì có xóa phiên (đăng xuất) không: chỉ khi API từ chối refresh token. Mất mạng, 5xx, 429, trang
+ * HTML 502 của proxy là lỗi tạm: giữ phiên, thử lại sau.
+ */
+export function shouldClearSessionOnRefreshError(err: unknown): boolean {
+  return err instanceof ApiClientError && refreshRejected(err.status);
 }

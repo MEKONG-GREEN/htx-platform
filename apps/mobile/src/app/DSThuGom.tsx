@@ -1,12 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
 import type { CollectionStatus, CollectionTicket } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
-import { Badge, Chips, s } from '@/components/production';
+import { FilterChips, ListCard, ListRow, SearchBox } from '@/components/listParts';
 import { AppBar, Empty, LoadError, Loading, Screen } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useCollections } from '@/hooks/useSales';
@@ -45,6 +42,7 @@ export default function DSThuGom() {
       router.push({ pathname: '/DuyetLo', params: { id: t.batchId } });
     } else router.push({ pathname: '/PhieuThuGom', params: { id: t.id } });
   };
+  const items = list.data?.items ?? [];
   return (
     <Screen
       bar={
@@ -59,8 +57,8 @@ export default function DSThuGom() {
         ) : undefined
       }
     >
-      <TextField label={vi.collection.search} value={q} onChangeText={setQ} autoCorrect={false} />
-      <Chips<Tab>
+      <SearchBox value={q} onChangeText={setQ} placeholder={vi.collection.search} />
+      <FilterChips<Tab>
         options={[
           { value: 'all', label: vi.collection.tabAll(c?.all ?? 0) },
           { value: 'waiting_weigh', label: vi.collection.tabWeigh(c?.waitingWeigh ?? 0) },
@@ -72,23 +70,21 @@ export default function DSThuGom() {
       />
       {list.isPending ? <Loading /> : null}
       {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
-      {list.data?.items.length === 0 ? <Empty text={vi.collection.empty} /> : null}
-      {list.data?.items.map((t) => (
-        <Pressable
-          key={t.id}
-          accessibilityRole="button"
-          onPress={() => open(t)}
-          style={[s.item, { gap: space[1] }]}
-        >
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={[s.checkLabel, { flex: 1 }]}>
-              {vi.collection.rowTitle(t.code, t.staffName)}
-            </Text>
-            <Badge text={vi.collection.status[t.status]} tone={tone(t)} />
-          </View>
-          <Text style={s.muted}>{collectionRow(t)}</Text>
-        </Pressable>
-      ))}
+      {list.data && items.length === 0 ? <Empty text={vi.collection.empty} /> : null}
+      {items.length > 0 ? (
+        <ListCard>
+          {items.map((t, i) => (
+            <ListRow
+              key={t.id}
+              first={i === 0}
+              title={vi.collection.rowTitle(t.code, t.staffName)}
+              sub={collectionRow(t)}
+              badge={{ text: vi.collection.status[t.status], tone: tone(t) }}
+              onPress={() => open(t)}
+            />
+          ))}
+        </ListCard>
+      ) : null}
     </Screen>
   );
 }

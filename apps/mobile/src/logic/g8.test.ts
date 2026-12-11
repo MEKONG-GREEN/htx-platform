@@ -1,9 +1,9 @@
 import type { DiaryReport, LedgerReport, SowingReport } from '@htx/api-client';
 import { vi as text } from '@htx/shared';
 import { describe, expect, it } from 'vitest';
+import { compactMoney } from './money';
 import {
   canRecordPayment,
-  compactMoney,
   contractRemaining,
   diarySummary,
   fold,

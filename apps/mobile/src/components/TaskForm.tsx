@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, Text } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import type { Task, TaskInput, TaskPriority, TaskProgress, TaskResultKind } from '@htx/api-client';
 import { ENUMS, vi } from '@htx/shared';
 import { space } from '@htx/ui-tokens';
@@ -9,19 +9,19 @@ import { Button } from './Button';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
 import { DateModal } from './WorkEditor';
-import { Chips, s } from './production';
-import { AppBar, Card, ErrorBanner, LinkButton, Screen, SectionLabel, Strip } from './ui';
+import { DangerZone, FieldBox, FieldLabel, GreyStrip } from './listParts';
+import { Chips } from './production';
+import { AppBar, Card, ErrorBanner, GhostButton, Screen, Strip } from './ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useCancelTask, useCreateTask, useTaskOptions, useUpdateTask } from '@/hooks/useTask';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dm, dmy, todayVn } from '@/logic/production';
 import { checkTask, isoVn, progressOf, type TaskForm as Form } from '@/logic/task';
 
 const fromTask = (t: Task): Form => ({
   title: t.title,
-  staffId: t.staffId ?? null,
-  teamId: t.teamId ?? null,
+  assigneeId: t.assigneeId,
   dueOn: t.dueOn,
   priority: t.priority,
   resultKind: t.resultKind,
@@ -33,8 +33,7 @@ const fromTask = (t: Task): Form => ({
 
 const empty = (): Form => ({
   title: '',
-  staffId: null,
-  teamId: null,
+  assigneeId: null,
   dueOn: null,
   priority: 'normal',
   resultKind: 'photo',
@@ -45,8 +44,9 @@ const empty = (): Form => ({
 });
 
 /**
- * GiaoViec (tạo) và SuaGiaoViec (sửa), trạng thái lỗi GiaoViecLoi (FN-25 B2, AC-02). Người nhận là Cán bộ HTX có tài
- * khoản hoặc tổ (G7-01, G7-02); thêm Yêu cầu (G7-06) và Gắn với bước quy trình (G7-05); sửa có chip Tiến độ (G7-04).
+ * GiaoViec (tạo) và SuaGiaoViec (sửa), trạng thái lỗi GiaoViecLoi (FN-25 B2, AC-02). Người nhận là một tài khoản Cán bộ
+ * HTX (G7-01 đổi 09/12: thành viên HTX không dùng app, bỏ giao cho tổ); thêm Yêu cầu (G7-06) và Gắn với bước quy trình
+ * (G7-05); sửa có chip Tiến độ (G7-04).
  */
 export function TaskForm({ task }: { task?: Task }) {
   const home = useHome();
@@ -62,17 +62,7 @@ export function TaskForm({ task }: { task?: Task }) {
   const [queued, setQueued] = useState(false);
   const set = (patch: Partial<Form>) => setF((v) => ({ ...v, ...patch }));
 
-  const recipients = [
-    ...(opts.data?.staff ?? []).map((p) => ({
-      value: `s:${p.id}`,
-      label: [p.fullName, p.teams].filter(Boolean).join(' · '),
-    })),
-    ...(opts.data?.teams ?? []).map((t) => ({
-      value: `t:${t.id}`,
-      label: vi.task.recipientTeam(t.name, t.memberCount),
-    })),
-  ];
-  const recipient = f.staffId ? `s:${f.staffId}` : f.teamId ? `t:${f.teamId}` : null;
+  const recipients = (opts.data?.assignees ?? []).map((p) => ({ value: p.id, label: p.fullName }));
   const plans = opts.data?.plans ?? [];
   const plan = plans.find((p) => p.id === f.planId);
   const startProgress = task ? progressOf(task.status) : null;
@@ -88,7 +78,7 @@ export function TaskForm({ task }: { task?: Task }) {
       dueOn: f.dueOn,
       priority: f.priority,
       resultKind: f.resultKind,
-      ...(f.staffId ? { staffId: f.staffId } : f.teamId ? { teamId: f.teamId } : {}),
+      ...(f.assigneeId ? { assigneeId: f.assigneeId } : {}),
       ...(f.requirement.trim() ? { requirement: f.requirement.trim() } : {}),
       ...(f.planId && f.stepId ? { planId: f.planId, stepId: f.stepId } : {}),
       // Chỉ gửi Tiến độ khi người dùng đổi chip, để không ghi đè trạng thái người nhận đã cập nhật.
@@ -98,9 +88,7 @@ export function TaskForm({ task }: { task?: Task }) {
       onError: (err) => {
         const fe = fieldErrors(err);
         setErrors(fe);
-        setBanner(
-          errorCount(fe) > 0 ? vi.form.errorCountSave(errorCount(fe)) : loginErrorText(err),
-        );
+        setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
       },
       onSuccess: (r) => {
         if (r.status === 'queued') setQueued(true);
@@ -131,6 +119,16 @@ export function TaskForm({ task }: { task?: Task }) {
 
   const lastEvent = task?.events[task.events.length - 1];
 
+  const pending = create.isPending || update.isPending;
+  const saveButton = (
+    <Button
+      title={task ? vi.task.save : vi.task.saveNew}
+      onPress={save}
+      loading={pending}
+      disabled={queued}
+    />
+  );
+
   return (
     <Screen
       bar={
@@ -140,18 +138,22 @@ export function TaskForm({ task }: { task?: Task }) {
         />
       }
       footer={
-        <Button
-          title={task ? vi.task.save : vi.task.saveNew}
-          onPress={save}
-          loading={create.isPending || update.isPending}
-          disabled={queued}
-        />
+        task ? (
+          saveButton
+        ) : (
+          <View style={fs.footRow}>
+            <View style={fs.footCancel}>
+              <GhostButton title={vi.common.cancel} onPress={() => router.back()} />
+            </View>
+            <View style={fs.footMain}>{saveButton}</View>
+          </View>
+        )
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
       {task ? (
-        <Strip
+        <GreyStrip
           text={vi.task.last(
             dm(isoVn(task.createdAt)),
             lastEvent && lastEvent.kind === 'received'
@@ -162,92 +164,98 @@ export function TaskForm({ task }: { task?: Task }) {
       ) : (
         <Strip text={vi.task.hint} />
       )}
-      <TextField
-        label={vi.task.title}
-        required
-        placeholder={vi.task.titlePlaceholder}
-        value={f.title}
-        onChangeText={(v) => set({ title: v })}
-        error={errors.title}
-      />
-      <SelectField
-        label={vi.task.recipient}
-        required
-        placeholder={vi.task.recipientPlaceholder}
-        value={recipient}
-        options={recipients}
-        onChange={(v) =>
-          v.startsWith('s:')
-            ? set({ staffId: v.slice(2), teamId: null })
-            : set({ teamId: v.slice(2), staffId: null })
-        }
-        error={errors.staffId ?? errors.teamId}
-      />
-      <SectionLabel text={`${vi.task.dueOn} *`} />
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setPickDate(true)}
-        style={[s.item, errors.dueOn ? { borderWidth: 1 } : null]}
-      >
-        <Text style={s.strong}>{f.dueOn ? dmy(f.dueOn) : vi.admin.choose}</Text>
-      </Pressable>
-      {errors.dueOn ? <ErrorBanner title={vi.task.dueOn} text={errors.dueOn} /> : null}
-      <SectionLabel text={vi.task.priority} />
-      <Chips<TaskPriority>
-        options={ENUMS.taskPriority.map((p) => ({ value: p, label: vi.task.priorityLabel[p] }))}
-        value={f.priority}
-        onChange={(v) => set({ priority: v })}
-      />
-      <SectionLabel text={vi.task.resultKind} />
-      <Chips<TaskResultKind>
-        options={ENUMS.taskResultKind.map((k) => ({
-          value: k,
-          label: vi.task.resultKindLabel[k],
-        }))}
-        value={f.resultKind}
-        onChange={(v) => set({ resultKind: v })}
-      />
-      <TextField
-        label={vi.task.requirement}
-        multiline
-        placeholder={vi.task.requirementPlaceholder}
-        value={f.requirement}
-        onChangeText={(v) => set({ requirement: v })}
-        error={errors.requirement}
-      />
-      <SelectField
-        label={vi.task.plan}
-        value={f.planId ?? ''}
-        options={[
-          { value: '', label: vi.task.noLink },
-          ...plans.map((p) => ({ value: p.id, label: p.label })),
-        ]}
-        onChange={(v) => set({ planId: v || null, stepId: null })}
-        error={errors.planId}
-      />
-      {plan ? (
-        <SelectField
-          label={vi.task.step}
+      <Card>
+        <TextField
+          label={vi.task.title}
           required
-          value={f.stepId}
-          options={plan.steps.map((st) => ({ value: st.id, label: `${st.position}. ${st.name}` }))}
-          onChange={(v) => set({ stepId: v })}
-          error={errors.stepId}
+          placeholder={vi.task.titlePlaceholder}
+          value={f.title}
+          onChangeText={(v) => set({ title: v })}
+          error={errors.title}
         />
-      ) : null}
-      {task ? (
-        <>
-          <SectionLabel text={vi.task.progress} />
-          <Chips<TaskProgress>
-            options={ENUMS.taskProgress.map((p) => ({ value: p, label: vi.task.progressLabel[p] }))}
-            value={f.progress}
-            onChange={(v) => set({ progress: v })}
+        <SelectField
+          label={vi.task.recipient}
+          required
+          placeholder={vi.task.recipientPlaceholder}
+          value={f.assigneeId}
+          options={recipients}
+          onChange={(v) => set({ assigneeId: v })}
+          error={errors.assigneeId}
+        />
+        <FieldBox
+          label={vi.task.dueOn}
+          required
+          value={f.dueOn ? dmy(f.dueOn) : null}
+          placeholder={vi.admin.choose}
+          error={errors.dueOn}
+          onPress={() => setPickDate(true)}
+        />
+        <View style={fs.field}>
+          <FieldLabel text={vi.task.priority} />
+          <Chips<TaskPriority>
+            options={ENUMS.taskPriority.map((p) => ({ value: p, label: vi.task.priorityLabel[p] }))}
+            value={f.priority}
+            onChange={(v) => set({ priority: v })}
           />
-          <Card style={{ gap: space[1] }}>
-            <LinkButton danger title={vi.task.cancel} onPress={askCancel} />
-            <Text style={s.muted}>{vi.task.cancelNote}</Text>
-          </Card>
-        </>
+        </View>
+        <View style={fs.field}>
+          <FieldLabel text={vi.task.resultKind} />
+          <Chips<TaskResultKind>
+            options={ENUMS.taskResultKind.map((k) => ({
+              value: k,
+              label: vi.task.resultKindLabel[k],
+            }))}
+            value={f.resultKind}
+            onChange={(v) => set({ resultKind: v })}
+          />
+        </View>
+        <TextField
+          label={vi.task.requirement}
+          multiline
+          placeholder={vi.task.requirementPlaceholder}
+          value={f.requirement}
+          onChangeText={(v) => set({ requirement: v })}
+          error={errors.requirement}
+        />
+        <SelectField
+          label={vi.task.plan}
+          value={f.planId ?? ''}
+          options={[
+            { value: '', label: vi.task.noLink },
+            ...plans.map((p) => ({ value: p.id, label: p.label })),
+          ]}
+          onChange={(v) => set({ planId: v || null, stepId: null })}
+          error={errors.planId}
+        />
+        {plan ? (
+          <SelectField
+            label={vi.task.step}
+            required
+            value={f.stepId}
+            options={plan.steps.map((st) => ({
+              value: st.id,
+              label: `${st.position}. ${st.name}`,
+            }))}
+            onChange={(v) => set({ stepId: v })}
+            error={errors.stepId}
+          />
+        ) : null}
+        {task ? (
+          <View style={fs.field}>
+            <FieldLabel text={vi.task.progress} />
+            <Chips<TaskProgress>
+              options={ENUMS.taskProgress.map((p) => ({
+                value: p,
+                label: vi.task.progressLabel[p],
+              }))}
+              value={f.progress}
+              onChange={(v) => set({ progress: v })}
+            />
+          </View>
+        ) : null}
+      </Card>
+      {task ? (
+        <DangerZone note={vi.task.cancelNote} title={vi.task.cancel} onPress={askCancel} />
       ) : null}
       <DateModal
         visible={pickDate}
@@ -259,3 +267,10 @@ export function TaskForm({ task }: { task?: Task }) {
     </Screen>
   );
 }
+
+const fs = StyleSheet.create({
+  field: { gap: 6 },
+  footRow: { flexDirection: 'row', gap: space[3] },
+  footCancel: { width: 96 },
+  footMain: { flex: 1 },
+});

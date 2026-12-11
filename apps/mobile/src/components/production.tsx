@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { vi } from '@htx/shared';
+import { todayVn, vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { shiftMonth } from '@/logic/calendar';
 import { fonts } from './ui';
@@ -27,7 +27,7 @@ export function Badge({
     info: color.secondary,
     warn: color.warning,
     danger: color.danger,
-    neutral: color.textSecondary,
+    neutral: color.textMuted,
   }[tone];
   return (
     <View style={[s.badge, { backgroundColor: bg }]}>
@@ -81,6 +81,36 @@ export function Chips<T extends string>({
           <Text style={[s.chipText, o.value === value && s.chipTextOn]}>{o.label}</Text>
         </Pressable>
       ))}
+    </View>
+  );
+}
+
+/** Thanh chọn một trong vài lựa chọn ngang nhau (KHBuoc2 "Cây trồng | Vật nuôi"). */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <View style={s.seg} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={[s.segItem, on && s.segOn]}
+          >
+            <Text style={[s.segText, on && s.segTextOn]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -165,7 +195,7 @@ export function RangeCalendar({
   standard?: { from: string; to: string } | null;
   onChange: (from: string, to: string) => void;
 }) {
-  const start = from || standard?.from || new Date().toISOString().slice(0, 10);
+  const start = from || standard?.from || todayVn();
   const [ym, setYm] = useState(() => ({
     year: Number(start.slice(0, 4)),
     month: Number(start.slice(5, 7)),
@@ -242,20 +272,45 @@ export function RangeCalendar({
 }
 
 export const s = StyleSheet.create({
-  badge: {
-    borderRadius: radius.pill,
-    paddingHorizontal: space[2],
-    paddingVertical: 2,
-    alignSelf: 'flex-start',
+  seg: {
+    flexDirection: 'row',
+    gap: space[1],
+    padding: 3,
+    backgroundColor: color.divider,
+    borderRadius: radius.md,
   },
-  badgeText: { fontSize: fontSize.caption, fontFamily: fonts.bold },
+  segItem: {
+    flex: 1,
+    minHeight: size.touchTarget,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segOn: {
+    backgroundColor: color.surface,
+    shadowColor: color.scrimForest,
+    shadowOpacity: 0.12,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segText: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.bold },
+  segTextOn: { color: color.text },
+  badge: {
+    minHeight: 24,
+    borderRadius: radius.sm,
+    paddingHorizontal: space[2],
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: fontSize.small, fontFamily: fonts.bold },
   track: {
-    height: 6,
-    borderRadius: radius.pill,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: color.divider,
     overflow: 'hidden',
   },
-  fill: { height: 6, backgroundColor: color.primary },
+  fill: { height: 8, backgroundColor: color.primary },
   wizard: { flexDirection: 'row', gap: space[2] },
   wizardItem: {
     flex: 1,
@@ -270,16 +325,16 @@ export const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   chip: {
     minHeight: size.touchTarget,
-    paddingHorizontal: space[3],
-    borderRadius: radius.pill,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
     borderColor: color.border,
     backgroundColor: color.surface,
     justifyContent: 'center',
   },
-  chipOn: { backgroundColor: color.primarySoft, borderColor: color.primary },
-  chipText: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.regular },
-  chipTextOn: { color: color.primary, fontFamily: fonts.bold },
+  chipOn: { backgroundColor: color.primary, borderColor: color.primary },
+  chipText: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  chipTextOn: { color: color.textOnPrimary },
   check: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -304,6 +359,11 @@ export const s = StyleSheet.create({
   item: {
     backgroundColor: color.surface,
     borderRadius: radius.lg,
+    shadowColor: color.scrimForest,
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
     padding: space[3],
     gap: space[1],
     minHeight: size.touchTarget + 16,

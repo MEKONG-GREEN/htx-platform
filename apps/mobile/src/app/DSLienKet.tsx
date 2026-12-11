@@ -1,12 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
 import type { LinkTab } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
-import { Badge, Chips, s } from '@/components/production';
+import { FilterChips, ListCard, ListRow, SearchBox } from '@/components/listParts';
+import { Badge } from '@/components/production';
 import { AppBar, Empty, LoadError, Loading, Screen } from '@/components/ui';
 import { useLinks } from '@/hooks/useLink';
 import { useHome } from '@/hooks/usePlatform';
@@ -23,6 +21,7 @@ export default function DSLienKet() {
   const [tab, setTab] = useState<LinkTab>('active');
   const list = useLinks(q, tab);
   const c = list.data?.counts;
+  const items = list.data?.items ?? [];
   return (
     <Screen
       bar={<AppBar title={vi.link.listTitle} sub={vi.link.listSub} />}
@@ -32,8 +31,8 @@ export default function DSLienKet() {
         ) : undefined
       }
     >
-      <TextField label={vi.link.search} value={q} onChangeText={setQ} autoCorrect={false} />
-      <Chips<LinkTab>
+      <SearchBox value={q} onChangeText={setQ} placeholder={vi.link.search} />
+      <FilterChips<LinkTab>
         options={[
           { value: 'active', label: vi.link.tabActive(c?.active ?? 0) },
           { value: 'incoming', label: vi.link.tabIncoming(c?.incoming ?? 0) },
@@ -44,24 +43,24 @@ export default function DSLienKet() {
       />
       {list.isPending ? <Loading /> : null}
       {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
-      {list.data?.items.length === 0 ? <Empty text={vi.link.empty} /> : null}
-      {list.data?.items.map((l) => {
-        const b = linkBadge(l);
-        return (
-          <Pressable
-            key={l.id}
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: linkTarget(l), params: { id: l.id } })}
-            style={[s.item, { gap: space[1] }]}
-          >
-            <Text style={s.checkLabel}>{linkTitle(l)}</Text>
-            <View style={[s.row, { justifyContent: 'space-between' }]}>
-              <Text style={[s.muted, { flex: 1 }]}>{linkSub(l)}</Text>
-              <Badge text={b.text} tone={b.tone} />
-            </View>
-          </Pressable>
-        );
-      })}
+      {list.data && items.length === 0 ? <Empty text={vi.link.empty} /> : null}
+      {items.length > 0 ? (
+        <ListCard>
+          {items.map((l, i) => {
+            const b = linkBadge(l);
+            return (
+              <ListRow
+                key={l.id}
+                first={i === 0}
+                title={linkTitle(l)}
+                sub={linkSub(l)}
+                right={<Badge text={b.text} tone={b.tone} />}
+                onPress={() => router.push({ pathname: linkTarget(l), params: { id: l.id } })}
+              />
+            );
+          })}
+        </ListCard>
+      ) : null}
     </Screen>
   );
 }

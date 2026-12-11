@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  reportConsumption,
   reportDiary,
   reportLedger,
   reportMechanization,
@@ -11,8 +12,6 @@ import {
   reportYield,
   type Contract,
   type PaymentInput,
-  type SowingRemindInput,
-  type SowingRemindResult,
 } from '@htx/api-client';
 import { submit } from '@/lib/outbox';
 import { htx } from './useProduction';
@@ -37,35 +36,59 @@ export const useReportSeasons = () =>
 
 export const useSowingReport = (f: ReportFilter) =>
   useQuery({
+    placeholderData: keepPreviousData,
     queryKey: key('sowing', f),
     queryFn: async () => (await reportSowing(params(f))).data,
   });
 
+// Báo cáo đổi bộ lọc (mùa, cán bộ, năm): giữ số liệu cũ trong lúc tải để chip lọc không biến mất (placeholderData).
 export const useDiaryReport = (f: ReportFilter) =>
-  useQuery({ queryKey: key('diary', f), queryFn: async () => (await reportDiary(params(f))).data });
+  useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: key('diary', f),
+    queryFn: async () => (await reportDiary(params(f))).data,
+  });
 
 export const useYieldReport = (f: ReportFilter) =>
-  useQuery({ queryKey: key('yield', f), queryFn: async () => (await reportYield(params(f))).data });
+  useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: key('yield', f),
+    queryFn: async () => (await reportYield(params(f))).data,
+  });
 
 export const useStrawReport = (f: ReportFilter) =>
-  useQuery({ queryKey: key('straw', f), queryFn: async () => (await reportStraw(params(f))).data });
+  useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: key('straw', f),
+    queryFn: async () => (await reportStraw(params(f))).data,
+  });
 
 export const useLedgerReport = (f: ReportFilter) =>
   useQuery({
+    placeholderData: keepPreviousData,
     queryKey: key('ledger', f),
     queryFn: async () => (await reportLedger(params(f))).data,
   });
 
 export const useStatsReport = (f: ReportFilter) =>
   useQuery({
+    placeholderData: keepPreviousData,
     queryKey: key('stats', f),
     queryFn: async () => (await reportSeasonStats(params(f))).data,
   });
 
 export const useMechReport = (f: ReportFilter) =>
   useQuery({
+    placeholderData: keepPreviousData,
     queryKey: key('mech', f),
     queryFn: async () => (await reportMechanization(params(f))).data,
+  });
+
+export const useConsumptionReport = (f: ReportFilter) =>
+  useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: key('consumption', f),
+    queryFn: async () => (await reportConsumption(params(f))).data,
   });
 
 /** Bán hàng theo năm hoặc theo vụ (BCBanHang). */
@@ -80,23 +103,6 @@ export const useSalesReport = (by: { year: number | null; seasonId: string | nul
         })
       ).data,
   });
-
-/** "Gửi nhắc lại" (G8-09): thao tác ghi đi qua outbox với Idempotency-Key. */
-export const useSowingRemind = () => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: SowingRemindInput) =>
-      submit<SowingRemindResult>({
-        htxId: htx(),
-        method: 'POST',
-        path: '/v1/reports/sowing/remind',
-        body: input,
-      }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['notifications'] });
-    },
-  });
-};
 
 /** "Ghi đã thu" hợp đồng bán (G8-15), qua outbox. */
 export const useContractPayment = () => {

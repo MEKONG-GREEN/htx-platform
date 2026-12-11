@@ -1,26 +1,27 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Task } from '@htx/api-client';
 import { formatDateTime, vi } from '@htx/shared';
-import { radius, space } from '@htx/ui-tokens';
+import { color, fontSize, radius, size } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { CancelModal } from '@/components/CancelModal';
 import { TextField } from '@/components/TextField';
-import { Badge, s } from '@/components/production';
+import { Panel } from '@/components/charts';
+import { Icon } from '@/components/icons';
+import { FieldError } from '@/components/listParts';
+import { Badge } from '@/components/production';
 import {
   AppBar,
-  Card,
   ErrorBanner,
   GhostButton,
   KV,
-  LinkButton,
   LoadError,
   Loading,
   Screen,
-  SectionLabel,
   Strip,
+  fonts,
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
 import { htx } from '@/hooks/useProduction';
@@ -31,7 +32,7 @@ import {
   useSubmitTask,
   useTask,
 } from '@/hooks/useTask';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dm } from '@/logic/production';
 import { checkResult, taskBadge } from '@/logic/task';
@@ -77,7 +78,7 @@ function Detail({ task: t }: { task: Task }) {
   const fail = (err: unknown) => {
     const fe = fieldErrors(err);
     setErrors(fe);
-    setBanner(errorCount(fe) > 0 ? vi.form.errorCountSave(errorCount(fe)) : loginErrorText(err));
+    setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
   };
   const done = (r: { status: 'sent' | 'queued' }) => {
     if (r.status === 'queued') setQueued(true);
@@ -129,11 +130,11 @@ function Detail({ task: t }: { task: Task }) {
     k.kind === 'received' ? vi.task.event.received(k.byName) : vi.task.event[k.kind];
 
   const footer = t.actions.review ? (
-    <View style={[s.row, { gap: space[2] }]}>
-      <View style={{ flex: 1 }}>
+    <View style={cs.foot}>
+      <View style={cs.half}>
         <GhostButton title={vi.task.rework} onPress={() => setAsking(true)} />
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={cs.half}>
         <Button
           title={vi.task.approve}
           loading={review.isPending}
@@ -166,10 +167,13 @@ function Detail({ task: t }: { task: Task }) {
           sub={vi.task.detailSub(t.recipientName, dm(t.dueOn))}
           right={
             t.actions.edit ? (
-              <LinkButton
-                title={vi.task.edit}
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => router.push({ pathname: '/SuaGiaoViec', params: { id: t.id } })}
-              />
+                style={({ pressed }) => [cs.ac, pressed && { backgroundColor: color.primarySoft }]}
+              >
+                <Text style={cs.acText}>{vi.task.edit}</Text>
+              </Pressable>
             ) : (
               <Badge text={badge.text} tone={badge.tone} />
             )
@@ -184,50 +188,55 @@ function Detail({ task: t }: { task: Task }) {
         <Strip text={vi.task.reworkReason(t.reworkReason)} />
       ) : null}
       <KV rows={rows} />
-      <SectionLabel text={vi.task.timeline} />
-      <Card style={{ gap: space[2] }}>
-        {t.events.map((e, i) => (
-          <View key={`${e.kind}-${e.at}-${i}`} style={{ gap: 2 }}>
-            <Text style={s.strong}>{eventTitle(e)}</Text>
-            <Text style={s.muted}>{vi.task.eventSub(formatDateTime(e.at), e.byName)}</Text>
-            {e.note && e.kind !== 'progress' ? <Text style={s.muted}>“{e.note}”</Text> : null}
-          </View>
-        ))}
-      </Card>
+      <Panel title={vi.task.timeline}>
+        <View>
+          {t.events.map((e, i) => {
+            const last = i === t.events.length - 1;
+            return (
+              <View key={`${e.kind}-${e.at}-${i}`} style={[cs.ts, last && cs.tsLast]}>
+                {last ? null : <View style={cs.tsLine} />}
+                <View style={[cs.dot, last && cs.dotNow]}>
+                  {last ? (
+                    <Text style={cs.dotText}>{i + 1}</Text>
+                  ) : (
+                    <Icon name="check" size={14} strokeWidth={3} color={color.success} />
+                  )}
+                </View>
+                <View style={cs.tsText}>
+                  <Text style={cs.tsTitle}>{eventTitle(e)}</Text>
+                  <Text style={cs.tsSub}>
+                    {vi.task.eventSub(formatDateTime(e.at), e.byName)}
+                    {e.note && e.kind !== 'progress' ? ` · “${e.note}”` : ''}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </Panel>
       {t.resultValue || t.resultNote || t.submittedByName ? (
         <KV
           rows={[
             ...(t.resultValue ? [[vi.task.resultValue, t.resultValue] as [string, string]] : []),
             ...(t.resultNote ? [[vi.task.resultNote, t.resultNote] as [string, string]] : []),
-            ...(t.submittedByName && t.isTeam
-              ? [[vi.task.doneWork, vi.task.submittedBy(t.submittedByName)] as [string, string]]
-              : []),
           ]}
         />
       ) : null}
       {count > 0 || t.actions.submit ? (
-        <>
-          <SectionLabel text={`${vi.task.photos} · ${vi.task.photoCount(count)}`} />
-          <View style={[s.row, { flexWrap: 'wrap', gap: space[2] }]}>
+        <Panel title={vi.task.photos} sub={vi.task.photoCount(count)}>
+          <View style={cs.grid}>
             {shown.map((p) => (
-              <Image
-                key={p.id}
-                source={{ uri: p.url }}
-                style={{ width: 96, height: 96, borderRadius: radius.sm }}
-              />
+              <Image key={p.id} source={{ uri: p.url }} style={cs.photo} />
             ))}
             {waiting.map((p) => (
-              <View key={p.id} style={{ gap: 2 }}>
-                <Image
-                  source={{ uri: p.uri }}
-                  style={{ width: 96, height: 96, borderRadius: radius.sm }}
-                />
-                <Text style={s.muted}>{vi.task.photoWaiting}</Text>
+              <View key={p.id} style={cs.photoWrap}>
+                <Image source={{ uri: p.uri }} style={cs.photoFill} />
+                <Text style={cs.photoWait}>{vi.task.photoWaiting}</Text>
               </View>
             ))}
           </View>
-          {errors.photos ? <ErrorBanner title={vi.task.photos} text={errors.photos} /> : null}
-        </>
+          <FieldError text={errors.photos} />
+        </Panel>
       ) : null}
       {t.actions.submit ? (
         <>
@@ -280,3 +289,51 @@ function Detail({ task: t }: { task: Task }) {
     </Screen>
   );
 }
+
+const PHOTO_GAP = 8;
+
+const cs = StyleSheet.create({
+  foot: { flexDirection: 'row', gap: 12 },
+  half: { flex: 1 },
+  ac: {
+    minHeight: size.touchTarget,
+    minWidth: 64,
+    marginRight: 8,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  acText: { fontSize: fontSize.small, color: color.primary, fontFamily: fonts.bold },
+  ts: { flexDirection: 'row', gap: 12, paddingBottom: 12 },
+  tsLast: { paddingBottom: 0 },
+  tsLine: {
+    position: 'absolute',
+    left: 11,
+    top: 24,
+    bottom: 0,
+    borderLeftWidth: 2,
+    borderLeftColor: color.border,
+  },
+  dot: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    backgroundColor: color.successSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotNow: { backgroundColor: color.primary },
+  dotText: { fontSize: fontSize.small, color: color.textOnPrimary, fontFamily: fonts.heavy },
+  tsText: { flex: 1, gap: 2 },
+  tsTitle: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  tsSub: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: PHOTO_GAP },
+  photo: { width: '31%', aspectRatio: 1, borderRadius: radius.md },
+  photoWrap: { width: '31%', gap: 2 },
+  photoFill: { width: '100%', aspectRatio: 1, borderRadius: radius.md },
+  photoWait: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
+});

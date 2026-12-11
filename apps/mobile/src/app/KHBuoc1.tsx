@@ -1,25 +1,34 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PlanDetail } from '@htx/api-client';
-import { formatArea, vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
+import { vi } from '@htx/shared';
+import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { SelectField } from '@/components/SelectField';
 import { Check, RangeCalendar, s, Wizard } from '@/components/production';
 import {
   AppBar,
+  Card,
   ErrorBanner,
   GhostButton,
   LoadError,
   Loading,
   Screen,
   SectionLabel,
+  fonts,
 } from '@/components/ui';
-import { useCopySources, usePlanYear, useSaveSeason, useVarieties } from '@/hooks/useProduction';
+import {
+  useCopySources,
+  useLivestockBreeds,
+  usePlanYear,
+  useSaveSeason,
+  useVarieties,
+} from '@/hooks/useProduction';
 import { fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
+import { planAmount } from '@/logic/livestock';
 import { dm, dmy, seasonName } from '@/logic/production';
 import { setDraft } from '@/lib/planDraft';
 
@@ -30,6 +39,7 @@ const nextYear = (iso: string) => `${Number(iso.slice(0, 4)) + 1}${iso.slice(4)}
 export default function KHBuoc1() {
   const year = usePlanYear(null);
   const varieties = useVarieties();
+  const breeds = useLivestockBreeds();
   const save = useSaveSeason();
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const [range, setRange] = useState({ from: '', to: '' });
@@ -67,11 +77,16 @@ export default function KHBuoc1() {
             seasonId: se.seasonId,
             frameFrom: range.from,
             frameTo: range.to,
+            kind: p?.kind ?? 'crop',
             variety: (p && varieties.data?.find((v) => v.id === p.varietyId)) ?? null,
-            parcels: source
-              ? source.parcels.map((x) => ({ parcelId: x.parcelId, areaHa: x.areaHa }))
+            breed: (p && breeds.data?.find((b) => b.id === p.livestockBreedId)) ?? null,
+            members: source
+              ? source.members.map((x) => ({
+                  staffId: x.staffId,
+                  areaHa: p?.kind === 'livestock' ? '' : x.areaHa,
+                  headCount: x.headCount ? String(x.headCount) : '',
+                }))
               : [],
-            intercrop: p?.intercrop ?? false,
             startsOn: p ? nextYear(p.startsOn) : range.from,
             endsOn: p ? nextYear(p.endsOn) : range.to,
             expectedYield: p?.expectedYield ?? '',
@@ -84,12 +99,20 @@ export default function KHBuoc1() {
     );
   };
   const n = Object.keys(errors).length;
+  const pickingEnd = Boolean(range.from && !range.to);
   return (
     <Screen
-      bar={<AppBar title={vi.plan.wizardTitle} sub={vi.plan.step1Sub} />}
+      bar={
+        <>
+          <AppBar title={vi.plan.wizardTitle} sub={vi.plan.step1Sub} />
+          <View style={st.wz}>
+            <Wizard items={vi.plan.wizard} active={0} />
+          </View>
+        </>
+      }
       footer={
-        <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <View style={{ width: 96 }}>
+        <View style={st.foot}>
+          <View style={st.cancel}>
             <GhostButton title={vi.common.cancel} onPress={() => router.back()} />
           </View>
           <View style={{ flex: 1 }}>
@@ -98,7 +121,6 @@ export default function KHBuoc1() {
         </View>
       }
     >
-      <Wizard items={vi.plan.wizard} active={0} />
       {n > 0 ? (
         <ErrorBanner text={Object.values(errors).join(' · ')} />
       ) : save.error ? (
@@ -117,33 +139,39 @@ export default function KHBuoc1() {
       />
       {se ? (
         <>
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={s.muted}>
-              {vi.plan.start} {range.from ? dmy(range.from) : '—'}
+          <Card style={st.panel}>
+            <View style={st.range}>
+              <View style={[st.rangeBox, !pickingEnd && st.rangeOn]}>
+                <Text style={st.rangeLabel}>{vi.plan.start}</Text>
+                <Text style={st.rangeValue}>{range.from ? dmy(range.from) : '—'}</Text>
+              </View>
+              <View style={[st.rangeBox, pickingEnd && st.rangeOn]}>
+                <Text style={st.rangeLabel}>{vi.plan.end}</Text>
+                <Text style={st.rangeValue}>{range.to ? dmy(range.to) : '—'}</Text>
+              </View>
+            </View>
+            <RangeCalendar
+              from={range.from}
+              to={range.to}
+              standard={{ from: se.standardStartsOn, to: se.standardEndsOn }}
+              onChange={(from, to) => setRange({ from, to })}
+            />
+            <Text style={st.note}>
+              {vi.plan.standardNote(
+                dm(se.standardStartsOn),
+                dm(se.standardEndsOn),
+                pickingEnd ? vi.plan.pickEnd : vi.plan.pickStart,
+              )}
             </Text>
-            <Text style={s.muted}>
-              {vi.plan.end} {range.to ? dmy(range.to) : '—'}
-            </Text>
-          </View>
-          <RangeCalendar
-            from={range.from}
-            to={range.to}
-            standard={{ from: se.standardStartsOn, to: se.standardEndsOn }}
-            onChange={(from, to) => setRange({ from, to })}
-          />
-          <Text style={s.muted}>
-            {vi.plan.standardNote(
-              dm(se.standardStartsOn),
-              dm(se.standardEndsOn),
-              range.from && !range.to ? vi.plan.pickEnd : vi.plan.pickStart,
-            )}
-          </Text>
-          <Check
-            label={vi.plan.copyPrev}
-            sub={vi.plan.copyPrevHint}
-            checked={copy}
-            onPress={() => setCopy((c) => !c)}
-          />
+          </Card>
+          <Card style={st.copy}>
+            <Check
+              label={vi.plan.copyPrev}
+              sub={vi.plan.copyPrevHint}
+              checked={copy}
+              onPress={() => setCopy((c) => !c)}
+            />
+          </Card>
           {copy ? (
             <View style={{ gap: space[2] }}>
               <SectionLabel text={vi.plan.copyPick} />
@@ -161,7 +189,7 @@ export default function KHBuoc1() {
                     {vi.plan.planRow(x.plan.cropName, x.plan.varietyName)}
                   </Text>
                   <Text style={s.muted}>
-                    {formatArea(x.plan.areaHa)} · {x.parcels.map((p) => p.code).join(', ')}
+                    {planAmount(x.plan)} · {x.members.map((m) => m.fullName).join(', ')}
                   </Text>
                 </Pressable>
               ))}
@@ -172,3 +200,37 @@ export default function KHBuoc1() {
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  wz: {
+    backgroundColor: color.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+    paddingHorizontal: space[4],
+    paddingTop: space[2],
+    paddingBottom: space[3],
+  },
+  foot: { flexDirection: 'row', gap: space[2] },
+  cancel: { width: 110 },
+  panel: { gap: space[2] },
+  range: { flexDirection: 'row', gap: space[2] },
+  rangeBox: {
+    flex: 1,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  rangeOn: { borderWidth: 2, borderColor: color.primary },
+  rangeLabel: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.bold },
+  rangeValue: { fontSize: 15, color: color.text, fontFamily: fonts.bold },
+  note: {
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+  },
+  copy: { paddingVertical: space[1] },
+});

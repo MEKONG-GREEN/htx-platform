@@ -1,17 +1,18 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import { Alert, Modal, StyleSheet, Text, View } from 'react-native';
 import type { Contract, ContractInput, Partner } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
+import { color, fontSize, space } from '@htx/ui-tokens';
 import { Button } from './Button';
 import { CancelModal } from './CancelModal';
 import { ContractPayments } from './ContractPayments';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
-import { RangeCalendar, s } from './production';
-import { AppBar, Card, ErrorBanner, GhostButton, LinkButton, Screen, Strip } from './ui';
+import { CancelSaveFooter, DangerZone, MutedNote, FieldBox, Unit } from './listParts';
+import { RangeCalendar } from './production';
+import { AppBar, Card, ErrorBanner, GhostButton, Screen, Strip, fonts } from './ui';
 import { useHome } from '@/hooks/usePlatform';
 import {
   useCancelContract,
@@ -22,9 +23,10 @@ import {
   useResendContract,
   useUpdateContract,
 } from '@/hooks/useSales';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
-import { money, qty } from '@/logic/inventory';
+import { qty } from '@/logic/inventory';
+import { groupMoneyInput, money, moneyValue } from '@/logic/money';
 import { dmy, isManager, normalizeQty, seasonName } from '@/logic/production';
 import { canRecordPayment } from '@/logic/report';
 import {
@@ -50,7 +52,7 @@ const fromContract = (c: Contract): Form & Extra => ({
   distributorPartnerId: c.distributorPartnerId ?? null,
   product: `${c.planId}:${c.product}`,
   qty: c.qty,
-  price: c.price,
+  price: groupMoneyInput(c.price),
   deliverFrom: c.deliverFrom,
   deliverTo: c.deliverTo,
 });
@@ -121,7 +123,7 @@ export function ContractForm({ contract }: { contract?: Contract }) {
       planId: opt.planId,
       product: opt.product,
       qty: normalizeQty(f.qty),
-      price: f.price.replace(/[.\s]/g, ''),
+      price: moneyValue(f.price),
       deliverFrom: f.deliverFrom,
       deliverTo: f.deliverTo,
       ...(f.buyerPartnerId ? { buyerPartnerId: f.buyerPartnerId } : {}),
@@ -133,9 +135,7 @@ export function ContractForm({ contract }: { contract?: Contract }) {
       onError: (err) => {
         const fe = fieldErrors(err);
         setErrors(fe);
-        setBanner(
-          errorCount(fe) > 0 ? vi.form.errorCountSave(errorCount(fe)) : loginErrorText(err),
-        );
+        setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
       },
       onSuccess: (r) => {
         if (r.status === 'queued') setQueued(true);
@@ -171,17 +171,25 @@ export function ContractForm({ contract }: { contract?: Contract }) {
         />
       }
       footer={
-        <View style={{ gap: space[2] }}>
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={s.muted}>{vi.contract.amount}</Text>
-            <Text style={s.strong}>{money(contractAmount(opt, f.qty, f.price))}</Text>
+        <View style={{ gap: space[3] }}>
+          <View style={st.amount}>
+            <Text style={st.amountKey}>{vi.contract.amount}</Text>
+            <Text style={st.amountValue}>{money(contractAmount(opt, f.qty, f.price))}</Text>
           </View>
-          {closed ? null : (
+          {closed ? null : contract ? (
             <Button
-              title={contract ? vi.contract.saveEdit : vi.contract.saveNew}
+              title={vi.contract.saveEdit}
               onPress={save}
-              loading={create.isPending || update.isPending}
-              disabled={queued || contract?.cancelRequested === true}
+              loading={update.isPending}
+              disabled={queued || contract.cancelRequested === true}
+            />
+          ) : (
+            <CancelSaveFooter
+              onCancel={() => router.back()}
+              title={vi.contract.saveNew}
+              onPress={save}
+              loading={create.isPending}
+              disabled={queued}
             />
           )}
           {contract?.status === 'signed' && manager && !contract.cancelRequested ? (
@@ -206,102 +214,114 @@ export function ContractForm({ contract }: { contract?: Contract }) {
       {info ? <Strip text={info} /> : null}
       {contract ? null : <Strip text={vi.contract.newHint} />}
       {contract?.status === 'signed' && contract.effectiveOn ? (
-        <Strip text={vi.contract.signedStrip(dmy(contract.effectiveOn).slice(0, 5))} />
+        <MutedNote text={vi.contract.signedStrip(dmy(contract.effectiveOn).slice(0, 5))} />
       ) : null}
       {contract?.cancelRequested ? <Strip text={vi.contract.cancelRequested} /> : null}
       {contract?.status === 'cancelled' && contract.cancelReason ? (
         <Strip text={`${vi.contract.status.cancelled}: ${contract.cancelReason}`} />
       ) : null}
       {contract && canRecordPayment(contract) ? <ContractPayments contract={contract} /> : null}
-      <TextField
-        label={vi.contract.buyer}
-        required
-        placeholder={vi.contract.buyerPlaceholder}
-        value={f.buyerName}
-        onChangeText={(v) => set({ buyerName: v, buyerPartnerId: null })}
-        hint={vi.contract.buyerHint}
-        error={errors.buyerName}
-      />
-      <PartnerPick items={buyers.data ?? []} onPick={(p) => pickPartner('buyer', p)} />
-      <TextField
-        label={vi.contract.buyerContact}
-        value={f.buyerContact}
-        onChangeText={(v) => set({ buyerContact: v })}
-        error={errors.buyerContact}
-      />
-      <TextField
-        label={vi.contract.buyerEmail}
-        required
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        value={f.buyerEmail}
-        onChangeText={(v) => set({ buyerEmail: v })}
-        hint={vi.contract.buyerEmailHint}
-        error={errors.buyerEmail}
-      />
-      <TextField
-        label={vi.contract.distributor}
-        placeholder={vi.contract.distributorPlaceholder}
-        value={f.distributorName}
-        onChangeText={(v) => set({ distributorName: v, distributorPartnerId: null })}
-        error={errors.distributorName}
-      />
-      <PartnerPick items={distributors.data ?? []} onPick={(p) => pickPartner('distributor', p)} />
-      <SelectField
-        label={vi.contract.product}
-        required
-        value={f.product}
-        options={options.map((o) => ({
-          value: productKey(o),
-          label: vi.contract.productOption(
-            o.productName,
-            seasonName(o.seasonKind, o.seasonYear),
-            qty(o.available.startsWith('-') ? '0' : o.available),
-            o.unit,
-          ),
-        }))}
-        onChange={(v) => set({ product: v })}
-        error={errors.product ?? errors.planId}
-      />
-      <TextField
-        label={vi.contract.qty}
-        required
-        keyboardType="decimal-pad"
-        value={f.qty}
-        onChangeText={(v) => set({ qty: v })}
-        error={errors.qty}
-        right={<Text style={s.muted}>{opt?.unit ?? ''}</Text>}
-      />
-      <TextField
-        label={vi.contract.price}
-        required
-        keyboardType="number-pad"
-        value={f.price}
-        onChangeText={(v) => set({ price: v })}
-        error={errors.price}
-        right={<Text style={s.muted}>{opt?.priceUnit ?? ''}</Text>}
-      />
-      <Text style={s.strong}>{vi.contract.deliver}</Text>
-      <Pressable accessibilityRole="button" onPress={() => setPickDates(true)} style={s.item}>
-        <Text style={s.strong}>
-          {f.deliverFrom && f.deliverTo
-            ? vi.contract.deliverValue(dmy(f.deliverFrom).slice(0, 5), dmy(f.deliverTo))
-            : vi.contract.pickDeliver}
-        </Text>
-      </Pressable>
-      {errors.deliverFrom ? (
-        <ErrorBanner title={vi.contract.deliver} text={errors.deliverFrom} />
-      ) : null}
+      <Card>
+        <TextField
+          label={vi.contract.buyer}
+          required
+          placeholder={vi.contract.buyerPlaceholder}
+          value={f.buyerName}
+          onChangeText={(v) => set({ buyerName: v, buyerPartnerId: null })}
+          hint={vi.contract.buyerHint}
+          error={errors.buyerName}
+        />
+        <PartnerPick items={buyers.data ?? []} onPick={(p) => pickPartner('buyer', p)} />
+        <TextField
+          label={vi.contract.buyerContact}
+          value={f.buyerContact}
+          onChangeText={(v) => set({ buyerContact: v })}
+          error={errors.buyerContact}
+        />
+        <TextField
+          label={vi.contract.buyerEmail}
+          required
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={f.buyerEmail}
+          onChangeText={(v) => set({ buyerEmail: v })}
+          hint={vi.contract.buyerEmailHint}
+          error={errors.buyerEmail}
+        />
+        <TextField
+          label={vi.contract.distributor}
+          placeholder={vi.contract.distributorPlaceholder}
+          value={f.distributorName}
+          onChangeText={(v) => set({ distributorName: v, distributorPartnerId: null })}
+          error={errors.distributorName}
+        />
+        <PartnerPick
+          items={distributors.data ?? []}
+          onPick={(p) => pickPartner('distributor', p)}
+        />
+        <SelectField
+          label={vi.contract.product}
+          required
+          value={f.product}
+          options={options.map((o) => ({
+            value: productKey(o),
+            label: vi.contract.productOption(
+              o.productName,
+              seasonName(o.seasonKind, o.seasonYear),
+              qty(o.available.startsWith('-') ? '0' : o.available),
+              o.unit,
+            ),
+          }))}
+          onChange={(v) => set({ product: v })}
+          error={errors.product ?? errors.planId}
+        />
+        <TextField
+          label={vi.contract.qty}
+          required
+          keyboardType="decimal-pad"
+          value={f.qty}
+          onChangeText={(v) => set({ qty: v })}
+          error={errors.qty}
+          right={<Unit text={opt?.unit ?? ''} />}
+        />
+        <TextField
+          label={vi.contract.price}
+          required
+          keyboardType="number-pad"
+          value={f.price}
+          onChangeText={(v) => set({ price: groupMoneyInput(v) })}
+          error={errors.price}
+          right={<Unit text={opt?.priceUnit ?? ''} />}
+        />
+        <FieldBox
+          label={vi.contract.deliver}
+          required
+          value={
+            f.deliverFrom && f.deliverTo
+              ? vi.contract.deliverValue(dmy(f.deliverFrom).slice(0, 5), dmy(f.deliverTo))
+              : null
+          }
+          placeholder={vi.contract.pickDeliver}
+          error={errors.deliverFrom}
+          onPress={() => setPickDates(true)}
+        />
+      </Card>
       {contract && !closed && !contract.cancelRequested ? (
-        <Card style={{ gap: space[1] }}>
-          <LinkButton danger title={vi.contract.cancel} onPress={() => setAsking(true)} />
-          <Text style={s.muted}>{vi.contract.cancelNote}</Text>
-        </Card>
+        <DangerZone
+          note={vi.contract.cancelNote}
+          title={vi.contract.cancel}
+          onPress={() => setAsking(true)}
+        />
       ) : null}
       <Modal visible={pickDates} animationType="slide" onRequestClose={() => setPickDates(false)}>
-        <View style={{ flex: 1, padding: space[4], gap: space[3] }}>
+        <View style={st.modal}>
           <AppBar title={vi.contract.deliver} onBack={() => setPickDates(false)} />
+          <Text style={st.pickHint}>
+            {f.deliverFrom && !f.deliverTo
+              ? vi.contract.pickDeliverTo(dmy(f.deliverFrom))
+              : vi.contract.pickDeliverFrom}
+          </Text>
           <RangeCalendar
             from={f.deliverFrom ?? ''}
             to={f.deliverTo ?? ''}
@@ -354,3 +374,17 @@ function PartnerPick({ items, onPick }: { items: Partner[]; onPick: (p: Partner)
     />
   );
 }
+
+const st = StyleSheet.create({
+  pickHint: {
+    fontSize: fontSize.body,
+    color: color.text,
+    fontFamily: fonts.bold,
+    paddingHorizontal: space[4],
+    paddingTop: space[3],
+  },
+  amount: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  amountKey: { fontSize: 15, color: color.textMuted, fontFamily: fonts.regular },
+  amountValue: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.heavy },
+  modal: { flex: 1, padding: space[4], gap: space[3], backgroundColor: color.background },
+});

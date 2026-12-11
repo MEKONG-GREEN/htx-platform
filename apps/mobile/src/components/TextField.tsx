@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 import { color, fontSize, radius, size } from '@htx/ui-tokens';
+import { Icon } from './icons';
 
 interface Props extends TextInputProps {
   label: string;
@@ -28,9 +29,10 @@ export function TextField({ label, error, hint, required = false, right, style, 
         {right}
       </View>
       {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
+        <View accessibilityRole="alert" style={styles.errorRow}>
+          <Icon name="alert" size={16} strokeWidth={2.2} color={color.danger} />
+          <Text style={styles.error}>{error}</Text>
+        </View>
       ) : hint ? (
         <Text style={styles.hint}>{hint}</Text>
       ) : null}
@@ -46,13 +48,13 @@ const styles = StyleSheet.create({
     minHeight: size.inputHeight,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
     borderRadius: radius.md,
     backgroundColor: color.surface,
     paddingRight: 6,
   },
-  boxError: { borderColor: color.danger, backgroundColor: color.dangerSoft },
+  boxError: { borderColor: color.danger, borderWidth: 1.5, backgroundColor: color.dangerSoft },
   input: {
     flex: 1,
     minHeight: size.inputHeight,
@@ -61,6 +63,12 @@ const styles = StyleSheet.create({
     color: color.text,
     fontFamily: 'BeVietnamPro_400Regular',
   },
-  error: { fontSize: fontSize.small, color: color.danger, fontFamily: 'BeVietnamPro_400Regular' },
+  errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  error: {
+    flex: 1,
+    fontSize: fontSize.small,
+    color: color.danger,
+    fontFamily: 'BeVietnamPro_700Bold',
+  },
   hint: { fontSize: fontSize.small, color: color.textMuted, fontFamily: 'BeVietnamPro_400Regular' },
 });

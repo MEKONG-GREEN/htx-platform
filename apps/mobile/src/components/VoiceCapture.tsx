@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
+import { Icon } from './icons';
 import { Badge } from './production';
-import { Card } from './ui';
+import { Card, fonts } from './ui';
 
 /**
  * Nói để điền hồ sơ (FN-13 B3, G5-03): dùng nhận dạng tiếng Việt có sẵn của điện thoại qua expo-speech-recognition.
@@ -53,7 +54,7 @@ export function VoiceCapture({
   };
 
   return (
-    <View style={{ gap: space[2] }}>
+    <View style={styles.wrap}>
       <Card style={styles.card}>
         <Pressable
           accessibilityRole="button"
@@ -61,7 +62,11 @@ export function VoiceCapture({
           onPress={() => void toggle()}
           style={[styles.mic, listening && styles.micOn]}
         >
-          <Text style={styles.micText}>{listening ? '■' : '●'}</Text>
+          {listening ? (
+            <Icon name="stop" size={26} filled color={color.textOnPrimary} />
+          ) : (
+            <Icon name="mic" size={30} strokeWidth={2} color={color.textOnPrimary} />
+          )}
         </Pressable>
         <Text style={styles.quote}>{text ? `“${text}”` : vi.staff.voiceHint}</Text>
       </Card>
@@ -78,18 +83,29 @@ export function VoiceCapture({
 }
 
 const styles = StyleSheet.create({
+  wrap: { gap: space[2] },
   card: { alignItems: 'center', gap: space[3], paddingVertical: space[4] },
   mic: {
-    width: 64,
-    height: 64,
+    width: 72,
+    height: 72,
     borderRadius: radius.pill,
     backgroundColor: color.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   micOn: { backgroundColor: color.danger },
-  micText: { color: color.textOnPrimary, fontSize: fontSize.title },
-  quote: { fontSize: fontSize.small, color: color.textMuted, textAlign: 'center' },
+  quote: {
+    fontSize: fontSize.body,
+    lineHeight: 22,
+    color: color.textSecondary,
+    textAlign: 'center',
+    fontFamily: fonts.regular,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
-  note: { fontSize: fontSize.small, color: color.textMuted, flexShrink: 1 },
+  note: {
+    fontSize: fontSize.small,
+    color: color.textMuted,
+    flexShrink: 1,
+    fontFamily: fonts.regular,
+  },
 });

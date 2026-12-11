@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatArea, formatNumber, vi } from '@htx/shared';
-import { radius, space } from '@htx/ui-tokens';
+import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { Badge, s } from '@/components/production';
+import { Icon } from '@/components/icons';
+import { Badge } from '@/components/production';
 import {
   AppBar,
   Card,
@@ -15,8 +16,8 @@ import {
   LoadError,
   Loading,
   Screen,
-  SectionLabel,
   Strip,
+  fonts,
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
 import { useHome } from '@/hooks/usePlatform';
@@ -72,7 +73,14 @@ export default function NKChiTiet() {
       vi.diary.kvMaterials,
       st.materials.map((m) => `${m.materialName ?? ''} ${formatNumber(m.qty)}`).join(', '),
     ]);
-  if (st.machines.length > 0) rows.push([vi.diary.kvMachines, machinesText(st.machines)]);
+  // Bước đã ghi luôn có dòng Máy móc (không dùng máy thì ghi rõ), để biết máy đã được ghi hay chưa.
+  if (st.status === 'confirmed' || st.machines.length > 0)
+    rows.push([
+      vi.diary.kvMachines,
+      st.machines.length > 0 ? machinesText(st.machines) : vi.diary.kvNoMachines,
+    ]);
+  const canShoot = write && plan.status !== 'closed' && count < MAX_PHOTOS;
+  const canEdit = st.status === 'confirmed' && adjust;
   return (
     <Screen
       bar={
@@ -86,58 +94,172 @@ export default function NKChiTiet() {
         />
       }
       footer={
-        <View style={{ gap: space[2] }}>
-          {write && plan.status !== 'closed' && count < MAX_PHOTOS ? (
-            <Button title={vi.diary.takeMore} onPress={() => void shoot()} loading={busy} />
+        <View style={sx.foot}>
+          {canEdit ? (
+            <View style={sx.grow}>
+              <GhostButton
+                title={vi.diary.editContent}
+                onPress={() => router.push({ pathname: '/SuaNhatKy', params: { id: st.id } })}
+              />
+            </View>
           ) : null}
-          {st.status === 'confirmed' && adjust ? (
-            <GhostButton
-              title={vi.diary.editContent}
-              onPress={() => router.push({ pathname: '/SuaNhatKy', params: { id: st.id } })}
-            />
-          ) : null}
+          <View style={sx.grow}>
+            <Button title={vi.diary.done} onPress={() => router.back()} />
+          </View>
         </View>
       }
     >
       {error ? <ErrorBanner text={error} /> : null}
       {plan.status === 'closed' ? <Strip text={vi.diary.closedNote} /> : null}
       {st.status === 'confirmed' ? (
-        <Strip
-          text={vi.diary.confirmedBy(st.doneOn ? dmy(st.doneOn) : '', st.confirmedByName ?? '')}
-        />
+        <View style={sx.ok}>
+          <Icon name="checkCircle" size={22} strokeWidth={2.4} color={color.primary} />
+          <Text style={sx.okText}>
+            {vi.diary.confirmedBy(st.doneOn ? dmy(st.doneOn) : '', st.confirmedByName ?? '')}
+          </Text>
+        </View>
       ) : (
         <Badge text={vi.diary.dueOn(dmy(st.dueOn))} tone="neutral" />
       )}
       {st.adjustedAfterClose ? <Badge text={vi.plan.adjusted} tone="warn" /> : null}
       {st.guide ? (
         <Card>
-          <Text style={s.muted}>{st.guide}</Text>
+          <Text style={sx.guide}>{st.guide}</Text>
         </Card>
       ) : null}
       {rows.length > 0 ? <KV rows={rows} /> : null}
-      {st.deviation && st.note ? <Strip text={vi.diary.changeNote(st.note)} /> : null}
-      <SectionLabel text={`${vi.diary.attachments} · ${vi.diary.photos(count)}`} />
-      <Text style={s.muted}>
-        {vi.diary.photoAnytime} {vi.diary.photoMax}
-      </Text>
-      <View style={[s.row, { flexWrap: 'wrap' }]}>
-        {shown.map((p) => (
-          <Image
-            key={p.id}
-            source={{ uri: p.url }}
-            style={{ width: 96, height: 96, borderRadius: radius.sm }}
-          />
-        ))}
-        {waiting.map((p) => (
-          <View key={p.id} style={{ gap: 2 }}>
-            <Image
-              source={{ uri: p.uri }}
-              style={{ width: 96, height: 96, borderRadius: radius.sm }}
-            />
-            <Text style={s.muted}>{vi.diary.photoWaiting}</Text>
-          </View>
-        ))}
-      </View>
+      {st.deviation && st.note ? (
+        <View style={sx.change}>
+          <Text style={sx.changeText}>{vi.diary.changeNote(st.note)}</Text>
+        </View>
+      ) : null}
+      <Card style={sx.panel}>
+        <View style={sx.panelHead}>
+          <Text style={sx.panelTitle}>{vi.diary.attachments}</Text>
+          <Text style={sx.muted}>{vi.diary.photos(count)}</Text>
+        </View>
+        <View style={sx.grid}>
+          {shown.map((p) => (
+            <Image key={p.id} source={{ uri: p.url }} style={sx.tile} />
+          ))}
+          {waiting.map((p) => (
+            <View key={p.id} style={sx.tile}>
+              <Image source={{ uri: p.uri }} style={sx.fill} />
+              <View style={sx.waiting}>
+                <Text style={sx.waitingText}>{vi.diary.photoWaiting}</Text>
+              </View>
+            </View>
+          ))}
+          {canShoot ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={vi.diary.takeMore}
+              disabled={busy}
+              onPress={() => void shoot()}
+              style={({ pressed }) => [sx.tile, sx.add, pressed && sx.addPressed]}
+            >
+              {busy ? (
+                <ActivityIndicator color={color.primary} />
+              ) : (
+                <>
+                  <Icon name="camera" size={22} strokeWidth={2} color={color.primary} />
+                  <Text style={sx.addText}>{vi.diary.takeMore}</Text>
+                </>
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+        <Text style={sx.muted}>
+          {vi.diary.photoAnytime} {vi.diary.photoMax}
+        </Text>
+      </Card>
     </Screen>
   );
 }
+
+const sx = StyleSheet.create({
+  foot: { flexDirection: 'row', gap: space[2] },
+  grow: { flex: 1 },
+  ok: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: space[3],
+    borderRadius: radius.md,
+    backgroundColor: color.successSoft,
+  },
+  okText: {
+    flex: 1,
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.primaryPressed,
+    fontFamily: fonts.bold,
+  },
+  guide: {
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.textSecondary,
+    fontFamily: fonts.regular,
+  },
+  change: {
+    paddingVertical: space[2],
+    paddingHorizontal: 10,
+    borderRadius: radius.md,
+    backgroundColor: color.warningSoft,
+  },
+  changeText: {
+    fontSize: fontSize.caption,
+    lineHeight: 18,
+    color: color.warning,
+    fontFamily: fonts.regular,
+  },
+  panel: { gap: space[2] },
+  panelHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  panelTitle: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  muted: {
+    fontSize: fontSize.caption,
+    lineHeight: 18,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  tile: {
+    width: '31.5%',
+    aspectRatio: 1,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: color.neutralSoft,
+  },
+  fill: { width: '100%', height: '100%' },
+  waiting: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingVertical: 2,
+    backgroundColor: color.scrim,
+    opacity: 0.75,
+  },
+  waitingText: {
+    fontSize: fontSize.small,
+    textAlign: 'center',
+    color: color.textOnPrimary,
+    fontFamily: fonts.bold,
+  },
+  add: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: color.primaryBorder,
+    backgroundColor: color.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[1],
+  },
+  addPressed: { backgroundColor: color.primarySoft },
+  addText: { fontSize: fontSize.caption, color: color.primary, fontFamily: fonts.bold },
+});

@@ -1,28 +1,29 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Link, LinkDataType, LinkInput, LinkMonths } from '@htx/api-client';
 import { ENUMS, vi } from '@htx/shared';
 import { space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
+import { FieldError, FieldLabel, GreyStrip } from '@/components/listParts';
 import { Chips, MultiChips } from '@/components/production';
 import {
   AppBar,
+  Card,
   ErrorBanner,
   GhostButton,
   LoadError,
   Loading,
   Screen,
-  SectionLabel,
   Strip,
 } from '@/components/ui';
 import { useCreateLink, useLink, useLinkOptions } from '@/hooks/useLink';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
-import { checkLink, toggleType, type LinkForm } from '@/logic/link';
+import { checkLink, linkOptionsError, toggleType, type LinkForm } from '@/logic/link';
 
 const MONTHS: LinkMonths[] = [3, 6, 12];
 
@@ -52,6 +53,8 @@ function Form({ parent }: { parent: Link | undefined }) {
   const [banner, setBanner] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
   const set = (patch: Partial<LinkForm>) => setF((v) => ({ ...v, ...patch }));
+  // Không lấy được danh sách HTX (chưa đồng ý điều khoản, mất mạng…): báo lý do thay vì để ô chọn trống.
+  const optsError = !parent && opts.isError ? linkOptionsError(opts.error) : null;
   const types = ENUMS.linkDataType.filter((t) => !parent?.dataTypes.includes(t));
 
   const htxOptions = parent
@@ -83,9 +86,7 @@ function Form({ parent }: { parent: Link | undefined }) {
       onError: (err) => {
         const fe = fieldErrors(err);
         setErrors(fe);
-        setBanner(
-          errorCount(fe) > 0 ? vi.form.errorCountSave(errorCount(fe)) : loginErrorText(err),
-        );
+        setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
       },
       onSuccess: (r) => {
         if (r.status === 'queued') setQueued(true);
@@ -98,11 +99,11 @@ function Form({ parent }: { parent: Link | undefined }) {
     <Screen
       bar={<AppBar title={parent ? vi.link.moreTitle : vi.link.newTitle} sub={vi.link.newSub} />}
       footer={
-        <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <View style={{ flex: 1 }}>
+        <View style={fs.footRow}>
+          <View style={fs.footCancel}>
             <GhostButton title={vi.link.cancel} onPress={() => router.back()} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={fs.footMain}>
             <Button
               title={vi.link.send}
               onPress={send}
@@ -116,42 +117,68 @@ function Form({ parent }: { parent: Link | undefined }) {
       {banner ? <ErrorBanner title={vi.form.errorTitle} text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
       <Strip text={vi.link.newStrip} />
-      <SelectField
-        label={vi.link.htx}
-        required
-        placeholder={vi.link.htxPlaceholder}
-        value={f.ownerHtxId}
-        options={htxOptions}
-        onChange={(v) => set({ ownerHtxId: v })}
-        disabled={!!parent}
-        error={errors.ownerHtxId}
-      />
-      <SectionLabel text={`${vi.link.dataTypes} *`} />
-      <MultiChips<LinkDataType>
-        options={types.map((t) => ({ value: t, label: vi.link.dataType[t] }))}
-        value={f.dataTypes}
-        onToggle={(t) => set({ dataTypes: toggleType(ENUMS.linkDataType, f.dataTypes, t) })}
-      />
-      {errors.dataTypes ? <ErrorBanner title={vi.link.dataTypes} text={errors.dataTypes} /> : null}
-      <SectionLabel text={vi.link.duration} />
-      {parent ? (
-        <Strip text={vi.link.months[parent.months] ?? ''} />
-      ) : (
-        <Chips<string>
-          options={MONTHS.map((m) => ({ value: String(m), label: vi.link.months[m] ?? '' }))}
-          value={f.months ? String(f.months) : null}
-          onChange={(v) => set({ months: Number(v) as LinkMonths })}
+      {optsError ? (
+        <View style={fs.optsError}>
+          <ErrorBanner title={vi.link.htx} text={optsError.text} />
+          <GhostButton
+            small
+            title={optsError.action === 'terms' ? vi.home.termsAction : vi.common.retry}
+            onPress={() =>
+              optsError.action === 'terms' ? router.push('/DieuKhoan') : void opts.refetch()
+            }
+          />
+        </View>
+      ) : null}
+      <Card>
+        <SelectField
+          label={vi.link.htx}
+          required
+          placeholder={vi.link.htxPlaceholder}
+          value={f.ownerHtxId}
+          options={htxOptions}
+          onChange={(v) => set({ ownerHtxId: v })}
+          disabled={!!parent}
+          error={errors.ownerHtxId}
         />
-      )}
-      {errors.months ? <ErrorBanner title={vi.link.duration} text={errors.months} /> : null}
-      <TextField
-        label={vi.link.reason}
-        multiline
-        placeholder={vi.link.reasonPlaceholder}
-        value={f.reason}
-        onChangeText={(v) => set({ reason: v })}
-        error={errors.reason}
-      />
+        <View style={fs.field}>
+          <FieldLabel text={vi.link.dataTypes} required />
+          <MultiChips<LinkDataType>
+            options={types.map((t) => ({ value: t, label: vi.link.dataType[t] }))}
+            value={f.dataTypes}
+            onToggle={(t) => set({ dataTypes: toggleType(ENUMS.linkDataType, f.dataTypes, t) })}
+          />
+          <FieldError text={errors.dataTypes} />
+        </View>
+        <View style={fs.field}>
+          <FieldLabel text={vi.link.duration} />
+          {parent ? (
+            <GreyStrip text={vi.link.months[parent.months] ?? ''} />
+          ) : (
+            <Chips<string>
+              options={MONTHS.map((m) => ({ value: String(m), label: vi.link.months[m] ?? '' }))}
+              value={f.months ? String(f.months) : null}
+              onChange={(v) => set({ months: Number(v) as LinkMonths })}
+            />
+          )}
+          <FieldError text={errors.months} />
+        </View>
+        <TextField
+          label={vi.link.reason}
+          multiline
+          placeholder={vi.link.reasonPlaceholder}
+          value={f.reason}
+          onChangeText={(v) => set({ reason: v })}
+          error={errors.reason}
+        />
+      </Card>
     </Screen>
   );
 }
+
+const fs = StyleSheet.create({
+  field: { gap: 6 },
+  optsError: { gap: space[2] },
+  footRow: { flexDirection: 'row', gap: space[3] },
+  footCancel: { width: 96 },
+  footMain: { flex: 1 },
+});

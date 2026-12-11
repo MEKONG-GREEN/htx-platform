@@ -2,7 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { vi } from '@htx/shared';
 import { CancelModal } from '@/components/CancelModal';
-import { AppBar, KV, LinkButton, LoadError, Loading, Screen, Strip } from '@/components/ui';
+import { DangerZone } from '@/components/listParts';
+import { AppBar, KV, LoadError, Loading, Screen, SectionLabel, Strip } from '@/components/ui';
 import { useCancelIssue, useIssue } from '@/hooks/useInventory';
 import { useHome } from '@/hooks/usePlatform';
 import { loginErrorText } from '@/logic/auth';
@@ -23,36 +24,39 @@ export default function ChiTietPhieuXuat() {
   if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
   const x = q.data;
   const write = canWrite(home.data?.modules, 'inventory');
+  const info: [string, string][] = [
+    [vi.issue.purpose, vi.issue.purposeLabel[x.purpose]],
+    ...(x.planName ? [[vi.issue.plan, x.planName] as [string, string]] : []),
+    ...(x.stepName ? [[vi.issue.step, x.stepName] as [string, string]] : []),
+    [x.purpose === 'sale' ? vi.issue.staffBuyer : vi.issue.receiver, x.staffName],
+    ...(x.reason ? [[vi.issue.reason, x.reason] as [string, string]] : []),
+  ];
+  const lines: [string, string][] = [
+    ...x.lines.map((l): [string, string] => [
+      l.materialName,
+      `${qty(l.qty)} ${l.unit}${l.amount !== null ? ` · ${money(l.amount)}` : ''}`,
+    ]),
+    ...(x.total !== null ? [[vi.issue.total, money(x.total)] as [string, string]] : []),
+    ...(x.payment
+      ? [[vi.issue.payment, vi.issue.paymentLabel[x.payment]] as [string, string]]
+      : []),
+    ...(x.remaining !== null && x.payment === 'debt'
+      ? [[vi.issue.remaining, money(x.remaining)] as [string, string]]
+      : []),
+  ];
   return (
-    <Screen
-      bar={<AppBar title={vi.issue.detailTitle(x.code)} sub={dmy(x.issuedOn)} />}
-      footer={
-        write && !x.cancelled ? (
-          <LinkButton danger title={vi.issue.cancel} onPress={() => setOpen(true)} />
-        ) : undefined
-      }
-    >
+    <Screen bar={<AppBar title={vi.issue.detailTitle(x.code)} sub={dmy(x.issuedOn)} />}>
       {x.cancelled ? <Strip text={vi.issue.cancelledNote(x.cancelReason ?? '')} /> : null}
-      <KV
-        rows={[
-          [vi.issue.purpose, vi.issue.purposeLabel[x.purpose]],
-          ...(x.planName ? [[vi.issue.plan, x.planName] as [string, string]] : []),
-          ...(x.stepName ? [[vi.issue.step, x.stepName] as [string, string]] : []),
-          [x.purpose === 'sale' ? vi.issue.staffBuyer : vi.issue.receiver, x.staffName],
-          ...(x.reason ? [[vi.issue.reason, x.reason] as [string, string]] : []),
-          ...x.lines.map((l): [string, string] => [
-            l.materialName,
-            `${qty(l.qty)} ${l.unit}${l.amount !== null ? ` · ${money(l.amount)}` : ''}`,
-          ]),
-          ...(x.total !== null ? [[vi.issue.total, money(x.total)] as [string, string]] : []),
-          ...(x.payment
-            ? [[vi.issue.payment, vi.issue.paymentLabel[x.payment]] as [string, string]]
-            : []),
-          ...(x.remaining !== null && x.payment === 'debt'
-            ? [[vi.issue.remaining, money(x.remaining)] as [string, string]]
-            : []),
-        ]}
-      />
+      <KV rows={info} />
+      <SectionLabel text={vi.issue.lines} />
+      <KV rows={lines} />
+      {write && !x.cancelled ? (
+        <DangerZone
+          note={vi.issue.cancelNote}
+          title={vi.issue.cancel}
+          onPress={() => setOpen(true)}
+        />
+      ) : null}
       {open ? (
         <CancelModal
           title={vi.issue.cancel}

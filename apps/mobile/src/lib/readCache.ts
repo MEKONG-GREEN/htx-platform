@@ -1,10 +1,11 @@
 import * as SQLite from 'expo-sqlite';
 import { ApiClientError } from '@htx/api-client';
-import { getHtxId } from './session';
+import { getHtxId, getUserId } from './session';
 
 /**
  * Bản đọc gần nhất của nhật ký, sản lượng lưu trong SQLite để mở được màn khi mất mạng (kế hoạch G4 mục 5). Chỉ dùng
- * bản lưu khi không gọi được máy chủ; lỗi nghiệp vụ (4xx) vẫn báo như thường. Khóa gồm HTX đang làm việc.
+ * bản lưu khi không gọi được máy chủ; lỗi nghiệp vụ (4xx) vẫn báo như thường. Khóa gồm người đăng nhập và HTX đang
+ * làm việc, để tài khoản khác dùng chung máy không đọc được bản lưu của nhau.
  */
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -29,7 +30,7 @@ export function isNetworkError(err: unknown): boolean {
 }
 
 export async function cached<T>(key: readonly unknown[], load: () => Promise<T>): Promise<T> {
-  const k = JSON.stringify([getHtxId(), ...key]);
+  const k = JSON.stringify([getUserId(), getHtxId(), ...key]);
   try {
     const data = await load();
     const d = await db();

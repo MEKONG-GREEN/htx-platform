@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiClientError } from '@htx/api-client';
 import { formatDateTime, formatNumber, lunarOfIsoDate, vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
+import { Icon, type IconName } from '@/components/icons';
 import { AppBar, Empty, fonts, GhostButton, LoadError, Loading, Screen } from '@/components/ui';
 import { useHome, useWeatherMonth } from '@/hooks/usePlatform';
 import { lunarMonthsOf, monthGrid, shiftMonth } from '@/logic/calendar';
@@ -39,7 +40,7 @@ export default function LichThoiTiet() {
     >
       <View style={styles.monthNav}>
         <NavBtn
-          label="‹"
+          icon="back"
           a11y={vi.weather.prevMonth}
           onPress={() => setYm(shiftMonth(ym.year, ym.month, -1))}
         />
@@ -51,7 +52,7 @@ export default function LichThoiTiet() {
           </Text>
         </View>
         <NavBtn
-          label="›"
+          icon="chevron"
           a11y={vi.weather.nextMonth}
           onPress={() => setYm(shiftMonth(ym.year, ym.month, 1))}
         />
@@ -81,7 +82,15 @@ export default function LichThoiTiet() {
                   ]}
                 >
                   <Text style={[styles.dayNo, c.today && styles.onDark]}>{c.day}</Text>
-                  <Text style={[styles.lunar, c.today && styles.onDark]}>{c.lunar}</Text>
+                  <Text
+                    style={[
+                      styles.lunar,
+                      c.lunarMark && styles.lunarMark,
+                      c.today && styles.onDarkSoft,
+                    ]}
+                  >
+                    {c.lunar}
+                  </Text>
                   {c.rainMm && c.rainMm !== '0' ? (
                     <Text style={[styles.rain, c.today && styles.onDark]}>
                       {formatNumber(c.rainMm)} {vi.weather.mm}
@@ -98,12 +107,13 @@ export default function LichThoiTiet() {
       <View style={styles.legend}>
         <Legend swatch={styles.today} text={vi.weather.legendToday} />
         <Legend swatch={styles.mark} text={vi.weather.legendLunar} />
-        <Text style={[styles.muted, { color: color.secondary }]}>
-          {vi.weather.mm} <Text style={styles.muted}>{vi.weather.legendRain}</Text>
-        </Text>
+        <View style={styles.legendItem}>
+          <Text style={styles.legendMm}>{vi.weather.mm}</Text>
+          <Text style={styles.muted}>{vi.weather.legendRain}</Text>
+        </View>
       </View>
       <View style={{ gap: space[2] }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={styles.fcHead}>
           <Text style={styles.section}>{vi.weather.next7}</Text>
           {w.data ? (
             <Text style={[styles.muted, w.data.stale && { color: color.warning }]}>
@@ -133,20 +143,22 @@ export default function LichThoiTiet() {
                   <Text
                     style={styles.fcDate}
                   >{`${f.date.slice(8, 10)}/${f.date.slice(5, 7)}`}</Text>
-                  <Text style={styles.muted}>{`${l.day}/${l.month}`}</Text>
+                  <Text style={styles.fcLunar}>{`${l.day}/${l.month}`}</Text>
+                  <Icon name="rain" size={26} strokeWidth={1.6} color={color.secondary} />
                   <Text style={styles.fcTemp}>{`${f.tempMaxC}°/${f.tempMinC}°`}</Text>
-                  <Text style={styles.rain}>{`${f.rainChancePct}%`}</Text>
+                  <Text style={styles.fcRain}>{`${f.rainChancePct}%`}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
         )}
+        {w.data ? <Text style={styles.muted}>{vi.weather.source[w.data.source]}</Text> : null}
       </View>
     </Screen>
   );
 }
 
-function NavBtn({ label, a11y, onPress }: { label: string; a11y: string; onPress: () => void }) {
+function NavBtn({ icon, a11y, onPress }: { icon: IconName; a11y: string; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -154,15 +166,15 @@ function NavBtn({ label, a11y, onPress }: { label: string; a11y: string; onPress
       onPress={onPress}
       style={styles.navBtn}
     >
-      <Text style={styles.navText}>{label}</Text>
+      <Icon name={icon} size={20} strokeWidth={2} color={color.text} />
     </Pressable>
   );
 }
 
 function Legend({ swatch, text }: { swatch: object; text: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <View style={[{ width: 14, height: 14, borderRadius: radius.sm }, swatch]} />
+    <View style={styles.legendItem}>
+      <View style={[styles.swatch, swatch]} />
       <Text style={styles.muted}>{text}</Text>
     </View>
   );
@@ -175,48 +187,63 @@ const styles = StyleSheet.create({
     height: size.touchTarget,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: color.border,
+    borderColor: color.divider,
     backgroundColor: color.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navText: { fontSize: fontSize.title, color: color.text, fontFamily: fonts.bold },
-  month: { fontSize: fontSize.title, color: color.text, fontFamily: fonts.heavy },
+  month: { fontSize: 18, letterSpacing: -0.4, color: color.text, fontFamily: fonts.heavy },
   muted: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
-  cal: { backgroundColor: color.surface, borderRadius: radius.lg, padding: space[2], gap: 4 },
+  cal: { gap: 4 },
   row: { flexDirection: 'row', gap: 4 },
   cell: { flex: 1, minHeight: 62 },
   head: {
-    minHeight: 24,
+    minHeight: 20,
     textAlign: 'center',
-    fontSize: fontSize.caption,
+    fontSize: fontSize.small,
+    letterSpacing: 0.5,
     color: color.textMuted,
     fontFamily: fonts.bold,
   },
   day: {
-    borderRadius: radius.md,
+    borderRadius: 10,
     alignItems: 'center',
-    paddingTop: 4,
+    paddingTop: 5,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: color.divider,
+    backgroundColor: color.surface,
   },
-  mark: { backgroundColor: color.primarySoft, borderColor: color.primaryBorder, borderWidth: 1 },
+  mark: { backgroundColor: color.primarySoft, borderColor: color.primaryBorder },
   today: { backgroundColor: color.primary, borderColor: color.primary },
   onDark: { color: color.textOnPrimary },
-  dayNo: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
-  lunar: { fontSize: 11, color: color.textMuted, fontFamily: fonts.regular },
-  rain: { fontSize: 11, color: color.secondary, fontFamily: fonts.bold },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3], alignItems: 'center' },
-  section: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  onDarkSoft: { color: color.primarySoft },
+  dayNo: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  lunar: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
+  lunarMark: { color: color.primary, fontFamily: fonts.bold },
+  rain: { fontSize: fontSize.small, marginTop: 2, color: color.secondary, fontFamily: fonts.bold },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'center' },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendMm: { fontSize: fontSize.small, color: color.secondary, fontFamily: fonts.bold },
+  swatch: { width: 12, height: 12, borderRadius: 4, borderWidth: 1 },
+  fcHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginTop: space[1],
+  },
+  section: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.heavy },
   fc: {
-    width: 72,
-    minHeight: 64,
+    width: 64,
     backgroundColor: color.surface,
-    borderRadius: radius.md,
-    padding: space[2],
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: color.divider,
+    paddingVertical: 10,
     alignItems: 'center',
     gap: 2,
   },
-  fcDate: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  fcDate: { fontSize: fontSize.caption, color: color.text, fontFamily: fonts.bold },
+  fcLunar: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
   fcTemp: { fontSize: fontSize.caption, color: color.text, fontFamily: fonts.bold },
+  fcRain: { fontSize: fontSize.small, color: color.secondary, fontFamily: fonts.bold },
 });

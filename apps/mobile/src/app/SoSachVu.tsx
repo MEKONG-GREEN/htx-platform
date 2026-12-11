@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { vi } from '@htx/shared';
-import { color, fontSize, radius, space } from '@htx/ui-tokens';
-import { Columns, Panel, SeasonChips } from '@/components/charts';
-import { s } from '@/components/production';
+import { color, fontSize, radius } from '@htx/ui-tokens';
+import { Columns, Note, Panel, PanelRow, SeasonChips } from '@/components/charts';
 import { ReportScreen } from '@/components/ReportScreen';
-import { Card, Empty, LoadError, Loading } from '@/components/ui';
+import { Empty, LoadError, Loading, fonts } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useLedgerReport, useReportSeasons } from '@/hooks/useReport';
-import { money } from '@/logic/inventory';
-import { ledgerView, num, seasonLabel, signedMoney, startPrice, stepPrice } from '@/logic/report';
+import { money, unitPrice } from '@/logic/money';
+import { ledgerView, num, seasonLabel, startPrice, stepPrice } from '@/logic/report';
 
 /**
  * Sổ sách vụ (SoSachVu, FN-30 B7, G8-10, G8-16): Thu = doanh thu hợp đồng chưa hủy của vụ; Chi = vật tư (phiếu nhập
@@ -30,15 +29,6 @@ export default function SoSachVu() {
   const canSimulate = r.mainKg !== undefined;
   const histVals = r.history.map((h) => BigInt(h.profitPerHa));
   const histMax = histVals.reduce((m, x) => (x > m ? x : m), 0n);
-  const line = (label: string, sub: string, amount: string, tone?: string) => (
-    <View style={[s.row, { justifyContent: 'space-between' }]}>
-      <View style={{ flex: 1 }}>
-        <Text style={s.strong}>{label}</Text>
-        <Text style={s.muted}>{sub}</Text>
-      </View>
-      <Text style={[s.strong, tone ? { color: tone } : null]}>{amount}</Text>
-    </View>
-  );
   const changeSeason = (id: string) => {
     setSeasonId(id);
     setPrice(null);
@@ -61,33 +51,41 @@ export default function SoSachVu() {
             [vi.report.ledger.service, money(v.service)],
             [
               v.profit >= 0n ? vi.report.ledger.profit : vi.report.ledger.loss,
-              signedMoney(v.profit.toString()),
+              money(v.profit.toString()),
             ],
-            [vi.report.ledger.perHa(num(r.areaHa)), signedMoney(v.perHa.toString())],
+            [vi.report.ledger.perHa(num(r.areaHa)), money(v.perHa.toString())],
           ],
         },
         {
           title: vi.report.ledger.history,
-          rows: r.history.map((h) => [seasonLabel(h), signedMoney(h.profitPerHa)]),
+          rows: r.history.map((h) => [seasonLabel(h), money(h.profitPerHa)]),
         },
       ]}
+      tabs={
+        <SeasonChips
+          seasons={seasons.data?.items ?? []}
+          value={r.season.seasonId}
+          onChange={changeSeason}
+        />
+      }
     >
-      <SeasonChips
-        seasons={seasons.data?.items ?? []}
-        value={r.season.seasonId}
-        onChange={changeSeason}
-      />
-      <Card style={{ gap: space[2] }}>
-        <Text style={s.muted}>{vi.report.ledger.price}</Text>
-        <View style={[s.row, { justifyContent: 'space-between' }]}>
+      <Panel title={v.profit >= 0n ? vi.report.ledger.profit : vi.report.ledger.loss}>
+        <Text style={[ls.hero, v.profit < 0n && { color: color.danger }]}>
+          {money(v.profit.toString())}
+        </Text>
+        <Note text={`${vi.report.ledger.perHa(num(r.areaHa))}: ${money(v.perHa.toString())}`} />
+        <View style={ls.priceRow}>
+          <Text style={ls.priceLabel}>{vi.report.ledger.price}</Text>
           <Step
             label="−"
             a11y={vi.report.ledger.minus}
             disabled={!canSimulate}
             onPress={() => setPrice(stepPrice(shown, -1))}
           />
-          <Text style={[s.checkLabel, { fontSize: fontSize.heading }]}>
-            {shown > 0n || price !== null ? money(shown) : vi.report.ledger.noPrice}
+          <Text style={ls.price}>
+            {shown > 0n || price !== null
+              ? unitPrice(shown, vi.report.ledger.priceUnit)
+              : vi.report.ledger.noPrice}
           </Text>
           <Step
             label="+"
@@ -96,36 +94,52 @@ export default function SoSachVu() {
             onPress={() => setPrice(stepPrice(shown, 1))}
           />
         </View>
-        <Text style={s.muted}>{vi.report.ledger.priceHint}</Text>
-      </Card>
+        <Note text={vi.report.ledger.priceHint} />
+      </Panel>
       <Panel title={vi.report.ledger.inOut}>
-        {line(
-          v.simulated
-            ? `${vi.report.ledger.revenue} (${vi.report.ledger.simulated})`
-            : vi.report.ledger.revenue,
-          v.simulated && r.mainKg
-            ? vi.report.ledger.revenueSim(num(r.mainKg), num(shown.toString()))
-            : vi.report.ledger.revenueSub,
-          money(v.revenue),
-        )}
-        {line(vi.report.ledger.material, vi.report.ledger.materialSub, `−${money(v.material)}`)}
-        {line(vi.report.ledger.service, vi.report.ledger.serviceSub, `−${money(v.service)}`)}
-        <View style={{ height: 1, backgroundColor: color.divider }} />
-        {line(
-          v.profit >= 0n ? vi.report.ledger.profit : vi.report.ledger.loss,
-          vi.report.ledger.perHa(num(r.areaHa)) + ': ' + signedMoney(v.perHa.toString()),
-          signedMoney(v.profit.toString()),
-          v.profit >= 0n ? color.success : color.danger,
-        )}
+        <View>
+          <PanelRow
+            first
+            title={
+              v.simulated
+                ? `${vi.report.ledger.revenue} (${vi.report.ledger.simulated})`
+                : vi.report.ledger.revenue
+            }
+            sub={
+              v.simulated && r.mainKg
+                ? vi.report.ledger.revenueSim(
+                    num(r.mainKg),
+                    unitPrice(shown, vi.report.ledger.priceUnit),
+                  )
+                : vi.report.ledger.revenueSub
+            }
+            value={money(v.revenue)}
+            tone={color.success}
+          />
+          <PanelRow
+            title={vi.report.ledger.material}
+            sub={vi.report.ledger.materialSub}
+            value={money(-v.material)}
+          />
+          <PanelRow
+            title={vi.report.ledger.service}
+            sub={vi.report.ledger.serviceSub}
+            value={money(-v.service)}
+          />
+        </View>
       </Panel>
       <Panel title={vi.report.ledger.production}>
         {r.production.length === 0 ? <Empty text={vi.report.empty} /> : null}
-        {r.production.map((p) => (
-          <View key={p.unit} style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={s.strong}>{vi.catalog.yieldUnit[p.unit]}</Text>
-            <Text style={s.strong}>{num(p.quantity)}</Text>
-          </View>
-        ))}
+        <View>
+          {r.production.map((p, i) => (
+            <PanelRow
+              key={p.unit}
+              first={i === 0}
+              title={vi.catalog.yieldUnit[p.unit]}
+              value={num(p.quantity)}
+            />
+          ))}
+        </View>
       </Panel>
       <Panel title={vi.report.ledger.history}>
         <Columns
@@ -134,16 +148,25 @@ export default function SoSachVu() {
             return {
               label: `${seasonLabel(h).split(' ')[0] ?? ''} ${String(h.year).slice(2)}`,
               value: histMax > 0n && x > 0n ? Number((x * 1000n) / histMax) / 1000 : 0,
-              tone: x >= 0n ? color.primary : color.danger,
+              tone:
+                x < 0n
+                  ? color.danger
+                  : i === r.history.length - 1
+                    ? color.primary
+                    : color.primaryBorder,
             };
           })}
         />
-        {r.history.map((h) => (
-          <View key={h.seasonId} style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={s.muted}>{seasonLabel(h)}</Text>
-            <Text style={s.strong}>{signedMoney(h.profitPerHa)}</Text>
-          </View>
-        ))}
+        <View>
+          {r.history.map((h, i) => (
+            <PanelRow
+              key={h.seasonId}
+              first={i === 0}
+              title={seasonLabel(h)}
+              value={money(h.profitPerHa)}
+            />
+          ))}
+        </View>
       </Panel>
     </ReportScreen>
   );
@@ -166,20 +189,39 @@ function Step({
       accessibilityLabel={a11y}
       disabled={disabled}
       onPress={onPress}
-      style={{
-        width: 48,
-        height: 48,
-        borderRadius: radius.pill,
-        borderWidth: 1,
-        borderColor: color.border,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.4 : 1,
-      }}
+      style={[ls.step, disabled && { opacity: 0.4 }]}
     >
-      <Text style={[s.checkLabel, { color: color.primary, fontSize: fontSize.title }]}>
-        {label}
-      </Text>
+      <Text style={ls.stepText}>{label}</Text>
     </Pressable>
   );
 }
+
+const ls = StyleSheet.create({
+  hero: {
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.8,
+    color: color.text,
+    fontFamily: fonts.heavy,
+  },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4 },
+  priceLabel: { flex: 1, fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  price: {
+    minWidth: 96,
+    textAlign: 'center',
+    fontSize: 18,
+    color: color.text,
+    fontFamily: fonts.bold,
+  },
+  step: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: color.primaryBorder,
+    backgroundColor: color.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: { fontSize: 20, color: color.primary, fontFamily: fonts.heavy },
+});

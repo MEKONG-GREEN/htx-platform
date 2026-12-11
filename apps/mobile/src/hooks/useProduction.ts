@@ -1,5 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  catalogListLivestock,
+  catalogListLivestockBreeds,
   catalogListMachineTypes,
   catalogListMaterials,
   catalogListVarieties,
@@ -12,14 +14,13 @@ import {
   planCopySources,
   planGet,
   planLandFree,
-  planParcelOptions,
+  planMemberOptions,
   planProcessOption,
   planProcessOptions,
   planSeason,
   planYear,
   type ConfirmResult,
   type ConfirmSteps,
-  type CropGroup,
   type DiaryPhoto,
   type DiaryStep,
   type HarvestInput,
@@ -28,13 +29,15 @@ import {
   type PhotoInput,
   type PlanDetail,
   type PlanInput,
+  type PlanKind,
+  type PlanSummary,
   type PlanSeasonSummary,
   type ProcessFeedbackInput,
   type ReasonInput,
   type Removed,
   type UpdateDiaryStep,
 } from '@htx/api-client';
-import { ENUMS, vi } from '@htx/shared';
+import { vi } from '@htx/shared';
 import { getHtxId } from '@/lib/session';
 import { submit } from '@/lib/outbox';
 import { cached } from '@/lib/readCache';
@@ -52,6 +55,8 @@ function need<T>(v: T | null): T {
 
 export const usePlanYear = (year: number | null) =>
   useQuery({
+    // Đổi năm: giữ bảng cũ trong lúc tải, tab năm không biến mất.
+    placeholderData: keepPreviousData,
     queryKey: ['plan', 'year', year],
     queryFn: async () => (await planYear(year === null ? undefined : { year })).data,
   });
@@ -73,7 +78,6 @@ export const usePlan = (id: string | undefined) =>
 export const useLandFree = (
   p: {
     seasonId: string;
-    landTypeId: string;
     from: string;
     to: string;
     excludePlanId?: string;
@@ -81,24 +85,30 @@ export const useLandFree = (
 ) =>
   useQuery({
     queryKey: ['plan', 'land-free', p],
-    enabled: p !== null && !!p.landTypeId && !!p.from && !!p.to,
+    enabled: p !== null && !!p.from && !!p.to,
     queryFn: async () => (await planLandFree(need(p))).data,
   });
 
-export const useParcelOptions = (
-  p: { seasonId: string; from: string; to: string; excludePlanId?: string } | null,
-) =>
+/** Thành viên HTX đang tham gia để chọn ở KHBuoc2 (bỏ thửa 09/12). */
+export const useMemberOptions = () =>
   useQuery({
-    queryKey: ['plan', 'parcel-options', p],
-    enabled: p !== null && !!p.from && !!p.to,
-    queryFn: async () => (await planParcelOptions(need(p))).data.items,
+    queryKey: ['plan', 'member-options'],
+    queryFn: async () => (await planMemberOptions()).data.items,
   });
 
-export const useProcessOptions = (varietyId: string | null) =>
+/** Quy trình để chọn ở KHBuoc3: theo giống cây (kế hoạch cây trồng) hoặc giống vật nuôi. */
+export const useProcessOptions = (subject: { kind: PlanKind; breedId: string } | null) =>
   useQuery({
-    queryKey: ['plan', 'process-options', varietyId],
-    enabled: !!varietyId,
-    queryFn: async () => (await planProcessOptions({ varietyId: varietyId ?? '' })).data.items,
+    queryKey: ['plan', 'process-options', subject?.kind, subject?.breedId],
+    enabled: subject !== null,
+    queryFn: async () =>
+      (
+        await planProcessOptions(
+          subject?.kind === 'livestock'
+            ? { livestockBreedId: subject.breedId }
+            : { varietyId: subject?.breedId ?? '' },
+        )
+      ).data.items,
   });
 
 export const useProcessOption = (id: string | undefined) =>
@@ -177,17 +187,44 @@ export const useMaterials = () =>
     queryFn: async () => (await catalogListMaterials()).data.items,
   });
 
-/** Nhóm cây hợp lệ (kế hoạch lưu nhóm cây dạng chuỗi lúc lưu). */
-const isCropGroup = (g: string | undefined): g is CropGroup =>
-  g !== undefined && (ENUMS.cropGroup as readonly string[]).includes(g);
+/** Kế hoạch lưu mã nhóm cây lúc lưu; mã rỗng thì chưa hỏi loại máy. */
+const isCropGroup = (g: string | undefined): g is string => g !== undefined && g !== '';
 
-export const useMachineTypes = (cropGroup: string | undefined) =>
-  useQuery({
-    queryKey: ['catalog', 'machine-types', cropGroup],
-    enabled: isCropGroup(cropGroup),
+/**
+ * Loại máy chọn được cho kế hoạch: kế hoạch vật nuôi chỉ máy lĩnh vực Chăn nuôi; kế hoạch cây trồng chỉ máy Trồng trọt
+ * áp dụng cho nhóm cây của kế hoạch.
+ */
+export const useMachineTypes = (plan: Pick<PlanSummary, 'kind' | 'cropGroup'> | undefined) => {
+  const livestock = plan?.kind === 'livestock';
+  const cropGroup = plan?.cropGroup;
+  return useQuery({
+    queryKey: ['catalog', 'machine-types', livestock ? 'livestock' : 'crop', cropGroup],
+    enabled: livestock || isCropGroup(cropGroup),
     queryFn: async () =>
-      (await catalogListMachineTypes(isCropGroup(cropGroup) ? { cropGroup } : undefined)).data
-        .items,
+      (
+        await catalogListMachineTypes(
+          livestock
+            ? { domain: 'livestock' }
+            : isCropGroup(cropGroup)
+              ? { domain: 'crop', cropGroup }
+              : { domain: 'crop' },
+        )
+      ).data.items,
+  });
+};
+
+/** Vật nuôi đang dùng (KHBuoc2 tab Vật nuôi). */
+export const useLivestock = () =>
+  useQuery({
+    queryKey: ['catalog', 'livestock', 'visible'],
+    queryFn: async () => (await catalogListLivestock()).data.items,
+  });
+
+/** Giống vật nuôi đang dùng (mọi vật nuôi; màn lọc theo vật nuôi đã chọn). */
+export const useLivestockBreeds = () =>
+  useQuery({
+    queryKey: ['catalog', 'livestock-breeds', 'visible'],
+    queryFn: async () => (await catalogListLivestockBreeds()).data.items,
   });
 
 export function htx(): string {

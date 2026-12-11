@@ -1,17 +1,16 @@
 import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
-import { Modal, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import type { Contract } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { color, space } from '@htx/ui-tokens';
+import { color, fontSize, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { s } from '@/components/production';
 import { TextField } from '@/components/TextField';
-import { AppBar, Card, ErrorBanner, GhostButton, Strip } from '@/components/ui';
+import { AppBar, Card, ErrorBanner, GhostButton, Strip, fonts } from '@/components/ui';
 import { useContractPayment } from '@/hooks/useReport';
-import { fieldErrors } from '@/logic/area';
+import { fieldErrors, firstError } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
-import { money, parseMoney } from '@/logic/inventory';
+import { groupMoneyInput, money, parseMoney } from '@/logic/money';
 import { dmy, todayVn } from '@/logic/production';
 import { contractRemaining } from '@/logic/report';
 
@@ -24,22 +23,20 @@ export function ContractPayments({ contract }: { contract: Contract }) {
   const [queued, setQueued] = useState(false);
   const remaining = contractRemaining(contract);
   return (
-    <Card style={{ gap: space[2] }}>
-      <Text style={s.checkLabel}>{vi.contractPay.title}</Text>
-      <View style={[s.row, { justifyContent: 'space-between' }]}>
-        <Text style={s.muted}>{vi.contractPay.paid}</Text>
-        <Text style={s.strong}>{money(contract.paid)}</Text>
+    <Card style={st.card}>
+      <Text style={st.title}>{vi.contractPay.title}</Text>
+      <View style={st.row}>
+        <Text style={st.key}>{vi.contractPay.paid}</Text>
+        <Text style={st.value}>{money(contract.paid)}</Text>
       </View>
-      <View style={[s.row, { justifyContent: 'space-between' }]}>
-        <Text style={s.muted}>{vi.contractPay.remaining}</Text>
-        <Text
-          style={[s.strong, remaining > 0n ? { color: color.warning } : { color: color.success }]}
-        >
+      <View style={[st.row, st.line]}>
+        <Text style={st.key}>{vi.contractPay.remaining}</Text>
+        <Text style={[st.value, { color: remaining > 0n ? color.warning : color.success }]}>
           {remaining > 0n ? money(remaining) : vi.contractPay.full}
         </Text>
       </View>
       {contract.payments.map((p) => (
-        <Text key={p.id} style={s.muted}>
+        <Text key={p.id} style={[st.pay, st.line]}>
           {vi.contractPay.row(dmy(p.paidOn), money(p.amount))}
         </Text>
       ))}
@@ -72,7 +69,7 @@ function PayModal({
 }) {
   const pay = useContractPayment();
   const [id] = useState(() => Crypto.randomUUID());
-  const [amount, setAmount] = useState(remaining.toString());
+  const [amount, setAmount] = useState(() => groupMoneyInput(remaining.toString()));
   const [error, setError] = useState<string | null>(null);
   const save = () => {
     const v = parseMoney(amount);
@@ -83,14 +80,15 @@ function PayModal({
     pay.mutate(
       { id: contract.id, body: { id, amount: v.toString(), paidOn: todayVn() } },
       {
-        onError: (e) => setError(fieldErrors(e).amount ?? loginErrorText(e)),
+        onError: (e) =>
+          setError(fieldErrors(e).amount ?? firstError(fieldErrors(e)) ?? loginErrorText(e)),
         onSuccess: (r) => onClose(r.status === 'queued'),
       },
     );
   };
   return (
     <Modal visible animationType="slide" onRequestClose={() => onClose(false)}>
-      <View style={{ flex: 1, padding: space[4], gap: space[3] }}>
+      <View style={st.modal}>
         <AppBar
           title={vi.contractPay.modalTitle}
           sub={contract.code}
@@ -101,10 +99,10 @@ function PayModal({
           label={vi.contractPay.amount}
           keyboardType="number-pad"
           value={amount}
-          onChangeText={setAmount}
+          onChangeText={(t) => setAmount(groupMoneyInput(t))}
           hint={vi.contractPay.amountHint(money(remaining))}
         />
-        <Text style={s.muted}>
+        <Text style={st.key}>
           {vi.contractPay.date}: {dmy(todayVn())}
         </Text>
         <Button title={vi.contractPay.save} onPress={save} loading={pay.isPending} />
@@ -112,3 +110,19 @@ function PayModal({
     </Modal>
   );
 }
+
+const st = StyleSheet.create({
+  card: { gap: space[2] },
+  title: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space[3],
+    paddingVertical: space[1],
+  },
+  line: { borderTopWidth: 1, borderTopColor: color.divider, paddingTop: space[2] },
+  key: { fontSize: 15, color: color.textMuted, fontFamily: fonts.regular },
+  value: { fontSize: 15, color: color.text, fontFamily: fonts.bold },
+  pay: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
+  modal: { flex: 1, padding: space[4], gap: space[3], backgroundColor: color.background },
+});

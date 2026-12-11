@@ -19,11 +19,14 @@ const MAX_POINTS = 2000;
 export function SignaturePad({
   strokes,
   onChange,
+  onDrawing,
   disabled = false,
   invalid = false,
 }: {
   strokes: Strokes;
   onChange: (next: Strokes) => void;
+  /** Báo đang vẽ (true) hoặc đã nhấc tay (false): màn chứa khung khóa cuộn trong lúc vẽ. */
+  onDrawing?: (drawing: boolean) => void;
   disabled?: boolean;
   invalid?: boolean;
 }) {
@@ -40,7 +43,12 @@ export function SignaturePad({
       style={[styles.box, invalid && { borderColor: color.danger }, disabled && { opacity: 0.6 }]}
       onStartShouldSetResponder={() => !disabled && strokes.length < MAX_STROKES}
       onMoveShouldSetResponder={() => !disabled}
-      onResponderGrant={(e) => setLive([at(e.nativeEvent.locationX, e.nativeEvent.locationY)])}
+      // Đang ký thì không nhường cử chỉ cho ScrollView cha: kéo dọc vẫn là nét ký, không cuộn trang.
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => {
+        onDrawing?.(true);
+        setLive([at(e.nativeEvent.locationX, e.nativeEvent.locationY)]);
+      }}
       onResponderMove={(e) => {
         const p = at(e.nativeEvent.locationX, e.nativeEvent.locationY);
         setLive((cur) => (cur && cur.length < MAX_POINTS ? [...cur, p] : cur));
@@ -48,11 +56,20 @@ export function SignaturePad({
       onResponderRelease={() => {
         if (live) onChange([...strokes, live]);
         setLive(null);
+        onDrawing?.(false);
       }}
-      onResponderTerminate={() => setLive(null)}
+      onResponderTerminate={() => {
+        setLive(null);
+        onDrawing?.(false);
+      }}
     >
-      {all.length === 0 ? <Text style={styles.hint}>{vi.sign.signBox}</Text> : null}
-      <Svg width={size.w} height={size.h} style={StyleSheet.absoluteFill}>
+      {/* Con không nhận chạm: tọa độ locationX/Y luôn tính theo khung ký, không theo nét Svg hay dòng chữ. */}
+      {all.length === 0 ? (
+        <Text style={styles.hint} pointerEvents="none">
+          {vi.sign.signBox}
+        </Text>
+      ) : null}
+      <Svg width={size.w} height={size.h} style={StyleSheet.absoluteFill} pointerEvents="none">
         {all.map((s, i) => (
           <Polyline
             key={i}

@@ -4,6 +4,7 @@ import type { ModuleKey } from '@htx/api-client';
 import { MODULES, vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
+import { Icon } from '@/components/icons';
 import { AppBar, fonts, GhostButton, KV, LoadError, Loading, Screen, Steps } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 
@@ -37,7 +38,7 @@ export default function KhongCoQuyen() {
     >
       <View style={styles.head}>
         <View style={styles.lock}>
-          <Text style={styles.lockText}>🔒</Text>
+          <Icon name="lock" size={34} strokeWidth={2} color={color.warning} />
         </View>
         <Text style={styles.title}>{vi.noAccess.title}</Text>
         <Text style={styles.text}>
@@ -64,6 +65,7 @@ export default function KhongCoQuyen() {
         items={[vi.noAccess.step1(htx), vi.noAccess.step2, vi.noAccess.step3]}
       />
       <View style={styles.contact}>
+        <Icon name="mail" size={20} strokeWidth={2} color={color.secondary} />
         <Text style={styles.contactText}>{vi.contact.adminByEmail}</Text>
       </View>
     </Screen>
@@ -71,7 +73,13 @@ export default function KhongCoQuyen() {
 }
 
 const styles = StyleSheet.create({
-  head: { alignItems: 'center', gap: space[2], paddingVertical: space[2] },
+  head: {
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 18,
+    paddingBottom: 6,
+    paddingHorizontal: space[2],
+  },
   lock: {
     width: 72,
     height: 72,
@@ -80,15 +88,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lockText: { fontSize: fontSize.heading },
-  title: { fontSize: 22, color: color.text, fontFamily: fonts.heavy, textAlign: 'center' },
+  title: {
+    fontSize: 20,
+    lineHeight: 26,
+    letterSpacing: -0.2,
+    color: color.text,
+    fontFamily: fonts.bold,
+    textAlign: 'center',
+  },
   text: {
-    fontSize: fontSize.small,
-    color: color.textMuted,
+    fontSize: 15,
+    lineHeight: 22,
+    color: color.textSecondary,
     fontFamily: fonts.regular,
     textAlign: 'center',
   },
-  state: { fontSize: fontSize.small, fontFamily: fonts.bold },
-  contact: { backgroundColor: color.primarySoft, borderRadius: radius.md, padding: space[3] },
-  contactText: { fontSize: fontSize.small, color: color.primary, fontFamily: fonts.bold },
+  state: { fontSize: 15, fontFamily: fonts.bold },
+  contact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: color.secondarySoft,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: space[3],
+  },
+  contactText: {
+    flex: 1,
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.secondary,
+    fontFamily: fonts.bold,
+  },
 });

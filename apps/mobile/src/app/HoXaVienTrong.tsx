@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
-import { s } from '@/components/production';
-import { AppBar, GhostButton, Screen, Strip } from '@/components/ui';
+import { color, fontSize, radius, space } from '@htx/ui-tokens';
+import { Icon, type IconName } from '@/components/icons';
+import { AppBar, cardShadow, fonts, GhostButton, Screen, Strip } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useStaffList } from '@/hooks/useStaff';
 import { canWrite } from '@/logic/production';
@@ -25,23 +25,22 @@ export default function HoXaVienTrong() {
       }
       footer={<GhostButton title={vi.staff.later} onPress={() => router.replace('/TrangChu')} />}
     >
-      <View style={{ alignItems: 'center', gap: space[2], paddingVertical: space[6] }}>
-        <Text style={s.strong}>{vi.staff.emptyTitle}</Text>
+      <View style={styles.empty}>
+        <View style={styles.emptyIcon}>
+          <Icon name="people" size={44} strokeWidth={1.6} />
+        </View>
+        <Text style={styles.emptyTitle}>{vi.staff.emptyTitle}</Text>
+        <Text style={styles.emptySub}>{vi.staff.emptySub}</Text>
       </View>
       {write ? (
         <>
-          <Pressable
-            accessibilityRole="button"
+          <Option
+            icon="plus"
+            title={vi.staff.addOne}
+            sub={vi.staff.addOneSub}
             onPress={() => router.push('/ThemHo')}
-            style={s.item}
-          >
-            <Text style={s.checkLabel}>{vi.staff.addOne}</Text>
-            <Text style={s.muted}>{vi.staff.addOneSub}</Text>
-          </Pressable>
-          <View style={s.item}>
-            <Text style={s.checkLabel}>{vi.staff.addPaper}</Text>
-            <Text style={s.muted}>{vi.staff.noService}</Text>
-          </View>
+          />
+          <Option icon="camera" title={vi.staff.addPaper} sub={vi.staff.noService} />
         </>
       ) : (
         <Strip text={vi.home.viewOnly} />
@@ -49,3 +48,91 @@ export default function HoXaVienTrong() {
     </Screen>
   );
 }
+
+/** Thẻ lựa chọn (.op): ô icon xanh, tiêu đề đậm, dòng phụ, mũi tên. Không có onPress thì tắt. */
+function Option({
+  icon,
+  title,
+  sub,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  sub: string;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !onPress }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.op, pressed && styles.opPressed]}
+    >
+      <View style={styles.opIcon}>
+        <Icon name={icon} size={22} strokeWidth={icon === 'plus' ? 2 : 1.8} />
+      </View>
+      <View style={styles.opText}>
+        <Text style={styles.opTitle}>{title}</Text>
+        <Text style={styles.opSub}>{sub}</Text>
+      </View>
+      {onPress ? <Icon name="chevron" size={20} color={color.textMuted} /> : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  empty: {
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 28,
+    paddingBottom: space[2],
+    paddingHorizontal: space[4],
+  },
+  emptyIcon: {
+    width: 88,
+    height: 88,
+    borderRadius: radius.pill,
+    backgroundColor: color.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontSize: 20,
+    letterSpacing: -0.4,
+    color: color.text,
+    fontFamily: fonts.bold,
+    textAlign: 'center',
+  },
+  emptySub: {
+    maxWidth: 300,
+    fontSize: 15,
+    lineHeight: 22,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+    textAlign: 'center',
+  },
+  op: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    minHeight: 64,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    ...cardShadow,
+  },
+  opPressed: { backgroundColor: color.rowHighlight },
+  opIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: color.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  opText: { flex: 1, gap: 2 },
+  opTitle: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  opSub: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+});

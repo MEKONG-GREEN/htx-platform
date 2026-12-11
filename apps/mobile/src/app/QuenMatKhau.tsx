@@ -5,7 +5,7 @@ import { ApiClientError } from '@htx/api-client';
 import { vi } from '@htx/shared';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
-import { AppBar, DoneView, ErrorBanner, Screen, styles as ui } from '@/components/ui';
+import { AppBar, Card, DoneView, ErrorBanner, Screen, Strip, styles as ui } from '@/components/ui';
 import { useForgotPassword, useVerifyOtp } from '@/hooks/useAuth';
 import { isOtp, loginErrorText, resendLeft } from '@/logic/auth';
 
@@ -88,38 +88,44 @@ export default function QuenMatKhau() {
         )
       }
     >
-      {otpError || sendError ? <ErrorBanner text={vi.form.errorCount(1)} /> : null}
-      <TextField
-        label={vi.forgot.login}
-        required
-        autoCapitalize="none"
-        value={login}
-        onChangeText={setLogin}
-        editable={sentAt === null}
-        error={sendError}
-      />
-      {sentAt !== null ? (
-        <View style={{ gap: 6 }}>
-          <TextField
-            label={vi.forgot.otp}
-            required
-            placeholder={vi.forgot.otpPlaceholder}
-            keyboardType="number-pad"
-            maxLength={6}
-            value={otp}
-            onChangeText={setOtp}
-            error={otpError}
-            hint={vi.forgot.sent}
-          />
-          {left > 0 ? (
-            <Text style={ui.muted}>{vi.forgot.resendIn(left)}</Text>
-          ) : (
-            <Pressable accessibilityRole="button" onPress={sendCode} style={ui.link}>
-              <Text style={ui.linkText}>{vi.forgot.resend}</Text>
-            </Pressable>
-          )}
-        </View>
+      {otpError || sendError ? (
+        <ErrorBanner text={vi.form.errorCount(1)} />
+      ) : sentAt === null ? (
+        <Strip text={vi.forgot.hint} />
       ) : null}
+      <Card>
+        <TextField
+          label={vi.forgot.login}
+          required
+          autoCapitalize="none"
+          value={login}
+          onChangeText={setLogin}
+          editable={sentAt === null}
+          error={sendError}
+        />
+        {sentAt !== null ? (
+          <View style={{ gap: 6 }}>
+            <TextField
+              label={vi.forgot.otp}
+              required
+              placeholder={vi.forgot.otpPlaceholder}
+              keyboardType="number-pad"
+              maxLength={6}
+              value={otp}
+              onChangeText={setOtp}
+              error={otpError}
+              hint={vi.forgot.sent}
+            />
+            {left > 0 ? (
+              <Text style={ui.muted}>{vi.forgot.resendIn(left)}</Text>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={sendCode} style={ui.link}>
+                <Text style={ui.linkText}>{vi.forgot.resend}</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : null}
+      </Card>
     </Screen>
   );
 }

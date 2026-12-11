@@ -2,27 +2,22 @@ import type {
   DiaryStep,
   HarvestBatch,
   MachineUse,
-  PlanParcelInput,
-  PlanParcelOption,
+  PlanKind,
   PlanSummary,
   SeasonKind,
   SuggestedMaterial,
 } from '@htx/api-client';
 import { formatArea, formatDate, formatNumber, vi } from '@htx/shared';
 import { formatThousandths, parseArea } from './area';
+import { LIVESTOCK, parseHeads } from './livestock';
 
 /**
  * Logic thuần của kế hoạch, nhật ký, sản lượng (FN-14..16). Số nghiệp vụ là chuỗi tối đa 3 chữ số lẻ, tính bằng
  * số nguyên phần nghìn (bigint), không dùng số thực.
  */
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /** Hôm nay theo giờ Việt Nam, dạng yyyy-MM-dd (bước đến hạn khi hôm nay ≥ ngày dự kiến, FN-15 BR-01). */
-export function todayVn(now: Date = new Date()): string {
-  const t = new Date(now.getTime() + 7 * 3600_000);
-  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
-}
+export { todayVn } from '@htx/shared';
 
 /** "2026-12-08" → "08/12/2026". */
 export function dmy(iso: string): string {
@@ -44,9 +39,19 @@ export function normalizeQty(s: string): string {
   return s.trim().replace(',', '.');
 }
 
-/** Diện tích kế hoạch = tổng diện tích trồng trên các thửa (FN-14 B3, G4-01). Ô sai bỏ qua. */
-export function sumParcels(parcels: readonly Pick<PlanParcelInput, 'areaHa'>[]): string {
-  return formatThousandths(parcels.reduce((s, p) => s + (parseArea(p.areaHa) ?? 0n), 0n));
+/**
+ * Thành viên tham gia trong bản nháp: diện tích (kế hoạch cây trồng) hoặc số con (kế hoạch vật nuôi) là chuỗi người
+ * dùng gõ; đổi sang PlanMemberInput khi lưu.
+ */
+export interface DraftMember {
+  staffId: string;
+  areaHa: string;
+  headCount?: string;
+}
+
+/** Diện tích kế hoạch = tổng diện tích của các thành viên tham gia (bỏ thửa 09/12). Ô sai bỏ qua. */
+export function sumMembers(members: readonly Pick<DraftMember, 'areaHa'>[]): string {
+  return formatThousandths(members.reduce((s, m) => s + (parseArea(m.areaHa) ?? 0n), 0n));
 }
 
 /** Số ha vượt đất còn trống; null khi không vượt (KHBuoc2Loi "Vượt X ha so với đất lúa còn trống"). */
@@ -57,35 +62,41 @@ export function overFree(area: string, free: string): string | null {
   return formatThousandths(a - f);
 }
 
-/**
- * Thửa chọn được cho kế hoạch: cùng loại đất với thửa đã chọn đầu tiên (G4-02); thửa đang thuộc kế hoạch khác chỉ
- * chọn được khi đánh dấu Xen canh (BR-03).
- */
-export function selectableParcels(
-  options: readonly PlanParcelOption[],
-  chosen: readonly PlanParcelInput[],
-  intercrop: boolean,
-): { option: PlanParcelOption; disabled: boolean; note: string | null }[] {
-  const first = options.find((o) => chosen.some((c) => c.parcelId === o.id));
-  return options.map((o) => {
-    const otherType = first !== undefined && o.landTypeId !== first.landTypeId;
-    const busy = o.busyWith != null && !intercrop;
-    return {
-      option: o,
-      disabled: otherType || busy,
-      note: o.busyWith ? vi.plan.parcelBusy(o.busyWith) : null,
-    };
-  });
+/** Bật/tắt chọn một thành viên tham gia; mới chọn thì diện tích để trống cho người dùng nhập. */
+export function toggleMember(chosen: readonly DraftMember[], staffId: string): DraftMember[] {
+  return chosen.some((c) => c.staffId === staffId)
+    ? chosen.filter((c) => c.staffId !== staffId)
+    : [...chosen, { staffId, areaHa: '' }];
 }
 
-/** Bật/tắt chọn một thửa; mới chọn thì diện tích trồng mặc định là cả thửa. */
-export function toggleParcel(
-  chosen: readonly PlanParcelInput[],
-  option: Pick<PlanParcelOption, 'id' | 'areaHa'>,
-): PlanParcelInput[] {
-  return chosen.some((c) => c.parcelId === option.id)
-    ? chosen.filter((c) => c.parcelId !== option.id)
-    : [...chosen, { parcelId: option.id, areaHa: option.areaHa }];
+/** Đổi diện tích của một thành viên đã chọn. */
+export function setMemberArea(
+  chosen: readonly DraftMember[],
+  staffId: string,
+  areaHa: string,
+): DraftMember[] {
+  return chosen.map((c) => (c.staffId === staffId ? { ...c, areaHa } : c));
+}
+
+/**
+ * Lỗi theo thành viên: chưa chọn ai, diện tích (cây trồng) hoặc số con (vật nuôi) không lớn hơn 0. Khóa là staffId,
+ * '' là lỗi chung.
+ */
+export function memberErrors(
+  chosen: readonly DraftMember[],
+  kind: PlanKind = 'crop',
+): Record<string, string> {
+  if (chosen.length === 0) return { '': vi.plan.err.members };
+  const out: Record<string, string> = {};
+  for (const c of chosen) {
+    if (kind === 'livestock') {
+      if (parseHeads(c.headCount ?? '') === null) out[c.staffId] = vi.plan.err.memberHeads;
+      continue;
+    }
+    const a = parseArea(normalizeQty(c.areaHa));
+    if (a === null || a <= 0n) out[c.staffId] = vi.plan.err.memberArea;
+  }
+  return out;
 }
 
 /**
@@ -136,9 +147,12 @@ export function groupByStage(steps: readonly DiaryStep[]): StageGroup[] {
   return out;
 }
 
-/** Bước đã qua ngày dự kiến mà chưa xác nhận: nhãn "Quá ngày", không chặn (FN-15 BR-01). */
-export function isOverdue(step: Pick<DiaryStep, 'status' | 'dueOn'>, today: string): boolean {
-  return step.status === 'pending' && step.dueOn < today;
+/**
+ * Bước đã qua hạn cuối mà chưa xác nhận: nhãn "Quá ngày", không chặn (FN-15 BR-01). Bước không có hạn cuối (quy trình
+ * để "Đến" trống, Không ngày, hay theo ngày thu hoạch thực tế khi chưa thu) không bao giờ quá ngày.
+ */
+export function isOverdue(step: Pick<DiaryStep, 'status' | 'dueUntil'>, today: string): boolean {
+  return step.status === 'pending' && step.dueUntil !== undefined && step.dueUntil < today;
 }
 
 /** Bước đến hạn: hôm nay ≥ ngày dự kiến (FN-15 BR-01). */
@@ -188,8 +202,18 @@ export function harvestLeft(planArea: string, harvested: string, editing?: strin
   return formatThousandths(p > h ? p - h : 0n);
 }
 
-/** Dòng đợt thu (DSSanLuong): "Thu 12,5 ha · Máy gặt · 2 máy · độ ẩm 23%". */
+/**
+ * Dòng đợt thu (DSSanLuong): "Thu 12,5 ha · Máy gặt · 2 máy · độ ẩm 23%"; đợt xuất chuồng: "12 con · 3,5 tấn ·
+ * Máy trộn · 1 máy".
+ */
 export function batchRow(b: HarvestBatch): string {
+  if (b.headCount !== undefined) {
+    return vi.harvest.outRow(
+      vi.plan.heads(formatNumber(String(b.headCount))),
+      qtyText(b.quantity, b.unit),
+      machinesText(b.machines),
+    );
+  }
   return vi.harvest.row(
     b.areaHa ? formatArea(b.areaHa) : null,
     machinesText(b.machines),
@@ -212,9 +236,14 @@ export function quantityLabel(plan: Pick<PlanSummary, 'cropGroup'>): string {
   return plan.cropGroup === 'rice' ? vi.harvest.quantityRice : vi.harvest.quantity;
 }
 
-/** Lọc kế hoạch theo nhóm cây (NKCay chips Tất cả / Lúa / Hoa màu / Cây ăn trái, G4-14). */
+/**
+ * Lọc kế hoạch theo nhóm cây (NKCay chips Tất cả / Lúa / Hoa màu / Cây ăn trái, G4-14); chip LIVESTOCK lọc kế hoạch
+ * vật nuôi.
+ */
 export function filterByGroup(plans: readonly PlanSummary[], group: string | null): PlanSummary[] {
-  return group === null ? [...plans] : plans.filter((p) => p.cropGroup === group);
+  if (group === null) return [...plans];
+  if (group === LIVESTOCK) return plans.filter((p) => p.kind === 'livestock');
+  return plans.filter((p) => p.kind !== 'livestock' && p.cropGroup === group);
 }
 
 /** Người dùng có quyền Nhập module (nút ghi chỉ hiện khi có, FN-07 ma trận quyền). */

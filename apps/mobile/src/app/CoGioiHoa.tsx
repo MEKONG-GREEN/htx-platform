@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { vi } from '@htx/shared';
-import { color, space } from '@htx/ui-tokens';
+import { color, fontSize, space } from '@htx/ui-tokens';
 import { BarRow, Kpi, KpiRow, Legend, Panel, SeasonChips, Track } from '@/components/charts';
-import { s } from '@/components/production';
 import { ReportScreen } from '@/components/ReportScreen';
-import { Empty, LoadError, Loading } from '@/components/ui';
+import { Empty, LoadError, Loading, fonts } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useMechReport, useReportSeasons } from '@/hooks/useReport';
 import { num, seasonLabel } from '@/logic/report';
@@ -85,10 +84,10 @@ export default function CoGioiHoa() {
         />
         {r.byMachine.length === 0 ? <Empty text={vi.report.empty} /> : null}
         {r.byMachine.map((m) => (
-          <View key={m.machineTypeId} style={{ gap: space[1] }}>
-            <View style={[s.row, { justifyContent: 'space-between' }]}>
-              <Text style={[s.strong, { flex: 1 }]}>{m.name}</Text>
-              <Text style={s.muted}>{vi.report.mech.usesN(m.uses)}</Text>
+          <View key={m.machineTypeId} style={st.machine}>
+            <View style={st.head}>
+              <Text style={st.name}>{m.name}</Text>
+              <Text style={st.uses}>{vi.report.mech.usesN(m.uses)}</Text>
             </View>
             <Track
               parts={[
@@ -97,7 +96,7 @@ export default function CoGioiHoa() {
                 { value: m.staff / maxUses, tone: color.secondary },
               ]}
             />
-            <Text style={s.muted}>{workloads(m)}</Text>
+            <Text style={st.sub}>{workloads(m)}</Text>
           </View>
         ))}
       </Panel>
@@ -106,3 +105,11 @@ export default function CoGioiHoa() {
     </ReportScreen>
   );
 }
+
+const st = StyleSheet.create({
+  machine: { gap: space[1] },
+  head: { flexDirection: 'row', alignItems: 'baseline', gap: space[2] },
+  name: { flex: 1, fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  uses: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.heavy },
+  sub: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+});

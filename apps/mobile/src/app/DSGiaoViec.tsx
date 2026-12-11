@@ -1,12 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
 import type { TaskTab } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
-import { Badge, Chips, s } from '@/components/production';
+import { FilterChips, ListCard, ListRow, SearchBox } from '@/components/listParts';
+import { Badge } from '@/components/production';
 import { AppBar, Empty, LoadError, Loading, Screen } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useTasks } from '@/hooks/useTask';
@@ -21,6 +19,7 @@ export default function DSGiaoViec() {
   const list = useTasks(q, tab);
   const write = canWrite(home.data?.modules, 'task');
   const c = list.data?.counts;
+  const items = list.data?.items ?? [];
   return (
     <Screen
       bar={<AppBar title={vi.task.listTitle} sub={vi.task.listSub} />}
@@ -28,8 +27,8 @@ export default function DSGiaoViec() {
         write ? <Button title={vi.task.add} onPress={() => router.push('/GiaoViec')} /> : undefined
       }
     >
-      <TextField label={vi.task.search} value={q} onChangeText={setQ} autoCorrect={false} />
-      <Chips<TaskTab>
+      <SearchBox value={q} onChangeText={setQ} placeholder={vi.task.search} />
+      <FilterChips<TaskTab>
         options={[
           { value: 'active', label: vi.task.tabActive(c?.active ?? 0) },
           { value: 'overdue', label: vi.task.tabOverdue(c?.overdue ?? 0) },
@@ -40,24 +39,24 @@ export default function DSGiaoViec() {
       />
       {list.isPending ? <Loading /> : null}
       {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
-      {list.data?.items.length === 0 ? <Empty text={vi.task.empty} /> : null}
-      {list.data?.items.map((t) => {
-        const b = taskBadge(t);
-        return (
-          <Pressable
-            key={t.id}
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/ChiTietViec', params: { id: t.id } })}
-            style={[s.item, { gap: space[1] }]}
-          >
-            <Text style={s.checkLabel}>{t.title}</Text>
-            <View style={[s.row, { justifyContent: 'space-between' }]}>
-              <Text style={[s.muted, { flex: 1 }]}>{taskRow(t)}</Text>
-              <Badge text={b.text} tone={b.tone} />
-            </View>
-          </Pressable>
-        );
-      })}
+      {list.data && items.length === 0 ? <Empty text={vi.task.empty} /> : null}
+      {items.length > 0 ? (
+        <ListCard>
+          {items.map((t, i) => {
+            const b = taskBadge(t);
+            return (
+              <ListRow
+                key={t.id}
+                first={i === 0}
+                title={t.title}
+                sub={taskRow(t)}
+                right={<Badge text={b.text} tone={b.tone} />}
+                onPress={() => router.push({ pathname: '/ChiTietViec', params: { id: t.id } })}
+              />
+            );
+          })}
+        </ListCard>
+      ) : null}
     </Screen>
   );
 }

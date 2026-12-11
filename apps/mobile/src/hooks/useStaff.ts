@@ -1,8 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   staffGet,
   staffList,
-  staffParcelOptions,
   staffTeams,
   type RecordStatus,
   type StaffInput,
@@ -26,6 +25,8 @@ export const useStaffList = (f: {
   hamlet: string | null;
 }) =>
   useQuery({
+    // Đổi ô tìm, tab, ấp: giữ danh sách cũ trong lúc tải để ô tìm không mất focus, màn không trắng.
+    placeholderData: keepPreviousData,
     queryKey: ['staff', 'list', f.q, f.status, f.hamlet],
     queryFn: () =>
       cached(['staff', 'list', f.q, f.status, f.hamlet], async () => {
@@ -44,12 +45,6 @@ export const useStaff = (id: string | undefined) =>
     queryKey: ['staff', 'one', id],
     enabled: !!id,
     queryFn: async () => (await staffGet(id ?? '')).data,
-  });
-
-export const useStaffParcels = () =>
-  useQuery({
-    queryKey: ['staff', 'parcels'],
-    queryFn: async () => (await staffParcelOptions()).data.items,
   });
 
 export const useTeams = () =>

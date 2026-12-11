@@ -27,11 +27,7 @@ export default function ThuGomXong() {
         [vi.collection.doneAppointment, dmy(t.appointmentOn)],
         [vi.collection.doneVehicle, vi.collection.vehicleLabel[t.vehicle]],
       ]}
-      next={[
-        vi.collection.nextNotify,
-        vi.collection.nextOpen(dm(t.appointmentOn)),
-        vi.collection.nextReview,
-      ]}
+      next={[vi.collection.nextOpen(dm(t.appointmentOn)), vi.collection.nextReview]}
       primary={{ title: vi.collection.toList, onPress: () => router.replace('/DSThuGom') }}
       secondary={{
         title: vi.collection.weighNow,

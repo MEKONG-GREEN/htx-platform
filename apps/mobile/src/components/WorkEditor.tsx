@@ -1,17 +1,19 @@
-import { Modal, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import type {
   MachineSource,
   MachineUseInput,
   MaterialUse,
+  PlanSummary,
   SuggestedMaterial,
 } from '@htx/api-client';
-import { vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
+import { isMaterialGroupAllowed, vi } from '@htx/shared';
+import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
 import { Chips, RangeCalendar } from './production';
-import { AppBar, Card, GhostButton, LinkButton, SectionLabel } from './ui';
+import { AppBar, Card, GhostButton, LinkButton, Screen, fonts } from './ui';
 import { useMachineTypes, useMaterials } from '@/hooks/useProduction';
+import { useRowKeys } from '@/hooks/useRowKeys';
 import { suggestedQty } from '@/logic/production';
 
 /** Nội dung một việc đã làm (FN-15 B4 a–c, So với quy trình, ghi chú): dùng ở xác nhận (NKVu) và SuaNhatKy. */
@@ -40,37 +42,46 @@ export function defaultWork(
   };
 }
 
+/** Phần kế hoạch quyết định loại máy chọn được: lĩnh vực (cây trồng / vật nuôi) và nhóm cây. */
+export type MachinePlan = Pick<PlanSummary, 'kind' | 'cropGroup'>;
+
 export function WorkEditor({
   value,
   onChange,
   errors,
-  cropGroup,
+  plan,
 }: {
   value: WorkValue;
   onChange: (v: WorkValue) => void;
   errors: Record<string, string>;
-  cropGroup: string;
+  plan: MachinePlan;
 }) {
   const materials = useMaterials();
+  const rows = useRowKeys(value.materials.length);
   const set = (p: Partial<WorkValue>) => onChange({ ...value, ...p });
-  const matOptions = (materials.data ?? []).map((m) => ({
-    value: m.id,
-    label: `${m.name} (${m.unit})`,
-  }));
+  // Vật tư theo loại kế hoạch: Thức ăn, Vắc-xin/Thuốc chỉ cho vật nuôi; vật nuôi chỉ thêm Nhiên liệu.
+  const matOptions = (materials.data ?? [])
+    .filter((m) => isMaterialGroupAllowed(plan.kind, m.group))
+    .map((m) => ({ value: m.id, label: `${m.name} (${m.unit})` }));
   return (
-    <View style={{ gap: space[3] }}>
-      <TextField
-        label={vi.diary.areaDone}
-        required
-        keyboardType="decimal-pad"
-        value={value.areaHa}
-        onChangeText={(t) => set({ areaHa: t })}
-        error={errors.areaHa}
-        right={<SectionLabel text={vi.catalog.workUnit.ha} />}
-      />
-      <SectionLabel text={`${vi.diary.materials} · ${vi.diary.materialsNote}`} />
+    <View style={w.wrap}>
+      {plan.kind === 'livestock' ? null : (
+        <TextField
+          label={vi.diary.areaDone}
+          required
+          keyboardType="decimal-pad"
+          value={value.areaHa}
+          onChangeText={(t) => set({ areaHa: t })}
+          error={errors.areaHa}
+          right={<Text style={w.unit}>{vi.catalog.workUnit.ha}</Text>}
+        />
+      )}
+      <View style={w.head}>
+        <Text style={w.label}>{vi.diary.materials}</Text>
+        <Text style={w.hint}>{vi.diary.materialsNote}</Text>
+      </View>
       {value.materials.map((m, i) => (
-        <Card key={i} style={{ gap: space[2] }}>
+        <View key={rows.key(i)} style={w.block}>
           <SelectField
             label={vi.diary.materials}
             value={m.materialId || null}
@@ -94,23 +105,29 @@ export function WorkEditor({
           <LinkButton
             danger
             title={vi.diary.remove}
-            onPress={() => set({ materials: value.materials.filter((_, j) => j !== i) })}
+            onPress={() => {
+              rows.remove(i);
+              set({ materials: value.materials.filter((_, j) => j !== i) });
+            }}
           />
-        </Card>
+        </View>
       ))}
       <GhostButton
         small
         title={vi.diary.addMaterial}
         onPress={() => set({ materials: [...value.materials, { materialId: '', qty: '' }] })}
       />
-      <SectionLabel text={vi.diary.machines} />
+      <Text style={w.label}>{vi.diary.machines}</Text>
       <MachinesEditor
         value={value.machines}
         onChange={(machines) => set({ machines })}
         errors={errors}
-        cropGroup={cropGroup}
+        plan={plan}
       />
-      <SectionLabel text={vi.diary.compare} />
+      <Text style={w.label}>
+        {vi.diary.compare}
+        <Text style={w.star}> *</Text>
+      </Text>
       <Chips<'same' | 'changed'>
         options={[
           { value: 'same', label: vi.diary.sameProcess },
@@ -132,31 +149,35 @@ export function WorkEditor({
   );
 }
 
-/** Máy móc sử dụng (G4-05): loại máy theo nhóm cây, số máy, nguồn máy, khối lượng công việc. Dùng ở nhật ký và sản lượng. */
+/**
+ * Máy móc sử dụng (G4-05): loại máy theo lĩnh vực của kế hoạch (Chăn nuôi với vật nuôi, Trồng trọt theo nhóm cây),
+ * số máy, nguồn máy, khối lượng công việc. Dùng ở nhật ký và sản lượng.
+ */
 export function MachinesEditor({
   value,
   onChange,
   errors,
-  cropGroup,
+  plan,
 }: {
   value: MachineUseInput[];
   onChange: (v: MachineUseInput[]) => void;
   errors: Record<string, string>;
-  cropGroup: string;
+  plan: MachinePlan;
 }) {
-  const machines = useMachineTypes(cropGroup);
+  const machines = useMachineTypes(plan);
+  const rows = useRowKeys(value.length);
   const machineOptions = (machines.data ?? []).map((m) => ({ value: m.id, label: m.name }));
   const unitOf = (id: string) => {
     const t = machines.data?.find((m) => m.id === id);
     return t ? vi.catalog.workUnit[t.workUnit] : '';
   };
   return (
-    <View style={{ gap: space[3] }}>
+    <View style={w.wrap}>
       {value.map((m, i) => {
         const upd = (p: Partial<MachineUseInput>) =>
           onChange(value.map((x, j) => (j === i ? { ...x, ...p } : x)));
         return (
-          <Card key={i} style={{ gap: space[2] }}>
+          <View key={rows.key(i)} style={w.block}>
             <SelectField
               label={vi.diary.machineType}
               value={m.machineTypeId || null}
@@ -171,7 +192,7 @@ export function MachinesEditor({
               onChangeText={(t) => upd({ machineCount: Number(t.replace(/\D/g, '')) || 0 })}
               error={errors[`machines[${i}].machineCount`]}
             />
-            <SectionLabel text={vi.diary.machineSource} />
+            <Text style={w.label}>{vi.diary.machineSource}</Text>
             <Chips<MachineSource>
               options={(['own', 'rented', 'staff'] as const).map((s) => ({
                 value: s,
@@ -191,9 +212,12 @@ export function MachinesEditor({
             <LinkButton
               danger
               title={vi.diary.remove}
-              onPress={() => onChange(value.filter((_, j) => j !== i))}
+              onPress={() => {
+                rows.remove(i);
+                onChange(value.filter((_, j) => j !== i));
+              }}
             />
-          </Card>
+          </View>
         );
       })}
       <GhostButton
@@ -205,6 +229,21 @@ export function MachinesEditor({
       />
     </View>
   );
+}
+
+/**
+ * Dòng vật tư, máy đã thêm mà chưa chọn loại: báo lỗi ngay ô chọn (khóa theo dòng như lỗi máy chủ), không lặng lẽ bỏ
+ * dòng khi gửi. Rỗng là hợp lệ.
+ */
+export function workErrors(v: WorkValue): Record<string, string> {
+  const out: Record<string, string> = {};
+  v.materials.forEach((m, i) => {
+    if (!m.materialId) out[`materials[${i}].materialId`] = vi.diary.pickMaterial;
+  });
+  v.machines.forEach((m, i) => {
+    if (!m.machineTypeId) out[`machines[${i}].machineTypeId`] = vi.diary.pickMachine;
+  });
+  return out;
 }
 
 /** Chuẩn hóa nội dung trước khi gửi (dấu phẩy thập phân → dấu chấm, bỏ dòng trống). */
@@ -239,17 +278,41 @@ export function DateModal({
 }) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, padding: space[4], gap: space[3] }}>
-        <AppBar title={title} onBack={onClose} />
-        <RangeCalendar
-          from={value}
-          to=""
-          onChange={(from) => {
-            onPick(from);
-            onClose();
-          }}
-        />
-      </View>
+      <Screen bar={<AppBar title={title} onBack={onClose} />}>
+        <Card style={w.cal}>
+          <RangeCalendar
+            from={value}
+            to=""
+            onChange={(from) => {
+              onPick(from);
+              onClose();
+            }}
+          />
+        </Card>
+      </Screen>
     </Modal>
   );
 }
+
+const w = StyleSheet.create({
+  wrap: { gap: space[3] },
+  head: { gap: 2 },
+  label: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  star: { color: color.danger },
+  hint: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+  unit: {
+    fontSize: fontSize.small,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+    paddingHorizontal: space[2],
+  },
+  block: {
+    gap: space[2],
+    padding: space[3],
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: color.border,
+    backgroundColor: color.surfaceAlt,
+  },
+  cal: { padding: space[2] },
+});

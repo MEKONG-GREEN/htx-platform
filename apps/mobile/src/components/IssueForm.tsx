@@ -1,24 +1,25 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import type { IssuePurpose, PaymentStatus } from '@htx/api-client';
-import { ENUMS, formatArea, vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
+import { StyleSheet, Text, View } from 'react-native';
+import type { IssuePurpose, PaymentStatus, PlanKind } from '@htx/api-client';
+import { ENUMS, formatArea, isMaterialGroupAllowed, vi } from '@htx/shared';
+import { color, fontSize, space } from '@htx/ui-tokens';
 import { Button } from './Button';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
 import { DateModal } from './WorkEditor';
 import { Chips, s } from './production';
+import { DashedButton, FieldBox, FormCard, TotalPanel } from './listParts';
 import {
   AppBar,
-  Card,
   ErrorBanner,
   GhostButton,
   LinkButton,
   Screen,
   SectionLabel,
   Strip,
+  fonts,
 } from './ui';
 import {
   useCreateIssue,
@@ -27,10 +28,12 @@ import {
   useStock,
   useStockMaterials,
 } from '@/hooks/useInventory';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import {
   checkIssue,
+  dropDisallowedMaterials,
+  hasNorm,
   issueLines,
   lineAmount,
   money,
@@ -39,7 +42,8 @@ import {
   sumAmounts,
   type IssueLineForm,
 } from '@/logic/inventory';
-import { dm, dmy, seasonName, todayVn } from '@/logic/production';
+import { groupMoneyInput, unitPrice } from '@/logic/money';
+import { dmy, seasonName, todayVn } from '@/logic/production';
 
 const newLine = (): IssueLineForm => ({
   key: Crypto.randomUUID(),
@@ -79,11 +83,22 @@ export function IssueForm({ materialId }: { materialId?: string }) {
   const items = stock.data?.items ?? [];
   const plan = plans.data?.find((p) => p.id === planId);
   const step = plan?.steps.find((x) => x.id === stepId);
+  // Xuất cho kế hoạch: vật tư theo loại kế hoạch (Thức ăn, Vắc-xin/Thuốc chỉ cho vật nuôi).
+  const choices =
+    purpose === 'plan' && plan
+      ? items.filter((x) => isMaterialGroupAllowed(plan.kind, x.group))
+      : items;
   const setLine = (key: string, patch: Partial<IssueLineForm>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  // Đổi kế hoạch (hoặc quay lại xuất cho kế hoạch): bỏ vật tư không dùng được cho loại kế hoạch và báo theo dòng.
+  const revalidateLines = (base: readonly IssueLineForm[], kind: PlanKind) => {
+    const r = dropDisallowedMaterials(base, kind, items);
+    setLines(r.lines);
+    setErrors(r.errors);
+  };
 
   const save = () => {
-    const v = { purpose, planId, stepId, staffId, reason, payment };
+    const v = { purpose, planId, stepId, staffId, reason, payment, planKind: plan?.kind ?? null };
     const e = checkIssue(v, lines, items);
     setErrors(e);
     setBanner(errorCount(e) > 0 ? vi.form.errorCountSave(errorCount(e)) : null);
@@ -103,7 +118,7 @@ export function IssueForm({ materialId }: { materialId?: string }) {
       onError: (err) => {
         const f = fieldErrors(err);
         setErrors(f);
-        setBanner(errorCount(f) > 0 ? vi.form.errorCountSave(errorCount(f)) : loginErrorText(err));
+        setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(err));
       },
       onSuccess: (r) => {
         if (r.status === 'queued') setQueued(true);
@@ -115,108 +130,124 @@ export function IssueForm({ materialId }: { materialId?: string }) {
   const total = sumAmounts(lines.map((l) => ({ qty: l.qty, price: l.price })));
   return (
     <Screen
-      bar={<AppBar title={vi.issue.title} sub={stock.data?.warehouseName} />}
+      bar={
+        <AppBar
+          title={vi.issue.title}
+          sub={vi.issue.sub(stock.data?.warehouseName ?? '', dmy(date))}
+        />
+      }
       footer={
-        <View style={{ gap: space[2] }}>
-          {purpose === 'sale' ? (
-            <View style={[s.row, { justifyContent: 'space-between' }]}>
-              <Text style={s.muted}>{vi.issue.total}</Text>
-              <Text style={s.strong}>{money(total)}</Text>
-            </View>
-          ) : null}
-          <Button
-            title={vi.issue.save}
-            onPress={save}
-            loading={create.isPending}
-            disabled={queued}
-          />
+        <View style={is.foot}>
+          <View style={is.cancel}>
+            <GhostButton title={vi.common.cancel} onPress={() => router.back()} />
+          </View>
+          <View style={is.grow}>
+            <Button
+              title={vi.issue.save}
+              onPress={save}
+              loading={create.isPending}
+              disabled={queued}
+            />
+          </View>
         </View>
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
-      <Strip text={vi.issue.hint} />
-      <SectionLabel text={vi.issue.date} />
-      <Pressable accessibilityRole="button" onPress={() => setPickDate(true)} style={s.item}>
-        <Text style={s.strong}>{dmy(date)}</Text>
-      </Pressable>
-      <SectionLabel text={vi.issue.purpose} />
-      <Chips<IssuePurpose>
-        options={ENUMS.issuePurpose.map((v) => ({ value: v, label: vi.issue.purposeLabel[v] }))}
-        value={purpose}
-        onChange={(v) => {
-          setPurpose(v);
-          setErrors({});
-        }}
-      />
-      {purpose === 'plan' ? (
-        <>
-          <SelectField
-            label={vi.issue.plan}
-            required
-            value={planId}
-            options={(plans.data ?? []).map((p) => ({
-              value: p.id,
-              label: `${p.cropName} ${p.varietyName} · ${seasonName(p.seasonKind, p.seasonYear)} · ${formatArea(p.areaHa)}`,
-            }))}
-            onChange={(v) => {
-              setPlanId(v);
-              setStepId(null);
-            }}
-            error={errors.planId}
-          />
-          <SelectField
-            label={vi.issue.step}
-            required
-            disabled={!plan}
-            value={stepId}
-            options={(plan?.steps ?? []).map((x) => ({
-              value: x.id,
-              label: vi.issue.stepDate(`${x.position}. ${x.name}`, dm(x.dueOn)),
-            }))}
-            onChange={(v) => {
-              setStepId(v);
-              const st = plan?.steps.find((x) => x.id === v);
-              if (st && st.materials.length > 0) setLines(stepLines(st, () => Crypto.randomUUID()));
-            }}
-            error={errors.stepId}
-          />
-        </>
-      ) : null}
-      <SelectField
-        label={purpose === 'sale' ? vi.issue.staffBuyer : vi.issue.receiver}
-        required
-        value={staffId}
-        options={(staff.data ?? []).map((p) => ({
-          value: p.id,
-          label: [p.code, p.fullName, p.hamlet].filter(Boolean).join(' · '),
-        }))}
-        onChange={setStaffId}
-        error={errors.staffId}
-      />
-      {purpose === 'other' ? (
-        <TextField
-          label={vi.issue.reason}
-          required
-          value={reason}
-          onChangeText={setReason}
-          error={errors.reason}
-        />
-      ) : null}
-      {purpose === 'sale' ? (
-        <>
-          <SectionLabel text={vi.issue.payment} />
-          <Chips<PaymentStatus>
-            options={ENUMS.paymentStatus.map((v) => ({
+      {banner ? null : <Strip text={vi.issue.hint} />}
+      <FormCard>
+        <View style={is.field}>
+          <Text style={is.label}>
+            {vi.issue.purpose}
+            <Text style={is.star}> *</Text>
+          </Text>
+          <Chips<IssuePurpose>
+            options={ENUMS.issuePurpose.map((v) => ({
               value: v,
-              label: vi.issue.paymentLabel[v],
+              label: vi.issue.purposeLabel[v],
             }))}
-            value={payment}
-            onChange={setPayment}
+            value={purpose}
+            onChange={(v) => {
+              setPurpose(v);
+              setErrors({});
+              if (v === 'plan' && plan) revalidateLines(lines, plan.kind);
+            }}
           />
-          {errors.payment ? <ErrorBanner title={vi.issue.payment} text={errors.payment} /> : null}
-        </>
-      ) : null}
+        </View>
+        {purpose === 'plan' ? (
+          <>
+            <SelectField
+              label={vi.issue.planStep}
+              required
+              searchable
+              value={planId && stepId ? `${planId}/${stepId}` : null}
+              options={(plans.data ?? []).flatMap((p) =>
+                p.steps.map((x) => ({
+                  value: `${p.id}/${x.id}`,
+                  label: vi.issue.planStepOption(
+                    `${p.cropName} ${p.varietyName}`,
+                    seasonName(p.seasonKind, p.seasonYear),
+                    x.position,
+                    x.name,
+                  ),
+                })),
+              )}
+              onChange={(v) => {
+                const [pid = null, sid = null] = v.split('/');
+                setPlanId(pid);
+                setStepId(sid);
+                const next = plans.data?.find((p) => p.id === pid);
+                const st = next?.steps.find((x) => x.id === sid);
+                const base =
+                  st && st.materials.length > 0
+                    ? stepLines(st, () => Crypto.randomUUID(), next)
+                    : lines;
+                if (next) revalidateLines(base, next.kind);
+                else setLines(base);
+              }}
+              error={errors.planId ?? errors.stepId}
+            />
+          </>
+        ) : null}
+        <SelectField
+          label={purpose === 'sale' ? vi.issue.staffBuyer : vi.issue.receiver}
+          required
+          value={staffId}
+          options={(staff.data ?? []).map((p) => ({
+            value: p.id,
+            label: [p.code, p.fullName, p.hamlet].filter(Boolean).join(' · '),
+          }))}
+          onChange={setStaffId}
+          error={errors.staffId}
+        />
+        {purpose === 'other' ? (
+          <TextField
+            label={vi.issue.reason}
+            required
+            value={reason}
+            onChangeText={setReason}
+            error={errors.reason}
+          />
+        ) : null}
+        {purpose === 'sale' ? (
+          <View style={is.field}>
+            <Text style={is.label}>
+              {vi.issue.payment}
+              <Text style={is.star}> *</Text>
+            </Text>
+            <Chips<PaymentStatus>
+              options={ENUMS.paymentStatus.map((v) => ({
+                value: v,
+                label: vi.issue.paymentLabel[v],
+              }))}
+              value={payment}
+              onChange={setPayment}
+            />
+            {errors.payment ? <Text style={is.err}>{errors.payment}</Text> : null}
+          </View>
+        ) : null}
+        <FieldBox label={vi.issue.date} value={dmy(date)} onPress={() => setPickDate(true)} />
+      </FormCard>
       <SectionLabel text={vi.issue.lines} />
       {errors.lines ? <ErrorBanner title={vi.issue.lines} text={errors.lines} /> : null}
       {lines.map((l, i) => {
@@ -225,12 +256,12 @@ export function IssueForm({ materialId }: { materialId?: string }) {
         const norm = step?.materials.find((m) => m.materialId === l.materialId);
         const ref = materials.data?.find((m) => m.id === l.materialId)?.referencePrice;
         return (
-          <Card key={l.key} style={{ gap: space[2] }}>
+          <FormCard key={l.key}>
             <SelectField
               label={vi.issue.material}
               required
               value={l.materialId}
-              options={items.map((x) => ({
+              options={choices.map((x) => ({
                 value: x.materialId,
                 label: vi.issue.materialLeft(x.name, qty(x.qty), x.unit),
               }))}
@@ -244,7 +275,7 @@ export function IssueForm({ materialId }: { materialId?: string }) {
               value={l.qty}
               onChangeText={(v) => setLine(l.key, { qty: v })}
               hint={
-                norm && plan
+                norm && plan && hasNorm(plan)
                   ? vi.issue.norm(
                       qty(norm.qtyPerHa),
                       norm.unit,
@@ -263,13 +294,13 @@ export function IssueForm({ materialId }: { materialId?: string }) {
                   required
                   keyboardType="number-pad"
                   value={l.price}
-                  onChangeText={(v) => setLine(l.key, { price: v })}
-                  hint={ref ? vi.issue.priceRef(money(ref)) : undefined}
+                  onChangeText={(v) => setLine(l.key, { price: groupMoneyInput(v) })}
+                  hint={ref ? vi.issue.priceRef(unitPrice(ref, it?.unit ?? '')) : undefined}
                   error={errors[`${p}unitPrice`]}
                 />
-                <View style={[s.row, { justifyContent: 'space-between' }]}>
+                <View style={is.amountRow}>
                   <Text style={s.muted}>{vi.issue.amount}</Text>
-                  <Text style={s.strong}>{money(lineAmount(l.qty, l.price))}</Text>
+                  <Text style={is.amount}>{money(lineAmount(l.qty, l.price))}</Text>
                 </View>
               </>
             ) : null}
@@ -280,10 +311,10 @@ export function IssueForm({ materialId }: { materialId?: string }) {
                 onPress={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
               />
             ) : null}
-          </Card>
+          </FormCard>
         );
       })}
-      <GhostButton title={vi.issue.addLine} onPress={() => setLines((ls) => [...ls, newLine()])} />
+      <DashedButton title={vi.issue.addLine} onPress={() => setLines((ls) => [...ls, newLine()])} />
       <TextField
         label={vi.issue.note}
         multiline
@@ -291,6 +322,7 @@ export function IssueForm({ materialId }: { materialId?: string }) {
         onChangeText={setNote}
         error={errors.note}
       />
+      {purpose === 'sale' ? <TotalPanel label={vi.issue.total} value={money(total)} /> : null}
       <DateModal
         visible={pickDate}
         title={vi.issue.date}
@@ -301,3 +333,15 @@ export function IssueForm({ materialId }: { materialId?: string }) {
     </Screen>
   );
 }
+
+const is = StyleSheet.create({
+  foot: { flexDirection: 'row', gap: space[2] },
+  cancel: { width: 96 },
+  grow: { flex: 1 },
+  field: { gap: 6 },
+  label: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  star: { color: color.danger },
+  err: { fontSize: fontSize.small, color: color.danger, fontFamily: fonts.bold },
+  amountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  amount: { fontSize: 15, color: color.text, fontFamily: fonts.bold },
+});

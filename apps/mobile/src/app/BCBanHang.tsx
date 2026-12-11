@@ -1,19 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { getReportExportUrl } from '@htx/api-client';
 import { vi } from '@htx/shared';
 import { color, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { BarRow, Columns, Kpi, KpiRow, Panel } from '@/components/charts';
-import { Chips, s } from '@/components/production';
+import { BarRow, Columns, Kpi, KpiRow, Panel, PanelRow, TabButton } from '@/components/charts';
 import { ReportScreen } from '@/components/ReportScreen';
 import { Empty, ErrorBanner, GhostButton, LoadError, Loading, Strip } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useSalesReport } from '@/hooks/useReport';
 import { downloadAndOpen } from '@/lib/download';
 import { money } from '@/logic/inventory';
-import { compactMoney, maxOf, seasonLabel, share } from '@/logic/report';
+import { compactMoney } from '@/logic/money';
+import { maxOf, seasonLabel, share } from '@/logic/report';
 
 type Mode = 'year' | 'season';
 
@@ -53,10 +53,6 @@ export default function BCBanHang() {
       setBusy(false);
     }
   };
-  const pickSeason = () => {
-    setMode('season');
-    if (!seasonId && r.seasons[0]) setSeasonId(r.seasons[0].seasonId);
-  };
   return (
     <ReportScreen
       title={vi.report.sales.title}
@@ -88,50 +84,60 @@ export default function BCBanHang() {
           ]),
         },
       ]}
+      tabs={
+        <>
+          {(r.years.length > 0 ? r.years : r.year ? [r.year] : []).map((y) => (
+            <TabButton
+              key={`y-${y}`}
+              title={vi.report.sales.yearLabel(y)}
+              on={mode === 'year' && r.year === y}
+              onPress={() => {
+                setMode('year');
+                setYear(y);
+              }}
+            />
+          ))}
+          {r.seasons.map((w) => (
+            <TabButton
+              key={w.seasonId}
+              title={seasonLabel(w)}
+              on={mode === 'season' && r.season?.seasonId === w.seasonId}
+              onPress={() => {
+                setMode('season');
+                setSeasonId(w.seasonId);
+              }}
+            />
+          ))}
+        </>
+      }
       footer={
-        <View style={{ gap: space[2] }}>
-          <Button
-            title={vi.report.sales.exportExcel}
-            onPress={() => void exportExcel()}
-            loading={busy}
-          />
-          <GhostButton
-            title={vi.report.sales.contracts}
-            onPress={() => router.push('/DSSanPham')}
-          />
+        <View style={bs.foot}>
+          <View style={bs.half}>
+            <GhostButton
+              title={vi.report.sales.exportExcel}
+              onPress={() => {
+                if (!busy) void exportExcel();
+              }}
+            />
+          </View>
+          <View style={bs.half}>
+            <Button title={vi.report.sales.contracts} onPress={() => router.push('/DSSanPham')} />
+          </View>
         </View>
       }
     >
       {msg ? msg.ok ? <Strip text={msg.text} /> : <ErrorBanner text={msg.text} /> : null}
-      <Chips<Mode>
-        options={[
-          { value: 'year', label: vi.report.sales.year },
-          { value: 'season', label: vi.report.sales.season },
-        ]}
-        value={mode}
-        onChange={(m) => (m === 'season' ? pickSeason() : setMode('year'))}
-      />
-      {mode === 'year' && r.years.length > 1 ? (
-        <Chips<string>
-          options={r.years.map((y) => ({ value: String(y), label: String(y) }))}
-          value={String(r.year ?? '')}
-          onChange={(v) => setYear(Number(v))}
-        />
-      ) : null}
-      {mode === 'season' && r.seasons.length > 0 ? (
-        <Chips<string>
-          options={r.seasons.map((w) => ({ value: w.seasonId, label: seasonLabel(w) }))}
-          value={r.season?.seasonId ?? ''}
-          onChange={setSeasonId}
-        />
-      ) : null}
       <KpiRow>
         <Kpi label={vi.report.sales.revenue} value={compactMoney(r.revenue)} />
-        <Kpi label={vi.report.sales.collected} value={compactMoney(r.collected)} />
+        <Kpi
+          label={vi.report.sales.collected}
+          value={compactMoney(r.collected)}
+          tone={color.primary}
+        />
         <Kpi
           label={vi.report.sales.debt}
           value={compactMoney(r.debt)}
-          tone={BigInt(r.debt) > 0n ? color.warning : undefined}
+          tone={BigInt(r.debt) > 0n ? color.danger : undefined}
         />
       </KpiRow>
       <Panel title={vi.report.sales.byProduct}>
@@ -150,27 +156,34 @@ export default function BCBanHang() {
           items={r.byMonth.map((m) => ({
             label: vi.report.sales.month(m.month),
             value: share(`${m.amount}`, monthMax),
+            text: compactMoney(m.amount),
           }))}
         />
       </Panel>
       <Panel title={vi.report.sales.customers}>
         {r.customers.length === 0 ? <Empty text={vi.report.empty} /> : null}
-        {r.customers.map((c) => (
-          <View key={c.name} style={[s.row, { justifyContent: 'space-between' }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.strong}>{c.name}</Text>
-              <Text style={[s.muted, BigInt(c.debt) > 0n ? { color: color.warning } : null]}>
-                {`${vi.report.sales.customerRow(c.contracts)} · ${
-                  BigInt(c.debt) > 0n
-                    ? vi.report.sales.owes(compactMoney(c.debt))
-                    : vi.report.sales.paidFull
-                }`}
-              </Text>
-            </View>
-            <Text style={s.strong}>{compactMoney(c.amount)}</Text>
-          </View>
-        ))}
+        <View>
+          {r.customers.map((c, i) => (
+            <PanelRow
+              key={c.name}
+              first={i === 0}
+              title={c.name}
+              sub={`${vi.report.sales.customerRow(c.contracts)} · ${
+                BigInt(c.debt) > 0n
+                  ? vi.report.sales.owes(compactMoney(c.debt))
+                  : vi.report.sales.paidFull
+              }`}
+              subTone={BigInt(c.debt) > 0n ? color.danger : undefined}
+              value={compactMoney(c.amount)}
+            />
+          ))}
+        </View>
       </Panel>
     </ReportScreen>
   );
 }
+
+const bs = StyleSheet.create({
+  foot: { flexDirection: 'row', gap: space[3] },
+  half: { flex: 1 },
+});

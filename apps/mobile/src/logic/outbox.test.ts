@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { ApiClientError } from '@htx/api-client';
+import {
+  OUTBOX_MAX_SERVER_TRIES,
+  OUTBOX_MAX_UNKNOWN_TRIES,
+  OUTBOX_STUCK_AFTER_MS,
+  afterFailure,
+  canSendNext,
+  classifyFailure,
+  isPermanentError,
+  isPermanentStatus,
+  ownedBy,
+  sendable,
+  stuckSinceAfter,
+} from './outbox';
+
+const now = new Date('2026-12-10T08:00:00.000Z');
+const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+const offline = { kind: 'offline' } as const;
+const http = (status: number) => ({ kind: 'http', status }) as const;
+const unknown = { kind: 'unknown' } as const;
+const tries = (attempts: number) => ({ attempts, stuckSince: null });
+
+describe('hàng đợi ghi: phân loại lỗi khi gửi', () => {
+  it('TypeError của fetch là mất mạng; ApiClientError là lỗi HTTP; lỗi khác là không rõ', () => {
+    expect(classifyFailure(new TypeError('Network request failed'))).toEqual(offline);
+    expect(classifyFailure(new ApiClientError(502, 'INTERNAL_ERROR', 'Bad Gateway'))).toEqual(
+      http(502),
+    );
+    expect(classifyFailure(new SyntaxError('Unexpected token <'))).toEqual(unknown);
+    expect(classifyFailure('boom')).toEqual(unknown);
+  });
+});
+
+describe('hàng đợi ghi: máy chủ đang xử lý lần gửi trước (409 REQUEST_IN_PROGRESS)', () => {
+  const busyErr = new ApiClientError(
+    409,
+    'REQUEST_IN_PROGRESS',
+    'Yêu cầu đang được xử lý, thử lại sau',
+  );
+
+  it('không phải lỗi bỏ hẳn, còn 409 khác (CONFLICT) và 422 thì bỏ hẳn', () => {
+    expect(classifyFailure(busyErr)).toEqual({ kind: 'busy' });
+    expect(isPermanentError(busyErr)).toBe(false);
+    expect(isPermanentError(new ApiClientError(409, 'CONFLICT', 'Trùng'))).toBe(true);
+    expect(isPermanentError(new ApiClientError(422, 'VALIDATION_FAILED', 'Sai'))).toBe(true);
+    expect(isPermanentError(new ApiClientError(401, 'UNAUTHORIZED', 'Hết phiên'))).toBe(false);
+    expect(isPermanentError(new TypeError('Network request failed'))).toBe(false);
+  });
+
+  it('giữ trong hàng đợi để gửi lại, chỉ chuyển failed khi kẹt quá lâu', () => {
+    expect(afterFailure({ kind: 'busy' }, tries(50), now)).toBe('pending');
+    const old = { attempts: 3, stuckSince: ago(OUTBOX_STUCK_AFTER_MS) };
+    expect(afterFailure({ kind: 'busy' }, old, now)).toBe('failed');
+  });
+});
+
+describe('hàng đợi ghi: lỗi khi gửi', () => {
+  it('chỉ 4xx trừ 401 là lỗi bỏ hẳn; 401, 5xx giữ để gửi lại', () => {
+    expect(isPermanentStatus(409)).toBe(true);
+    expect(isPermanentStatus(422)).toBe(true);
+    expect(isPermanentStatus(401)).toBe(false);
+    expect(isPermanentStatus(500)).toBe(false);
+  });
+
+  it('mất mạng thật thì luôn giữ lại, dù đã thử nhiều lần và đã lâu', () => {
+    expect(afterFailure(offline, tries(100), now)).toBe('pending');
+    const old = { attempts: 100, stuckSince: ago(OUTBOX_STUCK_AFTER_MS * 3) };
+    expect(afterFailure(offline, old, now)).toBe('pending');
+  });
+
+  it('4xx chuyển sang lỗi ngay; 401 giữ lại chờ làm mới phiên', () => {
+    expect(afterFailure(http(422), tries(0), now)).toBe('failed');
+    expect(afterFailure(http(401), { attempts: 10, stuckSince: ago(60_000) }, now)).toBe('pending');
+  });
+
+  it('5xx (kể cả trang HTML 502 của proxy) giữ đến lần thử thứ tối đa thì chuyển sang lỗi', () => {
+    expect(afterFailure(http(500), tries(OUTBOX_MAX_SERVER_TRIES - 2), now)).toBe('pending');
+    expect(afterFailure(http(502), tries(OUTBOX_MAX_SERVER_TRIES - 1), now)).toBe('failed');
+  });
+
+  it('lỗi không rõ (không phải mất mạng) quá số lần thử thì chuyển sang lỗi, không chặn hàng đợi mãi', () => {
+    expect(afterFailure(unknown, tries(OUTBOX_MAX_UNKNOWN_TRIES - 2), now)).toBe('pending');
+    expect(afterFailure(unknown, tries(OUTBOX_MAX_UNKNOWN_TRIES - 1), now)).toBe('failed');
+  });
+
+  it('mục đứng đầu hỏng (401, lỗi không rõ) quá thời hạn thì chuyển sang lỗi để các mục sau được gửi', () => {
+    const stuck = { attempts: 1, stuckSince: ago(OUTBOX_STUCK_AFTER_MS) };
+    expect(afterFailure(http(401), stuck, now)).toBe('failed');
+    expect(afterFailure(unknown, stuck, now)).toBe('failed');
+    const recent = { attempts: 1, stuckSince: ago(OUTBOX_STUCK_AFTER_MS - 60_000) };
+    expect(afterFailure(http(401), recent, now)).toBe('pending');
+  });
+
+  it('mốc "hỏng từ lúc" tính từ lỗi không phải mất mạng đầu tiên; mất mạng không đặt mốc', () => {
+    expect(stuckSinceAfter(offline, null, now)).toBeNull();
+    expect(stuckSinceAfter(http(401), null, now)).toBe(now.toISOString());
+    expect(stuckSinceAfter(unknown, ago(5000), now)).toBe(ago(5000));
+    expect(stuckSinceAfter(offline, ago(5000), now)).toBe(ago(5000));
+  });
+});
+
+describe('hàng đợi ghi: mục của ai', () => {
+  const owner = { userId: 'u-a', htxIds: ['h-1'] };
+
+  it('mục có người tạo chỉ gửi bằng tài khoản người đó', () => {
+    expect(ownedBy({ userId: 'u-a', htxId: 'h-9' }, owner)).toBe(true);
+    expect(ownedBy({ userId: 'u-b', htxId: 'h-1' }, owner)).toBe(false);
+  });
+
+  it('mục cũ chưa lưu người tạo chỉ nhận khi cùng HTX với người đang đăng nhập', () => {
+    expect(ownedBy({ userId: null, htxId: 'h-1' }, owner)).toBe(true);
+    expect(ownedBy({ userId: null, htxId: 'h-2' }, owner)).toBe(false);
+  });
+
+  it('flush() bỏ qua mục của người khác và mục submit() đang gửi', () => {
+    const rows = [
+      { id: '1', userId: 'u-a', htxId: 'h-1' },
+      { id: '2', userId: 'u-b', htxId: 'h-1' },
+      { id: '3', userId: 'u-a', htxId: 'h-1' },
+    ];
+    expect(sendable(rows, owner, new Set(['3'])).map((r) => r.id)).toEqual(['1']);
+  });
+});
+
+describe('hàng đợi ghi: đổi tài khoản giữa lúc đang gửi', () => {
+  const itemA = { userId: 'u-a', htxId: 'h-1' };
+  const ownerA = { userId: 'u-a', htxIds: ['h-1'] };
+  const ownerB = { userId: 'u-b', htxIds: ['h-1'] };
+
+  it('vẫn là phiên lúc bắt đầu gửi thì gửi tiếp', () => {
+    expect(canSendNext(itemA, ownerA, 3, 3)).toBe(true);
+  });
+
+  it('A đăng xuất, B đăng nhập giữa vòng gửi: dừng, không gửi mục của A bằng token của B', () => {
+    expect(canSendNext(itemA, ownerB, 3, 4)).toBe(false);
+    expect(canSendNext(itemA, ownerB, 3, 3)).toBe(false);
+  });
+
+  it('đã đăng xuất (không còn phiên) hoặc phiên đổi dù cùng người: dừng', () => {
+    expect(canSendNext(itemA, null, 3, 3)).toBe(false);
+    expect(canSendNext(itemA, ownerA, 3, 4)).toBe(false);
+  });
+});

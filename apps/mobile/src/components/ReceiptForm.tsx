@@ -1,10 +1,10 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Modal, StyleSheet, Text, View } from 'react-native';
 import type { Receipt, StockSource } from '@htx/api-client';
 import { ENUMS, vi } from '@htx/shared';
-import { radius, space } from '@htx/ui-tokens';
+import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { Button } from './Button';
 import { CancelModal } from './CancelModal';
 import { SelectField } from './SelectField';
@@ -12,14 +12,26 @@ import { TextField } from './TextField';
 import { DateModal } from './WorkEditor';
 import { Chips, s } from './production';
 import {
+  DangerZone,
+  DashedButton,
+  FieldBox,
+  FieldError,
+  FormCard,
+  GreyStrip,
+  ListCard,
+  ListRow,
+  PhotoButton,
+  TotalPanel,
+} from './listParts';
+import {
   AppBar,
-  Card,
   ErrorBanner,
   GhostButton,
   LinkButton,
   Screen,
   SectionLabel,
   Strip,
+  fonts,
 } from './ui';
 import {
   useAddReceiptPhoto,
@@ -31,21 +43,26 @@ import {
   useUpdateReceipt,
 } from '@/hooks/useInventory';
 import { htx } from '@/hooks/useProduction';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import {
   checkReceipt,
   expiryText,
   lineAmount,
   money,
+  expiryOptions,
+  receiptLineText,
   receiptLines,
   sumAmounts,
   type ReceiptLineForm,
 } from '@/logic/inventory';
 import { dmy, todayVn } from '@/logic/production';
+import { compactMoney, groupMoneyInput } from '@/logic/money';
 import { queueUpload, receiptOwner, takePhoto, uploadPending } from '@/lib/photos';
 
 const MAX_PHOTOS = 5;
+/** Giá trị của lựa chọn "Không ghi hạn sử dụng" trong ô HSD. */
+const NO_EXPIRY = 'none';
 
 const newLine = (): ReceiptLineForm => ({
   key: Crypto.randomUUID(),
@@ -56,9 +73,14 @@ const newLine = (): ReceiptLineForm => ({
   expiry: '',
 });
 
+/** Lỗi đầu tiên của dòng thứ i (lines.i.*) để hiện dưới dòng gọn. */
+const lineError = (errors: Record<string, string>, i: number) =>
+  Object.entries(errors).find(([k]) => k.startsWith(`lines.${i}.`))?.[1];
+
 /**
  * Lập phiếu nhập (PhieuNhap) và sửa (SuaPhieuNhap); trạng thái lỗi PhieuNhapLoi (FN-18 B2–B4, ngoại lệ). Nhiều dòng
- * vật tư (G5-10); đơn giá bắt buộc với Mua (G5-11); HSD tháng/năm (G5-12); ảnh hóa đơn tối đa 5, không tự điền (G5-13).
+ * vật tư (G5-10) hiện gọn như thiết kế (tên, số lượng × đơn giá · lô · HSD, thành tiền), bấm dòng để sửa; đơn giá bắt
+ * buộc với Mua (G5-11); HSD tháng/năm (G5-12); ảnh hóa đơn tối đa 5, không tự điền (G5-13).
  */
 export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
   const create = useCreateReceipt();
@@ -82,12 +104,13 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
           key: l.id,
           materialId: l.materialId,
           qty: l.qty,
-          price: l.unitPrice === '0' ? '' : l.unitPrice,
+          price: l.unitPrice === '0' ? '' : groupMoneyInput(l.unitPrice),
           lot: l.lotNo ?? '',
           expiry: l.expiry ? expiryText(l.expiry) : '',
         }))
-      : [newLine()],
+      : [],
   );
+  const [editing, setEditing] = useState<string | null>(null);
   const [photos, setPhotos] = useState<{ id: string; uri: string; takenAt?: string }[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
@@ -98,7 +121,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
   const onError = (e: unknown) => {
     const f = fieldErrors(e);
     setErrors(f);
-    setBanner(errorCount(f) > 0 ? vi.form.errorCountSave(errorCount(f)) : loginErrorText(e));
+    setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
   };
   const setLine = (key: string, patch: Partial<ReceiptLineForm>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -110,6 +133,9 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       .filter((l) => !(materials.data ?? []).some((m) => m.id === l.materialId))
       .map((l) => ({ value: l.materialId, label: `${l.materialName} (${l.unit})` })),
   ];
+  const nameOf = (mid: string | null) =>
+    materials.data?.find((m) => m.id === mid)?.name ??
+    receipt?.lines.find((l) => l.materialId === mid)?.materialName;
   const unitOf = (mid: string | null) =>
     materials.data?.find((m) => m.id === mid)?.unit ??
     receipt?.lines.find((l) => l.materialId === mid)?.unit ??
@@ -181,41 +207,134 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
   };
 
   const total = sumAmounts(lines.map((l) => ({ qty: l.qty, price: l.price })));
+  const saveButton = (
+    <Button
+      title={receipt ? vi.receipt.saveChanges : vi.receipt.save}
+      onPress={save}
+      loading={create.isPending || update.isPending}
+      disabled={queued}
+    />
+  );
   return (
     <Screen
       bar={
         <AppBar
           title={receipt ? vi.receipt.editTitle : vi.receipt.title}
           sub={
-            receipt ? vi.receipt.sub(receipt.code, dmy(receipt.receivedOn)) : vi.receipt.codeAuto
+            receipt
+              ? vi.receipt.sub(receipt.code, dmy(receipt.receivedOn))
+              : vi.receipt.sub(stock.data?.warehouseName ?? '', dmy(date))
           }
         />
       }
       footer={
-        <View style={{ gap: space[2] }}>
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={s.muted}>
-              {vi.receipt.total} · {vi.receipt.totalNote}
-            </Text>
-            <Text style={s.strong}>{money(total)}</Text>
+        receipt ? (
+          saveButton
+        ) : (
+          <View style={rs.foot}>
+            <View style={rs.cancel}>
+              <GhostButton title={vi.common.cancel} onPress={() => router.back()} />
+            </View>
+            <View style={rs.grow}>{saveButton}</View>
           </View>
-          <Button
-            title={receipt ? vi.receipt.saveChanges : vi.receipt.save}
-            onPress={save}
-            loading={create.isPending || update.isPending}
-            disabled={queued}
-          />
-          {receipt ? (
-            <LinkButton danger title={vi.receipt.cancel} onPress={() => setCancelling(true)} />
-          ) : null}
-        </View>
+        )
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
       {receipt ? (
-        <Strip text={vi.receipt.editStrip(dmy(receipt.receivedOn), receipt.createdByName)} />
+        <GreyStrip text={vi.receipt.editStrip(dmy(receipt.receivedOn), receipt.createdByName)} />
       ) : null}
+      <PhotoButton
+        title={`${vi.receipt.photo} · ${vi.receipt.photos(shotCount)}`}
+        onPress={() => void shoot()}
+      />
+      {photos.length > 0 ? (
+        <View style={rs.photos}>
+          {photos.map((p) => (
+            <Image key={p.id} source={{ uri: p.uri }} style={rs.thumb} />
+          ))}
+        </View>
+      ) : null}
+      <FormCard>
+        <View style={rs.field}>
+          <Text style={rs.label}>{vi.receipt.source}</Text>
+          <Chips<StockSource>
+            options={ENUMS.stockSource.map((v) => ({ value: v, label: vi.receipt.sourceLabel[v] }))}
+            value={source}
+            onChange={setSource}
+          />
+          {errors.source ? <Text style={rs.err}>{errors.source}</Text> : null}
+        </View>
+        <TextField
+          label={vi.receipt.supplier}
+          value={supplierName}
+          onChangeText={(v) => {
+            setSupplierName(v);
+            setSupplierId(null);
+          }}
+          hint={vi.receipt.supplierHint}
+          error={errors.supplierName ?? errors.supplierId}
+        />
+        {matches.slice(0, 5).map((p) => (
+          <LinkButton
+            key={p.id}
+            title={`${p.code} · ${p.name}`}
+            onPress={() => {
+              setSupplierId(p.id);
+              setSupplierName(p.name);
+            }}
+          />
+        ))}
+        <View style={rs.pair}>
+          <View style={rs.grow}>
+            <FieldBox
+              label={vi.receipt.warehouse}
+              value={stock.data?.warehouseName ?? ''}
+              icon={null}
+            />
+          </View>
+          <View style={rs.grow}>
+            <FieldBox label={vi.receipt.date} value={dmy(date)} onPress={() => setPickDate(true)} />
+          </View>
+        </View>
+      </FormCard>
+      <SectionLabel text={vi.receipt.lines} />
+      {errors.lines ? <ErrorBanner title={vi.receipt.lines} text={errors.lines} /> : null}
+      {lines.length > 0 ? (
+        <ListCard>
+          {lines.map((l, i) => {
+            const amount = lineAmount(l.qty, l.price);
+            return (
+              <ListRow
+                key={l.key}
+                first={i === 0}
+                title={nameOf(l.materialId) ?? vi.receipt.linePick}
+                sub={receiptLineText(l, unitOf(l.materialId))}
+                extra={<FieldError text={lineError(errors, i)} />}
+                right={amount > 0n ? <Text style={rs.amount}>{compactMoney(amount)}</Text> : null}
+                chevron={false}
+                onPress={() => setEditing(l.key)}
+              />
+            );
+          })}
+        </ListCard>
+      ) : null}
+      <DashedButton
+        title={vi.receipt.addLine}
+        onPress={() => {
+          const n = newLine();
+          setLines((ls) => [...ls, n]);
+          setEditing(n.key);
+        }}
+      />
+      <TextField
+        label={vi.receipt.note}
+        multiline
+        value={note}
+        onChangeText={setNote}
+        error={errors.note}
+      />
       {receipt ? (
         <TextField
           label={vi.receipt.reason}
@@ -225,127 +344,51 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
           error={errors.reason}
         />
       ) : null}
-      <GhostButton
-        title={`${vi.receipt.photo} · ${vi.receipt.photos(shotCount)}`}
-        onPress={() => void shoot()}
-      />
-      {photos.length > 0 ? (
-        <View style={[s.row, { gap: space[2], flexWrap: 'wrap' }]}>
-          {photos.map((p) => (
-            <Image
-              key={p.id}
-              source={{ uri: p.uri }}
-              style={{ width: 64, height: 64, borderRadius: radius.md }}
-            />
-          ))}
-        </View>
-      ) : null}
-      <SectionLabel text={vi.receipt.date} />
-      <Pressable accessibilityRole="button" onPress={() => setPickDate(true)} style={s.item}>
-        <Text style={s.strong}>{dmy(date)}</Text>
-      </Pressable>
-      <SectionLabel text={vi.receipt.source} />
-      <Chips<StockSource>
-        options={ENUMS.stockSource.map((v) => ({ value: v, label: vi.receipt.sourceLabel[v] }))}
-        value={source}
-        onChange={setSource}
-      />
-      {errors.source ? <ErrorBanner title={vi.receipt.source} text={errors.source} /> : null}
-      <TextField
-        label={vi.receipt.supplier}
-        value={supplierName}
-        onChangeText={(v) => {
-          setSupplierName(v);
-          setSupplierId(null);
-        }}
-        hint={vi.receipt.supplierHint}
-        error={errors.supplierName ?? errors.supplierId}
-      />
-      {matches.slice(0, 5).map((p) => (
-        <LinkButton
-          key={p.id}
-          title={`${p.code} · ${p.name}`}
-          onPress={() => {
-            setSupplierId(p.id);
-            setSupplierName(p.name);
-          }}
+      <TotalPanel label={`${vi.receipt.total} · ${vi.receipt.totalNote}`} value={money(total)} />
+      {receipt ? (
+        <DangerZone
+          note={vi.receipt.cancelNote}
+          title={vi.receipt.cancel}
+          onPress={() => setCancelling(true)}
         />
-      ))}
-      <Text style={s.muted}>
-        {vi.receipt.warehouse}: {stock.data?.warehouseName ?? ''}
-      </Text>
-      <SectionLabel text={vi.receipt.lines} />
-      {errors.lines ? <ErrorBanner title={vi.receipt.lines} text={errors.lines} /> : null}
-      {lines.map((l, i) => {
-        const p = `lines.${i}.`;
-        const unit = unitOf(l.materialId);
+      ) : null}
+      {(() => {
+        const i = lines.findIndex((l) => l.key === editing);
+        const l = lines[i];
+        if (!l) return null;
         return (
-          <Card key={l.key} style={{ gap: space[2] }}>
-            <SelectField
-              label={vi.receipt.material}
-              required
-              value={l.materialId}
-              options={options}
-              onChange={(v) => setLine(l.key, { materialId: v })}
-              error={errors[`${p}materialId`]}
-            />
-            <TextField
-              label={vi.receipt.qty}
-              required
-              keyboardType="decimal-pad"
-              value={l.qty}
-              onChangeText={(v) => setLine(l.key, { qty: v })}
-              error={errors[`${p}qty`]}
-              right={<Text style={s.muted}>{unit}</Text>}
-            />
-            <TextField
-              label={vi.receipt.unitPrice}
-              required={source === 'purchase'}
-              keyboardType="number-pad"
-              value={l.price}
-              onChangeText={(v) => setLine(l.key, { price: v })}
-              hint={source === 'purchase' ? undefined : vi.receipt.unitPriceOptional}
-              error={errors[`${p}unitPrice`]}
-            />
-            <TextField
-              label={vi.receipt.lot}
-              value={l.lot}
-              onChangeText={(v) => setLine(l.key, { lot: v })}
-              error={errors[`${p}lotNo`]}
-            />
-            <TextField
-              label={vi.receipt.expiry}
-              placeholder={vi.receipt.expiryPh}
-              keyboardType="numbers-and-punctuation"
-              value={l.expiry}
-              onChangeText={(v) => setLine(l.key, { expiry: v })}
-              error={errors[`${p}expiry`]}
-            />
-            <View style={[s.row, { justifyContent: 'space-between' }]}>
-              <Text style={s.muted}>{vi.issue.amount}</Text>
-              <Text style={s.strong}>{money(lineAmount(l.qty, l.price))}</Text>
-            </View>
-            {lines.length > 1 ? (
-              <LinkButton
-                danger
-                title={vi.receipt.removeLine}
-                onPress={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-              />
-            ) : null}
-          </Card>
+          <LineModal
+            line={l}
+            initialErrors={Object.fromEntries(
+              Object.entries(errors)
+                .filter(([k]) => k.startsWith(`lines.${i}.`))
+                .map(([k, v]) => [k.replace(`lines.${i}.`, 'lines.0.'), v]),
+            )}
+            unit={unitOf(l.materialId)}
+            options={options}
+            expiries={expiryOptions(date, l.expiry)}
+            source={source}
+            date={date}
+            onChange={(patch) => setLine(l.key, patch)}
+            onRemove={() => {
+              setLines((ls) => ls.filter((x) => x.key !== l.key));
+              setErrors({});
+              setEditing(null);
+            }}
+            onClose={(valid) => {
+              if (!l.materialId && !l.qty.trim())
+                setLines((ls) => ls.filter((x) => x.key !== l.key));
+              if (valid)
+                setErrors((e) =>
+                  Object.fromEntries(
+                    Object.entries(e).filter(([k]) => !k.startsWith(`lines.${i}.`)),
+                  ),
+                );
+              setEditing(null);
+            }}
+          />
         );
-      })}
-      <GhostButton
-        title={vi.receipt.addLine}
-        onPress={() => setLines((ls) => [...ls, newLine()])}
-      />
-      <TextField
-        label={vi.receipt.note}
-        multiline
-        value={note}
-        onChangeText={setNote}
-        error={errors.note}
-      />
+      })()}
       <DateModal
         visible={pickDate}
         title={vi.receipt.date}
@@ -375,3 +418,157 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
     </Screen>
   );
 }
+
+/** Khung sửa một dòng vật tư (mở khi bấm dòng gọn hoặc "+ Thêm vật tư"); "Xong" kiểm dòng trước khi đóng. */
+function LineModal({
+  line,
+  initialErrors,
+  unit,
+  options,
+  expiries,
+  source,
+  date,
+  onChange,
+  onRemove,
+  onClose,
+}: {
+  line: ReceiptLineForm;
+  initialErrors: Record<string, string>;
+  unit: string;
+  options: { value: string; label: string }[];
+  expiries: string[];
+  source: StockSource | null;
+  date: string;
+  onChange: (patch: Partial<ReceiptLineForm>) => void;
+  onRemove: () => void;
+  onClose: (valid: boolean) => void;
+}) {
+  const [errors, setErrors] = useState(initialErrors);
+  const done = () => {
+    const e = checkReceipt(source ?? 'purchase', date, [line], null);
+    setErrors(e);
+    if (errorCount(e) === 0) onClose(true);
+  };
+  return (
+    <Modal visible animationType="slide" onRequestClose={() => onClose(false)}>
+      <Screen
+        bar={<AppBar title={vi.receipt.lines} onBack={() => onClose(false)} />}
+        footer={<Button title={vi.receipt.lineDone} onPress={done} />}
+      >
+        <LineCard
+          line={line}
+          errors={errors}
+          unit={unit}
+          options={options}
+          expiries={expiries}
+          priceRequired={source === 'purchase'}
+          onChange={onChange}
+          onRemove={onRemove}
+        />
+      </Screen>
+    </Modal>
+  );
+}
+
+/** Thẻ một dòng vật tư nhập: vật tư, số lượng + đơn giá, số lô + HSD, thành tiền. */
+function LineCard({
+  line,
+  errors,
+  unit,
+  options,
+  expiries,
+  priceRequired,
+  onChange,
+  onRemove,
+}: {
+  line: ReceiptLineForm;
+  errors: Record<string, string>;
+  unit: string;
+  options: { value: string; label: string }[];
+  expiries: string[];
+  priceRequired: boolean;
+  onChange: (patch: Partial<ReceiptLineForm>) => void;
+  onRemove: () => void;
+}) {
+  const p = 'lines.0.';
+  return (
+    <FormCard>
+      <SelectField
+        label={vi.receipt.material}
+        required
+        value={line.materialId}
+        options={options}
+        onChange={(v) => onChange({ materialId: v })}
+        error={errors[`${p}materialId`]}
+      />
+      <View style={rs.pair}>
+        <View style={rs.grow}>
+          <TextField
+            label={vi.receipt.qty}
+            required
+            keyboardType="decimal-pad"
+            value={line.qty}
+            onChangeText={(v) => onChange({ qty: v })}
+            error={errors[`${p}qty`]}
+            right={<Text style={s.muted}>{unit}</Text>}
+          />
+        </View>
+        <View style={rs.grow}>
+          <TextField
+            label={vi.receipt.unitPrice}
+            required={priceRequired}
+            keyboardType="number-pad"
+            value={line.price}
+            placeholder={vi.receipt.unitPricePh}
+            onChangeText={(v) => onChange({ price: groupMoneyInput(v) })}
+            right={<Text style={s.muted}>{vi.receipt.unitPriceSuffix(unit)}</Text>}
+            hint={priceRequired ? undefined : vi.receipt.unitPriceOptional}
+            error={errors[`${p}unitPrice`]}
+          />
+        </View>
+      </View>
+      <View style={rs.pair}>
+        <View style={rs.grow}>
+          <TextField
+            label={vi.receipt.lot}
+            value={line.lot}
+            onChangeText={(v) => onChange({ lot: v })}
+            error={errors[`${p}lotNo`]}
+          />
+        </View>
+        <View style={rs.grow}>
+          <SelectField
+            label={vi.receipt.expiry}
+            searchable
+            value={line.expiry.trim() ? line.expiry.trim() : NO_EXPIRY}
+            options={[
+              { value: NO_EXPIRY, label: vi.receipt.expiryNone },
+              ...expiries.map((e) => ({ value: e, label: e })),
+            ]}
+            onChange={(v) => onChange({ expiry: v === NO_EXPIRY ? '' : v })}
+            error={errors[`${p}expiry`]}
+          />
+        </View>
+      </View>
+      <View style={rs.amountRow}>
+        <Text style={s.muted}>{vi.issue.amount}</Text>
+        <Text style={rs.amount}>{money(lineAmount(line.qty, line.price))}</Text>
+      </View>
+      <LinkButton danger title={vi.receipt.removeLine} onPress={onRemove} />
+    </FormCard>
+  );
+}
+
+const rs = StyleSheet.create({
+  foot: { flexDirection: 'row', gap: space[2] },
+  cancel: { width: 96 },
+  grow: { flex: 1 },
+  pair: { flexDirection: 'row', gap: space[2], alignItems: 'flex-start' },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  thumb: { width: 64, height: 64, borderRadius: radius.md },
+  field: { gap: 6 },
+  label: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  err: { fontSize: fontSize.small, color: color.danger, fontFamily: fonts.bold },
+  amountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  amount: { fontSize: 15, color: color.text, fontFamily: fonts.bold },
+});

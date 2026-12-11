@@ -1,5 +1,5 @@
 import type {
-  CollectionParcelOption,
+  CollectionMemberOption,
   CollectionTicket,
   CollectionVehicle,
   ContractProductOption,
@@ -13,7 +13,7 @@ import type {
 } from '@htx/api-client';
 import { formatArea, formatNumber, vi } from '@htx/shared';
 import { formatThousandths, parseArea } from './area';
-import { parseMoney } from './inventory';
+import { parseMoney } from './money';
 import { dm } from './production';
 
 /**
@@ -79,9 +79,8 @@ export function checkService(f: ServiceForm, stock: readonly StockItem[]): Error
       if (it && left !== null && q > left) e.qty = err.stock(formatNumber(it.qty), it.unit);
     }
   } else if (f.kind) {
+    // Không chọn loại máy, nguồn máy ở màn Tạo dịch vụ (thiết kế PhieuDichVu, D09-10).
     if (!validWorkDays(f.workDays)) e.workDays = err.workDays;
-    if (!f.machineTypeId) e.machineTypeId = err.machineType;
-    if (!f.machineSource) e.machineSource = err.machineSource;
   }
   return e;
 }
@@ -103,16 +102,6 @@ export function serviceRow(t: ServiceTicket, warehouse: string | null): string {
   }
   if (t.teamId) return vi.service.rowTeam(t.recipientName, t.teamMemberCount ?? 0, days);
   return vi.service.rowDays(t.recipientName, null, days, dm(t.workOn));
-}
-
-/** Tiền gọn trên dòng danh sách: "1,8 tr", "96,5 triệu" ở ô tổng; dưới 1 triệu ghi đủ. */
-export function shortMoney(amount: string | bigint, long = false): string {
-  const n = typeof amount === 'bigint' ? amount : BigInt(amount);
-  if (n < 1_000_000n && n > -1_000_000n) return `${formatNumber(n.toString())} đ`;
-  // Một chữ số lẻ, làm tròn nửa lên, bằng bigint.
-  const tenths = (n * 10n + (n >= 0n ? 500_000n : -500_000n)) / 1_000_000n;
-  const text = formatNumber(formatThousandths(tenths * 100n));
-  return long ? `${text} triệu đ` : `${text} tr`;
 }
 
 /** Phiếu Ghi nợ đã ghi thu thì không sửa được (G6-23). */
@@ -201,21 +190,26 @@ export function normPoint(x: number, y: number, w: number, h: number): number[] 
 // ---------- FN-23 Thu gom rơm ----------
 
 export interface CollectionForm {
-  parcelId: string | null;
+  planId: string | null;
+  staffId: string | null;
   expectedRolls: string;
   appointmentOn: string | null;
   vehicle: CollectionVehicle | null;
 }
 
-/** Kiểm form thu gom (FN-23 B2): vượt dự báo của thửa thì báo lỗi như thiết kế (BR-03). */
+/**
+ * Kiểm form thu gom (FN-23 B2): chọn kế hoạch rồi thành viên tham gia kế hoạch đó; vượt dự báo theo diện tích của
+ * thành viên thì báo lỗi như thiết kế (BR-03).
+ */
 export function checkCollection(
   f: CollectionForm,
-  parcels: readonly CollectionParcelOption[],
+  members: readonly CollectionMemberOption[],
 ): Errors {
   const e: Errors = {};
   const err = vi.collection.err;
-  const p = parcels.find((x) => x.parcelId === f.parcelId);
-  if (!p) e.parcelId = err.parcel;
+  const p = members.find((x) => x.planId === f.planId && x.staffId === f.staffId);
+  if (!f.planId) e.planId = err.plan;
+  else if (!p) e.staffId = err.staff;
   const n = /^\d{1,9}$/.test(f.expectedRolls.trim()) ? Number(f.expectedRolls.trim()) : 0;
   if (n <= 0) e.expectedRolls = err.expected;
   else if (p?.forecastRolls !== undefined && n > p.forecastRolls) {
@@ -316,6 +310,3 @@ export function sparkline(points: readonly PricePoint[], w: number, h: number): 
     })
     .join(' ');
 }
-
-/** Giá có dấu chấm ngăn nghìn, không kèm đơn vị: "1.200". */
-export const priceText = (p: string) => formatNumber(p);

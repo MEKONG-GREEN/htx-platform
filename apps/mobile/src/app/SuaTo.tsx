@@ -1,25 +1,27 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Team } from '@htx/api-client';
 import { vi } from '@htx/shared';
+import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { MultiPick } from '@/components/MultiPick';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
-import { s } from '@/components/production';
+import { Icon } from '@/components/icons';
 import {
   AppBar,
+  Card,
   ErrorBanner,
+  fonts,
   LoadError,
   Loading,
   Screen,
-  SectionLabel,
   Strip,
 } from '@/components/ui';
 import { useSaveTeam, useStaffList, useTeams } from '@/hooks/useStaff';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { toggleId } from '@/logic/staff';
 
@@ -74,7 +76,7 @@ function TeamForm({ team }: { team: Team | undefined }) {
         onError: (e) => {
           const f = fieldErrors(e);
           setErrors(f);
-          setBanner(errorCount(f) > 0 ? vi.form.errorCountSave(errorCount(f)) : loginErrorText(e));
+          setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
         },
         onSuccess: (r) => {
           if (r.status === 'queued') setQueued(true);
@@ -93,30 +95,44 @@ function TeamForm({ team }: { team: Team | undefined }) {
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
-      <TextField
-        label={vi.team.name}
-        required
-        value={name}
-        onChangeText={setName}
-        error={errors.name}
-      />
-      <SelectField
-        label={vi.team.leader}
-        value={leader ?? NONE}
-        options={[
-          { value: NONE, label: vi.team.noLeader },
-          ...people.map((p) => ({ value: p.id, label: p.label })),
-        ]}
-        onChange={(v) => setLeader(v === NONE ? null : v)}
-        error={errors.leaderId}
-      />
-      <SectionLabel text={vi.team.members} />
-      <Pressable accessibilityRole="button" onPress={() => setPick(true)} style={s.item}>
-        <Text style={chosen.length ? s.strong : s.muted}>
-          {chosen.length ? chosen.map((p) => p.label).join(', ') : vi.team.noLeader}
-        </Text>
-        <Text style={s.muted}>{vi.team.membersHint}</Text>
-      </Pressable>
+      <Card>
+        <TextField
+          label={vi.team.name}
+          required
+          value={name}
+          onChangeText={setName}
+          error={errors.name}
+        />
+        <SelectField
+          label={vi.team.leader}
+          value={leader ?? NONE}
+          options={[
+            { value: NONE, label: vi.team.noLeader },
+            ...people.map((p) => ({ value: p.id, label: p.label })),
+          ]}
+          onChange={(v) => setLeader(v === NONE ? null : v)}
+          error={errors.leaderId}
+        />
+        <View style={styles.field}>
+          <Text style={styles.label}>{vi.team.members}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={vi.team.members}
+            onPress={() => setPick(true)}
+            style={({ pressed }) => [
+              styles.pick,
+              errors.memberIds ? styles.pickBad : null,
+              pressed && styles.pickPressed,
+            ]}
+          >
+            <Text style={[styles.pickText, !chosen.length && styles.placeholder]}>
+              {chosen.length ? chosen.map((p) => p.label).join(', ') : vi.team.noLeader}
+            </Text>
+            <Icon name="chevron" size={20} color={color.textMuted} />
+          </Pressable>
+          <Text style={styles.hint}>{vi.team.membersHint}</Text>
+        </View>
+      </Card>
       {errors.memberIds ? <ErrorBanner title={vi.team.members} text={errors.memberIds} /> : null}
       <MultiPick
         visible={pick}
@@ -129,3 +145,26 @@ function TeamForm({ team }: { team: Team | undefined }) {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  field: { gap: 6 },
+  label: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  pick: {
+    minHeight: size.inputHeight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingVertical: space[2],
+    paddingLeft: 14,
+    paddingRight: space[2],
+    borderWidth: 1.5,
+    borderColor: color.border,
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
+  },
+  pickBad: { borderColor: color.danger, backgroundColor: color.dangerSoft },
+  pickPressed: { backgroundColor: color.surfaceAlt },
+  pickText: { flex: 1, fontSize: fontSize.body, color: color.text, fontFamily: fonts.regular },
+  placeholder: { color: color.textDisabled },
+  hint: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+});

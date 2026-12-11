@@ -1,25 +1,33 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { DiaryStepDetail } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
+import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
-import { s } from '@/components/production';
-import { DateModal, WorkEditor, workBody, type WorkValue } from '@/components/WorkEditor';
+import { Icon } from '@/components/icons';
+import {
+  DateModal,
+  WorkEditor,
+  workBody,
+  workErrors,
+  type WorkValue,
+} from '@/components/WorkEditor';
 import {
   AppBar,
+  Card,
   ErrorBanner,
-  LinkButton,
   LoadError,
   Loading,
   Screen,
   Strip,
+  cardShadow,
+  fonts,
 } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useStep, useUnconfirm, useUpdateStep } from '@/hooks/useProduction';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { canAdjust, canWrite, dmy, isManager } from '@/logic/production';
 
@@ -69,7 +77,7 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
   const onError = (e: unknown) => {
     const f = fieldErrors(e);
     setErrors(f);
-    setBanner(errorCount(f) > 0 ? vi.form.errorCountSave(errorCount(f)) : loginErrorText(e));
+    setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
   };
   const needReason = () => {
     if (closed && !reason.trim()) {
@@ -81,6 +89,12 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
   };
   const save = () => {
     if (needReason()) return;
+    const bad = workErrors(value);
+    if (errorCount(bad) > 0) {
+      setErrors(bad);
+      setBanner(errorListText(bad));
+      return;
+    }
     update.mutate(
       {
         id: st.id,
@@ -113,51 +127,81 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
   return (
     <Screen
       bar={
-        <AppBar
-          title={vi.diary.editTitle}
-          sub={vi.diary.editSub(
-            st.name,
-            vi.plan.planRow(plan.cropName, plan.varietyName),
-            st.position,
-          )}
-        />
+        <>
+          <AppBar
+            title={vi.diary.editTitle}
+            sub={vi.diary.editSub(
+              st.name,
+              vi.plan.planRow(plan.cropName, plan.varietyName),
+              st.position,
+            )}
+          />
+          <View style={sx.greyStrip}>
+            <Text style={sx.greyStripText}>
+              {vi.diary.editStrip(st.doneOn ? dmy(st.doneOn) : '', st.confirmedByName ?? '')}
+            </Text>
+          </View>
+        </>
       }
       footer={
         allowed ? (
-          <View style={{ gap: space[2] }}>
-            <Button
-              title={vi.plan.saveChanges}
-              onPress={save}
-              loading={update.isPending}
-              disabled={queued}
-            />
-            {!st.isHarvest ? (
-              <LinkButton danger title={vi.diary.unconfirm} onPress={askUnconfirm} />
-            ) : null}
-          </View>
+          <Button
+            title={vi.plan.saveChanges}
+            onPress={save}
+            loading={update.isPending}
+            disabled={queued}
+          />
         ) : undefined
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
-      <Strip text={vi.diary.editStrip(st.doneOn ? dmy(st.doneOn) : '', st.confirmedByName ?? '')} />
-      {closed ? (
-        <TextField
-          label={vi.diary.reason}
-          required
-          hint={vi.diary.reasonHint}
-          value={reason}
-          onChangeText={setReason}
-          error={errors.reason}
-        />
+      <Card>
+        {closed ? (
+          <TextField
+            label={vi.diary.reason}
+            required
+            hint={vi.diary.reasonHint}
+            value={reason}
+            onChangeText={setReason}
+            error={errors.reason}
+          />
+        ) : null}
+        <View style={sx.field}>
+          <Text style={sx.label}>
+            {vi.diary.doneOn}
+            <Text style={sx.star}> *</Text>
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={vi.diary.doneOn}
+            onPress={() => setPick(true)}
+            style={[sx.box, errors.doneOn ? sx.boxBad : null]}
+          >
+            <Text style={sx.boxText}>{doneOn ? dmy(doneOn) : '—'}</Text>
+            <Text style={sx.caret}>▾</Text>
+          </Pressable>
+          {errors.doneOn ? (
+            <View accessibilityRole="alert" style={sx.errRow}>
+              <Icon name="alert" size={16} strokeWidth={2.2} color={color.danger} />
+              <Text style={sx.errText}>{errors.doneOn}</Text>
+            </View>
+          ) : null}
+        </View>
+        <WorkEditor value={value} onChange={setValue} errors={errors} plan={plan} />
+      </Card>
+      {allowed && !st.isHarvest ? (
+        <View style={sx.danger}>
+          <Text style={sx.dangerNote}>{vi.diary.unconfirmNote}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={askUnconfirm}
+            style={({ pressed }) => [sx.dangerBtn, pressed && sx.dangerPressed]}
+          >
+            <Text style={sx.dangerBtnText}>{vi.diary.unconfirm}</Text>
+          </Pressable>
+        </View>
       ) : null}
-      <Pressable accessibilityRole="button" onPress={() => setPick(true)}>
-        <Text style={s.strong}>
-          {vi.diary.doneOn}: {doneOn ? dmy(doneOn) : '—'}
-        </Text>
-      </Pressable>
-      {errors.doneOn ? <ErrorBanner title={vi.diary.doneOn} text={errors.doneOn} /> : null}
-      <WorkEditor value={value} onChange={setValue} errors={errors} cropGroup={plan.cropGroup} />
       <DateModal
         visible={pick}
         title={vi.diary.doneOn}
@@ -168,3 +212,66 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
     </Screen>
   );
 }
+
+const sx = StyleSheet.create({
+  greyStrip: {
+    paddingHorizontal: space[4],
+    paddingVertical: 10,
+    backgroundColor: color.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+  },
+  greyStripText: {
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+  },
+  field: { gap: 6 },
+  label: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  star: { color: color.danger },
+  box: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1.5,
+    borderColor: color.border,
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
+    paddingHorizontal: 14,
+  },
+  boxBad: { borderColor: color.danger, backgroundColor: color.dangerSoft },
+  boxText: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.regular },
+  caret: { fontSize: fontSize.small, color: color.textMuted },
+  errRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  errText: { flex: 1, fontSize: fontSize.small, color: color.danger, fontFamily: fonts.bold },
+  danger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    paddingVertical: space[3],
+    paddingHorizontal: 14,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    ...cardShadow,
+  },
+  dangerNote: {
+    flex: 1,
+    fontSize: fontSize.caption,
+    lineHeight: 18,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+  },
+  dangerBtn: {
+    minHeight: size.touchTarget,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: color.dangerBorder,
+    backgroundColor: color.surface,
+    justifyContent: 'center',
+  },
+  dangerPressed: { backgroundColor: color.dangerSoft },
+  dangerBtnText: { fontSize: fontSize.small, color: color.danger, fontFamily: fonts.bold },
+});

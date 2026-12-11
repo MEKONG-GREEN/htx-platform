@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { vi } from '@htx/shared';
 import { ReceiptForm } from '@/components/ReceiptForm';
-import { AppBar, KV, LoadError, Loading, Screen, Strip } from '@/components/ui';
+import { AppBar, KV, LoadError, Loading, Screen, SectionLabel, Strip } from '@/components/ui';
 import { useReceipt } from '@/hooks/useInventory';
 import { useHome } from '@/hooks/usePlatform';
 import { expiryText, money, qty } from '@/logic/inventory';
@@ -27,12 +27,17 @@ export default function SuaPhieuNhap() {
         rows={[
           [vi.receipt.source, vi.receipt.sourceLabel[r.source]],
           [vi.receipt.supplier, r.supplierName ?? '-'],
+        ]}
+      />
+      <SectionLabel text={vi.receipt.lines} />
+      <KV
+        rows={[
           ...r.lines.map((l): [string, string] => [
             l.materialName,
             vi.receipt.lineSummary(
               qty(l.qty),
               l.unit,
-              money(l.unitPrice),
+              BigInt(l.unitPrice) > 0n ? money(l.unitPrice) : null,
               l.lotNo,
               l.expiry ? expiryText(l.expiry) : null,
             ),

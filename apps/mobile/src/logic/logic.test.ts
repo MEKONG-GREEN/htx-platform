@@ -5,8 +5,17 @@ import {
   type Notification,
 } from '@htx/api-client';
 import { describe, expect, it } from 'vitest';
-import { totalArea, initialRows, checkAreas, fieldErrors, addableTypes, parseArea } from './area';
-import { afterLogin, checkNewPassword, isOtp, loginErrorText, resendLeft, roleCards } from './auth';
+import { checkAreas, errorListText, fieldErrors, firstError, parseArea, sumAreas } from './area';
+import {
+  afterLogin,
+  checkNewPassword,
+  isOtp,
+  loginErrorText,
+  onlyRole,
+  resendLeft,
+  roleCards,
+  validHtx,
+} from './auth';
 import { lunarMonthsOf, monthGrid, shiftMonth } from './calendar';
 import { dayTitle, homeTiles, moduleAccess } from './home';
 import { groupByDay } from './notifications';
@@ -20,6 +29,34 @@ const membership = (over: Partial<Membership> = {}): Membership => ({
   position: null,
   permissions: {},
   ...over,
+});
+
+describe('Banner lỗi khi lưu', () => {
+  it('ghi rõ câu lỗi của cả trường không có ô trên màn (planId)', () => {
+    const t = errorListText({ planId: 'Kế hoạch chưa tới bước Thu hoạch', quantity: 'Sai' });
+    expect(t.split('\n')).toEqual([
+      'Còn 2 chỗ cần sửa, sửa xong bấm lưu lại:',
+      '• Kế hoạch chưa tới bước Thu hoạch',
+      '• Sai',
+    ]);
+    expect(firstError({ planId: 'A' })).toBe('A');
+    expect(firstError({})).toBeUndefined();
+  });
+});
+
+describe('Phiên: HTX đang chọn', () => {
+  const ms = [{ htxId: 'h-moi' }];
+  it('HTX của tài khoản trước thì quay về HTX đầu tiên, chọn lại vai trò', () => {
+    expect(validHtx({ htxId: 'h-cu', roleChosen: true, memberships: ms })).toEqual({
+      htxId: 'h-moi',
+      roleChosen: false,
+      memberships: ms,
+    });
+  });
+  it('HTX đúng thì giữ nguyên', () => {
+    const s = { htxId: 'h-moi', roleChosen: true, memberships: ms };
+    expect(validHtx(s)).toBe(s);
+  });
 });
 
 describe('FN-09 Đăng nhập', () => {
@@ -75,6 +112,12 @@ describe('FN-11 Chọn vai trò', () => {
 
   it('BR-01: Admin không có vai trò nào trên app', () => {
     expect(roleCards([]).every((c) => c.membership === null)).toBe(true);
+  });
+
+  it('chỉ một vai trò được gán thì vào thẳng vai trò đó; không có vai trò nào thì vẫn ở màn chọn', () => {
+    expect(onlyRole(roleCards([membership()]))?.role).toBe('manager');
+    expect(onlyRole(roleCards([membership({ role: 'staff' })]))?.role).toBe('staff');
+    expect(onlyRole(roleCards([]))).toBeNull();
   });
 });
 
@@ -152,36 +195,41 @@ describe('FN-28 Trang chủ', () => {
 });
 
 describe('FN-12 Khai báo HTX', () => {
-  it('AC-01: tổng diện tích tự cập nhật, cộng không sai số', () => {
-    expect(totalArea(['86.5', '24', '12.5'])).toBe('123');
-    expect(totalArea(['0.1', '0.2'])).toBe('0.3');
-    expect(totalArea(['10,25', '', 'abc'])).toBe('10.25');
+  it('đọc diện tích dạng chuỗi, tối đa 3 chữ số lẻ', () => {
+    expect(parseArea('86.5')).toBe(86500n);
+    expect(parseArea('10,25')).toBe(10250n);
     expect(parseArea('1.2345')).toBeNull();
   });
 
-  it('lần đầu hiện mọi loại đất đang hiện; đã khai thì theo hồ sơ', () => {
-    const types = [
-      { id: 'lua', name: 'Lúa', hidden: false, updatedAt: '' },
-      { id: 'an', name: 'Ẩn', hidden: true, updatedAt: '' },
-      { id: 'hm', name: 'Hoa màu', hidden: false, updatedAt: '' },
-    ];
-    expect(initialRows({ landAreas: [] }, types).map((r) => r.name)).toEqual(['Lúa', 'Hoa màu']);
-    const rows = initialRows(
-      { landAreas: [{ landTypeId: 'lua', landTypeName: 'Lúa', areaHa: '10' }] },
-      types,
-    );
-    expect(rows).toEqual([{ landTypeId: 'lua', name: 'Lúa', areaHa: '10' }]);
-    expect(addableTypes(rows, types).map((t) => t.id)).toEqual(['hm']);
-  });
-
-  it('ngoại lệ: loại đất đã thêm chưa nhập diện tích; lỗi từ API tô đúng ô', () => {
-    expect(checkAreas([{ landTypeId: 'hm', name: 'Hoa màu', areaHa: '' }])).toEqual({
-      'landAreas.0.areaHa': 'Chưa nhập diện tích hoa màu',
+  it('ngoại lệ: chưa có dòng diện tích, dòng trống hoặc 0; lỗi từ API tô đúng ô', () => {
+    expect(checkAreas([])).toEqual({ areas: 'Nhập diện tích ít nhất một loại' });
+    expect(
+      checkAreas([
+        { cropId: 'a', areaHa: '' },
+        { cropId: 'b', areaHa: '0' },
+        { cropId: 'c', areaHa: '12,5' },
+      ]),
+    ).toEqual({
+      'areas.0.areaHa': 'Nhập diện tích',
+      'areas.1.areaHa': 'Diện tích phải là số lớn hơn 0, tối đa 3 chữ số lẻ',
     });
+    expect(checkAreas([{ cropId: 'a', areaHa: '86.5' }])).toEqual({});
     const err = new ApiClientError(400, 'VALIDATION_FAILED', 'x', [
       { path: 'registrationNo', message: 'Số ĐKKD này đã có HTX Tân Phú đăng ký' },
     ]);
     expect(fieldErrors(err)).toEqual({ registrationNo: 'Số ĐKKD này đã có HTX Tân Phú đăng ký' });
+  });
+
+  it('tổng diện tích cộng các dòng hợp lệ, bỏ dòng đang gõ dở', () => {
+    expect(
+      sumAreas([
+        { cropId: 'a', areaHa: '86,5' },
+        { cropId: 'b', areaHa: '24' },
+        { cropId: 'c', areaHa: '12.5' },
+        { cropId: 'd', areaHa: 'abc' },
+      ]),
+    ).toBe('123');
+    expect(sumAreas([])).toBe('0');
   });
 });
 

@@ -1,30 +1,45 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PlanSummary } from '@htx/api-client';
 import { formatArea, vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
-import { Button } from '@/components/Button';
-import { Badge, Progress, s } from '@/components/production';
+import { color, fontSize, radius, space } from '@htx/ui-tokens';
+import { Badge } from '@/components/production';
 import {
-  AppBar,
   Card,
+  AppBar,
   Empty,
   ErrorBanner,
   LinkButton,
   LoadError,
   Loading,
   Screen,
-  SectionLabel,
+  cardShadow,
+  fonts,
 } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useClosePlan, usePlanSeason } from '@/hooks/useProduction';
 import { parseArea } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
+import { planAmount } from '@/logic/livestock';
 import { canWrite, dmy, isManager, seasonName } from '@/logic/production';
 import { setDraft } from '@/lib/planDraft';
 
 const tone = { draft: 'warn', in_progress: 'ok', closed: 'neutral' } as const;
+
+/** Màu theo cây: viền trái thẻ kế hoạch và đoạn trên thanh đất đã xếp. */
+const cropColors = [
+  color.primary,
+  color.warning,
+  color.secondary,
+  color.brand,
+  color.textSecondary,
+] as const;
+
+function colorOf(crops: string[], name: string): string {
+  const i = crops.indexOf(name);
+  return cropColors[(i < 0 ? 0 : i) % cropColors.length] ?? color.primary;
+}
 
 /** Kế hoạch của một mùa vụ (FN-14 B1, AC-01): đã xếp / đất khai báo, thẻ kế hoạch, thêm kế hoạch, Chốt vụ (G4-08). */
 export default function TaoVuKeHoach() {
@@ -38,17 +53,21 @@ export default function TaoVuKeHoach() {
   const edit = canWrite(home.data?.modules, 'plan');
   const manager = isManager(home.data);
   const total = parseArea(landTotalHa) ?? 0n;
-  const used = parseArea(se.usedHa) ?? 0n;
-  const ratio = total > 0n ? Number((used * 1000n) / total) / 1000 : 0;
+  const crops = [...new Set(plans.map((p) => p.cropName))];
+  const share = (ha: string) => {
+    const a = parseArea(ha) ?? 0n;
+    return total > 0n ? Number((a * 1000n) / total) / 10 : 0;
+  };
   const add = () => {
     setDraft({
       id: Crypto.randomUUID(),
       seasonId: se.seasonId,
       frameFrom: se.startsOn ?? se.standardStartsOn,
       frameTo: se.endsOn ?? se.standardEndsOn,
+      kind: 'crop',
       variety: null,
-      parcels: [],
-      intercrop: false,
+      breed: null,
+      members: [],
       startsOn: se.startsOn ?? se.standardStartsOn,
       endsOn: se.endsOn ?? se.standardEndsOn,
       expectedYield: '',
@@ -63,16 +82,11 @@ export default function TaoVuKeHoach() {
       { text: vi.plan.closeConfirm, style: 'destructive', onPress: () => close.mutate(p.id) },
     ]);
   return (
-    <Screen
-      bar={<AppBar title={vi.plan.detailTitle} sub={seasonName(se.kind, se.year)} />}
-      footer={
-        edit && !se.seasonClosed ? <Button title={vi.plan.addPlan} onPress={add} /> : undefined
-      }
-    >
+    <Screen bar={<AppBar title={vi.plan.detailTitle} sub={seasonName(se.kind, se.year)} />}>
       {close.error ? <ErrorBanner text={loginErrorText(close.error)} /> : null}
-      <Card style={{ gap: space[1] }}>
-        <View style={[s.row, { justifyContent: 'space-between' }]}>
-          <Text style={s.strong}>
+      <Card style={st.panel}>
+        <View style={st.panelHead}>
+          <Text style={st.placed}>
             {vi.plan.placed(formatArea(se.usedHa), formatArea(landTotalHa))}
           </Text>
           <Badge
@@ -80,40 +94,124 @@ export default function TaoVuKeHoach() {
             tone={se.status === 'running' ? 'ok' : 'neutral'}
           />
         </View>
-        <Progress value={ratio} />
-        <Text style={s.muted}>
+        <Text style={st.sub}>
           {vi.plan.declared} · {dmy(se.startsOn ?? se.standardStartsOn)} →{' '}
           {dmy(se.endsOn ?? se.standardEndsOn)}
         </Text>
+        <View style={st.use}>
+          {plans.map((p) => (
+            <View
+              key={p.id}
+              style={{
+                width: `${share(p.areaHa)}%`,
+                backgroundColor: colorOf(crops, p.cropName),
+              }}
+            />
+          ))}
+        </View>
       </Card>
-      <SectionLabel text={vi.plan.title} />
       {plans.length === 0 ? <Empty /> : null}
       {plans.map((p) => (
         <Pressable
           key={p.id}
           accessibilityRole="button"
           onPress={() => router.push({ pathname: '/SuaVuKeHoach', params: { id: p.id } })}
-          style={s.item}
+          style={({ pressed }) => [
+            st.plan,
+            { borderLeftColor: colorOf(crops, p.cropName) },
+            pressed && st.pressed,
+          ]}
         >
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={s.strong}>{vi.plan.planRow(p.cropName, p.varietyName)}</Text>
-            <Badge text={vi.plan.status[p.status]} tone={tone[p.status]} />
+          <View style={st.planHead}>
+            <Text style={st.planTitle}>{vi.plan.planRow(p.cropName, p.varietyName)}</Text>
+            <Text style={st.planHa}>{planAmount(p)}</Text>
           </View>
-          <Text style={s.muted}>
-            {formatArea(p.areaHa)} ·{' '}
+          <Text style={st.sub}>
             {vi.plan.planDates(dmy(p.startsOn), dmy(p.endsOn), p.processCode)}
           </Text>
-          <Text style={s.muted}>{vi.diary.progress(p.doneCount, p.stepCount)}</Text>
+          <View style={st.planMeta}>
+            <Badge text={vi.plan.status[p.status]} tone={tone[p.status]} />
+            <Text style={st.sub}>{vi.diary.progress(p.doneCount, p.stepCount)}</Text>
+          </View>
           {p.adjustedAfterClose ? <Badge text={vi.plan.adjusted} tone="warn" /> : null}
           {p.status !== 'closed' && edit ? (
             manager ? (
               <LinkButton title={vi.plan.close} onPress={() => askClose(p)} />
             ) : (
-              <Text style={s.muted}>{vi.plan.managerOnly}</Text>
+              <Text style={st.sub}>{vi.plan.managerOnly}</Text>
             )
           ) : null}
         </Pressable>
       ))}
+      {edit && !se.seasonClosed ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={add}
+          style={({ pressed }) => [st.add, pressed && { backgroundColor: color.primarySoft }]}
+        >
+          <Text style={st.addText}>{vi.plan.addPlan}</Text>
+        </Pressable>
+      ) : null}
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  panel: { gap: 6 },
+  panelHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
+  placed: { flex: 1, fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  sub: {
+    fontSize: fontSize.caption,
+    lineHeight: 18,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+  },
+  use: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: color.neutralSoft,
+    overflow: 'hidden',
+    flexDirection: 'row',
+  },
+  plan: {
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderLeftWidth: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: space[1],
+    ...cardShadow,
+  },
+  pressed: { backgroundColor: color.surfaceAlt },
+  planHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
+  planTitle: { flex: 1, fontSize: 17, color: color.text, fontFamily: fonts.bold },
+  planHa: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.heavy },
+  planMeta: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  add: {
+    minHeight: 52,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: color.primaryBorder,
+    backgroundColor: color.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space[3],
+  },
+  addText: {
+    fontSize: fontSize.body,
+    color: color.primary,
+    fontFamily: fonts.bold,
+    textAlign: 'center',
+  },
+});

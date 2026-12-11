@@ -1,11 +1,21 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { vi } from '@htx/shared';
-import { color, space } from '@htx/ui-tokens';
-import { Legend, LineChart, Panel, SeasonChips, Track } from '@/components/charts';
-import { Badge, Chips, s } from '@/components/production';
+import { color, fontSize } from '@htx/ui-tokens';
+import {
+  Hero,
+  Legend,
+  LineChart,
+  Note,
+  Panel,
+  PanelRow,
+  SeasonChips,
+  TabButton,
+  Track,
+} from '@/components/charts';
+import { Badge } from '@/components/production';
 import { ReportScreen } from '@/components/ReportScreen';
-import { Empty, LoadError, Loading } from '@/components/ui';
+import { Empty, LoadError, Loading, fonts } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useDiaryReport, useReportSeasons } from '@/hooks/useReport';
 import { diarySummary, pctCount, seasonLabel, stack, staffLabel, weekLabel } from '@/logic/report';
@@ -56,71 +66,78 @@ export default function DDNhatKy() {
           rows: r.overdue.map((o) => [staffLabel(o.staff), vi.report.diary.days(o.maxDays)]),
         },
       ]}
+      tabs={
+        <>
+          <SeasonChips
+            seasons={seasons.data?.items ?? []}
+            value={r.season.seasonId}
+            onChange={setSeasonId}
+          />
+          {options.length > 0
+            ? [{ value: ALL, label: vi.report.allStaff }, ...options].map((o) => (
+                <TabButton
+                  key={o.value}
+                  title={o.label}
+                  on={o.value === staffId}
+                  onPress={() => setStaffId(o.value)}
+                />
+              ))
+            : null}
+        </>
+      }
     >
-      <SeasonChips
-        seasons={seasons.data?.items ?? []}
-        value={r.season.seasonId}
-        onChange={setSeasonId}
-      />
-      {options.length > 0 ? (
-        <Chips<string>
-          options={[{ value: ALL, label: vi.report.allStaff }, ...options]}
-          value={staffId}
-          onChange={setStaffId}
+      <Panel>
+        <Hero
+          value={vi.report.pct(sum.pct)}
+          unit={vi.report.diary.heroUnit}
+          delta={
+            sum.deltaPoints === null
+              ? undefined
+              : sum.deltaPoints >= 0
+                ? vi.report.diary.up(sum.deltaPoints)
+                : vi.report.diary.down(-sum.deltaPoints)
+          }
+          down={sum.deltaPoints !== null && sum.deltaPoints < 0}
         />
-      ) : null}
-      <Panel
-        title={vi.report.diary.hero(sum.pct)}
-        sub={vi.report.diary.counts(r.due, r.onTime, r.late, r.missing)}
-      >
-        {sum.deltaPoints !== null ? (
-          <Text style={[s.muted, { color: sum.deltaPoints >= 0 ? color.success : color.danger }]}>
-            {sum.deltaPoints >= 0
-              ? vi.report.diary.up(sum.deltaPoints)
-              : vi.report.diary.down(-sum.deltaPoints)}
-          </Text>
-        ) : null}
         <LineChart
           max={100_000n}
           series={[
             { values: sum.weekly.map((v) => (v === null ? null : String(v))), tone: color.primary },
           ]}
         />
-        <View style={{ flexDirection: 'row' }}>
+        <View style={ds.axis}>
           {r.weeks.map((w) => (
-            <Text
-              key={w.weekStart}
-              style={[s.muted, { flex: 1, textAlign: 'center', fontSize: 11 }]}
-            >
+            <Text key={w.weekStart} style={ds.axisText}>
               {weekLabel(w.weekStart)}
             </Text>
           ))}
         </View>
+        <Note text={vi.report.diary.counts(r.due, r.onTime, r.late, r.missing)} />
       </Panel>
       <Panel title={vi.report.byStaff} sub={vi.report.diary.dueSub}>
         <Legend
           items={[
             { tone: color.primary, text: vi.report.diary.onTime },
-            { tone: color.warning, text: vi.report.diary.late },
-            { tone: color.danger, text: vi.report.diary.missing },
+            { tone: color.secondary, text: vi.report.diary.late },
+            { tone: color.border, text: vi.report.diary.missing },
           ]}
         />
         {r.byStaff.length === 0 ? <Empty text={vi.report.empty} /> : null}
         {r.byStaff.map((b) => {
           const [a, l, m] = stack(b.onTime, b.late, b.missing);
           return (
-            <View key={b.staff.staffId ?? 'none'} style={{ gap: space[1] }}>
-              <View style={[s.row, { justifyContent: 'space-between' }]}>
-                <Text style={[s.strong, { flex: 1 }]}>{staffLabel(b.staff)}</Text>
-                <Text style={s.muted}>
+            <View key={b.staff.staffId ?? 'none'} style={ds.staff}>
+              <View style={ds.staffHead}>
+                <Text style={ds.staffName}>{staffLabel(b.staff)}</Text>
+                <Text style={ds.staffPct}>
                   {vi.report.diary.staffPct(pctCount(b.onTime, b.onTime + b.late + b.missing))}
                 </Text>
               </View>
               <Track
                 parts={[
                   { value: a, tone: color.primary },
-                  { value: l, tone: color.warning },
-                  { value: m, tone: color.danger },
+                  { value: l, tone: color.secondary },
+                  { value: m, tone: color.border },
                 ]}
               />
             </View>
@@ -136,21 +153,33 @@ export default function DDNhatKy() {
         }
       >
         {r.overdue.length === 0 ? <Empty text={vi.report.empty} /> : null}
-        {r.overdue.map((o) => (
-          <View
-            key={o.staff.staffId ?? 'none'}
-            style={[s.row, { justifyContent: 'space-between' }]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={s.strong}>{staffLabel(o.staff)}</Text>
-              <Text style={s.muted}>{vi.report.diary.overdueRow(o.steps)}</Text>
-            </View>
-            <Text style={[s.strong, { color: color.danger }]}>
-              {vi.report.diary.days(o.maxDays)}
-            </Text>
-          </View>
-        ))}
+        <View>
+          {r.overdue.map((o, i) => (
+            <PanelRow
+              key={o.staff.staffId ?? 'none'}
+              first={i === 0}
+              title={staffLabel(o.staff)}
+              sub={vi.report.diary.overdueRow(o.steps)}
+              value={vi.report.diary.days(o.maxDays)}
+            />
+          ))}
+        </View>
       </Panel>
     </ReportScreen>
   );
 }
+
+const ds = StyleSheet.create({
+  axis: { flexDirection: 'row' },
+  axisText: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: fontSize.chartLabel,
+    color: color.textMuted,
+    fontFamily: fonts.bold,
+  },
+  staff: { gap: 4 },
+  staffHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  staffName: { flex: 1, fontSize: fontSize.small, color: color.text, fontFamily: fonts.regular },
+  staffPct: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+});

@@ -1,12 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
 import { getReportExportUrl } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { color, radius, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { Badge, Chips, s } from '@/components/production';
-import { TextField } from '@/components/TextField';
+import { FilterChips, ListCard, ListRow, SearchBox } from '@/components/listParts';
+import { Badge } from '@/components/production';
 import { AppBar, Empty, ErrorBanner, Screen, Strip } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import {
@@ -17,14 +15,8 @@ import {
   useSowingReport,
 } from '@/hooks/useReport';
 import { downloadAndOpen } from '@/lib/download';
-import {
-  compactMoney,
-  menuRows,
-  pctOf,
-  seasonLabel,
-  type ReportKey,
-  type ReportTab,
-} from '@/logic/report';
+import { compactMoney } from '@/logic/money';
+import { menuRows, pctOf, seasonLabel, type ReportKey, type ReportTab } from '@/logic/report';
 
 /**
  * Menu Báo cáo (BaoCaoMenu, FN-30 B1): tìm báo cáo, tab Sản xuất / Kinh doanh / Kho, mỗi dòng có tên, mô tả, số tóm
@@ -97,14 +89,9 @@ export default function BaoCaoMenu() {
       }
     >
       {msg ? msg.ok ? <Strip text={msg.text} /> : <ErrorBanner text={msg.text} /> : null}
-      <TextField
-        label={vi.report.search}
-        placeholder={vi.report.search}
-        value={query}
-        onChangeText={setQuery}
-      />
+      <SearchBox value={query} onChangeText={setQuery} placeholder={vi.report.search} />
       {query.trim() ? null : (
-        <Chips<ReportTab>
+        <FilterChips<ReportTab>
           options={(['production', 'business', 'stock'] as const).map((t) => ({
             value: t,
             label: vi.report.tabs[t],
@@ -114,31 +101,23 @@ export default function BaoCaoMenu() {
         />
       )}
       {rows.length === 0 ? <Empty text={vi.report.noMatch} /> : null}
-      {rows.map((m) => {
-        const b = badge(m.key);
-        return (
-          <Pressable
-            key={m.key}
-            accessibilityRole="button"
-            onPress={() => router.push(m.path as never)}
-            style={{
-              backgroundColor: color.surface,
-              borderRadius: radius.lg,
-              padding: space[3],
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: space[2],
-            }}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={s.checkLabel}>{vi.report.menu[m.key].title}</Text>
-              <Text style={s.muted}>{vi.report.menu[m.key].sub}</Text>
-            </View>
-            {b ? <Badge text={b.text} tone={b.tone} /> : null}
-            <Text style={[s.muted, { fontSize: 20 }]}>›</Text>
-          </Pressable>
-        );
-      })}
+      {rows.length > 0 ? (
+        <ListCard>
+          {rows.map((m, i) => {
+            const b = badge(m.key);
+            return (
+              <ListRow
+                key={m.key}
+                first={i === 0}
+                title={vi.report.menu[m.key].title}
+                sub={vi.report.menu[m.key].sub}
+                right={b ? <Badge text={b.text} tone={b.tone} /> : null}
+                onPress={() => router.push(m.path as never)}
+              />
+            );
+          })}
+        </ListCard>
+      ) : null}
     </Screen>
   );
 }

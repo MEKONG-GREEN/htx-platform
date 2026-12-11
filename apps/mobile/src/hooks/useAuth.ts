@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 import {
   authChangePassword,
@@ -13,8 +13,13 @@ import { saveSession } from '@/lib/session';
 
 const deviceId = `${Platform.OS}-app`;
 
-/** Đăng nhập (FN-09). Đăng nhập, quên mật khẩu chỉ chạy khi có mạng nên không đi qua outbox. */
+/**
+ * Đăng nhập (FN-09). Đăng nhập, quên mật khẩu chỉ chạy khi có mạng nên không đi qua outbox.
+ * Đăng nhập xong xóa toàn bộ dữ liệu đã nạp: phiên, HTX, danh sách của tài khoản trước không được dùng lại
+ * (màn Chọn vai trò đọc phiên cũ thì ghi nhầm HTX của tài khoản trước, mọi API trả 403).
+ */
 export function useLogin() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { phone: string; password: string }) => {
       const parsed = LoginRequestSchema.safeParse({ ...input, deviceId });
@@ -22,6 +27,10 @@ export function useLogin() {
         throw new Error(parsed.error.issues[0]?.message ?? vi.error.VALIDATION_FAILED);
       const { data } = await authLogin(parsed.data);
       return saveSession(data);
+    },
+    onSuccess: (session) => {
+      qc.clear();
+      qc.setQueryData(['session'], session);
     },
   });
 }
@@ -50,6 +59,7 @@ export function useVerifyOtp() {
 
 /** Đặt mật khẩu mới: bằng mã đặt lại (sau quên mật khẩu) hoặc khi đang đăng nhập bằng mật khẩu tạm (FN-10 B3). */
 export function useSetPassword() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
       resetToken?: string | undefined;
@@ -60,12 +70,16 @@ export function useSetPassword() {
         await authResetPassword({ resetToken: input.resetToken, newPassword: input.newPassword });
         return null;
       }
+      // Lần đầu dùng mật khẩu tạm thì không gửi mật khẩu hiện tại (API cho bỏ trống).
       const { data } = await authChangePassword({
-        currentPassword: input.currentPassword ?? '',
+        ...(input.currentPassword ? { currentPassword: input.currentPassword } : {}),
         newPassword: input.newPassword,
         deviceId,
       });
       return saveSession(data);
+    },
+    onSuccess: (session) => {
+      if (session) qc.setQueryData(['session'], session);
     },
   });
 }

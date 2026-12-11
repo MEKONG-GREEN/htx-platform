@@ -3,9 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ApiClientError } from '@htx/api-client';
 import { formatDateTime, formatNumber, vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
+import { Icon } from '@/components/icons';
+import { PhotoHero, type ShadeStop } from '@/components/PhotoHero';
+import { Badge } from '@/components/production';
 import { AppBar, Empty, fonts, LoadError, Loading, Screen } from '@/components/ui';
 import { useWeatherDay } from '@/hooks/usePlatform';
 import { dayTitle } from '@/logic/home';
+import HERO from '../../assets/images/hero-home.jpg';
 
 /** Artboard ChiTietNgay (FN-29 B3): tổng quát, cao/thấp, tổng mưa; theo buổi Sáng, Chiều, Tối. */
 export default function ChiTietNgay() {
@@ -35,21 +39,25 @@ export default function ChiTietNgay() {
         )
       ) : d ? (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Text style={[styles.muted, { flex: 1 }]}>📍 {vi.weather.hq(d.locationName)}</Text>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>
-                {d.kind === 'forecast' ? vi.weather.forecast : vi.weather.observed}
-              </Text>
+          <View style={styles.loc}>
+            <Icon name="pin" size={18} color={color.primary} />
+            <Text style={styles.locText}>{vi.weather.hq(d.locationName)}</Text>
+            <Badge
+              text={d.kind === 'forecast' ? vi.weather.forecast : vi.weather.observed}
+              tone="info"
+            />
+          </View>
+          <PhotoHero source={HERO} shade={SHADE_DAY} style={styles.hero}>
+            <View style={styles.heroRow}>
+              <Text style={styles.big}>{d.tempMaxC}°</Text>
+              <View style={styles.heroText}>
+                <Text style={styles.darkMain}>{d.summary}</Text>
+                <Text style={styles.darkSub}>
+                  {vi.weather.hiLoRain(d.tempMaxC, d.tempMinC, formatNumber(d.rainMm))}
+                </Text>
+              </View>
             </View>
-          </View>
-          <View style={styles.dark}>
-            <Text style={styles.big}>{d.tempMaxC}°</Text>
-            <Text style={styles.darkMain}>{d.summary}</Text>
-            <Text style={styles.darkSub}>
-              {vi.weather.hiLoRain(d.tempMaxC, d.tempMinC, formatNumber(d.rainMm))}
-            </Text>
-          </View>
+          </PhotoHero>
           {d.parts.map((p) => (
             <View
               key={p.part}
@@ -58,11 +66,13 @@ export default function ChiTietNgay() {
                 p.part === currentPart && d.kind === 'forecast' && styles.partNow,
               ]}
             >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={styles.partTitle}>{vi.weather.parts[p.part]}</Text>
-                <Text style={styles.partTitle}>{p.tempC}°</Text>
+              <View style={styles.partHead}>
+                <View style={styles.partText}>
+                  <Text style={styles.partTitle}>{vi.weather.parts[p.part]}</Text>
+                  <Text style={styles.partSub}>{p.summary}</Text>
+                </View>
+                <Text style={styles.partTemp}>{p.tempC}°</Text>
               </View>
-              <Text style={styles.muted}>{p.summary}</Text>
               <View style={styles.grid}>
                 <Cell k={vi.weather.rain} v={`${formatNumber(p.rainMm)} ${vi.weather.mm}`} />
                 <Cell k={vi.weather.chance} v={`${p.rainChancePct}%`} />
@@ -71,10 +81,11 @@ export default function ChiTietNgay() {
               </View>
             </View>
           ))}
-          <Text style={[styles.muted, { textAlign: 'center' }]}>
+          <Text style={styles.footer}>
             {vi.weather.footer(formatDateTime(d.fetchedAt).slice(0, 11))}
             {d.stale ? ` · ${vi.weather.staleAt(formatDateTime(d.fetchedAt).slice(0, 5))}` : ''}
           </Text>
+          <Text style={styles.footer}>{vi.weather.source[d.source]}</Text>
         </>
       ) : null}
     </Screen>
@@ -90,36 +101,82 @@ function Cell({ k, v }: { k: string; v: string }) {
   );
 }
 
+/** Lớp phủ ảnh tổng quát ngày: tối dần xuống dưới để chữ trắng đọc được. */
+const SHADE_DAY: ShadeStop[] = [
+  { at: 0, color: color.scrim, opacity: 0.35 },
+  { at: 1, color: color.scrim, opacity: 0.68 },
+];
+
 const styles = StyleSheet.create({
-  muted: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
-  badge: {
-    backgroundColor: color.secondarySoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: space[2],
-    paddingVertical: 2,
+  muted: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
+  loc: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  locText: { flex: 1, fontSize: 15, color: color.text, fontFamily: fonts.bold },
+  hero: { borderRadius: radius.lg },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: space[4],
+    paddingTop: 44,
+    paddingHorizontal: space[4],
+    paddingBottom: space[4],
   },
-  badgeText: { fontSize: fontSize.caption, color: color.secondary, fontFamily: fonts.bold },
-  dark: { backgroundColor: color.sidebar, borderRadius: radius.lg, padding: space[4], gap: 2 },
-  big: { fontSize: 44, color: color.textOnPrimary, fontFamily: fonts.heavy },
-  darkMain: { fontSize: fontSize.body, color: color.textOnPrimary, fontFamily: fonts.bold },
-  darkSub: { fontSize: fontSize.small, color: color.sidebarText, fontFamily: fonts.regular },
+  heroText: { flex: 1 },
+  big: {
+    fontSize: 48,
+    lineHeight: 52,
+    letterSpacing: -1.5,
+    color: color.textOnPrimary,
+    fontFamily: fonts.heavy,
+    textShadowColor: color.textShadow,
+    textShadowRadius: 6,
+  },
+  darkMain: {
+    fontSize: fontSize.body,
+    lineHeight: 22,
+    color: color.textOnPrimary,
+    fontFamily: fonts.bold,
+    textShadowColor: color.textShadow,
+    textShadowRadius: 6,
+  },
+  darkSub: {
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.sidebarText,
+    fontFamily: fonts.regular,
+  },
   part: {
     backgroundColor: color.surface,
     borderRadius: radius.lg,
-    padding: space[3],
-    gap: space[2],
+    paddingVertical: 14,
+    paddingHorizontal: space[4],
+    gap: 10,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: color.divider,
   },
-  partNow: { borderColor: color.primary, borderWidth: 2 },
-  partTitle: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
-  grid: { flexDirection: 'row', gap: space[2] },
-  cell: {
-    flex: 1,
-    backgroundColor: color.surfaceAlt,
-    borderRadius: radius.md,
-    padding: space[2],
-    gap: 2,
+  partNow: { borderColor: color.secondary, borderWidth: 2 },
+  partHead: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  partText: { flex: 1 },
+  partTitle: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  partSub: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
+  partTemp: {
+    fontSize: 30,
+    letterSpacing: -0.9,
+    color: color.text,
+    fontFamily: fonts.heavy,
   },
+  grid: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: color.divider,
+  },
+  cell: { flex: 1 },
   cellV: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  footer: {
+    fontSize: fontSize.caption,
+    textAlign: 'center',
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+  },
 });

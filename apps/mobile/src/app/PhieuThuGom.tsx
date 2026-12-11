@@ -1,12 +1,14 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CollectionTicket } from '@htx/api-client';
 import { formatArea, formatNumber, vi } from '@htx/shared';
-import { color, space } from '@htx/ui-tokens';
+import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
+import { Unit } from '@/components/listParts';
 import { TextField } from '@/components/TextField';
+import { Icon } from '@/components/icons';
 import { Badge, Check, Progress, s } from '@/components/production';
 import {
   AppBar,
@@ -14,11 +16,11 @@ import {
   Empty,
   ErrorBanner,
   GhostButton,
-  LinkButton,
   LoadError,
   Loading,
   Screen,
   Strip,
+  fonts,
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
 import { useHome } from '@/hooks/usePlatform';
@@ -28,7 +30,7 @@ import {
   useCreateBatch,
   useWeighCandidates,
 } from '@/hooks/useSales';
-import { fieldErrors } from '@/logic/area';
+import { fieldErrors, firstError } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { canWrite, dm, dmy, isManager, seasonName, todayVn } from '@/logic/production';
 import { stepState, ticketProgress } from '@/logic/sales';
@@ -51,11 +53,12 @@ export default function PhieuThuGom() {
   const step4 = t.steps.find((x) => x.no === 4)?.done ?? false;
   const canBatch =
     write && t.status === 'waiting_weigh' && step4 && (!t.batchId || t.batchStatus === 'failed');
+  const pct = ticketProgress(t);
   return (
     <Screen bar={<AppBar title={vi.collection.detailTitle} sub={t.code} />}>
-      <Card style={{ gap: space[2] }}>
-        <View style={[s.row, { justifyContent: 'space-between' }]}>
-          <Text style={[s.checkLabel, { flex: 1 }]}>{t.staffName}</Text>
+      <Card style={st.head}>
+        <View style={st.headRow}>
+          <Text style={st.headName}>{t.staffName}</Text>
           <Badge
             text={
               t.status === 'waiting_weigh'
@@ -65,71 +68,59 @@ export default function PhieuThuGom() {
             tone={t.status === 'done' ? 'ok' : t.status === 'ended' ? 'neutral' : 'info'}
           />
         </View>
-        <Text style={s.muted}>
+        <Text style={st.headSub}>
           {vi.collection.detailSub(
             seasonName(t.seasonKind, t.seasonYear),
             t.planName,
-            `${t.parcelName} · ${formatArea(t.areaHa)}`,
+            `${t.staffName} · ${formatArea(t.areaHa)}`,
             t.harvestedOn ? dm(t.harvestedOn) : null,
           )}
         </Text>
-        <View style={[s.row, { justifyContent: 'space-between' }]}>
-          <Text style={s.strong}>
+        <View style={st.headRow}>
+          <Text style={st.forecast}>
             {vi.collection.forecast(
               t.forecastTon ? formatNumber(t.forecastTon) : null,
               formatNumber(t.forecastRolls ?? t.expectedRolls),
             )}
           </Text>
-          <Text style={s.strong}>{`${Math.round(ticketProgress(t) * 100)}%`}</Text>
+          <Text style={st.pct}>{`${Math.round(pct * 100)}%`}</Text>
         </View>
-        <Progress value={ticketProgress(t)} />
+        <Progress value={pct} />
       </Card>
-      {vi.collection.steps.map((name, i) => {
-        const no = i + 1;
-        const st = t.steps.find((x) => x.no === no);
-        const state = stepState(t, no);
-        const sub =
-          state === 'done' && st?.doneOn
-            ? vi.collection.stepDone(dm(st.doneOn))
-            : no === 1
-              ? vi.collection.required
-              : no === 2
-                ? vi.collection.optional
-                : state === 'auto'
-                  ? vi.collection.autoStep
-                  : state === 'locked'
-                    ? vi.collection.lockedStep
-                    : null;
-        return (
-          <View key={name} style={[s.item, s.row, { gap: space[2] }]}>
-            <View style={{ flex: 1 }}>
-              <Check
-                label={name}
-                sub={sub}
-                checked={state === 'done'}
-                disabled={!write || state !== 'open'}
-                onPress={() => setConfirming(no)}
-              />
-            </View>
-            <Badge
-              text={state === 'done' ? vi.collection.stepDoneBadge : vi.collection.stepTodo}
-              tone={state === 'done' ? 'ok' : 'neutral'}
-            />
-          </View>
-        );
-      })}
+      <Card style={st.steps}>
+        {vi.collection.steps.map((name, i) => (
+          <StepRow
+            key={name}
+            ticket={t}
+            no={i + 1}
+            name={name}
+            first={i === 0}
+            write={write}
+            onPress={() => setConfirming(i + 1)}
+          />
+        ))}
+      </Card>
       {t.status === 'waiting_weigh' ? (
-        <Card style={{ gap: space[2], backgroundColor: color.primarySoft }}>
-          <Text style={s.strong}>{vi.collection.weighHint}</Text>
+        <View style={st.info}>
+          <Text style={st.infoText}>{vi.collection.weighHint}</Text>
           {t.batchId && t.batchStatus === 'draft' && t.batchCode ? (
-            <LinkButton
-              title={vi.collection.openBatch(t.batchCode)}
+            <Pressable
+              accessibilityRole="link"
+              style={st.infoLink}
               onPress={() => router.push({ pathname: '/CanMau', params: { id: t.batchId } })}
-            />
+            >
+              <Text style={st.infoLinkText}>{vi.collection.openBatch(t.batchCode)}</Text>
+            </Pressable>
           ) : canBatch ? (
-            <LinkButton title={vi.collection.makeBatch} onPress={() => setBatching(true)} />
+            <Pressable
+              accessibilityRole="link"
+              style={st.infoLink}
+              onPress={() => setBatching(true)}
+            >
+              <Text style={st.infoLinkText}>{vi.collection.makeBatch}</Text>
+            </Pressable>
           ) : null}
-        </Card>
+        </View>
       ) : null}
       {t.status === 'waiting_review' && t.batchId && isManager(home.data) ? (
         <GhostButton
@@ -142,6 +133,67 @@ export default function PhieuThuGom() {
       ) : null}
       {batching ? <BatchModal ticket={t} onClose={() => setBatching(false)} /> : null}
     </Screen>
+  );
+}
+
+/** Một bước của phiếu: ô tích 32px (xong: đặc xanh; tự động/khóa: nền xám viền đứt), tên, dòng phụ, nhãn. */
+function StepRow({
+  ticket: t,
+  no,
+  name,
+  first,
+  write,
+  onPress,
+}: {
+  ticket: CollectionTicket;
+  no: number;
+  name: string;
+  first: boolean;
+  write: boolean;
+  onPress: () => void;
+}) {
+  const step = t.steps.find((x) => x.no === no);
+  const state = stepState(t, no);
+  const done = state === 'done';
+  const fixed = state === 'auto' || state === 'locked';
+  const sub =
+    done && step?.doneOn
+      ? vi.collection.stepDone(dm(step.doneOn))
+      : no === 1
+        ? vi.collection.required
+        : no === 2
+          ? vi.collection.optional
+          : state === 'auto'
+            ? vi.collection.autoStep
+            : state === 'locked'
+              ? vi.collection.lockedStep
+              : null;
+  const disabled = !write || state !== 'open';
+  return (
+    <View style={[st.step, !first && st.stepLine]}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={name}
+        accessibilityState={{ checked: done, disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        hitSlop={6}
+        style={[st.box, done ? st.boxDone : fixed ? st.boxFixed : st.boxOpen]}
+      >
+        {done ? <Icon name="check" size={18} strokeWidth={3} color={color.textOnPrimary} /> : null}
+        {state === 'locked' ? (
+          <Icon name="lock" size={16} strokeWidth={2} color={color.textMuted} />
+        ) : null}
+      </Pressable>
+      <View style={st.stepText}>
+        <Text style={[st.stepName, (done || fixed) && st.stepNameDim]}>{name}</Text>
+        {sub ? <Text style={st.stepSub}>{sub}</Text> : null}
+      </View>
+      <Badge
+        text={done ? vi.collection.stepDoneBadge : vi.collection.stepTodo}
+        tone={done ? 'ok' : 'neutral'}
+      />
+    </View>
   );
 }
 
@@ -180,18 +232,26 @@ function ConfirmModal({
       {
         onError: (e) => {
           const f = fieldErrors(e);
-          setError(f.receivedRolls ?? f.doneOn ?? loginErrorText(e));
+          setError(f.receivedRolls ?? f.doneOn ?? firstError(f) ?? loginErrorText(e));
         },
         onSuccess: onClose,
       },
     );
   };
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: color.background }}>
-        <View style={{ backgroundColor: color.surface, padding: space[4], gap: space[3] }}>
-          <Text style={s.checkLabel}>{vi.collection.confirmTitle(name)}</Text>
-          <Text style={s.muted}>{vi.collection.confirmSub(dmy(today))}</Text>
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View style={st.sheetWrap}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={vi.collection.cancel}
+          style={st.scrim}
+          onPress={onClose}
+        />
+        <View style={st.sheet}>
+          <View style={{ gap: 2 }}>
+            <Text style={st.sheetTitle}>{vi.collection.confirmTitle(name)}</Text>
+            <Text style={st.headSub}>{vi.collection.confirmSub(dmy(today))}</Text>
+          </View>
           {error ? <ErrorBanner text={error} /> : null}
           {no === 6 ? (
             <TextField
@@ -200,14 +260,14 @@ function ConfirmModal({
               keyboardType="number-pad"
               value={rolls}
               onChangeText={setRolls}
-              right={<Text style={s.muted}>{vi.collection.rollUnit}</Text>}
+              right={<Unit text={vi.collection.rollUnit} />}
             />
           ) : null}
-          <View style={[s.row, { gap: space[2] }]}>
+          <View style={st.sheetBtns}>
             <View style={{ flex: 1 }}>
               <GhostButton title={vi.collection.cancel} onPress={onClose} />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1.4 }}>
               <Button
                 title={vi.collection.confirm}
                 onPress={() => void save()}
@@ -282,7 +342,6 @@ function BatchModal({ ticket, onClose }: { ticket: CollectionTicket; onClose: ()
                 x.staffName,
                 formatNumber(x.expectedRolls),
               )}
-              sub={x.parcelName}
               checked={ids.includes(x.id)}
               onPress={() => toggle(x.id)}
             />
@@ -292,3 +351,84 @@ function BatchModal({ ticket, onClose }: { ticket: CollectionTicket; onClose: ()
     </Modal>
   );
 }
+
+const st = StyleSheet.create({
+  head: { gap: space[2] },
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
+  headName: {
+    flex: 1,
+    fontSize: 18,
+    letterSpacing: -0.4,
+    color: color.text,
+    fontFamily: fonts.heavy,
+  },
+  headSub: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
+  forecast: { flex: 1, fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  pct: { fontSize: fontSize.small, color: color.primary, fontFamily: fonts.bold },
+  steps: { gap: 0, paddingVertical: 2, paddingHorizontal: space[4] },
+  step: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    minHeight: 56,
+    paddingVertical: 10,
+  },
+  stepLine: { borderTopWidth: 1, borderTopColor: color.divider },
+  box: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxDone: { backgroundColor: color.primary, borderColor: color.primary },
+  boxOpen: { backgroundColor: color.surface, borderColor: color.primaryBorder },
+  boxFixed: {
+    backgroundColor: color.neutralSoft,
+    borderColor: color.border,
+    borderStyle: 'dashed',
+  },
+  stepText: { flex: 1, minWidth: 0 },
+  stepName: { fontSize: 15, color: color.text, fontFamily: fonts.bold },
+  stepNameDim: { color: color.textMuted },
+  stepSub: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+  info: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: space[3],
+    borderRadius: radius.lg,
+    backgroundColor: color.secondarySoft,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.secondary,
+    fontFamily: fonts.regular,
+  },
+  infoLink: { minHeight: size.touchTarget, justifyContent: 'center' },
+  infoLinkText: { fontSize: fontSize.small, color: color.secondary, fontFamily: fonts.bold },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: color.scrim, opacity: 0.4 },
+  sheet: {
+    backgroundColor: color.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    borderTopColor: color.divider,
+    paddingTop: 14,
+    paddingHorizontal: space[4],
+    paddingBottom: 24,
+    gap: space[3],
+  },
+  sheetTitle: { fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  sheetBtns: { flexDirection: 'row', gap: 10 },
+});

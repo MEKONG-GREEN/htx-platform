@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { vi } from '@htx/shared';
 import { DoneView, LoadError, Loading } from '@/components/ui';
-import { useStocktake } from '@/hooks/useInventory';
+import { useStock, useStocktake } from '@/hooks/useInventory';
 import { reasonsText } from '@/logic/inventory';
 import { dmy } from '@/logic/production';
 
@@ -9,6 +9,7 @@ import { dmy } from '@/logic/production';
 export default function KiemKeXong() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useStocktake(id);
+  const stock = useStock();
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
   const st = q.data;
@@ -16,10 +17,10 @@ export default function KiemKeXong() {
     <DoneView
       bar={vi.stocktake.doneBar}
       title={vi.stocktake.doneTitle}
-      sub={vi.stocktake.doneSub(st.code, dmy(st.countedOn))}
+      sub={vi.stocktake.sub(stock.data?.warehouseName ?? '', dmy(st.countedOn), st.createdByName)}
       rows={[
-        [vi.stocktake.doneCounted, String(st.countedCount)],
-        [vi.stocktake.doneDiff, String(st.diffCount)],
+        [vi.stocktake.doneCounted, vi.stocktake.doneCountedValue(st.countedCount)],
+        [vi.stocktake.doneDiff, vi.stocktake.doneDiffValue(st.diffCount)],
         [vi.stocktake.doneReasons, reasonsText(st.lines) || '-'],
       ]}
       next={vi.stocktake.doneNext(st.diffCount)}

@@ -1,10 +1,5 @@
-import {
-  ApiClientError,
-  type ParcelAssigned,
-  type StaffInput,
-  type StaffProfile,
-} from '@htx/api-client';
-import { vi } from '@htx/shared';
+import type { StaffInput, StaffProfile } from '@htx/api-client';
+import { isMobilePhone, vi } from '@htx/shared';
 import { parseArea } from './area';
 import { normalizeQty } from './production';
 
@@ -22,7 +17,6 @@ export interface StaffForm {
   cropAreaHa: string;
   livestockAreaHa: string;
   joinedOn: string | null;
-  parcelIds: string[];
 }
 
 export const emptyStaff = (): StaffForm => ({
@@ -34,7 +28,6 @@ export const emptyStaff = (): StaffForm => ({
   cropAreaHa: '',
   livestockAreaHa: '',
   joinedOn: null,
-  parcelIds: [],
 });
 
 export function staffForm(p: StaffProfile): StaffForm {
@@ -47,7 +40,6 @@ export function staffForm(p: StaffProfile): StaffForm {
     cropAreaHa: p.cropAreaHa ?? '',
     livestockAreaHa: p.livestockAreaHa ?? '',
     joinedOn: p.joinedOn,
-    parcelIds: p.parcels.map((x) => x.id),
   };
 }
 
@@ -60,7 +52,7 @@ export function checkStaff(f: StaffForm): Record<string, string> {
   if (!f.fullName.trim()) e.fullName = vi.staff.err.fullName;
   const phone = digitsOnly(f.phone);
   if (!phone) e.phone = vi.staff.err.phoneRequired;
-  else if (phone.length !== 10) e.phone = vi.staff.err.phone;
+  else if (!isMobilePhone(phone)) e.phone = vi.staff.err.phone;
   const id = digitsOnly(f.nationalId);
   if (!id) e.nationalId = vi.staff.err.nationalIdRequired;
   else if (id.length !== 12) e.nationalId = vi.staff.err.nationalId;
@@ -72,12 +64,11 @@ export function checkStaff(f: StaffForm): Record<string, string> {
 
 const opt = (s: string) => (s.trim() ? s.trim() : undefined);
 
-export function staffBody(f: StaffForm, id?: string, transfer = false): StaffInput {
+export function staffBody(f: StaffForm, id?: string): StaffInput {
   const body: StaffInput = {
     fullName: f.fullName.trim(),
     phone: digitsOnly(f.phone),
     nationalId: digitsOnly(f.nationalId),
-    parcelIds: f.parcelIds,
   };
   if (id) body.id = id;
   const contact = opt(f.contactPerson);
@@ -87,11 +78,23 @@ export function staffBody(f: StaffForm, id?: string, transfer = false): StaffInp
   if (f.cropAreaHa.trim()) body.cropAreaHa = normalizeQty(f.cropAreaHa);
   if (f.livestockAreaHa.trim()) body.livestockAreaHa = normalizeQty(f.livestockAreaHa);
   if (f.joinedOn) body.joinedOn = f.joinedOn;
-  if (transfer) body.transferParcels = true;
   return body;
 }
 
-/** Bật, tắt một thửa trong danh sách thửa phụ trách. */
+/** Tiêu đề ChiTietHo "Hộ Trần Văn Bảy"; tên đã bắt đầu bằng "Hộ " thì giữ nguyên. */
+export const householdTitle = (name: string) =>
+  /^hộ\s/i.test(name.trim()) ? name.trim() : vi.staff.household(name.trim());
+
+/**
+ * Dòng "Lô truy xuất có hộ": "2 lô · DX-2627-01, HT-2026-02". Hồ sơ lưu từ bản máy chủ cũ (offline) có thể chưa có
+ * trường này, coi như chưa có lô.
+ */
+export const qrLotsText = (codes: readonly string[] | undefined) =>
+  !codes || codes.length === 0
+    ? vi.staff.qrLotsNone
+    : vi.staff.qrLotsValue(codes.length, codes.join(', '));
+
+/** Bật, tắt một mục trong danh sách chọn (thành viên của tổ). */
 export function toggleId(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
 }
@@ -188,7 +191,7 @@ export function parseVoice(transcript: string): VoiceResult {
       wordsToDigits(p.replace(/^(?:số\s+điện\s+thoại|sđt|số|điện\s+thoại)\s*/i, '')),
     );
     if (digits.length >= 8 && digits.length === digitsOnly(wordsToDigits(p)).length) {
-      out.phone = { value: digits, suspect: digits.length !== 10 || !digits.startsWith('0') };
+      out.phone = { value: digits, suspect: !isMobilePhone(digits) };
       continue;
     }
     const name = /^(?:cán\s+bộ|hộ|tên|họ\s+tên|anh|chị|ông|bà)\s+(.+)$/i.exec(raw);
@@ -216,17 +219,3 @@ export function applyVoice(f: StaffForm, r: VoiceResult): StaffForm {
     hamlet: r.hamlet?.value ?? f.hamlet,
   };
 }
-
-/** Thửa đang có cán bộ khác phụ trách (PARCEL_ASSIGNED): hỏi chuyển sang cán bộ đang lưu (G5-04). */
-export function parcelConflicts(err: unknown): ParcelAssigned[] | null {
-  if (
-    !(err instanceof ApiClientError) ||
-    err.code !== 'PARCEL_ASSIGNED' ||
-    !Array.isArray(err.details)
-  )
-    return null;
-  return err.details as ParcelAssigned[];
-}
-
-export const conflictText = (rows: readonly ParcelAssigned[]) =>
-  rows.map((r) => `${r.parcelName}: ${vi.staff.parcelOwner(r.staffName)}`).join('\n');

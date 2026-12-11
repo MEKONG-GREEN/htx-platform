@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   checkIssue,
   checkReceipt,
+  countForm,
   countSummary,
   diffOf,
+  dropDisallowedMaterials,
   expiryText,
   formatSigned,
   isExpired,
@@ -18,6 +20,12 @@ import {
   stockBar,
   sumAmounts,
   canPay,
+  expiryOptions,
+  money,
+  receiptDoneNext,
+  receiptRowText,
+  receiptLineText,
+  stepQty,
   type ReceiptLineForm,
 } from './inventory';
 import {
@@ -26,6 +34,8 @@ import {
   emptyStaff,
   parseVoice,
   staffBody,
+  householdTitle,
+  qrLotsText,
   toggleId,
   understood,
   wordsToDigits,
@@ -65,18 +75,24 @@ describe('FN-13 hồ sơ cán bộ', () => {
     });
     const ok = { ...f, phone: '0912 345 678', nationalId: '079 000 000 001', cropAreaHa: '1,8' };
     expect(checkStaff(ok)).toEqual({});
-    expect(staffBody(ok, 'id-1', true)).toEqual({
+    expect(staffBody(ok, 'id-1')).toEqual({
       id: 'id-1',
       fullName: 'Thử',
       phone: '0912345678',
       nationalId: '079000000001',
       cropAreaHa: '1.8',
-      parcelIds: [],
-      transferParcels: true,
     });
   });
 
-  it('chọn, bỏ thửa phụ trách', () => {
+  it('ChiTietHo: tiêu đề nông hộ và dòng lô truy xuất', () => {
+    expect(householdTitle('Trần Văn Bảy')).toBe('Hộ Trần Văn Bảy');
+    expect(householdTitle('Hộ Trần Văn Bảy')).toBe('Hộ Trần Văn Bảy');
+    expect(qrLotsText(['DX-2627-01', 'HT-2026-02'])).toBe('2 lô · DX-2627-01, HT-2026-02');
+    expect(qrLotsText([])).toBe('Chưa có lô nào');
+    expect(qrLotsText(undefined)).toBe('Chưa có lô nào');
+  });
+
+  it('chọn, bỏ thành viên trong danh sách', () => {
     expect(toggleId(['a'], 'b')).toEqual(['a', 'b']);
     expect(toggleId(['a', 'b'], 'a')).toEqual(['b']);
   });
@@ -209,6 +225,48 @@ describe('FN-19 phiếu xuất', () => {
     ).toEqual([{ materialId: 'u', qty: '2.5', unitPrice: '12500' }]);
   });
 
+  it('M5: xuất cho kế hoạch thì vật tư phải thuộc nhóm dùng được cho loại kế hoạch', () => {
+    const stock = [item(), item({ materialId: 'f', name: 'Cám', group: 'feed' })];
+    const plan = { ...base, purpose: 'plan' as const, planId: 'p', stepId: 's' };
+    const lines = [
+      { key: 'a', materialId: 'u', qty: '1', price: '' },
+      { key: 'b', materialId: 'f', qty: '1', price: '' },
+    ];
+    const kindErr = (g: 'fertilizer' | 'feed', k: 'crop' | 'livestock') =>
+      text.issue.err.materialKind(text.catalog.materialGroup[g], text.catalog.planKind[k]);
+    expect(checkIssue({ ...plan, planKind: 'crop' }, lines, stock)).toEqual({
+      'lines.1.materialId': kindErr('feed', 'crop'),
+    });
+    expect(checkIssue({ ...plan, planKind: 'livestock' }, lines, stock)).toEqual({
+      'lines.0.materialId': kindErr('fertilizer', 'livestock'),
+    });
+    // Không phải xuất cho kế hoạch thì mọi nhóm đều được.
+    expect(checkIssue({ ...base, planKind: 'livestock' }, lines, stock)).toEqual({});
+  });
+
+  it('M5: đổi kế hoạch thì bỏ vật tư không hợp lệ của các dòng cũ và báo lỗi theo dòng', () => {
+    const stock = [item(), item({ materialId: 'f', name: 'Cám', group: 'feed' })];
+    const lines = [
+      { key: 'a', materialId: 'u', qty: '3', price: '' },
+      { key: 'b', materialId: 'f', qty: '2', price: '' },
+      { key: 'c', materialId: null, qty: '', price: '' },
+    ];
+    const r = dropDisallowedMaterials(lines, 'livestock', stock);
+    expect(r.lines).toEqual([
+      { key: 'a', materialId: null, qty: '3', price: '' },
+      lines[1],
+      lines[2],
+    ]);
+    expect(r.errors).toEqual({
+      'lines.0.materialId': text.issue.err.materialKind(
+        text.catalog.materialGroup.fertilizer,
+        text.catalog.planKind.livestock,
+      ),
+    });
+    expect(lines[0]?.materialId).toBe('u');
+    expect(dropDisallowedMaterials(lines, 'crop', stock).lines[1]?.materialId).toBeNull();
+  });
+
   it('G5-10: chọn bước thì gợi ý vật tư của bước với số định mức', () => {
     const step: PlanStepOption = {
       id: 's',
@@ -237,6 +295,79 @@ describe('FN-17 tồn kho, kiểm kê', () => {
     expect(stockBar(item({ qty: '100', minQty: '100' }))).toBe(0.5);
     expect(stockBar(item({ qty: '500', minQty: '100' }))).toBe(1);
     expect(stockBar(item({ qty: '0', minQty: null }))).toBe(0);
+  });
+
+  it('PhieuNhap: ô HSD chọn tháng từ tháng nhập, giữ giá trị cũ ngoài khoảng', () => {
+    const o = expiryOptions('2026-11-30', '');
+    expect(o[0]).toBe('11/2026');
+    expect(o[2]).toBe('01/2027');
+    expect(o).toHaveLength(72);
+    expect(expiryOptions('2026-11-30', '10/2026')[0]).toBe('10/2026');
+    expect(expiryOptions('2026-11-30', '12/2026')).toHaveLength(72);
+  });
+
+  it('DSPhieuNhap: phiếu Mua ghi tiền, phiếu được cấp ghi số lượng', () => {
+    const lines = [{ materialName: 'Giống OM18', qty: '8600', unit: 'kg' }];
+    expect(
+      receiptRowText({ source: 'purchase', materials: ['NPK'], lines, total: '34000000' }),
+    ).toEqual({
+      materials: 'NPK',
+      total: money(34000000n),
+    });
+    expect(
+      receiptRowText({ source: 'supplied', materials: ['Giống OM18'], lines, total: '0' }).total,
+    ).toBeNull();
+  });
+
+  it('PhieuNhapXong: chi phí chỉ với phiếu Mua, ảnh chỉ khi có ảnh', () => {
+    const base = {
+      lines: [],
+      stock: [],
+      photos: [],
+    };
+    expect(receiptDoneNext({ ...base, source: 'supplied', total: '0' })).toEqual([]);
+    expect(receiptDoneNext({ ...base, source: 'purchase', total: '100' })).toEqual([
+      text.receipt.doneCost,
+    ]);
+  });
+
+  it('PhieuNhap: dòng vật tư gọn gồm số lượng × đơn giá, lô, HSD; không giá thì chỉ số lượng', () => {
+    expect(
+      receiptLineText({ qty: '40', price: '850000', lot: '2611', expiry: '11/2027' }, 'bao'),
+    ).toBe(`40 bao × ${money(850000n)} · lô 2611 · HSD 11/2027`);
+    expect(receiptLineText({ qty: '30', price: '', lot: '', expiry: '' }, 'chai')).toBe('30 chai');
+    expect(receiptLineText({ qty: '', price: '0', lot: ' ', expiry: '' }, 'bao')).toBe('? bao');
+  });
+
+  it('KiemKe: số thực tế bắt đầu bằng số hệ thống, nút −/+ đổi 1 đơn vị, không âm', () => {
+    const f = countForm([
+      {
+        materialId: 'a',
+        materialName: 'NPK',
+        unit: 'bao',
+        systemQty: '18',
+        actualQty: null,
+        diff: null,
+        reason: null,
+        note: null,
+      },
+      {
+        materialId: 'b',
+        materialName: 'Dầu',
+        unit: 'lít',
+        systemQty: '120',
+        actualQty: '115.5',
+        diff: '-4.5',
+        reason: 'natural_loss',
+        note: null,
+      },
+    ]);
+    expect(f.a?.actual).toBe('18');
+    expect(f.b?.actual).toBe('115.5');
+    expect(stepQty('18', -1)).toBe('17');
+    expect(stepQty('115.5', 1)).toBe('116.5');
+    expect(stepQty('0,5', -1)).toBe('0');
+    expect(stepQty('abc', 1)).toBe('1');
   });
 
   it('AC-02: lệch = thực tế − hệ thống; dòng lệch thiếu lý do được đếm', () => {

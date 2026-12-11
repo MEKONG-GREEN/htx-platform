@@ -1,17 +1,18 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { PaymentStatus, ServiceInput, ServiceKind, ServiceTicket } from '@htx/api-client';
 import { ENUMS, vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
+import { color, fontSize, space } from '@htx/ui-tokens';
 import { Button } from './Button';
 import { CancelModal } from './CancelModal';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
 import { DateModal } from './WorkEditor';
 import { Chips, s } from './production';
-import { AppBar, Card, ErrorBanner, LinkButton, Screen, SectionLabel, Strip } from './ui';
+import { DangerZone, FieldBox, FormCard, GreyStrip, TotalPanel } from './listParts';
+import { AppBar, ErrorBanner, Screen, SectionLabel, Strip, fonts } from './ui';
 import { useHome } from '@/hooks/usePlatform';
 import {
   useCancelService,
@@ -19,9 +20,10 @@ import {
   useServiceOptions,
   useUpdateService,
 } from '@/hooks/useSales';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { money, qty } from '@/logic/inventory';
+import { groupMoneyInput, moneyValue } from '@/logic/money';
 import { dmy, normalizeQty, todayVn } from '@/logic/production';
 import {
   checkService,
@@ -30,8 +32,6 @@ import {
   serviceLocked,
   type ServiceForm as Form,
 } from '@/logic/sales';
-
-type Source = 'own' | 'rented';
 
 const fromTicket = (t: ServiceTicket): Form => ({
   kind: t.kind,
@@ -44,7 +44,7 @@ const fromTicket = (t: ServiceTicket): Form => ({
   materialId: t.materialId ?? null,
   qty: t.qty ?? '',
   workDays: t.workDays ?? '',
-  unitPrice: t.unitPrice,
+  unitPrice: groupMoneyInput(t.unitPrice),
   payment: t.payment,
 });
 
@@ -114,7 +114,7 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
       id,
       kind: f.kind,
       workOn: f.workOn,
-      unitPrice: f.unitPrice.replace(/[.\s]/g, ''),
+      unitPrice: moneyValue(f.unitPrice),
       payment: f.payment,
       ...(f.kind === 'custom' ? { customName: f.customName.trim() } : {}),
       ...(f.staffId ? { staffId: f.staffId } : f.teamId ? { teamId: f.teamId } : {}),
@@ -131,9 +131,7 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
       onError: (err) => {
         const fe = fieldErrors(err);
         setErrors(fe);
-        setBanner(
-          errorCount(fe) > 0 ? vi.form.errorCountSave(errorCount(fe)) : loginErrorText(err),
-        );
+        setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
       },
       onSuccess: (r) => {
         if (r.status === 'queued') setQueued(true);
@@ -155,24 +153,18 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
         />
       }
       footer={
-        <View style={{ gap: space[2] }}>
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={s.muted}>{vi.service.amount}</Text>
-            <Text style={s.strong}>{money(amount)}</Text>
-          </View>
-          <Button
-            title={vi.service.save}
-            onPress={save}
-            loading={create.isPending || update.isPending}
-            disabled={queued || locked}
-          />
-        </View>
+        <Button
+          title={ticket ? vi.service.saveChanges : vi.service.save}
+          onPress={save}
+          loading={create.isPending || update.isPending}
+          disabled={queued || locked}
+        />
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
       {ticket ? (
-        <Strip
+        <GreyStrip
           text={
             ticket.cancelled
               ? vi.service.cancelledNote(ticket.cancelReason ?? '')
@@ -193,7 +185,7 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
           setErrors({});
         }}
       />
-      {errors.kind ? <ErrorBanner title={vi.service.kindLabel} text={errors.kind} /> : null}
+      {errors.kind ? <Text style={sv.err}>{errors.kind}</Text> : null}
       {f.kind === 'custom' ? (
         <TextField
           label={vi.service.customName}
@@ -203,102 +195,90 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
           error={errors.customName}
         />
       ) : null}
-      <SelectField
-        label={vi.service.recipient}
-        required
-        value={recipient}
-        options={recipients}
-        onChange={(v) =>
-          v.startsWith('s:')
-            ? set({ staffId: v.slice(2), teamId: null })
-            : set({ teamId: v.slice(2), staffId: null, payment: 'paid' })
-        }
-        error={errors.staffId ?? errors.teamId}
-      />
-      <SectionLabel text={vi.service.workOn} />
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setPickDate(true)}
-        style={[s.item, errors.workOn ? { borderWidth: 1 } : null]}
-      >
-        <Text style={s.strong}>{f.workOn ? dmy(f.workOn) : vi.admin.choose}</Text>
-      </Pressable>
-      {errors.workOn ? <ErrorBanner title={vi.service.workOn} text={errors.workOn} /> : null}
-      {f.kind === 'material' ? (
-        <>
-          <SelectField
-            label={vi.service.material(null)}
-            required
-            value={f.materialId}
-            options={stock.map((m) => ({
-              value: m.materialId,
-              label: vi.service.materialLeft(m.name, qty(m.qty), m.unit),
-            }))}
-            onChange={(v) => set({ materialId: v })}
-            error={errors.materialId}
+      <FormCard>
+        <View style={sv.pair}>
+          <View style={sv.grow}>
+            <SelectField
+              label={vi.service.recipient}
+              required
+              value={recipient}
+              options={recipients}
+              onChange={(v) =>
+                v.startsWith('s:')
+                  ? set({ staffId: v.slice(2), teamId: null })
+                  : set({ teamId: v.slice(2), staffId: null, payment: 'paid' })
+              }
+              error={errors.staffId ?? errors.teamId}
+            />
+          </View>
+          <View style={sv.grow}>
+            <FieldBox
+              label={vi.service.workOn}
+              value={f.workOn ? dmy(f.workOn) : vi.admin.choose}
+              onPress={() => setPickDate(true)}
+              error={Boolean(errors.workOn)}
+            />
+            {errors.workOn ? <Text style={sv.err}>{errors.workOn}</Text> : null}
+          </View>
+        </View>
+        {f.kind === 'material' ? (
+          <>
+            <SelectField
+              label={vi.service.material(null)}
+              required
+              value={f.materialId}
+              options={stock.map((m) => ({
+                value: m.materialId,
+                label: vi.service.materialLeft(m.name, qty(m.qty), m.unit),
+              }))}
+              onChange={(v) => set({ materialId: v })}
+              error={errors.materialId}
+            />
+            <TextField
+              label={vi.service.qty}
+              required
+              keyboardType="decimal-pad"
+              value={f.qty}
+              onChangeText={(v) => set({ qty: v })}
+              error={errors.qty}
+              right={<Text style={s.muted}>{unit}</Text>}
+            />
+          </>
+        ) : null}
+        {machine ? (
+          <>
+            <TextField
+              label={vi.service.workDays}
+              required
+              keyboardType="decimal-pad"
+              value={f.workDays}
+              onChangeText={(v) => set({ workDays: v })}
+              error={errors.workDays}
+              right={<Text style={s.muted}>{vi.service.dayUnit}</Text>}
+            />
+          </>
+        ) : null}
+        <TextField
+          label={f.kind === 'material' ? vi.service.unitPrice : vi.service.dayPrice}
+          required
+          keyboardType="number-pad"
+          value={f.unitPrice}
+          onChangeText={(v) => set({ unitPrice: groupMoneyInput(v) })}
+          error={errors.unitPrice}
+          right={<Text style={s.muted}>{vi.service.priceHint}</Text>}
+        />
+        <View style={sv.field}>
+          <Text style={sv.label}>{vi.service.payment}</Text>
+          <Chips<PaymentStatus>
+            options={ENUMS.paymentStatus
+              .filter((p) => !f.teamId || p === 'paid')
+              .map((p) => ({ value: p, label: vi.issue.paymentLabel[p] }))}
+            value={f.payment}
+            onChange={(v) => set({ payment: v })}
           />
-          <TextField
-            label={vi.service.qty}
-            required
-            keyboardType="decimal-pad"
-            value={f.qty}
-            onChangeText={(v) => set({ qty: v })}
-            error={errors.qty}
-            right={<Text style={s.muted}>{unit}</Text>}
-          />
-        </>
-      ) : null}
-      {machine ? (
-        <>
-          <SelectField
-            label={vi.service.machineType}
-            required
-            value={f.machineTypeId}
-            options={(opts.data?.machineTypes ?? []).map((m) => ({ value: m.id, label: m.name }))}
-            onChange={(v) => set({ machineTypeId: v })}
-            error={errors.machineTypeId}
-          />
-          <SectionLabel text={vi.service.machineSource} />
-          <Chips<Source>
-            options={[
-              { value: 'own', label: vi.service.source.own },
-              { value: 'rented', label: vi.service.source.rented },
-            ]}
-            value={f.machineSource}
-            onChange={(v) => set({ machineSource: v })}
-          />
-          {errors.machineSource ? (
-            <ErrorBanner title={vi.service.machineSource} text={errors.machineSource} />
-          ) : null}
-          <TextField
-            label={vi.service.workDays}
-            required
-            keyboardType="decimal-pad"
-            value={f.workDays}
-            onChangeText={(v) => set({ workDays: v })}
-            error={errors.workDays}
-            right={<Text style={s.muted}>{vi.service.dayUnit}</Text>}
-          />
-        </>
-      ) : null}
-      <TextField
-        label={f.kind === 'material' ? vi.service.unitPrice : vi.service.dayPrice}
-        required
-        keyboardType="number-pad"
-        value={f.unitPrice}
-        onChangeText={(v) => set({ unitPrice: v })}
-        hint={vi.service.priceHint}
-        error={errors.unitPrice}
-      />
-      <SectionLabel text={vi.service.payment} />
-      <Chips<PaymentStatus>
-        options={ENUMS.paymentStatus
-          .filter((p) => !f.teamId || p === 'paid')
-          .map((p) => ({ value: p, label: vi.issue.paymentLabel[p] }))}
-        value={f.payment}
-        onChange={(v) => set({ payment: v })}
-      />
-      {errors.payment ? <ErrorBanner title={vi.service.payment} text={errors.payment} /> : null}
+          {errors.payment ? <Text style={sv.err}>{errors.payment}</Text> : null}
+        </View>
+      </FormCard>
       <TextField
         label={vi.service.note}
         multiline
@@ -306,11 +286,13 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
         onChangeText={setNote}
         error={errors.note}
       />
+      <TotalPanel label={vi.service.amount} value={money(amount)} />
       {ticket && !ticket.cancelled ? (
-        <Card style={{ gap: space[1] }}>
-          <LinkButton danger title={vi.service.cancel} onPress={() => setAsking(true)} />
-          <Text style={s.muted}>{vi.service.cancelNote}</Text>
-        </Card>
+        <DangerZone
+          note={vi.service.cancelNote}
+          title={vi.service.cancel}
+          onPress={() => setAsking(true)}
+        />
       ) : null}
       <DateModal
         visible={pickDate}
@@ -344,3 +326,11 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
     </Screen>
   );
 }
+
+const sv = StyleSheet.create({
+  pair: { flexDirection: 'row', gap: space[2], alignItems: 'flex-start' },
+  grow: { flex: 1, gap: 6 },
+  field: { gap: 6 },
+  label: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  err: { fontSize: fontSize.small, color: color.danger, fontFamily: fonts.bold },
+});

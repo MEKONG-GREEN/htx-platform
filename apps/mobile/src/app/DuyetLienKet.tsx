@@ -1,25 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import type { Link, LinkDataType, LinkDecision, LinkMonths } from '@htx/api-client';
 import { ENUMS, vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { Badge, Chips, MultiChips, s } from '@/components/production';
-import {
-  AppBar,
-  Card,
-  ErrorBanner,
-  KV,
-  LinkButton,
-  LoadError,
-  Loading,
-  Screen,
-  SectionLabel,
-  Strip,
-} from '@/components/ui';
+import { DangerZone, FieldError, FieldLabel, GreyStrip } from '@/components/listParts';
+import { Badge, Chips, MultiChips } from '@/components/production';
+import { AppBar, Card, ErrorBanner, KV, LoadError, Loading, Screen, Strip } from '@/components/ui';
 import { useDecideLink, useLink } from '@/hooks/useLink';
-import { errorCount, fieldErrors } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { linkBadge, otherHtx, toggleType, typesText } from '@/logic/link';
 import { dm, dmy } from '@/logic/production';
@@ -69,9 +58,7 @@ function Decide({ link: l }: { link: Link }) {
         onError: (err) => {
           const fe = fieldErrors(err);
           setErrors(fe);
-          setBanner(
-            errorCount(fe) > 0 ? vi.form.errorCountSave(errorCount(fe)) : loginErrorText(err),
-          );
+          setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
         },
         onSuccess: (r) => {
           if (r.status === 'queued') setQueued(true);
@@ -115,7 +102,7 @@ function Decide({ link: l }: { link: Link }) {
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
       {open ? (
-        <Strip text={vi.link.decideStrip(l.viewer.name, dm(isoVn(l.requestedAt)))} />
+        <GreyStrip text={vi.link.decideStrip(l.viewer.name, dm(isoVn(l.requestedAt)))} />
       ) : !l.outgoing ? (
         <Strip text={vi.link.sharedWith(l.viewer.name)} />
       ) : null}
@@ -126,42 +113,46 @@ function Decide({ link: l }: { link: Link }) {
       <KV rows={rows} />
       {open ? (
         <>
-          <SectionLabel text={`${vi.link.dataTypes} *`} />
-          <MultiChips<LinkDataType>
-            options={l.requestedTypes.map((t) => ({ value: t, label: vi.link.dataType[t] }))}
-            value={types}
-            onToggle={(t) => setTypes(toggleType(ENUMS.linkDataType, types, t))}
-          />
-          {errors.dataTypes ? (
-            <ErrorBanner title={vi.link.dataTypes} text={errors.dataTypes} />
-          ) : null}
-          {l.parentId ? null : (
-            <>
-              <SectionLabel text={vi.link.duration} />
-              <Chips<string>
-                options={MONTHS.map((m) => ({ value: String(m), label: vi.link.months[m] ?? '' }))}
-                value={String(months)}
-                onChange={(v) => setMonths(Number(v) as LinkMonths)}
+          <Card>
+            <View style={ds.field}>
+              <FieldLabel text={vi.link.dataTypes} required />
+              <MultiChips<LinkDataType>
+                options={l.requestedTypes.map((t) => ({ value: t, label: vi.link.dataType[t] }))}
+                value={types}
+                onToggle={(t) => setTypes(toggleType(ENUMS.linkDataType, types, t))}
               />
-            </>
-          )}
-          <Card style={{ gap: space[1] }}>
-            <Text style={s.muted}>{vi.link.rejectNote(l.viewer.name)}</Text>
-            <View style={{ alignSelf: 'flex-start' }}>
-              <LinkButton
-                danger
-                title={vi.link.reject}
-                onPress={() =>
-                  Alert.alert(vi.link.reject, vi.link.rejectNote(l.viewer.name), [
-                    { text: vi.link.cancel, style: 'cancel' },
-                    { text: vi.link.reject, style: 'destructive', onPress: () => send('reject') },
-                  ])
-                }
-              />
+              <FieldError text={errors.dataTypes} />
             </View>
+            {l.parentId ? null : (
+              <View style={ds.field}>
+                <FieldLabel text={vi.link.duration} />
+                <Chips<string>
+                  options={MONTHS.map((m) => ({
+                    value: String(m),
+                    label: vi.link.months[m] ?? '',
+                  }))}
+                  value={String(months)}
+                  onChange={(v) => setMonths(Number(v) as LinkMonths)}
+                />
+              </View>
+            )}
           </Card>
+          <DangerZone
+            note={vi.link.rejectNote(l.viewer.name)}
+            title={vi.link.reject}
+            onPress={() =>
+              Alert.alert(vi.link.reject, vi.link.rejectNote(l.viewer.name), [
+                { text: vi.link.cancel, style: 'cancel' },
+                { text: vi.link.reject, style: 'destructive', onPress: () => send('reject') },
+              ])
+            }
+          />
         </>
       ) : null}
     </Screen>
   );
 }
+
+const ds = StyleSheet.create({
+  field: { gap: 6 },
+});

@@ -1,4 +1,4 @@
-import { ApiClientError, type HtxProfile, type LandType } from '@htx/api-client';
+import { ApiClientError } from '@htx/api-client';
 import { vi } from '@htx/shared';
 
 /**
@@ -20,39 +20,6 @@ export function formatThousandths(n: bigint): string {
   return frac ? `${int}.${frac}` : `${int}`;
 }
 
-/** Tổng diện tích = tổng các loại; ô trống hoặc sai bỏ qua (FN-12 BR-01, AC-01). */
-export function totalArea(values: readonly string[]): string {
-  return formatThousandths(values.reduce((sum, v) => sum + (parseArea(v) ?? 0n), 0n));
-}
-
-export interface AreaRow {
-  landTypeId: string;
-  name: string;
-  areaHa: string;
-}
-
-/** Dòng diện tích ban đầu: đã khai thì theo hồ sơ; lần đầu thì mọi loại đất đang hiện (artboard KhaiBaoHTX). */
-export function initialRows(
-  profile: Pick<HtxProfile, 'landAreas'>,
-  types: readonly LandType[],
-): AreaRow[] {
-  if (profile.landAreas.length > 0) {
-    return profile.landAreas.map((a) => ({
-      landTypeId: a.landTypeId,
-      name: a.landTypeName,
-      areaHa: a.areaHa,
-    }));
-  }
-  return types
-    .filter((t) => !t.hidden)
-    .map((t) => ({ landTypeId: t.id, name: t.name, areaHa: '' }));
-}
-
-/** Loại đất còn thêm được ("+ Thêm loại"). */
-export function addableTypes(rows: readonly AreaRow[], types: readonly LandType[]): LandType[] {
-  return types.filter((t) => !t.hidden && !rows.some((r) => r.landTypeId === t.id));
-}
-
 export type FieldErrors = Record<string, string>;
 
 /** Lỗi trường từ API ({ details: [{ path, message }] }) để tô đỏ dưới ô (KhaiBaoHTXLoi). */
@@ -65,17 +32,45 @@ export function fieldErrors(err: unknown): FieldErrors {
   return out;
 }
 
-/** Kiểm trên máy trước khi gửi: diện tích từng loại (FN-12 ngoại lệ "Loại đất đã thêm nhưng chưa nhập diện tích"). */
-export function checkAreas(rows: readonly AreaRow[]): FieldErrors {
+/** Một dòng diện tích sản xuất theo cây trồng trên màn KhaiBaoHTX. */
+export interface LandUseRow {
+  cropId: string;
+  areaHa: string;
+}
+
+/**
+ * Kiểm diện tích theo cây trồng trước khi gửi (FN-12 ngoại lệ "chưa nhập diện tích"); khóa lỗi và câu cùng với API:
+ * `areas` khi chưa có dòng nào, `areas.{i}.areaHa` cho từng dòng.
+ */
+export function checkAreas(rows: readonly LandUseRow[]): FieldErrors {
+  if (rows.length === 0) return { areas: vi.declare.missingArea };
   const out: FieldErrors = {};
   rows.forEach((r, i) => {
-    const v = parseArea(r.areaHa);
-    if (v === null || v === 0n) out[`landAreas.${i}.areaHa`] = vi.declare.missingArea(r.name);
+    const key = `areas.${i}.areaHa`;
+    if (r.areaHa.trim() === '') out[key] = vi.declare.missingRowArea;
+    else if ((parseArea(r.areaHa) ?? 0n) === 0n) out[key] = vi.declare.badArea;
   });
   return out;
+}
+
+/** Tổng diện tích các dòng hợp lệ (ha, chuỗi); dòng trống hoặc sai bỏ qua để tổng cập nhật khi đang gõ. */
+export function sumAreas(rows: readonly LandUseRow[]): string {
+  return formatThousandths(rows.reduce((s, r) => s + (parseArea(r.areaHa) ?? 0n), 0n));
 }
 
 /** Số chỗ cần sửa cho banner "Còn N chỗ cần sửa". */
 export function errorCount(errs: FieldErrors): number {
   return Object.keys(errs).length;
 }
+
+/**
+ * Banner lỗi khi lưu: câu đếm số chỗ cần sửa kèm từng câu lỗi. Máy chủ có thể trả lỗi cho trường không có ô trên màn
+ * (vd. planId "Kế hoạch chưa tới bước Thu hoạch"), nên banner phải ghi rõ câu lỗi chứ không chỉ "đã tô đỏ".
+ */
+export function errorListText(errs: FieldErrors, head?: string): string {
+  const msgs = [...new Set(Object.values(errs))];
+  return [head ?? vi.form.errorListHead(errorCount(errs)), ...msgs.map((m) => `• ${m}`)].join('\n');
+}
+
+/** Câu lỗi đầu tiên của lỗi theo trường (ô nhập lẻ trong khung nhỏ). */
+export const firstError = (errs: FieldErrors): string | undefined => Object.values(errs)[0];

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { PlanParcelInput, Variety } from '@htx/api-client';
+import type { LivestockBreed, PlanKind, Variety } from '@htx/api-client';
+import type { DraftMember } from '@/logic/production';
 
 /**
  * Bản nháp kế hoạch đang lập qua 3 bước (KHBuoc1 → KHBuoc2 → KHBuoc3). Giữ trong bộ nhớ khi chuyển màn; lưu kế
@@ -11,9 +12,13 @@ export interface PlanDraft {
   /** Khung vụ HTX (Bước 1). */
   frameFrom: string;
   frameTo: string;
+  /** Kế hoạch cây trồng hay vật nuôi (KHBuoc2 thanh chọn Cây trồng / Vật nuôi). */
+  kind: PlanKind;
   variety: Variety | null;
-  parcels: PlanParcelInput[];
-  intercrop: boolean;
+  /** Giống vật nuôi (kế hoạch vật nuôi). */
+  breed: LivestockBreed | null;
+  /** Thành viên HTX tham gia và diện tích (cây trồng) hoặc số con (vật nuôi) của từng người. */
+  members: DraftMember[];
   startsOn: string;
   endsOn: string;
   expectedYield: string;

@@ -12,7 +12,6 @@ import {
   receiptGet,
   receiptList,
   stocktakeGet,
-  stocktakeList,
   type CancelInput,
   type DebtKind,
   type Issue,
@@ -141,12 +140,6 @@ export const useStocktake = (id: string | undefined) =>
     queryKey: ['inventory', 'stocktake', id],
     enabled: !!id,
     queryFn: async () => (await stocktakeGet(id ?? '')).data,
-  });
-
-export const useStocktakes = () =>
-  useQuery({
-    queryKey: ['inventory', 'stocktakes'],
-    queryFn: async () => (await stocktakeList()).data.items,
   });
 
 type Method = 'POST' | 'PUT';

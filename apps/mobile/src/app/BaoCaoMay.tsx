@@ -1,24 +1,15 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { getServiceMachineReportExportUrl } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { color, space } from '@htx/ui-tokens';
+import { color, fontSize } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
-import { Chips, s } from '@/components/production';
-import {
-  AppBar,
-  Card,
-  Empty,
-  ErrorBanner,
-  LoadError,
-  Loading,
-  Screen,
-  SectionLabel,
-  Strip,
-} from '@/components/ui';
+import { Legend, Panel, StatGrid, StatTile, TabButton, Track } from '@/components/charts';
+import { ReportScreen } from '@/components/ReportScreen';
+import { Empty, ErrorBanner, LoadError, Loading, Strip, fonts } from '@/components/ui';
 import { useMachineReport } from '@/hooks/useSales';
 import { downloadAndOpen } from '@/lib/download';
-import { money, qty } from '@/logic/inventory';
+import { money, unitPrice } from '@/logic/money';
 import { percent } from '@/logic/sales';
 
 /**
@@ -48,88 +39,111 @@ export default function BaoCaoMay() {
       setBusy(false);
     }
   };
-  const stat = (label: string, value: string, sub: string) => (
-    <Card style={{ flexBasis: '47%', flexGrow: 1, gap: space[1] }}>
-      <Text style={s.muted}>{label}</Text>
-      <Text style={s.checkLabel}>{value}</Text>
-      <Text style={s.muted}>{sub}</Text>
-    </Card>
-  );
+  const max = Math.max(...r.items.map((x) => x.count), 1);
   return (
-    <Screen
-      bar={<AppBar title={vi.machineReport.title} sub={vi.machineReport.year(r.year)} />}
+    <ReportScreen
+      title={vi.machineReport.title}
+      sub={vi.machineReport.year(r.year)}
+      tabs={
+        r.years.length > 1
+          ? r.years.map((y) => (
+              <TabButton
+                key={y}
+                title={vi.machineReport.year(y)}
+                on={y === r.year}
+                onPress={() => setYear(y)}
+              />
+            ))
+          : undefined
+      }
       footer={
         <Button title={vi.machineReport.export} onPress={() => void exportExcel()} loading={busy} />
       }
     >
       {msg ? msg.ok ? <Strip text={msg.text} /> : <ErrorBanner text={msg.text} /> : null}
-      {r.years.length > 1 ? (
-        <Chips<string>
-          options={r.years.map((y) => ({ value: String(y), label: vi.machineReport.year(y) }))}
-          value={String(r.year)}
-          onChange={(v) => setYear(Number(v))}
+      <StatGrid>
+        <StatTile
+          label={vi.machineReport.count}
+          value={vi.machineReport.countValue(r.count)}
+          sub={vi.machineReport.countSub}
         />
-      ) : null}
-      <View style={[s.row, { flexWrap: 'wrap', gap: space[2] }]}>
-        {stat(
-          vi.machineReport.count,
-          vi.machineReport.countValue(r.count),
-          vi.machineReport.countSub,
-        )}
-        {stat(
-          vi.machineReport.rented,
-          vi.machineReport.rentedValue(r.rentedCount, r.count),
-          vi.machineReport.rentedSub(percent(r.rentedCount, r.count)),
-        )}
-        {stat(vi.machineReport.amount, money(r.amount), vi.machineReport.amountSub)}
+        <StatTile
+          label={vi.machineReport.rented}
+          value={vi.machineReport.rentedValue(r.rentedCount, r.count)}
+          sub={vi.machineReport.rentedSub(percent(r.rentedCount, r.count))}
+          tone={color.secondary}
+        />
+      </StatGrid>
+      <View style={ms.amount}>
+        <View style={ms.amountText}>
+          <Text style={ms.amountLabel}>{vi.machineReport.amount}</Text>
+          <Text style={ms.amountSub}>{vi.machineReport.amountSub}</Text>
+        </View>
+        <Text style={ms.amountValue}>{money(r.amount)}</Text>
       </View>
-      <SectionLabel text={vi.machineReport.items} />
-      <View style={[s.row, { gap: space[3] }]}>
-        <Legend tone={color.primary} text={vi.machineReport.own} />
-        <Legend tone={color.warning} text={vi.machineReport.outside} />
-      </View>
-      {r.items.length === 0 ? <Empty text={vi.machineReport.empty} /> : null}
-      {r.items.map((i) => {
-        const max = Math.max(...r.items.map((x) => x.count), 1);
-        return (
-          <Card key={i.machineTypeId} style={{ gap: space[1] }}>
-            <View style={[s.row, { justifyContent: 'space-between' }]}>
-              <Text style={s.checkLabel}>{i.name}</Text>
-              <Text style={s.muted}>
+      <Panel title={vi.machineReport.items}>
+        <Legend
+          items={[
+            { tone: color.primary, text: vi.machineReport.own },
+            { tone: color.secondary, text: vi.machineReport.outside },
+          ]}
+        />
+        {r.items.length === 0 ? <Empty text={vi.machineReport.empty} /> : null}
+        {r.items.map((i, k) => (
+          <View key={i.machineTypeId} style={[ms.sv, k > 0 && ms.svLine]}>
+            <View style={ms.svHead}>
+              <Text style={[ms.svName, i.count === 0 && ms.mutedText]}>{i.name}</Text>
+              <Text style={ms.svCount}>
                 {vi.machineReport.itemCount(i.count, i.ownCount, i.rentedCount)}
               </Text>
             </View>
-            <View
-              style={{
-                flexDirection: 'row',
-                height: 8,
-                borderRadius: 4,
-                overflow: 'hidden',
-                backgroundColor: color.neutralSoft,
-              }}
-            >
-              <View style={{ flex: i.ownCount, backgroundColor: color.primary }} />
-              <View style={{ flex: i.rentedCount, backgroundColor: color.warning }} />
-              <View style={{ flex: max - i.count }} />
-            </View>
-            <Text style={s.muted}>
+            <Track
+              parts={[
+                { value: i.ownCount / max, tone: color.primary },
+                { value: i.rentedCount / max, tone: color.secondary },
+              ]}
+            />
+            <Text style={ms.svSub}>
               {vi.machineReport.itemPrice(
-                i.avgUnitPrice ? qty(i.avgUnitPrice) : null,
+                i.avgUnitPrice ? unitPrice(i.avgUnitPrice, vi.machineReport.dayUnit) : null,
                 money(i.amount),
               )}
             </Text>
-          </Card>
-        );
-      })}
-    </Screen>
+          </View>
+        ))}
+      </Panel>
+    </ReportScreen>
   );
 }
 
-function Legend({ tone, text }: { tone: string; text: string }) {
-  return (
-    <View style={[s.row, { gap: space[1] }]}>
-      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tone }} />
-      <Text style={s.muted}>{text}</Text>
-    </View>
-  );
-}
+const ms = StyleSheet.create({
+  amount: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: color.primarySoft,
+    backgroundColor: color.surface,
+  },
+  amountText: { flex: 1 },
+  amountLabel: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.bold },
+  amountSub: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+  amountValue: {
+    flexShrink: 1,
+    fontSize: 22,
+    letterSpacing: -0.6,
+    color: color.primary,
+    fontFamily: fonts.heavy,
+  },
+  sv: { gap: 6, paddingVertical: 10 },
+  svLine: { borderTopWidth: 1, borderTopColor: color.divider },
+  svHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  svName: { flex: 1, fontSize: fontSize.body, color: color.text, fontFamily: fonts.bold },
+  mutedText: { color: color.textMuted },
+  svCount: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
+  svSub: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+});

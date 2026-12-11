@@ -1,20 +1,26 @@
 import { useState, type ReactNode } from 'react';
 import { vi } from '@htx/shared';
-import { BarAction } from '@/components/charts';
+import { BarAction, TabStrip } from '@/components/charts';
 import { AppBar, ErrorBanner, Screen } from '@/components/ui';
 import { printReport, type PdfSection } from '@/lib/printReport';
 
-/** Khung chung của một báo cáo FN-30: thanh trên có "Xuất PDF", nội dung cuộn, chân tùy chọn. */
+/**
+ * Khung chung của một báo cáo FN-30: thanh trên, dải tab trắng (.tabs) gồm bộ lọc (vụ, năm) và "Xuất PDF", nội dung
+ * cuộn, chân tùy chọn.
+ */
 export function ReportScreen({
   title,
   sub,
   pdf,
+  tabs,
   footer,
   children,
 }: {
   title: string;
   sub: string;
   pdf?: () => readonly PdfSection[];
+  /** Bộ lọc hiện trên dải tab dưới thanh trên (SeasonChips, TabButton). */
+  tabs?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -32,16 +38,20 @@ export function ReportScreen({
       setBusy(false);
     }
   };
+  const strip =
+    tabs || pdf ? (
+      <TabStrip>
+        {tabs}
+        {pdf ? <BarAction title={vi.report.pdf} onPress={() => void run()} busy={busy} /> : null}
+      </TabStrip>
+    ) : null;
   return (
     <Screen
       bar={
-        <AppBar
-          title={title}
-          sub={sub}
-          right={
-            pdf ? <BarAction title={vi.report.pdf} onPress={() => void run()} busy={busy} /> : null
-          }
-        />
+        <>
+          <AppBar title={title} sub={sub} />
+          {strip}
+        </>
       }
       footer={footer}
     >

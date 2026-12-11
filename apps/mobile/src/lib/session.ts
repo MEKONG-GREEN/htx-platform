@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { authLogout, authRefresh } from '@htx/api-client';
 import type { LoginResponse } from '@htx/shared';
+import { shouldClearSessionOnRefreshError, validHtx } from '@/logic/auth';
 
 const KEY = 'htx.session';
 
@@ -21,7 +22,7 @@ let current: Session | null = null;
 export async function loadSession(): Promise<Session | null> {
   if (current) return current;
   const raw = await SecureStore.getItemAsync(KEY);
-  current = raw ? (JSON.parse(raw) as Session) : null;
+  current = raw ? validHtx(JSON.parse(raw) as Session) : null;
   return current;
 }
 
@@ -42,6 +43,13 @@ export async function saveSession(login: LoginResponse): Promise<Session> {
 
 let refreshing: Promise<boolean> | null = null;
 
+let onExpired: (() => void) | null = null;
+
+/** Việc cần làm khi phiên hết hạn hẳn (refresh bị từ chối): xóa dữ liệu đang xem, về màn đăng nhập. */
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  onExpired = handler;
+}
+
 /**
  * Đổi refresh token lấy cặp token mới khi access token hết hạn (api-client gọi khi gặp 401).
  * Nhiều request cùng hết hạn chỉ làm mới một lần: API coi việc dùng lại refresh token cũ là bị lộ
@@ -56,8 +64,10 @@ export function refreshSession(): Promise<boolean> {
       await saveSession(data);
       return true;
     } catch (err) {
-      if (err instanceof TypeError) return false; // mất mạng: giữ phiên, thử lại sau
+      // Mất mạng, 5xx, 429, trang lỗi của proxy: giữ phiên, thử lại sau. Chỉ đăng xuất khi API từ chối refresh token.
+      if (!shouldClearSessionOnRefreshError(err)) return false;
       await clearSession();
+      onExpired?.();
       return false;
     }
   })().finally(() => {
@@ -66,7 +76,15 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
+/**
+ * Đếm số lần xóa phiên (đăng xuất, phiên hết hạn). Vòng gửi hàng đợi (src/lib/outbox.ts) so số này trước mỗi mục để
+ * dừng khi phiên đổi giữa chừng, không gửi mục của người cũ bằng token của người mới.
+ */
+let generation = 0;
+export const sessionGeneration = () => generation;
+
 export async function clearSession(): Promise<void> {
+  generation++;
   current = null;
   await SecureStore.deleteItemAsync(KEY);
 }
@@ -87,6 +105,7 @@ export async function signOut(): Promise<void> {
 export async function setRoleChosen(htxId: string): Promise<Session | null> {
   const session = await loadSession();
   if (!session) return null;
+  if (!session.memberships.some((m) => m.htxId === htxId)) return session;
   current = { ...session, htxId, roleChosen: true };
   await SecureStore.setItemAsync(KEY, JSON.stringify(current));
   return current;
@@ -94,3 +113,4 @@ export async function setRoleChosen(htxId: string): Promise<Session | null> {
 
 export const getAccessToken = () => current?.accessToken;
 export const getHtxId = () => current?.htxId;
+export const getUserId = () => current?.user.id;

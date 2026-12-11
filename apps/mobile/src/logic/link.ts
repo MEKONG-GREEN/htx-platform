@@ -1,5 +1,13 @@
-import type { Link, LinkDataType, LinkMonths, LinkRow, LinkValueKind } from '@htx/api-client';
+import {
+  ApiClientError,
+  type Link,
+  type LinkDataType,
+  type LinkMonths,
+  type LinkRow,
+  type LinkValueKind,
+} from '@htx/api-client';
 import { formatArea, formatNumber, formatVnd, vi } from '@htx/shared';
+import { loginErrorText } from './auth';
 import { dm, dmy } from './production';
 import { isoVn } from './task';
 
@@ -135,4 +143,13 @@ export function rowLabel(r: Pick<LinkRow, 'metric' | 'label'>): string {
   if (r.metric === 'expected_yield' || r.metric === 'harvested_yield')
     return `${r.label} · ${m.toLowerCase()}`;
   return r.label;
+}
+
+/**
+ * Lỗi khi tải danh sách HTX ở TaoLienKet: báo đúng lý do thay vì để ô chọn trống. HTX chưa đồng ý điều khoản thì
+ * mở màn điều khoản (Quản lý HTX đồng ý ở đó, Cán bộ HTX thấy lời nhắn chờ Quản lý); lỗi khác cho thử lại.
+ */
+export function linkOptionsError(err: unknown): { text: string; action: 'terms' | 'retry' } {
+  const terms = err instanceof ApiClientError && err.code === 'TERMS_NOT_ACCEPTED';
+  return { text: loginErrorText(err), action: terms ? 'terms' : 'retry' };
 }

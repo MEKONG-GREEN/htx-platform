@@ -1,20 +1,21 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiClientError, type QrContract } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { color, space } from '@htx/ui-tokens';
+import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
+import { Badge } from '@/components/production';
 import {
-  GhostButton,
   AppBar,
-  Card,
   Empty,
   ErrorBanner,
   LoadError,
   Loading,
   Screen,
+  Strip,
+  cardShadow,
+  fonts,
 } from '@/components/ui';
-import { Badge, s } from '@/components/production';
 import { useHome } from '@/hooks/usePlatform';
 import { useCreateQr, useQrList } from '@/hooks/useSales';
 import { loginErrorText } from '@/logic/auth';
@@ -30,6 +31,8 @@ export default function DSLoQR() {
   const list = useQrList();
   const create = useCreateQr();
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
+  // Mất mạng: yêu cầu tạo QR nằm trong hàng đợi, mã cũ vẫn dùng đến khi gửi được.
+  const [queued, setQueued] = useState(false);
   const write = canWrite(home.data?.modules, 'qr');
 
   const make = (c: QrContract) =>
@@ -46,6 +49,7 @@ export default function DSLoQR() {
           }),
         onSuccess: (r) => {
           setFailed(null);
+          setQueued(r.status === 'queued');
           if (r.status === 'sent') {
             router.push({ pathname: '/LoQRXong', params: { id: c.contractId } });
           }
@@ -63,58 +67,120 @@ export default function DSLoQR() {
   return (
     <Screen bar={<AppBar title={vi.qr.listTitle} sub={vi.qr.listSub} />}>
       {failed ? <ErrorBanner title={vi.qr.errTitle} text={failed.text} /> : null}
+      {queued ? <Strip text={vi.form.queued} /> : null}
       {list.isPending ? <Loading /> : null}
       {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
       {list.data?.length === 0 ? <Empty text={vi.qr.empty} /> : null}
       {list.data?.map((c) => (
-        <Card
-          key={c.contractId}
-          style={[
-            { gap: space[2] },
-            failed?.id === c.contractId ? { borderWidth: 1, borderColor: color.danger } : null,
-          ]}
-        >
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={[s.checkLabel, { flex: 1 }]}>
-              {vi.qr.rowTitle(c.contractCode, c.buyerName)}
-            </Text>
+        <View key={c.contractId} style={[st.card, failed?.id === c.contractId ? st.cardBad : null]}>
+          <View style={st.head}>
+            <Text style={st.title}>{vi.qr.rowTitle(c.contractCode, c.buyerName)}</Text>
             <Badge
               text={vi.contract.status[c.contractStatus]}
               tone={c.signed ? 'ok' : c.contractStatus === 'pending' ? 'danger' : 'neutral'}
             />
           </View>
-          <Text style={s.muted}>
+          <Text style={st.sub}>
             {vi.qr.rowSub(c.productName, qty(c.qty), c.unit, c.distributorName ?? null)}
           </Text>
-          <Text style={s.strong}>
-            {!c.signed && !c.qrCode
-              ? vi.qr.needSign
-              : c.qrCode && c.qrCreatedAt
-                ? vi.qr.created(dm(c.qrCreatedAt.slice(0, 10)))
-                : vi.qr.none}
-          </Text>
-          <View style={[s.row, { gap: space[2] }]}>
+          <View style={st.foot}>
+            <Text style={st.info}>
+              {!c.signed && !c.qrCode
+                ? vi.qr.needSign
+                : c.qrCode && c.qrCreatedAt
+                  ? vi.qr.created(dm(c.qrCreatedAt.slice(0, 10)))
+                  : vi.qr.none}
+            </Text>
             {c.qrCode ? (
-              <View style={{ flex: 1 }}>
-                <GhostButton
-                  small
-                  title={vi.qr.view}
-                  onPress={() => router.push({ pathname: '/TemQR', params: { id: c.contractId } })}
-                />
-              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: '/TemQR', params: { id: c.contractId } })}
+                style={({ pressed }) => [st.view, pressed && st.pressed]}
+              >
+                <Text style={st.viewText}>{vi.qr.view}</Text>
+              </Pressable>
             ) : null}
-            {write && (c.signed || c.qrCode) ? (
-              <View style={{ flex: 1 }}>
-                <GhostButton
-                  small
-                  title={c.qrCode ? vi.qr.recreate : vi.qr.create}
-                  onPress={() => ask(c)}
-                />
-              </View>
-            ) : null}
+            {write ? <QrButton c={c} onPress={() => ask(c)} /> : null}
           </View>
-        </Card>
+        </View>
       ))}
     </Screen>
   );
 }
+
+/** Nút Tạo QR (đặc xanh) / Tạo lại QR (viền xanh) / chưa ký đủ (xám, không bấm được). */
+function QrButton({ c, onPress }: { c: QrContract; onPress: () => void }) {
+  const off = !c.signed && !c.qrCode;
+  const re = !!c.qrCode;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: off }}
+      disabled={off}
+      onPress={onPress}
+      style={({ pressed }) => [
+        st.qb,
+        off ? st.qbOff : re ? st.qbRe : st.qbNew,
+        pressed && st.pressed,
+      ]}
+    >
+      <Text style={[st.qbText, off ? st.qbTextOff : re ? st.qbTextRe : st.qbTextNew]}>
+        {re ? vi.qr.recreate : vi.qr.create}
+      </Text>
+    </Pressable>
+  );
+}
+
+const st = StyleSheet.create({
+  card: {
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    paddingVertical: space[3],
+    paddingHorizontal: 14,
+    gap: space[2],
+    borderWidth: 2,
+    borderColor: 'transparent',
+    ...cardShadow,
+  },
+  cardBad: { borderColor: color.danger },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
+  title: { flex: 1, fontSize: 15, lineHeight: 20, color: color.text, fontFamily: fonts.bold },
+  sub: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+  foot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingTop: space[2],
+    borderTopWidth: 1,
+    borderTopColor: color.divider,
+  },
+  info: { flex: 1, fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
+  view: {
+    minHeight: size.touchTarget,
+    paddingHorizontal: space[3],
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: color.border,
+    justifyContent: 'center',
+  },
+  viewText: { fontSize: fontSize.small, color: color.primary, fontFamily: fonts.bold },
+  qb: {
+    minHeight: size.touchTarget,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    justifyContent: 'center',
+  },
+  qbNew: { backgroundColor: color.primary },
+  qbRe: { backgroundColor: color.surface, borderWidth: 1.5, borderColor: color.primary },
+  qbOff: { backgroundColor: color.neutralSoft },
+  qbText: { fontSize: fontSize.small, fontFamily: fonts.bold },
+  qbTextNew: { color: color.textOnPrimary },
+  qbTextRe: { color: color.primary },
+  qbTextOff: { color: color.textDisabled },
+  pressed: { opacity: 0.8 },
+});

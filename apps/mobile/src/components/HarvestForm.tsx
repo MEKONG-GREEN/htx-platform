@@ -1,18 +1,18 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert } from 'react-native';
 import type { HarvestBatch, HarvestOverview, MachineUseInput } from '@htx/api-client';
-import { formatArea, vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
+import { formatArea, formatNumber, vi } from '@htx/shared';
 import { Button } from './Button';
 import { TextField } from './TextField';
-import { DateModal, MachinesEditor } from './WorkEditor';
-import { s } from './production';
-import { AppBar, ErrorBanner, LinkButton, Screen, SectionLabel, Strip } from './ui';
+import { DateModal } from './WorkEditor';
+import { CancelSaveFooter, DangerZone, MutedNote, FieldBox, Unit } from './listParts';
+import { AppBar, Card, ErrorBanner, Screen, Strip } from './ui';
 import { useCreateHarvest, useDeleteHarvest, useUpdateHarvest } from '@/hooks/useProduction';
-import { errorCount, fieldErrors, parseArea } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors, parseArea } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
+import { headsLeft, isLivestock, parseHeads } from '@/logic/livestock';
 import {
   dmy,
   harvestLeft,
@@ -25,7 +25,8 @@ import {
 
 /**
  * Form ghi sản lượng ngày (KhaiBaoSanLuong) và sửa (SuaSanLuong), trạng thái lỗi SanLuongLoi (FN-16 B2–B4). Độ ẩm chỉ
- * với lúa, không bắt buộc (G4-09); kế hoạch đã chốt thì Quản lý HTX sửa kèm lý do (G4-08).
+ * với lúa, không bắt buộc (G4-09); kế hoạch đã chốt thì Quản lý HTX sửa kèm lý do (G4-08). Kế hoạch vật nuôi là
+ * "Xuất chuồng": ngày, số con, khối lượng; không có diện tích, độ ẩm.
  */
 export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: HarvestBatch }) {
   const p = data.plan;
@@ -37,33 +38,38 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
   const [date, setDate] = useState(batch?.harvestedOn ?? today);
   const [pick, setPick] = useState(false);
   const [area, setArea] = useState(batch?.areaHa ?? '');
+  const [heads, setHeads] = useState(batch?.headCount ? String(batch.headCount) : '');
   const [qty, setQty] = useState(batch?.quantity ?? '');
   const [moisture, setMoisture] = useState(batch?.moisturePct ?? '');
-  const [machines, setMachines] = useState<MachineUseInput[]>(
+  // Màn ghi sản lượng không có mục Máy sử dụng (thiết kế KhaiBaoSanLuong); khi sửa đợt cũ vẫn gửi lại máy đã ghi.
+  const machines: MachineUseInput[] =
     batch?.machines.map((m) => ({
       machineTypeId: m.machineTypeId,
       machineCount: m.machineCount,
       source: m.source,
       workload: m.workload,
-    })) ?? [],
-  );
+    })) ?? [];
   const [note, setNote] = useState(batch?.note ?? '');
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
   const closed = p.status === 'closed';
-  const single = p.harvestMode === 'single';
+  const livestock = isLivestock(p);
+  const single = !livestock && p.harvestMode === 'single';
   const left = harvestLeft(p.areaHa, data.harvestedHa, batch?.areaHa ?? null);
+  const headLeft = headsLeft(p.headCount ?? 0, data.headOut ?? 0, batch?.headCount ?? null);
+  const t = livestock ? vi.harvest.out : vi.harvest;
   const onError = (e: unknown) => {
     const f = fieldErrors(e);
     setErrors(f);
-    setBanner(errorCount(f) > 0 ? vi.form.errorCountSave(errorCount(f)) : loginErrorText(e));
+    setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
   };
   const check = () => {
     const e: Record<string, string> = {};
     if ((parseArea(qty) ?? 0n) <= 0n) e.quantity = vi.common.required;
     if (single && (parseArea(area) ?? 0n) <= 0n) e.areaHa = vi.plan.err.area;
+    if (livestock && parseHeads(heads) === null) e.headCount = vi.harvest.out.err.heads;
     if (closed && !reason.trim()) e.reason = vi.diary.reasonHint;
     setErrors(e);
     setBanner(Object.keys(e).length > 0 ? vi.form.errorCountSave(Object.keys(e).length) : null);
@@ -74,10 +80,9 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
     const body = {
       harvestedOn: date,
       quantity: normalizeQty(qty),
-      machines: machines
-        .filter((m) => m.machineTypeId)
-        .map((m) => ({ ...m, workload: normalizeQty(m.workload) })),
-      ...(area.trim() ? { areaHa: normalizeQty(area) } : {}),
+      machines,
+      ...(!livestock && area.trim() ? { areaHa: normalizeQty(area) } : {}),
+      ...(livestock ? { headCount: parseHeads(heads) ?? 0 } : {}),
       ...(showMoisture(p) && moisture.trim() ? { moisturePct: normalizeQty(moisture) } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(closed ? { reason: reason.trim() } : {}),
@@ -95,7 +100,8 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
             planId: p.id,
             qty: body.quantity,
             date,
-            ...(area.trim() ? { area: body.areaHa ?? '' } : {}),
+            ...(!livestock && area.trim() ? { area: normalizeQty(area) } : {}),
+            ...(livestock ? { heads: String(parseHeads(heads) ?? 0) } : {}),
           },
         });
       },
@@ -109,10 +115,10 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
       setBanner(vi.form.errorCountSave(1));
       return;
     }
-    Alert.alert(vi.harvest.remove, vi.harvest.removeNote, [
+    Alert.alert(t.remove, vi.harvest.removeNote, [
       { text: vi.common.cancel, style: 'cancel' },
       {
-        text: vi.harvest.remove,
+        text: t.remove,
         style: 'destructive',
         onPress: () =>
           del.mutate(
@@ -123,12 +129,13 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
     ]);
   };
   const harvestStep = p.stepCount;
+  const saving = create.isPending || update.isPending;
   return (
     <Screen
       bar={
         <AppBar
-          title={batch ? vi.harvest.editTitle(dmy(batch.harvestedOn)) : vi.harvest.newTitle}
-          sub={vi.harvest.newSub(
+          title={batch ? t.editTitle(dmy(batch.harvestedOn)) : t.newTitle}
+          sub={t.newSub(
             vi.plan.planRow(p.cropName, p.varietyName),
             seasonName(p.seasonKind, p.seasonYear),
             harvestStep,
@@ -136,92 +143,109 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
         />
       }
       footer={
-        <View style={{ gap: space[2] }}>
+        batch ? (
           <Button
-            title={batch ? vi.harvest.saveChanges : vi.harvest.save}
+            title={vi.harvest.saveChanges}
             onPress={save}
-            loading={create.isPending || update.isPending}
+            loading={saving}
             disabled={queued}
           />
-          {batch ? <LinkButton danger title={vi.harvest.remove} onPress={askDelete} /> : null}
-        </View>
+        ) : (
+          <CancelSaveFooter
+            onCancel={() => router.back()}
+            title={t.save}
+            onPress={save}
+            loading={saving}
+            disabled={queued}
+          />
+        )
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
       {batch ? (
-        <Strip
+        <MutedNote
           text={vi.harvest.editStrip(dmy(batch.createdAt.slice(0, 10)), batch.createdByName)}
         />
       ) : (
-        <Strip text={vi.harvest.newHint} />
+        <Strip text={t.newHint} />
       )}
-      {closed ? (
-        <TextField
-          label={vi.diary.reason}
+      <Card>
+        {closed ? (
+          <TextField
+            label={vi.diary.reason}
+            required
+            hint={vi.diary.reasonHint}
+            value={reason}
+            onChangeText={setReason}
+            error={errors.reason}
+          />
+        ) : null}
+        <FieldBox
+          label={t.date}
           required
-          hint={vi.diary.reasonHint}
-          value={reason}
-          onChangeText={setReason}
-          error={errors.reason}
+          value={date === today ? vi.harvest.todayLabel(dmy(today)) : dmy(date)}
+          error={errors.harvestedOn}
+          onPress={() => setPick(true)}
         />
-      ) : null}
-      <SectionLabel text={vi.harvest.date} />
-      <Pressable accessibilityRole="button" onPress={() => setPick(true)}>
-        <Text style={s.strong}>
-          {date === today ? vi.harvest.todayLabel(dmy(today)) : dmy(date)}
-        </Text>
-      </Pressable>
-      {errors.harvestedOn ? (
-        <ErrorBanner title={vi.harvest.date} text={errors.harvestedOn} />
-      ) : null}
-      <TextField
-        label={vi.harvest.area}
-        required={single}
-        keyboardType="decimal-pad"
-        value={area}
-        onChangeText={setArea}
-        hint={single ? vi.harvest.areaLeft(formatArea(left)) : undefined}
-        error={errors.areaHa}
-        right={<Text style={s.muted}>{vi.catalog.workUnit.ha}</Text>}
-      />
-      <TextField
-        label={quantityLabel(p)}
-        required
-        keyboardType="decimal-pad"
-        value={qty}
-        onChangeText={setQty}
-        error={errors.quantity}
-        right={<Text style={s.muted}>{vi.catalog.yieldUnit[p.yieldUnit]}</Text>}
-      />
-      {showMoisture(p) ? (
+        {livestock ? (
+          <TextField
+            label={vi.harvest.out.heads}
+            required
+            keyboardType="number-pad"
+            value={heads}
+            onChangeText={(v) => setHeads(v.replace(/\D/g, ''))}
+            hint={vi.harvest.out.headsLeft(formatNumber(String(headLeft)))}
+            error={errors.headCount}
+            right={<Unit text={vi.plan.headUnit} />}
+          />
+        ) : (
+          <TextField
+            label={vi.harvest.area}
+            required={single}
+            keyboardType="decimal-pad"
+            value={area}
+            onChangeText={setArea}
+            hint={single ? vi.harvest.areaLeft(formatArea(left)) : undefined}
+            error={errors.areaHa}
+            right={<Unit text={vi.catalog.workUnit.ha} />}
+          />
+        )}
         <TextField
-          label={vi.harvest.moisture}
+          label={livestock ? vi.harvest.out.quantity : quantityLabel(p)}
+          required
           keyboardType="decimal-pad"
-          value={moisture}
-          onChangeText={setMoisture}
-          hint={vi.harvest.optional}
-          error={errors.moisturePct}
-          right={<Text style={s.muted}>%</Text>}
+          value={qty}
+          onChangeText={setQty}
+          error={errors.quantity}
+          right={<Unit text={vi.catalog.yieldUnit[p.yieldUnit]} />}
         />
+        {showMoisture(p) ? (
+          <TextField
+            label={vi.harvest.moisture}
+            keyboardType="decimal-pad"
+            value={moisture}
+            onChangeText={setMoisture}
+            placeholder={vi.harvest.optional}
+            error={errors.moisturePct}
+            right={<Unit text="%" />}
+          />
+        ) : null}
+        <TextField
+          label={vi.harvest.note}
+          multiline
+          value={note}
+          onChangeText={setNote}
+          placeholder={vi.harvest.optional}
+          error={errors.note}
+        />
+      </Card>
+      {batch ? (
+        <DangerZone note={vi.harvest.removeNote} title={t.remove} onPress={askDelete} />
       ) : null}
-      <SectionLabel text={vi.harvest.machines} />
-      <MachinesEditor
-        value={machines}
-        onChange={setMachines}
-        errors={errors}
-        cropGroup={p.cropGroup}
-      />
-      <TextField
-        label={vi.harvest.note}
-        multiline
-        value={note}
-        onChangeText={setNote}
-        error={errors.note}
-      />
       <DateModal
         visible={pick}
-        title={vi.harvest.date}
+        title={t.date}
         value={date}
         onClose={() => setPick(false)}
         onPick={setDate}

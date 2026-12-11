@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { formatArea, vi } from '@htx/shared';
 import { DoneView, LoadError, Loading } from '@/components/ui';
 import { usePlan } from '@/hooks/useProduction';
+import { planAmount } from '@/logic/livestock';
 import { dmy, seasonName } from '@/logic/production';
 import { setDraft } from '@/lib/planDraft';
 
@@ -13,19 +14,18 @@ export default function KHXong() {
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
   const { plan: p, landFree: f } = q.data;
-  const type = f.landTypeName.toLowerCase();
   return (
     <DoneView
       bar={vi.plan.savedBar}
       title={vi.plan.savedTitle(p.cropName, p.varietyName)}
-      sub={vi.plan.savedSub(seasonName(p.seasonKind, p.seasonYear), formatArea(p.areaHa))}
+      sub={vi.plan.savedSub(seasonName(p.seasonKind, p.seasonYear), planAmount(p))}
       rows={[
         [vi.plan.kvVariety, p.varietyName],
         [vi.plan.kvSchedule, `${dmy(p.startsOn)} → ${dmy(p.endsOn)}`],
         [vi.plan.kvProcess, vi.plan.processSteps(p.processCode, p.stepCount)],
-        [vi.plan.kvFree(type), formatArea(f.freeHa)],
+        [vi.plan.kvFree, formatArea(f.freeHa)],
       ]}
-      next={[vi.plan.nextDiary(p.stepCount), vi.plan.nextMore(formatArea(f.freeHa), type)]}
+      next={[vi.plan.nextDiary(p.stepCount), vi.plan.nextMore(formatArea(f.freeHa))]}
       primary={{
         title: vi.plan.addOther,
         onPress: () => {
@@ -34,9 +34,10 @@ export default function KHXong() {
             seasonId: p.seasonId,
             frameFrom: p.startsOn,
             frameTo: p.endsOn,
+            kind: 'crop',
             variety: null,
-            parcels: [],
-            intercrop: false,
+            breed: null,
+            members: [],
             startsOn: p.startsOn,
             endsOn: p.endsOn,
             expectedYield: '',

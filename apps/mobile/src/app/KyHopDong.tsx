@@ -1,28 +1,29 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { vi } from '@htx/shared';
-import { space } from '@htx/ui-tokens';
+import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { SignaturePad, type Strokes } from '@/components/SignaturePad';
-import { Badge, Check, s } from '@/components/production';
+import { Badge, Check } from '@/components/production';
 import {
   AppBar,
   Card,
   ErrorBanner,
-  GhostButton,
   KV,
   LinkButton,
   LoadError,
   Loading,
   Screen,
   Strip,
+  fonts,
 } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useContract, useSignContract } from '@/hooks/useSales';
-import { fieldErrors } from '@/logic/area';
+import { fieldErrors, firstError } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { money, qty } from '@/logic/inventory';
+import { unitPrice } from '@/logic/money';
 import { canWrite, isManager } from '@/logic/production';
 import { hasSignature } from '@/logic/sales';
 
@@ -37,6 +38,7 @@ export default function KyHopDong() {
   const sign = useSignContract();
   const [strokes, setStrokes] = useState<Strokes>([]);
   const [agreed, setAgreed] = useState(false);
+  const [drawing, setDrawing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
   if (q.isPending) return <Loading />;
@@ -49,7 +51,7 @@ export default function KyHopDong() {
   if (c.distributorName) rows.push([vi.sign.distributor, c.distributorName]);
   rows.push([
     vi.sign.goods,
-    vi.sign.goodsValue(c.productName, qty(c.qty), c.unit, qty(c.price), c.priceUnit),
+    vi.sign.goodsValue(c.productName, qty(c.qty), c.unit, unitPrice(c.price, c.priceUnit)),
   ]);
   rows.push([vi.sign.value, money(c.amount)]);
 
@@ -59,7 +61,7 @@ export default function KyHopDong() {
       {
         onError: (e) => {
           const f = fieldErrors(e);
-          setError(f.signature ?? f.agreed ?? loginErrorText(e));
+          setError(f.signature ?? f.agreed ?? firstError(f) ?? loginErrorText(e));
         },
         onSuccess: (r) => {
           if (r.status === 'queued') setQueued(true);
@@ -70,13 +72,11 @@ export default function KyHopDong() {
 
   return (
     <Screen
+      scrollEnabled={!drawing}
       bar={<AppBar title={vi.sign.title(c.code)} sub={vi.sign.sub} />}
       footer={
         canSign ? (
-          <View style={[s.row, { gap: space[2] }]}>
-            <View style={{ flex: 1 }}>
-              <GhostButton title={vi.sign.resign} onPress={() => setStrokes([])} />
-            </View>
+          <View style={st.foot}>
             <View style={{ flex: 1 }}>
               <Button
                 title={vi.sign.confirm}
@@ -89,39 +89,57 @@ export default function KyHopDong() {
         ) : undefined
       }
     >
+      {/* Màn ký cố định: tắt vuốt cạnh màn hình để quay lại trang trước (iOS), tránh lỡ tay rời màn khi đang ký.
+          Nút quay lại trên thanh tiêu đề và phím Back của Android vẫn dùng được. */}
+      <Stack.Screen options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
       {error ? <ErrorBanner text={error} /> : null}
       {queued ? <Strip text={vi.form.queued} /> : null}
       {!manager ? <Strip text={vi.sign.managerOnly} /> : null}
       <KV rows={rows} />
-      <Card style={{ gap: space[2] }}>
-        <View style={[s.row, { justifyContent: 'space-between' }]}>
-          <Text style={[s.checkLabel, { flex: 1 }]}>
-            {vi.sign.seller(home.data?.htxName ?? '')}
-          </Text>
+      <Card style={st.block}>
+        <View style={st.head}>
+          <Text style={st.headText}>{vi.sign.seller(home.data?.htxName ?? '')}</Text>
           <Badge
             text={sellerSigned ? vi.sign.signed : vi.sign.notSigned}
-            tone={sellerSigned ? 'ok' : 'warn'}
+            tone={sellerSigned ? 'ok' : 'neutral'}
           />
         </View>
         {canSign ? (
           <>
-            <SignaturePad strokes={strokes} onChange={setStrokes} />
-            <Text style={s.muted}>{vi.sign.signer(home.data?.fullName ?? '')}</Text>
+            <View style={st.pad}>
+              <SignaturePad strokes={strokes} onChange={setStrokes} onDrawing={setDrawing} />
+            </View>
+            <View style={st.padRow}>
+              <Text style={[st.signer, { flex: 1 }]}>
+                {vi.sign.signer(home.data?.fullName ?? '')}
+              </Text>
+              {strokes.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={vi.sign.clearSignature}
+                  onPress={() => setStrokes([])}
+                  disabled={sign.isPending}
+                  style={st.clear}
+                >
+                  <Text style={st.clearText}>{vi.sign.clearSignature}</Text>
+                </Pressable>
+              ) : null}
+            </View>
             <Check label={vi.sign.agree} checked={agreed} onPress={() => setAgreed((v) => !v)} />
           </>
         ) : sellerSigned && c.sellerSignerName ? (
-          <Text style={s.muted}>{vi.sign.signer(c.sellerSignerName)}</Text>
+          <Text style={st.muted}>{vi.sign.signer(c.sellerSignerName)}</Text>
         ) : null}
       </Card>
-      <Card style={{ gap: space[2] }}>
-        <View style={[s.row, { justifyContent: 'space-between' }]}>
-          <Text style={[s.checkLabel, { flex: 1 }]}>{vi.sign.buyerBlock(c.buyerName)}</Text>
+      <Card style={st.block}>
+        <View style={st.head}>
+          <Text style={st.headText}>{vi.sign.buyerBlock(c.buyerName)}</Text>
           <Badge
             text={c.buyerSignedAt ? vi.sign.signed : vi.sign.linkSent}
             tone={c.buyerSignedAt ? 'ok' : 'info'}
           />
         </View>
-        <Text style={s.muted}>
+        <Text style={st.muted}>
           {c.buyerSignedAt && c.buyerSignerName
             ? c.buyerSignerName
             : vi.sign.buyerNote(c.buyerContact ?? null, c.buyerEmail)}
@@ -136,3 +154,33 @@ export default function KyHopDong() {
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  foot: { flexDirection: 'row', gap: space[3] },
+  block: { gap: space[2], paddingVertical: space[3] },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
+  headText: { flex: 1, fontSize: 15, color: color.text, fontFamily: fonts.bold },
+  pad: { borderRadius: radius.md, overflow: 'hidden' },
+  padRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  clear: {
+    minHeight: size.touchTarget,
+    paddingHorizontal: space[3],
+    borderWidth: 1,
+    borderColor: color.primary,
+    borderRadius: radius.md,
+    justifyContent: 'center',
+  },
+  clearText: { color: color.primary, fontSize: fontSize.small, fontFamily: fonts.bold },
+  signer: { fontSize: fontSize.caption, color: color.textDisabled, fontFamily: fonts.regular },
+  muted: {
+    fontSize: fontSize.caption,
+    lineHeight: 18,
+    color: color.textMuted,
+    fontFamily: fonts.regular,
+  },
+});

@@ -17,8 +17,8 @@ type Errors = Record<string, string>;
 
 export interface TaskForm {
   title: string;
-  staffId: string | null;
-  teamId: string | null;
+  /** Tài khoản Cán bộ HTX nhận việc (G7-01 đổi 09/12). */
+  assigneeId: string | null;
   dueOn: string | null;
   priority: TaskPriority;
   resultKind: TaskResultKind;
@@ -49,7 +49,7 @@ export function checkTask(f: TaskForm, today = todayVn(), keepDue: string | null
   if (!title) e.title = taskErr.title;
   else if ([...title].length > 200) e.title = taskErr.titleLong;
   if ([...f.requirement.trim()].length > 500) e.requirement = taskErr.requirementLong;
-  if (!f.staffId && !f.teamId) e.staffId = taskErr.recipient;
+  if (!f.assigneeId) e.assigneeId = taskErr.recipient;
   if (!f.dueOn) e.dueOn = taskErr.dueOn;
   else if (f.dueOn < today && f.dueOn !== keepDue) e.dueOn = taskErr.duePast(today);
   if (f.planId && !f.stepId) e.stepId = taskErr.step;

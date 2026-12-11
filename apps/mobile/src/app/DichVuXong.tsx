@@ -22,7 +22,6 @@ export default function DichVuXong() {
   else if (t.machineSource === 'own' && t.machineTypeName) {
     next.push(vi.service.nextMachine(t.machineTypeName, dm(t.workOn)));
   }
-  if (t.staffId) next.push(vi.service.nextNotify);
   if (season) next.push(vi.service.nextBooks(season));
   return (
     <DoneView

@@ -1,4 +1,4 @@
-import type { Link, LinkDataType, TaskSummary } from '@htx/api-client';
+import { ApiClientError, type Link, type LinkDataType, type TaskSummary } from '@htx/api-client';
 import { formatVnd, vi as text } from '@htx/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -22,12 +22,12 @@ import {
   linkTitle,
   rowLabel,
   toggleType,
+  linkOptionsError,
 } from './link';
 
 const form = (p: Partial<TaskForm> = {}): TaskForm => ({
   title: 'Thăm đồng ấp 3',
-  staffId: 's1',
-  teamId: null,
+  assigneeId: 'u1',
   dueOn: '2026-12-10',
   priority: 'normal',
   resultKind: 'photo',
@@ -46,8 +46,8 @@ describe('FN-25 giao việc', () => {
   });
 
   it('GiaoViecLoi: chưa chọn người nhận và hạn đã qua (AC-02)', () => {
-    const e = checkTask(form({ staffId: null, dueOn: '2026-12-07' }), today);
-    expect(e.staffId).toBe('Chưa chọn người nhận việc');
+    const e = checkTask(form({ assigneeId: null, dueOn: '2026-12-07' }), today);
+    expect(e.assigneeId).toBe('Chưa chọn người nhận việc');
     expect(e.dueOn).toBe('Hạn đã qua. Chọn từ hôm nay (08/12).');
   });
 
@@ -59,8 +59,7 @@ describe('FN-25 giao việc', () => {
     );
   });
 
-  it('giao cho tổ là đủ người nhận; tên việc, yêu cầu, bước quy trình', () => {
-    expect(checkTask(form({ staffId: null, teamId: 't1' }), today)).toEqual({});
+  it('tên việc, yêu cầu, bước quy trình', () => {
     expect(checkTask(form({ title: '  ' }), today).title).toBe(taskErr.title);
     expect(checkTask(form({ title: 'a'.repeat(201) }), today).title).toBe(taskErr.titleLong);
     expect(checkTask(form({ requirement: 'a'.repeat(501) }), today).requirement).toBe(
@@ -208,5 +207,30 @@ describe('FN-26 liên kết HTX', () => {
     expect(formatValue('350000', 'money', 'bao')).toBe(`${formatVnd(350000n)}/bao`);
     expect(rowLabel({ metric: 'expected_yield', label: 'Lúa' })).toBe('Lúa · dự kiến');
     expect(rowLabel({ metric: 'rice_area', label: null })).toBe('Diện tích lúa');
+  });
+});
+
+describe('linkOptionsError (TaoLienKet: không lấy được danh sách HTX)', () => {
+  it('HTX chưa đồng ý điều khoản: báo lý do và mở màn điều khoản', () => {
+    const err = new ApiClientError(
+      403,
+      'TERMS_NOT_ACCEPTED',
+      'HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu',
+    );
+    expect(linkOptionsError(err)).toEqual({
+      text: 'HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu',
+      action: 'terms',
+    });
+  });
+
+  it('lỗi khác (không có quyền, mất mạng): báo lý do và cho thử lại', () => {
+    expect(linkOptionsError(new ApiClientError(403, 'FORBIDDEN', 'Không có quyền'))).toEqual({
+      text: 'Không có quyền',
+      action: 'retry',
+    });
+    expect(linkOptionsError(new TypeError('Network request failed'))).toEqual({
+      text: text.form.offline,
+      action: 'retry',
+    });
   });
 });

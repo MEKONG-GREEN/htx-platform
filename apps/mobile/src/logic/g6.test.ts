@@ -1,5 +1,5 @@
 import type {
-  CollectionParcelOption,
+  CollectionMemberOption,
   CollectionTicket,
   ContractProductOption,
   StockItem,
@@ -20,7 +20,6 @@ import {
   samplePassed,
   serviceAmount,
   serviceLocked,
-  shortMoney,
   sparkline,
   stepState,
   stepWeight,
@@ -59,14 +58,14 @@ describe('FN-20 dịch vụ', () => {
     expect(validWorkDays('0')).toBe(false);
   });
 
-  it('form hợp lệ không có lỗi; thuê máy thiếu loại máy, nguồn máy thì báo', () => {
+  it('form hợp lệ không có lỗi; thuê máy không chọn loại máy, nguồn máy vẫn hợp lệ (D09-10)', () => {
     expect(checkService(baseService, stock)).toEqual({});
-    const e = checkService({ ...baseService, machineTypeId: null, machineSource: null }, stock);
-    expect(e.machineTypeId).toBe(text.service.err.machineType);
-    expect(e.machineSource).toBe(text.service.err.machineSource);
+    expect(
+      checkService({ ...baseService, machineTypeId: null, machineSource: null }, stock),
+    ).toEqual({});
   });
 
-  it('thiếu người nhận báo "Chưa chọn cán bộ HTX nhận dịch vụ"; tổ chỉ Đã thu (G6-03)', () => {
+  it('thiếu người nhận báo "Chưa chọn thành viên HTX nhận dịch vụ"; tổ chỉ Đã thu (G6-03)', () => {
     expect(checkService({ ...baseService, staffId: null }, stock).staffId).toBe(
       text.service.err.recipient,
     );
@@ -80,10 +79,7 @@ describe('FN-20 dịch vụ', () => {
     expect(checkService({ ...f, qty: '28' }, stock)).toEqual({});
   });
 
-  it('tiền gọn và tỷ lệ', () => {
-    expect(shortMoney('1800000')).toBe('1,8 tr');
-    expect(shortMoney(96_480_000n, true)).toBe('96,5 triệu đ');
-    expect(shortMoney('500000')).toBe('500.000 đ');
+  it('tỷ lệ', () => {
     expect(percent(9, 46)).toBe(20);
     expect(percent(0, 0)).toBe(0);
   });
@@ -155,21 +151,27 @@ describe('FN-21 hợp đồng', () => {
 
 describe('FN-23 thu gom rơm', () => {
   const parcel = {
-    parcelId: 'pc',
+    planId: 'pl',
+    staffId: 'st',
     areaHa: '2',
     forecastRolls: 600,
-  } as CollectionParcelOption;
+  } as CollectionMemberOption;
   const ok = {
-    parcelId: 'pc',
+    planId: 'pl',
+    staffId: 'st',
     expectedRolls: '600',
     appointmentOn: '2026-12-02',
     vehicle: 'htx' as const,
   };
 
-  it('vượt dự báo của thửa thì báo lỗi theo thiết kế (BR-03)', () => {
+  it('vượt dự báo của thành viên thì báo lỗi theo thiết kế (BR-03)', () => {
     expect(checkCollection(ok, [parcel])).toEqual({});
     expect(checkCollection({ ...ok, expectedRolls: '601' }, [parcel]).expectedRolls).toBe(
-      'Vượt dự báo của thửa (khoảng 600 cuộn với 2 ha). Kiểm tra lại.',
+      'Vượt dự báo của thành viên (khoảng 600 cuộn với 2 ha). Kiểm tra lại.',
+    );
+    expect(checkCollection({ ...ok, planId: null }, [parcel]).planId).toBe('Chọn kế hoạch');
+    expect(checkCollection({ ...ok, staffId: 'khac' }, [parcel]).staffId).toBe(
+      'Chọn thành viên HTX có rơm',
     );
     expect(checkCollection({ ...ok, appointmentOn: null }, [parcel]).appointmentOn).toBe(
       'Chọn ngày hẹn thu',

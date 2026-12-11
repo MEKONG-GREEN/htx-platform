@@ -1,4 +1,4 @@
-import type { DiaryStep, HarvestBatch, PlanParcelOption, PlanSummary } from '@htx/api-client';
+import type { DiaryStep, HarvestBatch, PlanSummary } from '@htx/api-client';
 import { vi as text } from '@htx/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -17,13 +17,14 @@ import {
   overFree,
   plansByCrop,
   quantityLabel,
-  selectableParcels,
+  memberErrors,
+  setMemberArea,
   showMoisture,
   suggestedQty,
-  sumParcels,
+  sumMembers,
   timelineBar,
   todayVn,
-  toggleParcel,
+  toggleMember,
 } from './production';
 
 const plan = (over: Partial<PlanSummary> = {}): PlanSummary => ({
@@ -31,13 +32,12 @@ const plan = (over: Partial<PlanSummary> = {}): PlanSummary => ({
   seasonId: 's1',
   seasonKind: 'winter_spring',
   seasonYear: 2026,
+  kind: 'crop',
   cropId: 'c1',
   cropName: 'Lúa',
   cropGroup: 'rice',
   varietyId: 'v1',
   varietyName: 'OM18',
-  landTypeId: 'l1',
-  landTypeName: 'Lúa',
   areaHa: '50',
   startsOn: '2026-11-15',
   endsOn: '2027-03-01',
@@ -47,7 +47,6 @@ const plan = (over: Partial<PlanSummary> = {}): PlanSummary => ({
   expectedYield: '300',
   yieldUnit: 'ton',
   harvestMode: 'single',
-  intercrop: false,
   status: 'draft',
   stepCount: 10,
   doneCount: 0,
@@ -76,16 +75,6 @@ const step = (over: Partial<DiaryStep> = {}): DiaryStep => ({
   ...over,
 });
 
-const parcel = (over: Partial<PlanParcelOption> = {}): PlanParcelOption => ({
-  id: 'a',
-  code: 'T001',
-  name: 'Thửa A',
-  landTypeId: 'l1',
-  landTypeName: 'Lúa',
-  areaHa: '10',
-  ...over,
-});
-
 describe('ngày (giờ Việt Nam)', () => {
   it('todayVn đổi sang ngày VN', () => {
     expect(todayVn(new Date('2026-12-07T18:00:00Z'))).toBe('2026-12-08');
@@ -96,32 +85,36 @@ describe('ngày (giờ Việt Nam)', () => {
   });
 });
 
-describe('FN-14 kế hoạch: diện tích, đất còn trống, thửa', () => {
-  it('diện tích kế hoạch = tổng diện tích trên thửa, không dùng số thực', () => {
-    expect(sumParcels([{ areaHa: '10.1' }, { areaHa: '0.2' }])).toBe('10.3');
-    expect(sumParcels([{ areaHa: 'x' }, { areaHa: '2' }])).toBe('2');
+describe('FN-14 kế hoạch: diện tích, đất còn trống, thành viên tham gia', () => {
+  it('diện tích kế hoạch = tổng diện tích của thành viên, không dùng số thực', () => {
+    expect(sumMembers([{ areaHa: '10.1' }, { areaHa: '0.2' }])).toBe('10.3');
+    expect(sumMembers([{ areaHa: 'x' }, { areaHa: '2' }])).toBe('2');
   });
   it('AC-02: vượt đất còn trống trả số ha vượt', () => {
     expect(overFree('12.5', '10')).toBe('2.5');
     expect(overFree('10', '10')).toBeNull();
     expect(overFree('1', '-3')).toBe('1');
   });
-  it('G4-02: chỉ chọn thửa cùng loại đất; thửa bận chỉ chọn khi Xen canh (BR-03)', () => {
-    const opts = [
-      parcel(),
-      parcel({ id: 'b', landTypeId: 'l2' }),
-      parcel({ id: 'c', busyWith: 'Lúa · OM5451' }),
-    ];
-    const chosen = [{ parcelId: 'a', areaHa: '10' }];
-    const r = selectableParcels(opts, chosen, false);
-    expect(r.map((x) => x.disabled)).toEqual([false, true, true]);
-    expect(r[2]?.note).toBe(text.plan.parcelBusy('Lúa · OM5451'));
-    expect(selectableParcels(opts, chosen, true)[2]?.disabled).toBe(false);
+  it('chọn thành viên thì diện tích để trống, bấm lại thì bỏ; sửa diện tích không đổi người khác', () => {
+    const one = toggleMember([], 'a');
+    expect(one).toEqual([{ staffId: 'a', areaHa: '' }]);
+    expect(toggleMember(one, 'a')).toEqual([]);
+    const two = setMemberArea(toggleMember(one, 'b'), 'b', '1,5');
+    expect(two).toEqual([
+      { staffId: 'a', areaHa: '' },
+      { staffId: 'b', areaHa: '1,5' },
+    ]);
   });
-  it('chọn thửa lấy cả diện tích thửa, bấm lại thì bỏ', () => {
-    const one = toggleParcel([], parcel());
-    expect(one).toEqual([{ parcelId: 'a', areaHa: '10' }]);
-    expect(toggleParcel(one, parcel())).toEqual([]);
+  it('lỗi thành viên: chưa chọn ai, diện tích không lớn hơn 0', () => {
+    expect(memberErrors([])).toEqual({ '': text.plan.err.members });
+    expect(
+      memberErrors([
+        { staffId: 'a', areaHa: '0' },
+        { staffId: 'b', areaHa: '1,5' },
+      ]),
+    ).toEqual({
+      a: text.plan.err.memberArea,
+    });
   });
   it('dòng thời gian T11–T10: vị trí theo tỷ lệ năm sản xuất', () => {
     const b = timelineBar(2026, '2026-11-01', '2027-05-01');
@@ -153,8 +146,18 @@ describe('FN-15 nhật ký', () => {
   });
   it('BR-01: đến hạn khi hôm nay ≥ ngày dự kiến; quá ngày chỉ là nhãn', () => {
     expect(isDue(step({ dueOn: '2026-12-08' }), '2026-12-08')).toBe(true);
-    expect(isOverdue(step({ dueOn: '2026-12-08' }), '2026-12-08')).toBe(false);
-    expect(isOverdue(step({ dueOn: '2026-12-07' }), '2026-12-08')).toBe(true);
+    expect(isOverdue(step({ dueOn: '2026-12-08', dueUntil: '2026-12-08' }), '2026-12-08')).toBe(
+      false,
+    );
+    expect(isOverdue(step({ dueOn: '2026-12-07', dueUntil: '2026-12-07' }), '2026-12-08')).toBe(
+      true,
+    );
+  });
+  it('SOP: quá ngày theo hạn cuối; không có hạn cuối thì không báo trễ', () => {
+    expect(isOverdue(step({ dueOn: '2026-12-01', dueUntil: '2026-12-10' }), '2026-12-08')).toBe(
+      false,
+    );
+    expect(isOverdue(step({ dueOn: '2026-12-01' }), '2027-06-01')).toBe(false);
     expect(isDue(step({ dueOn: '2026-12-01', status: 'confirmed' }), '2026-12-08')).toBe(false);
   });
   it('AC-02: bước bắt buộc ảnh chưa có ảnh thì chặn xác nhận', () => {

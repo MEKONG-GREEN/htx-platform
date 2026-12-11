@@ -1,7 +1,11 @@
 import type {
+  Receipt,
+  ReceiptSummary,
   IssueLineInput,
   IssuePurpose,
   PaymentStatus,
+  PlanKind,
+  PlanOption,
   PlanStepOption,
   ReceiptLineInput,
   StockItem,
@@ -9,24 +13,15 @@ import type {
   StocktakeLine,
   StocktakeReason,
 } from '@htx/api-client';
-import { formatNumber, formatVnd, vi } from '@htx/shared';
+import { formatNumber, isMaterialGroupAllowed, vi } from '@htx/shared';
 import { formatThousandths, parseArea } from './area';
+import { money, parseMoney } from './money';
 import { normalizeQty } from './production';
 
 /**
  * Logic thuần kho vật tư (FN-17..19). Số lượng là chuỗi tối đa 3 chữ số lẻ, tính bằng bigint phần nghìn; tiền là số
  * nguyên đồng (bigint). Máy chủ kiểm lại mọi thứ (tồn kho, hạn dùng) trong transaction.
  */
-
-/** Số lượng có thể âm (lệch kiểm kê) → phần nghìn. */
-export function parseSigned(s: string): bigint | null {
-  const v = s.trim();
-  if (v.startsWith('-')) {
-    const n = parseArea(v.slice(1));
-    return n === null ? null : -n;
-  }
-  return parseArea(v);
-}
 
 export function formatSigned(n: bigint): string {
   return n < 0n ? `-${formatThousandths(-n)}` : formatThousandths(n);
@@ -35,13 +30,7 @@ export function formatSigned(n: bigint): string {
 /** Số lượng hiển thị kiểu Việt Nam ("10.5" → "10,5"). */
 export const qty = (s: string) => formatNumber(s);
 
-/** Tiền gõ tay: chỉ chữ số, bỏ dấu chấm phân cách ("850.000" → 850000n). */
-export function parseMoney(s: string): bigint | null {
-  const v = s.trim().replace(/[.\s]/g, '');
-  return /^\d{1,15}$/.test(v) ? BigInt(v) : null;
-}
-
-export const money = (s: string | bigint) => formatVnd(typeof s === 'bigint' ? s : BigInt(s));
+export { money, parseMoney };
 
 /** Thành tiền = số lượng × đơn giá, làm tròn nửa lên tới đồng (FN-18 BR-01, FN-19 BR-02; như máy chủ). */
 export function lineAmount(quantity: string, price: string): bigint {
@@ -67,6 +56,23 @@ export function parseExpiry(s: string): string | null {
 export function expiryText(ym: string): string {
   const [y, m] = ym.split('-');
   return `${m}/${y}`;
+}
+
+/**
+ * Lựa chọn HSD (ô chọn "11/2027 ▾" của thiết kế): từ tháng của ngày nhập đến `months` tháng sau, dạng "MM/yyyy";
+ * giá trị đang có ngoài khoảng đó (phiếu cũ) vẫn giữ ở đầu danh sách.
+ */
+export function expiryOptions(receivedOn: string, current: string, months = 72): string[] {
+  const y0 = Number(receivedOn.slice(0, 4));
+  const m0 = Number(receivedOn.slice(5, 7)) - 1;
+  const out: string[] = [];
+  for (let i = 0; i < months; i++) {
+    const t = y0 * 12 + m0 + i;
+    out.push(`${String((t % 12) + 1).padStart(2, '0')}/${Math.floor(t / 12)}`);
+  }
+  const cur = parseExpiry(current);
+  const curText = cur ? expiryText(cur) : null;
+  return curText && !out.includes(curText) ? [curText, ...out] : out;
 }
 
 /** Quá hạn khi tháng HSD trước tháng của ngày nhập (FN-18 AC-02, G5-12). */
@@ -140,8 +146,42 @@ export function balances(items: readonly StockItem[]): Map<string, bigint> {
 }
 
 /**
+ * Lỗi khi vật tư thuộc nhóm không dùng cho loại kế hoạch (Thức ăn, Vắc-xin/Thuốc chỉ cho vật nuôi); nhóm lấy từ tồn
+ * kho, vật tư không có trong tồn thì bỏ qua (đã báo lỗi tồn kho).
+ */
+export function materialKindError(
+  materialId: string | null,
+  kind: PlanKind,
+  stock: readonly Pick<StockItem, 'materialId' | 'group'>[],
+): string | null {
+  const group = stock.find((s) => s.materialId === materialId)?.group;
+  if (!group || isMaterialGroupAllowed(kind, group)) return null;
+  return vi.issue.err.materialKind(vi.catalog.materialGroup[group], vi.catalog.planKind[kind]);
+}
+
+/**
+ * Đổi kế hoạch ở phiếu xuất: bỏ vật tư của các dòng không dùng được cho loại kế hoạch mới (giữ số lượng), kèm lỗi
+ * theo từng dòng để người dùng chọn lại.
+ */
+export function dropDisallowedMaterials(
+  lines: readonly IssueLineForm[],
+  kind: PlanKind,
+  stock: readonly Pick<StockItem, 'materialId' | 'group'>[],
+): { lines: IssueLineForm[]; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const next = lines.map((l, i) => {
+    const err = materialKindError(l.materialId, kind, stock);
+    if (!err) return l;
+    errors[`lines.${i}.materialId`] = err;
+    return { ...l, materialId: null };
+  });
+  return { lines: next, errors };
+}
+
+/**
  * Kiểm phiếu xuất trên máy (FN-19 B2–B4, ngoại lệ): không xuất quá tồn (cộng mọi dòng cùng vật tư, AC-01), thiếu người
- * nhận, kế hoạch, bước, lý do, giá bán, Đã thu / Ghi nợ.
+ * nhận, kế hoạch, bước, lý do, giá bán, Đã thu / Ghi nợ; xuất cho kế hoạch thì vật tư phải thuộc nhóm dùng được cho
+ * loại kế hoạch (planKind).
  */
 export function checkIssue(
   v: {
@@ -151,6 +191,7 @@ export function checkIssue(
     staffId: string | null;
     reason: string;
     payment: PaymentStatus | null;
+    planKind?: PlanKind | null;
   },
   lines: readonly IssueLineForm[],
   stock: readonly StockItem[],
@@ -174,6 +215,10 @@ export function checkIssue(
   lines.forEach((l, i) => {
     const p = `lines.${i}.`;
     if (!l.materialId) e[`${p}materialId`] = vi.issue.err.material;
+    else if (v.purpose === 'plan' && v.planKind) {
+      const kindErr = materialKindError(l.materialId, v.planKind, stock);
+      if (kindErr) e[`${p}materialId`] = kindErr;
+    }
     const q = parseArea(l.qty);
     if (q === null || q <= 0n) e[`${p}qty`] = vi.issue.err.qty;
     else if (l.materialId) {
@@ -201,18 +246,27 @@ export function issueLines(
   });
 }
 
-/** Dòng gợi ý khi chọn bước quy trình: vật tư của bước với số định mức (G5-10). */
-export function stepLines(step: PlanStepOption, key: () => string): IssueLineForm[] {
+/**
+ * Dòng gợi ý khi chọn bước quy trình: vật tư của bước với số định mức (G5-10). Kế hoạch vật nuôi không có định mức
+ * theo ha nên để trống số lượng.
+ */
+export function stepLines(
+  step: PlanStepOption,
+  key: () => string,
+  plan?: Pick<PlanOption, 'kind'>,
+): IssueLineForm[] {
+  const livestock = plan?.kind === 'livestock';
   return step.materials.map((m) => ({
     key: key(),
     materialId: m.materialId,
-    qty: m.norm,
+    qty: livestock ? '' : m.norm,
     price: '',
   }));
 }
 
-/** Vật tư sắp hết: tồn < mức tối thiểu (FN-17 BR-02). */
-export const lowItems = (items: readonly StockItem[]) => items.filter((i) => i.low);
+/** Kế hoạch có định mức vật tư theo ha: chỉ kế hoạch cây trồng. */
+export const hasNorm = (plan: Pick<PlanOption, 'kind'> | undefined) =>
+  plan !== undefined && plan.kind !== 'livestock';
 
 /** Thanh tồn so với mức tối thiểu (0..1), đầy khi gấp đôi mức tối thiểu hoặc không có mức. */
 export function stockBar(i: StockItem): number {
@@ -267,11 +321,75 @@ export function countSummary(
   return { counted, diffs, missingReason };
 }
 
+/** Dòng phụ của một vật tư trong phiếu nhập (thiết kế PhieuNhap): "40 bao × 850.000 đ · lô 2611 · HSD 11/2027". */
+export function receiptLineText(
+  l: Pick<ReceiptLineForm, 'qty' | 'price' | 'lot' | 'expiry'>,
+  unit: string,
+): string {
+  const q = parseArea(normalizeQty(l.qty));
+  const p = l.price.trim() ? parseMoney(l.price) : null;
+  const ym = l.expiry.trim() ? parseExpiry(l.expiry) : null;
+  return vi.receipt.lineSummary(
+    q === null ? l.qty.trim() || '?' : qty(formatThousandths(q)),
+    unit,
+    p !== null && p > 0n ? money(p) : null,
+    l.lot.trim() || null,
+    ym ? expiryText(ym) : l.expiry.trim() || null,
+  );
+}
+
+/**
+ * Dòng phụ ở DSPhieuNhap: phiếu Mua ghi tên vật tư và tổng tiền; phiếu được cấp, hỗ trợ ghi số lượng
+ * ("Giống OM18 8,6 tấn") vì không có tiền.
+ */
+export function receiptRowText(
+  r: Pick<ReceiptSummary, 'source' | 'materials' | 'lines' | 'total'>,
+): {
+  materials: string;
+  total: string | null;
+} {
+  if (r.source === 'purchase') return { materials: r.materials.join(', '), total: money(r.total) };
+  return {
+    materials: r.lines.map((l) => `${l.materialName} ${qty(l.qty)} ${l.unit}`).join(', '),
+    total: null,
+  };
+}
+
+/**
+ * "Tiếp theo hệ thống sẽ" ở PhieuNhapXong: tồn mới từng vật tư; dòng chi phí chỉ với phiếu Mua có tiền; dòng ảnh chỉ
+ * khi phiếu có ảnh hóa đơn.
+ */
+export function receiptDoneNext(
+  r: Pick<Receipt, 'lines' | 'stock' | 'source' | 'total' | 'photos'>,
+): string[] {
+  const stock = r.lines.flatMap((l) => {
+    const st = r.stock.find((x) => x.materialId === l.materialId);
+    return st ? [vi.receipt.doneStock(st.name, qty(st.qty), st.unit)] : [];
+  });
+  return [
+    ...new Set(stock),
+    ...(r.source === 'purchase' && r.total !== '0' ? [vi.receipt.doneCost] : []),
+    ...(r.photos.length > 0 ? [vi.receipt.donePhotos] : []),
+  ];
+}
+
+/** Số thực tế ban đầu = số đã đếm, chưa đếm thì bằng số hệ thống (KiemKe: lệch 0 cho tới khi bấm −/+). */
 export function countForm(lines: readonly StocktakeLine[]): Record<string, CountForm> {
   const out: Record<string, CountForm> = {};
   for (const l of lines)
-    out[l.materialId] = { actual: l.actualQty ?? '', reason: l.reason, note: l.note ?? '' };
+    out[l.materialId] = {
+      actual: l.actualQty ?? l.systemQty,
+      reason: l.reason,
+      note: l.note ?? '',
+    };
   return out;
+}
+
+/** Nút −/+ của ô Thực tế: cộng trừ 1 đơn vị, giữ phần lẻ, không âm; ô đang sai thì tính từ 0. */
+export function stepQty(value: string, delta: 1 | -1): string {
+  const cur = parseArea(normalizeQty(value)) ?? 0n;
+  const next = cur + BigInt(delta) * 1000n;
+  return formatThousandths(next < 0n ? 0n : next);
 }
 
 /** Lý do hiển thị ở màn xong ("Hao hụt tự nhiên, Hư hỏng do mưa"). */
