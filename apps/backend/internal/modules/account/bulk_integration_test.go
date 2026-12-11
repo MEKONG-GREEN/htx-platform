@@ -11,13 +11,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/mail"
 )
 
 var bulkHeader = []string{"Họ tên", "SĐT", "Email", "Vai trò", "Mã HTX (số ĐKKD)", "Chức vụ"}
@@ -323,5 +326,77 @@ func TestBulkOldTemplatePasswordIgnored(t *testing.T) {
 	}
 	if e.passwordWorks(e.userID(row[1]), "matkhau123") {
 		t.Error("mật khẩu trong file cũ vẫn được dùng")
+	}
+}
+
+// slowMailer giữ mọi lần gửi tới khi release đóng (SMTP chậm); đếm số lần gửi cùng lúc nhiều nhất.
+type slowMailer struct {
+	release chan struct{}
+	mu      sync.Mutex
+	active  int
+	peak    int
+	sent    int
+}
+
+func (m *slowMailer) Enabled() bool { return true }
+
+func (m *slowMailer) Send(context.Context, mail.Message) error {
+	m.mu.Lock()
+	m.active++
+	m.peak = max(m.peak, m.active)
+	m.mu.Unlock()
+	<-m.release
+	m.mu.Lock()
+	m.active--
+	m.sent++
+	m.mu.Unlock()
+	return nil
+}
+
+func (m *slowMailer) stats() (peak, sent int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.peak, m.sent
+}
+
+// SMTP chậm: tạo hàng loạt không chờ từng email lần lượt (lỗi cũ: 500 dòng × tới 30 giây vượt WriteTimeout 60 giây,
+// mất file kết quả dù tài khoản đã tạo). Email gửi song song, hết thời gian chờ thì trả kết quả "Đang gửi" và gửi
+// tiếp ở nền, ghi kết quả vào tài khoản.
+func TestBulkWithSlowSmtpReturnsWithinWaitAndSendsInBackground(t *testing.T) {
+	slow := &slowMailer{release: make(chan struct{})}
+	e := setupWith(t, setupOptions{mailer: slow, mailWait: 300 * time.Millisecond})
+	rows := [][]string{bulkHeader}
+	for i := 1; i <= 20; i++ {
+		r := staffRow(i)
+		r[2] = fmt.Sprintf("can.bo.%d@example.vn", i)
+		rows = append(rows, r)
+	}
+	start := time.Now()
+	out := e.bulkCreate(xlsx(t, "Tài khoản", rows))
+	if took := time.Since(start); took > 10*time.Second {
+		t.Fatalf("tạo hàng loạt chờ SMTP %v", took)
+	}
+	if out.Created != 20 || out.EmailsSent != 0 || out.ResultFile == nil {
+		t.Fatalf("kết quả = %+v", out)
+	}
+	result := readXlsx(t, *out.ResultFile, "Kết quả")
+	if len(result) != 21 || result[1][5] != "Đang gửi, xem kết quả ở danh sách tài khoản" {
+		t.Fatalf("file kết quả: %v", result)
+	}
+	if peak, _ := slow.stats(); peak < 2 {
+		t.Errorf("email gửi lần lượt (cùng lúc nhiều nhất %d)", peak)
+	}
+
+	// SMTP trả lời: email còn lại gửi xong ở nền.
+	close(slow.release)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, sent := slow.stats(); sent == 20 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("email không gửi xong ở nền")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

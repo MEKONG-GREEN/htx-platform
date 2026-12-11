@@ -463,6 +463,34 @@ func (s *service) BulkCheck(ctx context.Context, file io.Reader) (api.BulkCheck,
 	return out, nil
 }
 
+// prehash tạo mật khẩu tạm và băm trước, song song, cho các dòng hợp lệ (commit không phải băm lần lượt từng dòng).
+func prehash(lines []bulkLine) error {
+	var idx []int
+	var passwords []string
+	for i, l := range lines {
+		if l.msg != "" {
+			continue
+		}
+		pw := l.draft.password
+		if pw == "" {
+			var err error
+			if pw, err = platformauth.RandomPassword(); err != nil {
+				return err
+			}
+		}
+		idx = append(idx, i)
+		passwords = append(passwords, pw)
+	}
+	hashes, err := hashPasswords(passwords)
+	if err != nil {
+		return err
+	}
+	for k, i := range idx {
+		lines[i].draft.password, lines[i].draft.hash = passwords[k], hashes[k]
+	}
+	return nil
+}
+
 // BulkCreate tạo tài khoản cho các dòng hợp lệ; mỗi dòng một transaction để dòng lỗi không chặn dòng khác (AC-04).
 func (s *service) BulkCreate(ctx context.Context, actor uuid.UUID, file io.Reader) (api.BulkResult, error) {
 	rows, err := readBulk(file)
@@ -478,16 +506,19 @@ func (s *service) BulkCreate(ctx context.Context, actor uuid.UUID, file io.Reade
 		return api.BulkResult{}, err
 	}
 	out := api.BulkResult{Total: len(lines), Errors: []api.BulkRowError{}}
+	if err := prehash(lines); err != nil {
+		return api.BulkResult{}, err
+	}
 	type created struct {
 		line     bulkLine
 		password string
-		emailed  bool
+		email    mailStatus
 	}
 	var done []created
 	var failed []bulkLine
 	for _, l := range lines {
 		if l.msg == "" {
-			res, err := s.commit(ctx, actor, l.draft)
+			acc, password, err := s.commit(ctx, actor, l.draft)
 			if err != nil {
 				msg, ok := errorText(err)
 				if !ok {
@@ -495,20 +526,28 @@ func (s *service) BulkCreate(ctx context.Context, actor uuid.UUID, file io.Reade
 				}
 				l.msg = msg
 			} else {
-				c := created{line: l, emailed: res.EmailSent}
-				if res.Password != nil {
-					c.password = *res.Password
-				}
-				done = append(done, c)
+				l.draft.rec.id = acc.Id
+				done = append(done, created{line: l, password: password})
 				out.Created++
-				if res.EmailSent {
-					out.EmailsSent++
-				}
 				continue
 			}
 		}
 		failed = append(failed, l)
 		out.Errors = append(out.Errors, rowError(l))
+	}
+	if otpOn {
+		// Gửi sau khi đã tạo mọi dòng, song song và có giới hạn thời gian chờ (sendTempPasswords).
+		mails := make([]tempMail, len(done))
+		for i, c := range done {
+			rec := c.line.draft.rec
+			mails[i] = tempMail{userID: rec.id, msg: tempPasswordEmail(*rec.email, rec.fullName, rec.phone, c.password)}
+		}
+		for i, st := range s.sendTempPasswords(ctx, mails) {
+			done[i].email = st
+			if st == mailSent {
+				out.EmailsSent++
+			}
+		}
 	}
 	if len(done) > 0 {
 		header := []string{"Dòng", "Họ tên", "SĐT", "Vai trò", "HTX"}
@@ -525,8 +564,10 @@ func (s *service) BulkCreate(ctx context.Context, actor uuid.UUID, file io.Reade
 			switch {
 			case !otpOn:
 				line = append(line, c.password)
-			case c.emailed:
+			case c.email == mailSent:
 				line = append(line, "Đã gửi")
+			case c.email == mailPending:
+				line = append(line, "Đang gửi, xem kết quả ở danh sách tài khoản")
 			default:
 				line = append(line, "Gửi lỗi, gửi lại ở danh sách tài khoản")
 			}

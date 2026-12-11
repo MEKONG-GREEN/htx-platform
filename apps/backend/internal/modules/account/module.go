@@ -35,6 +35,8 @@ type Deps struct {
 	Logger *slog.Logger
 	// Now nil là time.Now (test truyền đồng hồ cố định).
 	Now func() time.Time
+	// MailWait là thời gian request chờ gửi email mật khẩu tạm; 0 là mặc định (20 giây).
+	MailWait time.Duration
 }
 
 // New dựng module.
@@ -42,5 +44,9 @@ func New(d Deps) *Handler {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	return NewHandler(&service{repo: &repository{pool: d.Pool}, htx: d.Htx, links: d.Links, mailer: d.Mailer, logger: d.Logger, now: d.Now})
+	if d.MailWait <= 0 {
+		d.MailWait = defaultMailWait
+	}
+	return NewHandler(&service{repo: &repository{pool: d.Pool}, htx: d.Htx, links: d.Links, mailer: d.Mailer, logger: d.Logger,
+		now: d.Now, mailWait: d.MailWait})
 }

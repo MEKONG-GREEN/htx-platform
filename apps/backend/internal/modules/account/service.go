@@ -2,10 +2,12 @@ package account
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"slices"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -59,6 +61,8 @@ type service struct {
 	mailer mail.Sender
 	logger *slog.Logger
 	now    func() time.Time
+	// mailWait: thời gian request chờ gửi email mật khẩu tạm (sendTempPasswords).
+	mailWait time.Duration
 }
 
 var _ Service = (*service)(nil)
@@ -236,9 +240,20 @@ func (s *service) Create(ctx context.Context, actor uuid.UUID, in api.AccountInp
 	if err := s.checkViewHtx(ctx, uuid.Nil, d.rec.htxID, in.ViewHtxIds); err != nil {
 		return api.AccountCreated{}, err
 	}
-	out, err := s.commit(ctx, actor, d)
+	acc, password, err := s.commit(ctx, actor, d)
 	if err != nil {
-		return out, err
+		return api.AccountCreated{}, err
+	}
+	out := api.AccountCreated{Account: acc}
+	if d.rec.otpOn {
+		mails := []tempMail{{userID: acc.Id, msg: tempPasswordEmail(*d.rec.email, d.rec.fullName, d.rec.phone, password)}}
+		out.EmailSent = s.sendTempPasswords(ctx, mails)[0] == mailSent
+		if out.Account, err = s.get(ctx, acc.Id); err != nil {
+			return out, err
+		}
+	} else {
+		// FN-08 BR-06: mật khẩu chỉ trả một lần ở màn kết quả.
+		out.Password = &password
 	}
 	if in.ViewHtxIds != nil && len(*in.ViewHtxIds) > 0 {
 		if err := s.saveViewHtx(ctx, actor, out.Account.Id, d.rec.htxID, in.ViewHtxIds); err != nil {
@@ -251,10 +266,12 @@ func (s *service) Create(ctx context.Context, actor uuid.UUID, in api.AccountInp
 	return out, nil
 }
 
-// draft là tài khoản mới đã kiểm xong, chưa băm mật khẩu (password rỗng thì tạo ngẫu nhiên khi lưu).
+// draft là tài khoản mới đã kiểm xong (password rỗng thì tạo ngẫu nhiên khi lưu; hash có sẵn khi tạo hàng loạt đã băm
+// trước song song).
 type draft struct {
 	rec      newAccount
 	password string
+	hash     string
 }
 
 // prepare kiểm form tạo tài khoản (FN-07 B2..B5, FN-08 B2, B3 và ngoại lệ), dùng chung cho tạo từng tài khoản và
@@ -308,35 +325,57 @@ func (s *service) prepare(ctx context.Context, in api.AccountInput, otpOn bool) 
 	return draft{rec: rec, password: password}, nil
 }
 
-// commit băm mật khẩu, lưu tài khoản rồi gửi email mật khẩu tạm khi công tắc OTP Bật (sau khi commit).
-func (s *service) commit(ctx context.Context, actor uuid.UUID, d draft) (api.AccountCreated, error) {
+// commit băm mật khẩu (nếu chưa băm) và lưu tài khoản, trả tài khoản cùng mật khẩu tạm. Không gửi email: người gọi
+// gửi sau khi lưu (sendTempPasswords), tạo hàng loạt thì gửi một lượt cho mọi dòng.
+func (s *service) commit(ctx context.Context, actor uuid.UUID, d draft) (api.Account, string, error) {
 	var err error
 	password := d.password
 	if password == "" {
 		if password, err = platformauth.RandomPassword(); err != nil {
-			return api.AccountCreated{}, err
+			return api.Account{}, "", err
 		}
 	}
 	rec := d.rec
-	if rec.hash, err = platformauth.HashPassword(password); err != nil {
-		return api.AccountCreated{}, err
+	rec.hash = d.hash
+	if rec.hash == "" {
+		if rec.hash, err = platformauth.HashPassword(password); err != nil {
+			return api.Account{}, "", err
+		}
 	}
 	if rec.id, err = uuid.NewV7(); err != nil {
-		return api.AccountCreated{}, fmt.Errorf("account: tạo id: %w", err)
+		return api.Account{}, "", fmt.Errorf("account: tạo id: %w", err)
 	}
 	acc, err := s.repo.create(ctx, actor, rec, s.now())
 	if err != nil {
-		return api.AccountCreated{}, err
+		return api.Account{}, "", err
 	}
-	out := api.AccountCreated{Account: acc}
-	if rec.otpOn {
-		out.EmailSent = s.sendTempPassword(ctx, rec.id, tempPasswordEmail(*rec.email, rec.fullName, rec.phone, password))
-		if out.Account, err = s.get(ctx, rec.id); err != nil {
-			return api.AccountCreated{}, err
-		}
-	} else {
-		// FN-08 BR-06: mật khẩu chỉ trả một lần ở màn kết quả.
-		out.Password = &password
+	return acc, password, nil
+}
+
+// hashWorkers là số lần băm Argon2id (~19 MiB mỗi lần) chạy cùng lúc khi băm nhiều mật khẩu (tạo hàng loạt, đặt lại
+// nhiều tài khoản): 500 mật khẩu băm lần lượt mất hàng chục giây, gần WriteTimeout của API.
+const hashWorkers = 4
+
+// hashPasswords băm các mật khẩu song song (tối đa hashWorkers cùng lúc), giữ thứ tự.
+func hashPasswords(passwords []string) ([]string, error) {
+	out := make([]string, len(passwords))
+	errs := make([]error, len(passwords))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range min(hashWorkers, len(passwords)) {
+		wg.Go(func() {
+			for i := range next {
+				out[i], errs[i] = platformauth.HashPassword(passwords[i])
+			}
+		})
+	}
+	for i := range passwords {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -475,33 +514,41 @@ func (s *service) ResetPasswords(ctx context.Context, actor uuid.UUID, in api.Re
 	if err := fe.Err(); err != nil {
 		return api.PasswordResults{}, err
 	}
-	resets := make([]passwordReset, len(targets))
-	for i, t := range targets {
-		pw := common
-		if pw == "" {
-			if pw, err = platformauth.RandomPassword(); err != nil {
+	passwords := make([]string, len(targets))
+	for i := range targets {
+		passwords[i] = common
+		if passwords[i] == "" {
+			if passwords[i], err = platformauth.RandomPassword(); err != nil {
 				return api.PasswordResults{}, err
 			}
 		}
-		hash, err := platformauth.HashPassword(pw)
-		if err != nil {
-			return api.PasswordResults{}, err
-		}
-		resets[i] = passwordReset{target: t, password: pw, hash: hash}
+	}
+	hashes, err := hashPasswords(passwords)
+	if err != nil {
+		return api.PasswordResults{}, err
+	}
+	resets := make([]passwordReset, len(targets))
+	for i, t := range targets {
+		resets[i] = passwordReset{target: t, password: passwords[i], hash: hashes[i]}
 	}
 	if err := s.repo.resetPasswords(ctx, actor, resets, otpOn, s.now()); err != nil {
 		return api.PasswordResults{}, err
 	}
 	out := api.PasswordResults{Items: make([]api.PasswordResult, len(resets))}
+	var mails []tempMail
 	for i, r := range resets {
-		item := api.PasswordResult{AccountId: r.target.id, FullName: r.target.fullName, Phone: r.target.phone}
+		out.Items[i] = api.PasswordResult{AccountId: r.target.id, FullName: r.target.fullName, Phone: r.target.phone}
 		if otpOn {
-			item.EmailSent = s.sendTempPassword(ctx, r.target.id, tempPasswordEmail(*r.target.email, r.target.fullName, r.target.phone, r.password))
+			mails = append(mails, tempMail{userID: r.target.id,
+				msg: tempPasswordEmail(*r.target.email, r.target.fullName, r.target.phone, r.password)})
 		} else {
 			pw := r.password
-			item.Password = &pw
+			out.Items[i].Password = &pw
 		}
-		out.Items[i] = item
+	}
+	// Công tắc Bật thì mọi mục đều có email (đã kiểm ở trên), mails cùng thứ tự với Items.
+	for i, st := range s.sendTempPasswords(ctx, mails) {
+		out.Items[i].EmailSent = st == mailSent
 	}
 	return out, nil
 }

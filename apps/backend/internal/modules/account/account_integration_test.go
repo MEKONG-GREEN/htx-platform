@@ -74,7 +74,18 @@ type env struct {
 	sign                          func(id uuid.UUID) string
 }
 
+// setupOptions thay bộ gửi email và thời gian chờ gửi email (mặc định fakeMailer, 20 giây).
+type setupOptions struct {
+	mailer   mail.Sender
+	mailWait time.Duration
+}
+
 func setup(t *testing.T) *env {
+	t.Helper()
+	return setupWith(t, setupOptions{})
+}
+
+func setupWith(t *testing.T, opts setupOptions) *env {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	url := pgtest.NewDatabase(t)
@@ -130,7 +141,11 @@ func setup(t *testing.T) *env {
 	h := htx.New(pool, clock)
 	h.Register(r, requireUser, requireAdmin)
 	mailer := &fakeMailer{}
-	account.New(account.Deps{Pool: pool, Htx: h.Service(), Mailer: mailer, Logger: logger, Now: clock}).
+	var sender mail.Sender = mailer
+	if opts.mailer != nil {
+		sender = opts.mailer
+	}
+	account.New(account.Deps{Pool: pool, Htx: h.Service(), Mailer: sender, Logger: logger, Now: clock, MailWait: opts.mailWait}).
 		Register(r, requireUser, requireAdmin)
 	// Route nghiệp vụ giả để kiểm quyền đã cấp có hiệu lực với người dùng HTX (FN-07 AC-01, AC-02).
 	guard := access.NewGuard(pool)
