@@ -57,6 +57,9 @@ services:
       API_DATABASE_URL: postgresql://htx:${POSTGRES_PASSWORD}@postgres:5432/htx
       API_CORS_ORIGINS: https://${DOMAIN:?}
       API_LOG_LEVEL: info
+      # Proxy được tin X-Forwarded-For (lấy IP người dùng cho giới hạn theo IP). API không mở cổng ra ngoài, chỉ
+      # Caddy và web trong mạng compose gọi tới, nên tin dải mạng riêng; bắt buộc khi APP_ENV=production.
+      API_TRUSTED_PROXIES: ${API_TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       # Khóa ký token đăng nhập, ít nhất 32 ký tự.
       API_JWT_SECRET: ${API_JWT_SECRET:?}
       # Gửi OTP quên mật khẩu qua email; SMTP_HOST trống thì tắt (quên mật khẩu trả EMAIL_UNAVAILABLE).

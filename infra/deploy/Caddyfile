@@ -4,11 +4,17 @@
 
 	@api path /v1/* /health
 	handle @api {
-		reverse_proxy api:4000
+		reverse_proxy api:4000 {
+			# Ghi đè X-Forwarded-For bằng IP kết nối: người dùng không tự đặt được IP để né giới hạn theo IP.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			# Ghi đè X-Forwarded-For bằng IP kết nối: người dùng không tự đặt được IP để né giới hạn theo IP.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	header {
