@@ -70,6 +70,14 @@ location / {
 
 ## Cập nhật bản mới
 
+Cách nhanh: script `deploy.sh` làm từng bước, hỏi trước mỗi bước (sao lưu DB, lấy code, bổ sung `.env`, build và chạy, kiểm tra `/health`); lỗi thì in log và lệnh quay lại bản cũ. Mặc định lên bản mới nhất của `dev`; truyền tag hoặc commit làm tham số thứ hai:
+
+```bash
+bash infra/deploy/demo/deploy.sh /opt/stacks/htx-platform origin/dev
+```
+
+Hoặc làm tay:
+
 ```bash
 git fetch --tags && git checkout <tag mới>
 sh infra/deploy/demo/gen-secrets.sh          # bổ sung biến mới nếu .env.example đổi
