@@ -9,8 +9,12 @@ const valid = `{
   "$comment": "x",
   "modules": ["plan", "diary"],
   "permissionLevels": ["none", "view", "edit"],
+  "roles": ["manager", "staff"],
   "positions": ["director", "member"],
   "defaultPermissions": {"director": {"plan": "edit", "diary": "edit"}, "member": {"diary": "view"}},
+  "accountRoleLabels": {"admin": "Admin", "manager": "Quản lý", "staff": "Cán bộ"},
+  "positionLabels": {"director": "Giám đốc", "member": "Thành viên"},
+  "enums": {"cropGroup": ["rice", "fruit_tree"]},
   "errors": [{"code": "NOT_FOUND", "status": 404, "message": "Không tìm thấy"}]
 }`
 
@@ -26,6 +30,15 @@ func TestParseValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(string(ts), "export const ROLES = ['manager', 'staff'] as const;") {
+		t.Errorf("TS thiếu ROLES:\n%s", ts)
+	}
+	if !strings.Contains(string(ts), "cropGroup: ['rice', 'fruit_tree'],") {
+		t.Errorf("TS thiếu ENUMS:\n%s", ts)
+	}
+	if !strings.Contains(string(ts), "director: 'Giám đốc',") || !strings.Contains(string(ts), "admin: 'Admin',") {
+		t.Errorf("TS thiếu nhãn:\n%s", ts)
+	}
 	if !strings.Contains(string(ts), "member: { diary: 'view' }") {
 		t.Errorf("TS sinh sai:\n%s", ts)
 	}
@@ -38,7 +51,14 @@ func TestParseRejects(t *testing.T) {
 		"thiếu quyền của chức vụ": {`, "member": {"diary": "view"}`, ``, `thiếu chức vụ "member"`},
 		"status không phải lỗi":   {`"status": 404`, `"status": 200`, "status 200"},
 		"mã trùng":                {`"errors": [{"code": "NOT_FOUND"`, `"errors": [{"code": "NOT_FOUND", "status": 404, "message": "a"}, {"code": "NOT_FOUND"`, "trùng"},
+		"vai trò sai dạng":        {`"manager", "staff"]`, `"Manager", "staff"]`, "sai dạng"},
 		"khóa sai dạng":           {`"plan", "diary"]`, `"Plan", "diary"]`, "sai dạng"},
+		"giá trị enum sai dạng":   {`["rice", "fruit_tree"]`, `["rice", "Fruit"]`, "sai dạng"},
+		"giá trị enum trùng":      {`["rice", "fruit_tree"]`, `["rice", "rice"]`, "trùng"},
+		"tên enum sai dạng":       {`"cropGroup":`, `"crop_group":`, "sai dạng"},
+		"thiếu nhãn chức vụ":      {`, "member": "Thành viên"`, ``, `positionLabels thiếu nhãn cho "member"`},
+		"nhãn vai trò trùng":      {`"staff": "Cán bộ"`, `"staff": "Quản lý"`, "bị trùng"},
+		"nhãn vai trò lạ":         {`"admin": "Admin",`, `"admin": "Admin", "boss": "Sếp",`, `khóa "boss"`},
 		"trường lạ":               {`"$comment": "x",`, `"$comment": "x", "thua": 1,`, "unknown field"},
 	}
 	for name, tt := range tests {

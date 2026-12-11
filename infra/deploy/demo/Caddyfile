@@ -7,6 +7,8 @@
 		# để Next.js thấy đúng https và tên miền (Server Action kiểm Origin khớp Host).
 		trusted_proxies static private_ranges
 		client_ip_headers X-Forwarded-For
+		# Đọc X-Forwarded-For từ phải sang, bỏ qua proxy tin cậy: phần đầu header do người dùng tự đặt được.
+		trusted_proxies_strict
 	}
 }
 
@@ -15,11 +17,17 @@
 
 	@api path /v1/* /health
 	handle @api {
-		reverse_proxy api:4000
+		reverse_proxy api:4000 {
+			# Ghi đè (không nối thêm) để API và web chỉ thấy IP người dùng thật, không né được giới hạn theo IP.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			# Ghi đè (không nối thêm) để API và web chỉ thấy IP người dùng thật, không né được giới hạn theo IP.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	header -Server

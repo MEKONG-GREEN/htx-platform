@@ -37,6 +37,18 @@ export const color = {
   successSoft: '#E3F4E1',
   warning: '#B54708',
   warningSoft: '#FFFAEB',
+
+  /** Thanh bên Admin (forest-b trong bộ nhận diện) và chữ trên nền đó. */
+  sidebar: '#0A3324',
+  sidebarText: '#CFE8D8',
+  sidebarMuted: '#7FA894',
+  /** Lớp phủ tối trên ảnh nền (đầu trang Main, Trang chủ) để chữ trắng đọc được. */
+  scrim: '#06140C',
+  scrimForest: '#07281C',
+  textShadow: 'rgba(0, 0, 0, 0.5)',
+  /** Nền nhãn trung tính (Ẩn, Nháp) và dòng đang chọn trong bảng Admin. */
+  neutralSoft: '#EEF1F3',
+  rowHighlight: '#F4FBF6',
 } as const;
 
 export const font = {
@@ -47,7 +59,13 @@ export const font = {
 
 /** Cỡ chữ (px). Chữ nội dung không nhỏ hơn 14px. */
 export const fontSize = {
-  caption: 13,
+  /**
+   * Chỉ dùng cho nhãn trục và nhãn trong lòng biểu đồ (cột SVG, thanh Gantt), nơi 14px
+   * không đủ chỗ. Không dùng cho chữ nội dung, nút, nhãn ô nhập.
+   */
+  chartLabel: 11,
+  /** Chữ phụ dưới dòng chính; bằng `small` vì chữ nội dung tối thiểu 14px. */
+  caption: 14,
   small: 14,
   body: 16,
   title: 19,

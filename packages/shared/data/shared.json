@@ -3,7 +3,7 @@
   "modules": [
     "plan",
     "diary",
-    "household",
+    "staff",
     "inventory",
     "service",
     "sales",
@@ -13,27 +13,21 @@
     "report"
   ],
   "permissionLevels": ["none", "view", "edit"],
-  "positions": ["director", "technician", "accountant", "storekeeper", "member"],
+  "roles": ["manager", "staff"],
+  "positions": ["accountant", "storekeeper", "technician", "machinery", "other"],
+  "accountRoleLabels": {
+    "admin": "Admin",
+    "manager": "Quản lý HTX",
+    "staff": "Cán bộ HTX"
+  },
+  "positionLabels": {
+    "accountant": "Kế toán",
+    "storekeeper": "Thủ kho",
+    "technician": "Tổ kỹ thuật",
+    "machinery": "Tổ máy",
+    "other": "Khác"
+  },
   "defaultPermissions": {
-    "director": {
-      "plan": "edit",
-      "diary": "edit",
-      "household": "edit",
-      "inventory": "edit",
-      "service": "edit",
-      "sales": "edit",
-      "qr": "edit",
-      "task": "edit",
-      "linking": "edit",
-      "report": "edit"
-    },
-    "technician": {
-      "plan": "edit",
-      "diary": "edit",
-      "task": "edit",
-      "household": "view",
-      "inventory": "view"
-    },
     "accountant": {
       "inventory": "edit",
       "service": "edit",
@@ -44,11 +38,145 @@
       "inventory": "edit",
       "diary": "view"
     },
-    "member": {
+    "technician": {
+      "plan": "edit",
       "diary": "edit",
-      "plan": "view",
+      "task": "edit",
+      "staff": "view",
+      "inventory": "view"
+    },
+    "machinery": {
+      "diary": "edit",
+      "service": "edit",
       "task": "view"
-    }
+    },
+    "other": {}
+  },
+  "enums": {
+    "cropLifecycle": ["short", "perennial"],
+    "seasonKind": ["winter_spring", "summer_autumn", "autumn_winter", "whole_year"],
+    "seasonStatus": ["upcoming", "running", "closed"],
+    "harvestMode": ["single", "multiple"],
+    "yieldUnit": ["ton", "kg", "fruit", "bunch"],
+    "materialGroup": [
+      "fertilizer",
+      "pesticide",
+      "seed",
+      "fuel",
+      "collection",
+      "feed",
+      "vet_medicine"
+    ],
+    "farmingStage": [
+      "land_prep",
+      "planting",
+      "care_spraying",
+      "irrigation",
+      "harvest",
+      "post_harvest"
+    ],
+    "workUnit": ["ha", "machine_hour", "ton"],
+    "machineDomain": ["crop", "livestock"],
+    "processDomain": ["crop", "livestock"],
+    "planKind": ["crop", "livestock"],
+    "deliveryPoint": ["field", "collection_point", "htx_warehouse"],
+    "processStatus": ["draft", "active", "closed"],
+    "processStepKind": [
+      "land_prep",
+      "planting",
+      "water",
+      "fertilize",
+      "spray",
+      "monitor",
+      "prune",
+      "harvest",
+      "other"
+    ],
+    "processDayRef": ["start", "expected_harvest", "actual_harvest", "stage", "none"],
+    "notificationType": [
+      "task_due",
+      "task_overdue",
+      "crop_calendar",
+      "process_version",
+      "admin_review",
+      "link_result",
+      "service_charge",
+      "contract_pending",
+      "contract_signed",
+      "collection_appointment",
+      "weigh_review",
+      "task_assigned",
+      "task_submitted",
+      "task_reviewed",
+      "task_cancelled",
+      "link_request"
+    ],
+    "planStatus": ["draft", "in_progress", "closed"],
+    "seasonPlanStatus": ["not_planned", "draft", "planned", "running", "closed"],
+    "machineSource": ["own", "rented", "staff"],
+    "diaryStepStatus": ["pending", "confirmed"],
+    "stockSource": ["purchase", "supplied", "support"],
+    "issuePurpose": ["plan", "sale", "other"],
+    "paymentStatus": ["paid", "debt"],
+    "stocktakeStatus": ["draft", "saved"],
+    "stocktakeReason": ["natural_loss", "rain_damage", "miscount", "other"],
+    "partnerKind": ["supplier", "buyer", "distributor"],
+    "serviceKind": ["material", "plow", "pump", "harvest", "custom"],
+    "serviceStatus": ["running", "done", "cancelled"],
+    "serviceTab": ["material", "machine", "other"],
+    "debtKind": ["issue", "service"],
+    "contractStatus": ["pending", "signed", "completed", "cancelled"],
+    "contractProduct": ["main", "straw"],
+    "contractTab": ["pending", "signed", "completed"],
+    "collectionStatus": ["waiting_weigh", "waiting_review", "done", "ended"],
+    "collectionVehicle": ["htx", "rented"],
+    "weighBatchStatus": ["draft", "waiting_review", "passed", "failed"],
+    "priceTrend": ["up", "down", "same"],
+    "taskStatus": ["new", "received", "in_progress", "submitted", "approved", "cancelled"],
+    "taskPriority": ["normal", "urgent"],
+    "taskResultKind": ["photo", "number", "none"],
+    "taskTab": ["active", "overdue", "done"],
+    "taskProgress": ["new", "in_progress", "done"],
+    "taskReviewDecision": ["approve", "rework"],
+    "linkStatus": [
+      "pending_owner",
+      "pending_admin",
+      "active",
+      "expired",
+      "revoked",
+      "rejected",
+      "merged"
+    ],
+    "linkDecision": ["approve", "reject"],
+    "linkMetric": [
+      "season_start",
+      "rice_area",
+      "main_variety",
+      "sown_pct",
+      "current_step",
+      "steps_done",
+      "last_step",
+      "last_step_on",
+      "expected_yield",
+      "harvested_yield",
+      "material_price",
+      "sale_price",
+      "lot_count"
+    ],
+    "linkValueKind": ["date", "area", "text", "percent", "ratio", "quantity", "money", "count"],
+    "linkDataType": ["plan_calendar", "diary", "yield", "material_price", "sale_price", "qr_trace"],
+    "linkTab": ["active", "incoming", "sent"],
+    "adminLinkTab": ["pending_admin", "pending_owner", "active", "closed"],
+    "taskEventKind": [
+      "assigned",
+      "edited",
+      "received",
+      "submitted",
+      "approved",
+      "rework",
+      "progress",
+      "cancelled"
+    ]
   },
   "errors": [
     {
@@ -64,12 +192,17 @@
     {
       "code": "INVALID_CREDENTIALS",
       "status": 401,
-      "message": "Số điện thoại hoặc mật khẩu không đúng"
+      "message": "Sai tài khoản hoặc mật khẩu"
     },
     {
       "code": "ACCOUNT_LOCKED",
       "status": 423,
       "message": "Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút"
+    },
+    {
+      "code": "RATE_LIMITED",
+      "status": 429,
+      "message": "Thao tác quá nhanh, thử lại sau ít phút"
     },
     {
       "code": "FORBIDDEN",
@@ -97,9 +230,124 @@
       "message": "Thiếu mã chống gửi trùng (Idempotency-Key)"
     },
     {
-      "code": "AREA_EXCEEDS_LAND",
+      "code": "PASSWORD_CHANGE_REQUIRED",
+      "status": 403,
+      "message": "Bạn cần đặt mật khẩu mới trước khi tiếp tục"
+    },
+    {
+      "code": "OTP_INVALID",
+      "status": 400,
+      "message": "Mã xác nhận không đúng hoặc đã hết hạn"
+    },
+    {
+      "code": "OTP_DISABLED",
+      "status": 403,
+      "message": "Liên hệ quản trị viên để đặt lại mật khẩu"
+    },
+    {
+      "code": "EMAIL_UNAVAILABLE",
+      "status": 503,
+      "message": "Chưa gửi được email, vui lòng liên hệ quản trị viên để đặt lại mật khẩu"
+    },
+    {
+      "code": "AREA_EXCEEDS_HTX_LAND",
       "status": 422,
-      "message": "Diện tích vượt quá diện tích đất của hộ"
+      "message": "Diện tích vượt quá diện tích đất của HTX"
+    },
+    {
+      "code": "LAST_MANAGER",
+      "status": 409,
+      "message": "HTX cần ít nhất một Quản lý HTX đang hoạt động"
+    },
+    {
+      "code": "TERMS_NOT_ACCEPTED",
+      "status": 403,
+      "message": "HTX chưa đồng ý điều khoản nên chưa vào được các chức năng nhập liệu"
+    },
+    {
+      "code": "HQ_LOCATION_REQUIRED",
+      "status": 422,
+      "message": "HTX chưa có vị trí trụ sở nên chưa xem được thời tiết"
+    },
+    {
+      "code": "WEATHER_UNAVAILABLE",
+      "status": 503,
+      "message": "Chưa lấy được dữ liệu thời tiết"
+    },
+    {
+      "code": "PLAN_CLOSED",
+      "status": 409,
+      "message": "Kế hoạch đã chốt nên chỉ xem được; Quản lý HTX sửa qua phiếu điều chỉnh"
+    },
+    {
+      "code": "PHOTO_STORAGE_UNAVAILABLE",
+      "status": 503,
+      "message": "Chưa lưu được ảnh, vui lòng thử lại sau"
+    },
+    {
+      "code": "STOCK_NEGATIVE",
+      "status": 409,
+      "message": "Vật tư của phiếu này đã xuất nên hủy hoặc sửa sẽ làm tồn kho âm"
+    },
+    {
+      "code": "STOCKTAKE_REQUIRED",
+      "status": 409,
+      "message": "Vụ chưa có lần kiểm kê kho nào đã lưu. Kiểm kê kho trước khi chốt vụ."
+    },
+    {
+      "code": "STOCKTAKE_SAVED",
+      "status": 409,
+      "message": "Phiếu kiểm kê đã lưu không sửa được; sai thì lập phiếu kiểm kê mới"
+    },
+    {
+      "code": "DOCUMENT_CANCELLED",
+      "status": 409,
+      "message": "Phiếu đã hủy"
+    },
+    {
+      "code": "ISSUE_FROM_SERVICE",
+      "status": 409,
+      "message": "Phiếu xuất này lập từ phiếu dịch vụ; hủy hoặc sửa ở phiếu dịch vụ"
+    },
+    {
+      "code": "CONTRACT_NOT_SIGNED",
+      "status": 409,
+      "message": "Chưa tạo được QR. Hợp đồng chưa ký đủ 2 bên. Ký xong mới tạo được mã."
+    },
+    {
+      "code": "CONTRACT_STATUS",
+      "status": 409,
+      "message": "Trạng thái hợp đồng đã thay đổi, vui lòng tải lại"
+    },
+    {
+      "code": "LINK_EXPIRED",
+      "status": 410,
+      "message": "Link đã hết hạn hoặc không còn hiệu lực. Liên hệ HTX để nhận link mới."
+    },
+    {
+      "code": "QR_EXPIRED",
+      "status": 410,
+      "message": "Mã đã hết hiệu lực"
+    },
+    {
+      "code": "STEP_LOCKED",
+      "status": 409,
+      "message": "Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho"
+    },
+    {
+      "code": "TASK_STATUS",
+      "status": 409,
+      "message": "Trạng thái việc đã thay đổi, vui lòng tải lại"
+    },
+    {
+      "code": "LINK_STATUS",
+      "status": 409,
+      "message": "Trạng thái liên kết đã thay đổi, vui lòng tải lại"
+    },
+    {
+      "code": "REQUEST_IN_PROGRESS",
+      "status": 409,
+      "message": "Yêu cầu đang được xử lý, thử lại sau"
     },
     {
       "code": "INTERNAL_ERROR",

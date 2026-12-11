@@ -1,0 +1,314 @@
+package staff
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/doccode"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/pii"
+)
+
+// SQL của module. Mọi hàm nhận htxID ngay sau ctx (hoặc sau querier) và lọc theo nó.
+
+type repository struct {
+	pool *pgxpool.Pool
+}
+
+// querier là *pgxpool.Pool hoặc pgx.Tx.
+type querier interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// inTx chạy fn trong transaction, khóa hồ sơ Thành viên HTX của một HTX: hai người lưu cùng lúc không cùng qua bước kiểm
+// trùng SĐT, CCCD (AC-01).
+func (r *repository) inTx(ctx context.Context, htxID uuid.UUID, fn func(tx pgx.Tx) error) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("staff: mở transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('staff'), hashtext($1::text))`, htxID); err != nil {
+		return fmt.Errorf("staff: khóa HTX: %w", err)
+	}
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("staff: commit: %w", err)
+	}
+	return nil
+}
+
+func audit(ctx context.Context, q querier, htxID, actor uuid.UUID, action, entity string, id uuid.UUID, before, after any, now time.Time) error {
+	enc := func(v any) ([]byte, error) {
+		if v == nil {
+			return nil, nil
+		}
+		return json.Marshal(v)
+	}
+	b, err := enc(before)
+	if err != nil {
+		return fmt.Errorf("staff: audit json: %w", err)
+	}
+	a, err := enc(after)
+	if err != nil {
+		return fmt.Errorf("staff: audit json: %w", err)
+	}
+	if _, err := q.Exec(ctx, `
+INSERT INTO audit_log (htx_id, user_id, action, entity, entity_id, before, after, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, htxID, actor, action, entity, id.String(), b, a, now); err != nil {
+		return fmt.Errorf("staff: ghi audit_log: %w", err)
+	}
+	return nil
+}
+
+// --- hồ sơ ---
+
+const listWhere = `
+WHERE s.htx_id = $1
+  AND ($2 = '' OR s.code ILIKE $2 OR s.full_name ILIKE $2 OR ($3 <> '' AND (s.national_id LIKE $3 OR s.phone LIKE $3)))
+  AND ($4::text IS NULL OR s.hamlet = $4)`
+
+func (r *repository) list(ctx context.Context, htxID uuid.UUID, f Filter, page, size int) (api.StaffProfileList, error) {
+	out := api.StaffProfileList{Items: []api.StaffSummary{}, Hamlets: []string{}, Page: page, PageSize: size}
+	like := httpx.LikePattern(f.Q)
+	digits := ""
+	if f.Q != nil {
+		if d := strings.Map(func(r rune) rune {
+			if r >= '0' && r <= '9' {
+				return r
+			}
+			return -1
+		}, *f.Q); d != "" {
+			digits = "%" + d + "%"
+		}
+	}
+	hamlet := httpx.OptionalText(f.Hamlet)
+	args := []any{htxID, like, digits, hamlet}
+	if err := r.pool.QueryRow(ctx, `
+SELECT count(*), count(*) FILTER (WHERE s.status = 'active'), count(*) FILTER (WHERE s.status = 'inactive')
+FROM staff_profile s`+listWhere, args...).Scan(&out.AllCount, &out.ActiveCount, &out.InactiveCount); err != nil {
+		return out, fmt.Errorf("staff: đếm hồ sơ: %w", err)
+	}
+	var status *string
+	out.Total = out.AllCount
+	if f.Status != nil {
+		st := string(*f.Status)
+		status = &st
+		if *f.Status == api.RecordStatusActive {
+			out.Total = out.ActiveCount
+		} else {
+			out.Total = out.InactiveCount
+		}
+	}
+	rows, err := r.pool.Query(ctx, `
+SELECT s.id, s.code, s.full_name, s.hamlet, s.phone, s.crop_area_ha::text, s.livestock_area_ha::text, s.status
+FROM staff_profile s`+listWhere+` AND ($5::text IS NULL OR s.status::text = $5)
+ORDER BY s.code LIMIT $6 OFFSET $7`, append(args, status, size, (page-1)*size)...)
+	if err != nil {
+		return out, fmt.Errorf("staff: đọc hồ sơ: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			s      api.StaffSummary
+			status string
+		)
+		if err := rows.Scan(&s.Id, &s.Code, &s.FullName, &s.Hamlet, &s.Phone, &s.CropAreaHa, &s.LivestockAreaHa, &status); err != nil {
+			return out, fmt.Errorf("staff: đọc hồ sơ: %w", err)
+		}
+		s.Status = api.RecordStatus(status)
+		if s.Phone != nil {
+			m := pii.MaskPhone(*s.Phone)
+			s.Phone = &m
+		}
+		s.CropAreaHa, s.LivestockAreaHa = trimArea(s.CropAreaHa), trimArea(s.LivestockAreaHa)
+		out.Items = append(out.Items, s)
+	}
+	if err := rows.Err(); err != nil {
+		return out, fmt.Errorf("staff: đọc hồ sơ: %w", err)
+	}
+	hamlets, err := r.pool.Query(ctx, `
+SELECT DISTINCT hamlet FROM staff_profile WHERE htx_id = $1 AND hamlet IS NOT NULL ORDER BY hamlet`, htxID)
+	if err != nil {
+		return out, fmt.Errorf("staff: đọc ấp: %w", err)
+	}
+	defer hamlets.Close()
+	for hamlets.Next() {
+		var h string
+		if err := hamlets.Scan(&h); err != nil {
+			return out, fmt.Errorf("staff: đọc ấp: %w", err)
+		}
+		out.Hamlets = append(out.Hamlets, h)
+	}
+	if err := hamlets.Err(); err != nil {
+		return out, fmt.Errorf("staff: đọc ấp: %w", err)
+	}
+	return out, nil
+}
+
+// profileRow là hồ sơ đầy đủ (SĐT, CCCD chưa che). Thành viên HTX không có tài khoản đăng nhập (G5-01 đổi 09/12).
+type profileRow struct {
+	api.StaffProfile
+}
+
+func (r *repository) get(ctx context.Context, q querier, htxID, id uuid.UUID) (profileRow, error) {
+	var (
+		p      profileRow
+		status string
+		joined *time.Time
+	)
+	err := q.QueryRow(ctx, `
+SELECT s.id, s.code, s.full_name, s.contact_person, s.phone, s.national_id, s.hamlet, s.crop_area_ha::text,
+       s.livestock_area_ha::text, s.joined_on, s.status, s.created_at, u.full_name
+FROM staff_profile s LEFT JOIN "user" u ON u.id = s.created_by
+WHERE s.htx_id = $1 AND s.id = $2`, htxID, id).Scan(&p.Id, &p.Code, &p.FullName, &p.ContactPerson, &p.Phone, &p.NationalId,
+		&p.Hamlet, &p.CropAreaHa, &p.LivestockAreaHa, &joined, &status, &p.CreatedAt, &p.CreatedByName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, apperr.New(shared.CodeNotFound)
+	}
+	if err != nil {
+		return p, fmt.Errorf("staff: đọc hồ sơ: %w", err)
+	}
+	p.Status = api.RecordStatus(status)
+	p.CropAreaHa, p.LivestockAreaHa = trimArea(p.CropAreaHa), trimArea(p.LivestockAreaHa)
+	if joined != nil {
+		d := date(*joined)
+		p.JoinedOn = &d
+	}
+	p.Teams, p.Plans = []api.TeamRef{}, []api.StaffPlan{}
+	return p, nil
+}
+
+// checkUnique chặn trùng SĐT, CCCD trong HTX (BR-01, AC-01, luồng ngoại lệ).
+func (r *repository) checkUnique(ctx context.Context, tx pgx.Tx, htxID, id uuid.UUID, v values) error {
+	var fe httpx.FieldErrors
+	check := func(field, col string, val *string) error {
+		if val == nil {
+			return nil
+		}
+		var name string
+		err := tx.QueryRow(ctx, `SELECT full_name FROM staff_profile WHERE htx_id = $1 AND id <> $2 AND `+col+` = $3 LIMIT 1`,
+			htxID, id, *val).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("staff: kiểm trùng: %w", err)
+		}
+		fe.Add(field, "Số này đã đăng ký ở thành viên "+name+". Mỗi thành viên chỉ một số.")
+		return nil
+	}
+	if err := check("phone", "phone", v.phone); err != nil {
+		return err
+	}
+	if err := check("nationalId", "national_id", v.nationalID); err != nil {
+		return err
+	}
+	return fe.Err()
+}
+
+func (r *repository) insert(ctx context.Context, tx pgx.Tx, htxID, actor, id uuid.UUID, v values, now time.Time) error {
+	code, err := doccode.Next(ctx, tx, htxID, doccode.Staff, 0)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+INSERT INTO staff_profile (id, htx_id, code, full_name, contact_person, phone, national_id, hamlet, crop_area_ha,
+  livestock_area_ha, joined_on, status, created_by, created_at, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric, $10::numeric, $11, 'active', $12, $13, $12, $13)`,
+		id, htxID, code, v.fullName, v.contact, v.phone, v.nationalID, v.hamlet, v.cropArea, v.livestock, v.joinedOn,
+		actor, now); err != nil {
+		return fmt.Errorf("staff: thêm hồ sơ: %w", err)
+	}
+	return nil
+}
+
+func (r *repository) update(ctx context.Context, tx pgx.Tx, htxID, actor, id uuid.UUID, v values, now time.Time) error {
+	if _, err := tx.Exec(ctx, `
+UPDATE staff_profile SET full_name = $3, contact_person = $4, phone = $5, national_id = $6, hamlet = $7,
+  crop_area_ha = $8::numeric, livestock_area_ha = $9::numeric, joined_on = $10,
+  updated_by = $11, updated_at = $12
+WHERE htx_id = $1 AND id = $2`, htxID, id, v.fullName, v.contact, v.phone, v.nationalID, v.hamlet, v.cropArea, v.livestock,
+		v.joinedOn, actor, now); err != nil {
+		return fmt.Errorf("staff: sửa hồ sơ: %w", err)
+	}
+	return nil
+}
+
+func (r *repository) setStatus(ctx context.Context, tx pgx.Tx, htxID, actor, id uuid.UUID, status api.RecordStatus, now time.Time) error {
+	if _, err := tx.Exec(ctx, `
+UPDATE staff_profile SET status = $3::record_status, updated_by = $4, updated_at = $5 WHERE htx_id = $1 AND id = $2`,
+		htxID, id, string(status), actor, now); err != nil {
+		return fmt.Errorf("staff: đổi trạng thái: %w", err)
+	}
+	return nil
+}
+
+// --- lựa chọn cho module khác ---
+
+func (r *repository) options(ctx context.Context, htxID uuid.UUID, id *uuid.UUID) ([]api.StaffOption, error) {
+	rows, err := r.pool.Query(ctx, `
+SELECT id, code, full_name, hamlet FROM staff_profile
+WHERE htx_id = $1 AND status = 'active' AND ($2::uuid IS NULL OR id = $2) ORDER BY full_name, code`, htxID, id)
+	if err != nil {
+		return nil, fmt.Errorf("staff: đọc thành viên: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.StaffOption, error) {
+		var o api.StaffOption
+		err := row.Scan(&o.Id, &o.Code, &o.FullName, &o.Hamlet)
+		return o, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("staff: đọc thành viên: %w", err)
+	}
+	return out, nil
+}
+
+// --- tiện ích ---
+
+// day đưa ngày về 00:00 UTC (cột DATE).
+func day(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+
+func date(t time.Time) openapi_types.Date { return openapi_types.Date{Time: day(t)} }
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// fmtQty viết số gọn ("2.5", "3").
+func fmtQty(r *big.Rat) string {
+	s := r.FloatString(3)
+	if strings.Contains(s, ".") {
+		s = strings.TrimSuffix(strings.TrimRight(s, "0"), ".")
+	}
+	return s
+}
+
+func trimArea(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	r, ok := new(big.Rat).SetString(*s)
+	if !ok {
+		return s
+	}
+	t := fmtQty(r)
+	return &t
+}

@@ -24,7 +24,25 @@
       "favicon": "./assets/favicon.png"
     },
     "scheme": "htx",
-    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store", "expo-font"],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "App HTX dùng vị trí để lưu vị trí trụ sở HTX và thửa đất, lấy thời tiết tại trụ sở."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "App HTX dùng micro khi bạn bấm Nói để điền hồ sơ cán bộ HTX.",
+          "speechRecognitionPermission": "App HTX nhận dạng giọng nói tiếng Việt để điền hồ sơ cán bộ HTX."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     }

@@ -1,0 +1,127 @@
+import { ApiClientError } from '@htx/api-client';
+import type { ErrorCode } from '@htx/shared';
+
+/**
+ * Luật thuần của hàng đợi ghi (src/lib/outbox.ts), tách ra để test không cần SQLite.
+ */
+
+/** Khoảng tự gửi lại hàng đợi khi app đang mở (mất mạng rồi có lại thì lần kế tiếp sẽ gửi được). */
+export const OUTBOX_RETRY_MS = 30_000;
+
+/**
+ * Số lần gửi tối đa khi máy chủ lỗi 5xx. Quá số này mục chuyển sang 'failed' để không chặn các mục sau mãi; mất mạng
+ * thì không tính, vì có mạng lại là gửi được.
+ */
+export const OUTBOX_MAX_SERVER_TRIES = 5;
+
+/** Số lần gửi tối đa khi lỗi không rõ (không phải mất mạng, không có mã HTTP), ví dụ app lỗi khi đọc response. */
+export const OUTBOX_MAX_UNKNOWN_TRIES = 20;
+
+/**
+ * Mục hỏng liên tục (401, lỗi không rõ; không kể mất mạng) quá khoảng này thì chuyển sang 'failed': hàng đợi gửi theo
+ * thứ tự nên mục đứng đầu hỏng sẽ giữ mọi thao tác sau mãi, người dùng không biết.
+ */
+export const OUTBOX_STUCK_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** Lỗi 4xx (trừ 401) là dữ liệu sai hoặc không có quyền: gửi lại cũng hỏng, không giữ trong hàng đợi. */
+export const isPermanentStatus = (status: number) =>
+  status >= 400 && status < 500 && status !== 401;
+
+/** Mã lỗi 409 khi máy chủ còn đang xử lý lần gửi trước cùng Idempotency-Key: gửi lại sau là được, không phải lỗi hẳn. */
+const IN_PROGRESS: ErrorCode = 'REQUEST_IN_PROGRESS';
+
+/**
+ * Lỗi gửi lại cũng hỏng (dữ liệu sai, không có quyền): bỏ khỏi hàng đợi hoặc chuyển 'failed'. 409 "đang xử lý" thì
+ * không tính, vì lần gửi trước có thể vẫn đang lưu trên máy chủ.
+ */
+export const isPermanentError = (err: unknown): err is ApiClientError =>
+  err instanceof ApiClientError && err.code !== IN_PROGRESS && isPermanentStatus(err.status);
+
+/**
+ * Loại lỗi khi gửi: mất mạng thật (fetch ném TypeError), máy chủ đang xử lý lần gửi trước (busy), API trả mã HTTP,
+ * hoặc lỗi khác không rõ.
+ */
+export type OutboxFailure =
+  { kind: 'offline' } | { kind: 'busy' } | { kind: 'http'; status: number } | { kind: 'unknown' };
+
+export function classifyFailure(err: unknown): OutboxFailure {
+  if (err instanceof ApiClientError && err.code === IN_PROGRESS) return { kind: 'busy' };
+  if (err instanceof ApiClientError) return { kind: 'http', status: err.status };
+  if (err instanceof TypeError) return { kind: 'offline' };
+  return { kind: 'unknown' };
+}
+
+/** Lần thử được tính vào giới hạn: mất mạng không tính. */
+export const countsAsAttempt = (failure: OutboxFailure) => failure.kind !== 'offline';
+
+/**
+ * Mốc mục bắt đầu hỏng (ISO, lỗi không phải mất mạng đầu tiên); giữ mốc cũ nếu đã có. Mất mạng không đặt mốc.
+ */
+export function stuckSinceAfter(
+  failure: OutboxFailure,
+  prev: string | null,
+  now: Date,
+): string | null {
+  if (prev !== null || failure.kind === 'offline') return prev;
+  return now.toISOString();
+}
+
+/**
+ * Trạng thái của mục sau một lần gửi lỗi. `item.attempts` là số lần đã thử (không kể mất mạng) trước lần này,
+ * `item.stuckSince` là mốc bắt đầu hỏng trước lần này.
+ */
+export function afterFailure(
+  failure: OutboxFailure,
+  item: { attempts: number; stuckSince: string | null },
+  now: Date,
+): 'pending' | 'failed' {
+  if (failure.kind === 'offline') return 'pending';
+  const tries = item.attempts + 1;
+  if (failure.kind === 'http') {
+    if (isPermanentStatus(failure.status)) return 'failed';
+    if (failure.status >= 500 && tries >= OUTBOX_MAX_SERVER_TRIES) return 'failed';
+  }
+  if (failure.kind === 'unknown' && tries >= OUTBOX_MAX_UNKNOWN_TRIES) return 'failed';
+  const since = stuckSinceAfter(failure, item.stuckSince, now);
+  if (since !== null && now.getTime() - Date.parse(since) >= OUTBOX_STUCK_AFTER_MS) return 'failed';
+  return 'pending';
+}
+
+export interface OutboxOwner {
+  userId: string;
+  htxIds: readonly string[];
+}
+
+/**
+ * Mục thuộc người đang đăng nhập. Mục ghi trước khi hàng đợi lưu người tạo (userId null) chỉ nhận khi HTX của mục là
+ * HTX của người này, để không gửi thao tác của người khác bằng tài khoản đang đăng nhập.
+ */
+export function ownedBy(
+  item: { userId: string | null; htxId: string },
+  owner: OutboxOwner,
+): boolean {
+  if (item.userId !== null) return item.userId === owner.userId;
+  return owner.htxIds.includes(item.htxId);
+}
+
+/** Mục flush() được gửi: của người đang đăng nhập và không đang được submit() gửi (tránh gửi cùng lúc hai lần). */
+export function sendable<T extends { id: string; userId: string | null; htxId: string }>(
+  rows: readonly T[],
+  owner: OutboxOwner,
+  inFlight: ReadonlySet<string>,
+): T[] {
+  return rows.filter((r) => !inFlight.has(r.id) && ownedBy(r, owner));
+}
+
+/**
+ * Vòng flush() gửi tiếp mục kế được không: phiên vẫn là phiên lúc bắt đầu vòng gửi (không đăng xuất, đăng nhập lại
+ * giữa chừng) và mục thuộc người đang đăng nhập. Không thì dừng, để không gửi mục của A bằng token của B.
+ */
+export function canSendNext(
+  item: { userId: string | null; htxId: string },
+  current: OutboxOwner | null,
+  startGeneration: number,
+  currentGeneration: number,
+): boolean {
+  return current !== null && startGeneration === currentGeneration && ownedBy(item, current);
+}

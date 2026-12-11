@@ -5,6 +5,8 @@
   --color-primary-soft: #eaf6ee;
   --color-primary-border: #9bcda6;
   --color-brand: #22b81a;
+  --color-scrim: #06140c;
+  --color-scrim-forest: #07281c;
   --color-secondary: #0b82ad;
   --color-secondary-soft: #e7f4f9;
   --color-text: #111827;
@@ -23,6 +25,11 @@
   --color-success-soft: #e3f4e1;
   --color-warning: #b54708;
   --color-warning-soft: #fffaeb;
+  --color-sidebar: #0a3324;
+  --color-sidebar-text: #cfe8d8;
+  --color-sidebar-muted: #7fa894;
+  --color-neutral-soft: #eef1f3;
+  --color-row-highlight: #f4fbf6;
   --font-sans: 'Be Vietnam Pro', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --radius-sm: 6px;
   --radius-md: 8px;

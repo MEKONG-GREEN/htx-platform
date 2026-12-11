@@ -6,3 +6,6 @@ generate:
 compatibility:
   # Hằng enum mang tên kiểu làm tiền tố (HealthStatusStatusOk), tránh trùng tên giữa các schema.
   always-prefix-enum-values: true
+output-options:
+  # Giữ cả schema chưa endpoint nào trỏ tới (FieldError dùng trong details của VALIDATION_FAILED).
+  skip-prune: true

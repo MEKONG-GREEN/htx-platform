@@ -10,5 +10,12 @@ export interface AuthUser {
   id: string;
   fullName: string;
   phone: string;
+  /**
+     * Nhận mật khẩu tạm, OTP (ADR 0008)
+     * @nullable
+     */
+  email: string | null;
   isPlatformAdmin: boolean;
+  /** Đăng nhập lần đầu bằng mật khẩu tạm thì phải đổi mật khẩu trước khi vào app */
+  mustChangePassword: boolean;
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PERMISSIONS, effectiveLevel, MODULES, satisfiesLevel } from './modules.js';
+import {
+  DEFAULT_PERMISSIONS,
+  effectiveLevel,
+  MODULES,
+  POSITIONS,
+  ROLES,
+  satisfiesLevel,
+} from './modules.js';
 import { vi as strings } from './i18n/vi.js';
 
 describe('permissions', () => {
@@ -15,9 +22,17 @@ describe('permissions', () => {
     expect(effectiveLevel(true, undefined)).toBe('none');
   });
 
-  it('director gets edit on all 10 modules', () => {
+  it('has 10 modules and positions only suggest permissions on known modules', () => {
     expect(MODULES).toHaveLength(10);
-    for (const m of MODULES) expect(DEFAULT_PERMISSIONS.director[m]).toBe('edit');
+    for (const perms of Object.values(DEFAULT_PERMISSIONS)) {
+      for (const m of Object.keys(perms)) expect(MODULES).toContain(m);
+    }
+    expect(DEFAULT_PERMISSIONS.other).toEqual({});
+  });
+
+  it('every role and position has a Vietnamese label', () => {
+    for (const r of ROLES) expect(strings.role[r]).toBeTruthy();
+    for (const p of POSITIONS) expect(strings.position[p]).toBeTruthy();
   });
 
   it('every module has a Vietnamese label', () => {

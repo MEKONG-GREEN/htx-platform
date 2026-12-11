@@ -1,21 +1,21 @@
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApiClientError, authMemberships } from '@htx/api-client';
 import { MODULES, vi } from '@htx/shared';
-import { ACCESS_COOKIE, authHeaders } from '@/lib/api';
+import { adminAuth } from '@/lib/admin';
 import { logoutAction } from './login/actions';
 
 export default async function AdminHome() {
-  const token = (await cookies()).get(ACCESS_COOKIE)?.value;
-  if (!token) redirect('/admin/login');
+  const auth = await adminAuth();
 
   let memberships;
   try {
-    memberships = (await authMemberships(authHeaders(token))).data;
+    memberships = (await authMemberships(auth)).data;
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) redirect('/admin/login');
     throw err;
   }
+  // Admin hệ thống không thuộc HTX nào: vào Bảng điều khiển (WebTongQuan).
+  if (memberships.length === 0) redirect('/admin/overview');
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-8">
@@ -34,7 +34,7 @@ export default async function AdminHome() {
           {memberships.map((m) => (
             <li key={m.htxId} className="rounded-lg bg-surface p-5 shadow-sm">
               <p className="text-lg font-bold">{m.htxName}</p>
-              <p className="text-sm text-text-muted">{vi.position[m.position]}</p>
+              <p className="text-sm text-text-muted">{vi.role[m.role]}</p>
               <ul className="mt-3 flex flex-wrap gap-2">
                 {MODULES.filter((mod) => m.permissions[mod]).map((mod) => (
                   <li

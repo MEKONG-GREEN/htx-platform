@@ -4,18 +4,32 @@ import {
   BeVietnamPro_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/be-vietnam-pro';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { router, Stack } from 'expo-router';
+import { AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { configureApiClient } from '@htx/api-client';
 import { color } from '@htx/ui-tokens';
+import { useOutboxSync } from '@/hooks/useOutboxSync';
 import { API_URL } from '@/lib/config';
-import { getAccessToken, getHtxId } from '@/lib/session';
+import { getAccessToken, getHtxId, refreshSession, setSessionExpiredHandler } from '@/lib/session';
 
-configureApiClient({ baseUrl: API_URL, getAccessToken, getHtxId });
+configureApiClient({ baseUrl: API_URL, getAccessToken, getHtxId, refreshSession });
+
+// Quay lại app thì làm mới dữ liệu đang xem (G7-09: việc mới giao, thông báo).
+focusManager.setEventListener((onFocus) => {
+  const sub = AppState.addEventListener('change', (state) => onFocus(state === 'active'));
+  return () => sub.remove();
+});
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+});
+
+// Phiên hết hạn hẳn: bỏ dữ liệu của người cũ đang hiện và về màn đăng nhập.
+setSessionExpiredHandler(() => {
+  queryClient.clear();
+  router.replace('/Main');
 });
 
 export default function RootLayout() {
@@ -28,6 +42,7 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <OutboxSync />
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -37,4 +52,10 @@ export default function RootLayout() {
       />
     </QueryClientProvider>
   );
+}
+
+/** Gửi lại các thao tác ghi đang chờ trong hàng đợi (mất mạng, lỗi máy chủ). */
+function OutboxSync() {
+  useOutboxSync();
+  return null;
 }

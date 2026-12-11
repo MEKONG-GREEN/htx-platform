@@ -1,0 +1,3 @@
+# Bỏ qua phát hiện nhầm của gitleaks (fingerprint commit:tệp:luật:dòng). Chỉ ghi giá trị giả dùng trong test.
+# Khóa JWT giả 40 ký tự trong test config (commit đã push, đã đổi sang strings.Repeat ở commit sau).
+5d04e29d50464f6b250804d050745307d7020c5d:apps/backend/internal/platform/config/config_test.go:generic-api-key:306

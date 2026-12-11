@@ -9,6 +9,543 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccountRole.
+const (
+	AccountRoleAdmin   AccountRole = "admin"
+	AccountRoleManager AccountRole = "manager"
+	AccountRoleStaff   AccountRole = "staff"
+)
+
+// Valid indicates whether the value is a known member of the AccountRole enum.
+func (e AccountRole) Valid() bool {
+	switch e {
+	case AccountRoleAdmin:
+		return true
+	case AccountRoleManager:
+		return true
+	case AccountRoleStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Activation.
+const (
+	ActivationAdminSet Activation = "admin_set"
+	ActivationEmail    Activation = "email"
+)
+
+// Valid indicates whether the value is a known member of the Activation enum.
+func (e Activation) Valid() bool {
+	switch e {
+	case ActivationAdminSet:
+		return true
+	case ActivationEmail:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminDataColumnKind.
+const (
+	AdminDataColumnKindCount  AdminDataColumnKind = "count"
+	AdminDataColumnKindDate   AdminDataColumnKind = "date"
+	AdminDataColumnKindMasked AdminDataColumnKind = "masked"
+	AdminDataColumnKindMoney  AdminDataColumnKind = "money"
+	AdminDataColumnKindQty    AdminDataColumnKind = "qty"
+	AdminDataColumnKindRatio  AdminDataColumnKind = "ratio"
+	AdminDataColumnKindStatus AdminDataColumnKind = "status"
+	AdminDataColumnKindText   AdminDataColumnKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the AdminDataColumnKind enum.
+func (e AdminDataColumnKind) Valid() bool {
+	switch e {
+	case AdminDataColumnKindCount:
+		return true
+	case AdminDataColumnKindDate:
+		return true
+	case AdminDataColumnKindMasked:
+		return true
+	case AdminDataColumnKindMoney:
+		return true
+	case AdminDataColumnKindQty:
+		return true
+	case AdminDataColumnKindRatio:
+		return true
+	case AdminDataColumnKindStatus:
+		return true
+	case AdminDataColumnKindText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminDataSectionKey.
+const (
+	AdminDataSectionKeyContracts AdminDataSectionKey = "contracts"
+	AdminDataSectionKeyDiary     AdminDataSectionKey = "diary"
+	AdminDataSectionKeyInventory AdminDataSectionKey = "inventory"
+	AdminDataSectionKeyPlans     AdminDataSectionKey = "plans"
+	AdminDataSectionKeyServices  AdminDataSectionKey = "services"
+	AdminDataSectionKeyStaff     AdminDataSectionKey = "staff"
+	AdminDataSectionKeyTasks     AdminDataSectionKey = "tasks"
+)
+
+// Valid indicates whether the value is a known member of the AdminDataSectionKey enum.
+func (e AdminDataSectionKey) Valid() bool {
+	switch e {
+	case AdminDataSectionKeyContracts:
+		return true
+	case AdminDataSectionKeyDiary:
+		return true
+	case AdminDataSectionKeyInventory:
+		return true
+	case AdminDataSectionKeyPlans:
+		return true
+	case AdminDataSectionKeyServices:
+		return true
+	case AdminDataSectionKeyStaff:
+		return true
+	case AdminDataSectionKeyTasks:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminLinkTab.
+const (
+	AdminLinkTabActive       AdminLinkTab = "active"
+	AdminLinkTabClosed       AdminLinkTab = "closed"
+	AdminLinkTabPendingAdmin AdminLinkTab = "pending_admin"
+	AdminLinkTabPendingOwner AdminLinkTab = "pending_owner"
+)
+
+// Valid indicates whether the value is a known member of the AdminLinkTab enum.
+func (e AdminLinkTab) Valid() bool {
+	switch e {
+	case AdminLinkTabActive:
+		return true
+	case AdminLinkTabClosed:
+		return true
+	case AdminLinkTabPendingAdmin:
+		return true
+	case AdminLinkTabPendingOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CollectionStatus.
+const (
+	CollectionStatusDone          CollectionStatus = "done"
+	CollectionStatusEnded         CollectionStatus = "ended"
+	CollectionStatusWaitingReview CollectionStatus = "waiting_review"
+	CollectionStatusWaitingWeigh  CollectionStatus = "waiting_weigh"
+)
+
+// Valid indicates whether the value is a known member of the CollectionStatus enum.
+func (e CollectionStatus) Valid() bool {
+	switch e {
+	case CollectionStatusDone:
+		return true
+	case CollectionStatusEnded:
+		return true
+	case CollectionStatusWaitingReview:
+		return true
+	case CollectionStatusWaitingWeigh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CollectionVehicle.
+const (
+	CollectionVehicleHtx    CollectionVehicle = "htx"
+	CollectionVehicleRented CollectionVehicle = "rented"
+)
+
+// Valid indicates whether the value is a known member of the CollectionVehicle enum.
+func (e CollectionVehicle) Valid() bool {
+	switch e {
+	case CollectionVehicleHtx:
+		return true
+	case CollectionVehicleRented:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractProduct.
+const (
+	ContractProductMain  ContractProduct = "main"
+	ContractProductStraw ContractProduct = "straw"
+)
+
+// Valid indicates whether the value is a known member of the ContractProduct enum.
+func (e ContractProduct) Valid() bool {
+	switch e {
+	case ContractProductMain:
+		return true
+	case ContractProductStraw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractProductOptionBasis.
+const (
+	ContractProductOptionBasisActual   ContractProductOptionBasis = "actual"
+	ContractProductOptionBasisExpected ContractProductOptionBasis = "expected"
+	ContractProductOptionBasisForecast ContractProductOptionBasis = "forecast"
+)
+
+// Valid indicates whether the value is a known member of the ContractProductOptionBasis enum.
+func (e ContractProductOptionBasis) Valid() bool {
+	switch e {
+	case ContractProductOptionBasisActual:
+		return true
+	case ContractProductOptionBasisExpected:
+		return true
+	case ContractProductOptionBasisForecast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractStatus.
+const (
+	ContractStatusCancelled ContractStatus = "cancelled"
+	ContractStatusCompleted ContractStatus = "completed"
+	ContractStatusPending   ContractStatus = "pending"
+	ContractStatusSigned    ContractStatus = "signed"
+)
+
+// Valid indicates whether the value is a known member of the ContractStatus enum.
+func (e ContractStatus) Valid() bool {
+	switch e {
+	case ContractStatusCancelled:
+		return true
+	case ContractStatusCompleted:
+		return true
+	case ContractStatusPending:
+		return true
+	case ContractStatusSigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractTab.
+const (
+	ContractTabCompleted ContractTab = "completed"
+	ContractTabPending   ContractTab = "pending"
+	ContractTabSigned    ContractTab = "signed"
+)
+
+// Valid indicates whether the value is a known member of the ContractTab enum.
+func (e ContractTab) Valid() bool {
+	switch e {
+	case ContractTabCompleted:
+		return true
+	case ContractTabPending:
+		return true
+	case ContractTabSigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CropLifecycle.
+const (
+	CropLifecyclePerennial CropLifecycle = "perennial"
+	CropLifecycleShort     CropLifecycle = "short"
+)
+
+// Valid indicates whether the value is a known member of the CropLifecycle enum.
+func (e CropLifecycle) Valid() bool {
+	switch e {
+	case CropLifecyclePerennial:
+		return true
+	case CropLifecycleShort:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DayPart.
+const (
+	DayPartAfternoon DayPart = "afternoon"
+	DayPartEvening   DayPart = "evening"
+	DayPartMorning   DayPart = "morning"
+)
+
+// Valid indicates whether the value is a known member of the DayPart enum.
+func (e DayPart) Valid() bool {
+	switch e {
+	case DayPartAfternoon:
+		return true
+	case DayPartEvening:
+		return true
+	case DayPartMorning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DebtKind.
+const (
+	DebtKindIssue   DebtKind = "issue"
+	DebtKindService DebtKind = "service"
+)
+
+// Valid indicates whether the value is a known member of the DebtKind enum.
+func (e DebtKind) Valid() bool {
+	switch e {
+	case DebtKindIssue:
+		return true
+	case DebtKindService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryPoint.
+const (
+	DeliveryPointCollectionPoint DeliveryPoint = "collection_point"
+	DeliveryPointField           DeliveryPoint = "field"
+	DeliveryPointHtxWarehouse    DeliveryPoint = "htx_warehouse"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryPoint enum.
+func (e DeliveryPoint) Valid() bool {
+	switch e {
+	case DeliveryPointCollectionPoint:
+		return true
+	case DeliveryPointField:
+		return true
+	case DeliveryPointHtxWarehouse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiaryStepStatus.
+const (
+	DiaryStepStatusConfirmed DiaryStepStatus = "confirmed"
+	DiaryStepStatusPending   DiaryStepStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DiaryStepStatus enum.
+func (e DiaryStepStatus) Valid() bool {
+	switch e {
+	case DiaryStepStatusConfirmed:
+		return true
+	case DiaryStepStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrorCode.
+const (
+	ErrorCodeACCOUNTLOCKED           ErrorCode = "ACCOUNT_LOCKED"
+	ErrorCodeAREAEXCEEDSHTXLAND      ErrorCode = "AREA_EXCEEDS_HTX_LAND"
+	ErrorCodeCONFLICT                ErrorCode = "CONFLICT"
+	ErrorCodeCONTRACTNOTSIGNED       ErrorCode = "CONTRACT_NOT_SIGNED"
+	ErrorCodeCONTRACTSTATUS          ErrorCode = "CONTRACT_STATUS"
+	ErrorCodeDOCUMENTCANCELLED       ErrorCode = "DOCUMENT_CANCELLED"
+	ErrorCodeEMAILUNAVAILABLE        ErrorCode = "EMAIL_UNAVAILABLE"
+	ErrorCodeFORBIDDEN               ErrorCode = "FORBIDDEN"
+	ErrorCodeHQLOCATIONREQUIRED      ErrorCode = "HQ_LOCATION_REQUIRED"
+	ErrorCodeIDEMPOTENCYKEYREQUIRED  ErrorCode = "IDEMPOTENCY_KEY_REQUIRED"
+	ErrorCodeINTERNALERROR           ErrorCode = "INTERNAL_ERROR"
+	ErrorCodeINVALIDCREDENTIALS      ErrorCode = "INVALID_CREDENTIALS"
+	ErrorCodeISSUEFROMSERVICE        ErrorCode = "ISSUE_FROM_SERVICE"
+	ErrorCodeLASTMANAGER             ErrorCode = "LAST_MANAGER"
+	ErrorCodeLINKEXPIRED             ErrorCode = "LINK_EXPIRED"
+	ErrorCodeLINKSTATUS              ErrorCode = "LINK_STATUS"
+	ErrorCodeMODULEDISABLED          ErrorCode = "MODULE_DISABLED"
+	ErrorCodeNOTFOUND                ErrorCode = "NOT_FOUND"
+	ErrorCodeOTPDISABLED             ErrorCode = "OTP_DISABLED"
+	ErrorCodeOTPINVALID              ErrorCode = "OTP_INVALID"
+	ErrorCodePASSWORDCHANGEREQUIRED  ErrorCode = "PASSWORD_CHANGE_REQUIRED"
+	ErrorCodePHOTOSTORAGEUNAVAILABLE ErrorCode = "PHOTO_STORAGE_UNAVAILABLE"
+	ErrorCodePLANCLOSED              ErrorCode = "PLAN_CLOSED"
+	ErrorCodeQREXPIRED               ErrorCode = "QR_EXPIRED"
+	ErrorCodeRATELIMITED             ErrorCode = "RATE_LIMITED"
+	ErrorCodeREQUESTINPROGRESS       ErrorCode = "REQUEST_IN_PROGRESS"
+	ErrorCodeSTEPLOCKED              ErrorCode = "STEP_LOCKED"
+	ErrorCodeSTOCKNEGATIVE           ErrorCode = "STOCK_NEGATIVE"
+	ErrorCodeSTOCKTAKEREQUIRED       ErrorCode = "STOCKTAKE_REQUIRED"
+	ErrorCodeSTOCKTAKESAVED          ErrorCode = "STOCKTAKE_SAVED"
+	ErrorCodeTASKSTATUS              ErrorCode = "TASK_STATUS"
+	ErrorCodeTERMSNOTACCEPTED        ErrorCode = "TERMS_NOT_ACCEPTED"
+	ErrorCodeUNAUTHENTICATED         ErrorCode = "UNAUTHENTICATED"
+	ErrorCodeVALIDATIONFAILED        ErrorCode = "VALIDATION_FAILED"
+	ErrorCodeWEATHERUNAVAILABLE      ErrorCode = "WEATHER_UNAVAILABLE"
+)
+
+// Valid indicates whether the value is a known member of the ErrorCode enum.
+func (e ErrorCode) Valid() bool {
+	switch e {
+	case ErrorCodeACCOUNTLOCKED:
+		return true
+	case ErrorCodeAREAEXCEEDSHTXLAND:
+		return true
+	case ErrorCodeCONFLICT:
+		return true
+	case ErrorCodeCONTRACTNOTSIGNED:
+		return true
+	case ErrorCodeCONTRACTSTATUS:
+		return true
+	case ErrorCodeDOCUMENTCANCELLED:
+		return true
+	case ErrorCodeEMAILUNAVAILABLE:
+		return true
+	case ErrorCodeFORBIDDEN:
+		return true
+	case ErrorCodeHQLOCATIONREQUIRED:
+		return true
+	case ErrorCodeIDEMPOTENCYKEYREQUIRED:
+		return true
+	case ErrorCodeINTERNALERROR:
+		return true
+	case ErrorCodeINVALIDCREDENTIALS:
+		return true
+	case ErrorCodeISSUEFROMSERVICE:
+		return true
+	case ErrorCodeLASTMANAGER:
+		return true
+	case ErrorCodeLINKEXPIRED:
+		return true
+	case ErrorCodeLINKSTATUS:
+		return true
+	case ErrorCodeMODULEDISABLED:
+		return true
+	case ErrorCodeNOTFOUND:
+		return true
+	case ErrorCodeOTPDISABLED:
+		return true
+	case ErrorCodeOTPINVALID:
+		return true
+	case ErrorCodePASSWORDCHANGEREQUIRED:
+		return true
+	case ErrorCodePHOTOSTORAGEUNAVAILABLE:
+		return true
+	case ErrorCodePLANCLOSED:
+		return true
+	case ErrorCodeQREXPIRED:
+		return true
+	case ErrorCodeRATELIMITED:
+		return true
+	case ErrorCodeREQUESTINPROGRESS:
+		return true
+	case ErrorCodeSTEPLOCKED:
+		return true
+	case ErrorCodeSTOCKNEGATIVE:
+		return true
+	case ErrorCodeSTOCKTAKEREQUIRED:
+		return true
+	case ErrorCodeSTOCKTAKESAVED:
+		return true
+	case ErrorCodeTASKSTATUS:
+		return true
+	case ErrorCodeTERMSNOTACCEPTED:
+		return true
+	case ErrorCodeUNAUTHENTICATED:
+		return true
+	case ErrorCodeVALIDATIONFAILED:
+		return true
+	case ErrorCodeWEATHERUNAVAILABLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FarmingStage.
+const (
+	FarmingStageCareSpraying FarmingStage = "care_spraying"
+	FarmingStageHarvest      FarmingStage = "harvest"
+	FarmingStageIrrigation   FarmingStage = "irrigation"
+	FarmingStageLandPrep     FarmingStage = "land_prep"
+	FarmingStagePlanting     FarmingStage = "planting"
+	FarmingStagePostHarvest  FarmingStage = "post_harvest"
+)
+
+// Valid indicates whether the value is a known member of the FarmingStage enum.
+func (e FarmingStage) Valid() bool {
+	switch e {
+	case FarmingStageCareSpraying:
+		return true
+	case FarmingStageHarvest:
+		return true
+	case FarmingStageIrrigation:
+		return true
+	case FarmingStageLandPrep:
+		return true
+	case FarmingStagePlanting:
+		return true
+	case FarmingStagePostHarvest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeedbackStatus.
+const (
+	FeedbackStatusNew  FeedbackStatus = "new"
+	FeedbackStatusSeen FeedbackStatus = "seen"
+)
+
+// Valid indicates whether the value is a known member of the FeedbackStatus enum.
+func (e FeedbackStatus) Valid() bool {
+	switch e {
+	case FeedbackStatusNew:
+		return true
+	case FeedbackStatusSeen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarvestMode.
+const (
+	HarvestModeMultiple HarvestMode = "multiple"
+	HarvestModeSingle   HarvestMode = "single"
+)
+
+// Valid indicates whether the value is a known member of the HarvestMode enum.
+func (e HarvestMode) Valid() bool {
+	switch e {
+	case HarvestModeMultiple:
+		return true
+	case HarvestModeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatusStatus.
 const (
 	HealthStatusStatusDegraded HealthStatusStatus = "degraded"
@@ -21,6 +558,450 @@ func (e HealthStatusStatus) Valid() bool {
 	case HealthStatusStatusDegraded:
 		return true
 	case HealthStatusStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssuePurpose.
+const (
+	IssuePurposeOther IssuePurpose = "other"
+	IssuePurposePlan  IssuePurpose = "plan"
+	IssuePurposeSale  IssuePurpose = "sale"
+)
+
+// Valid indicates whether the value is a known member of the IssuePurpose enum.
+func (e IssuePurpose) Valid() bool {
+	switch e {
+	case IssuePurposeOther:
+		return true
+	case IssuePurposePlan:
+		return true
+	case IssuePurposeSale:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkDataType.
+const (
+	LinkDataTypeDiary         LinkDataType = "diary"
+	LinkDataTypeMaterialPrice LinkDataType = "material_price"
+	LinkDataTypePlanCalendar  LinkDataType = "plan_calendar"
+	LinkDataTypeQrTrace       LinkDataType = "qr_trace"
+	LinkDataTypeSalePrice     LinkDataType = "sale_price"
+	LinkDataTypeYield         LinkDataType = "yield"
+)
+
+// Valid indicates whether the value is a known member of the LinkDataType enum.
+func (e LinkDataType) Valid() bool {
+	switch e {
+	case LinkDataTypeDiary:
+		return true
+	case LinkDataTypeMaterialPrice:
+		return true
+	case LinkDataTypePlanCalendar:
+		return true
+	case LinkDataTypeQrTrace:
+		return true
+	case LinkDataTypeSalePrice:
+		return true
+	case LinkDataTypeYield:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkDecision.
+const (
+	LinkDecisionApprove LinkDecision = "approve"
+	LinkDecisionReject  LinkDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the LinkDecision enum.
+func (e LinkDecision) Valid() bool {
+	switch e {
+	case LinkDecisionApprove:
+		return true
+	case LinkDecisionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkMetric.
+const (
+	LinkMetricCurrentStep    LinkMetric = "current_step"
+	LinkMetricExpectedYield  LinkMetric = "expected_yield"
+	LinkMetricHarvestedYield LinkMetric = "harvested_yield"
+	LinkMetricLastStep       LinkMetric = "last_step"
+	LinkMetricLastStepOn     LinkMetric = "last_step_on"
+	LinkMetricLotCount       LinkMetric = "lot_count"
+	LinkMetricMainVariety    LinkMetric = "main_variety"
+	LinkMetricMaterialPrice  LinkMetric = "material_price"
+	LinkMetricRiceArea       LinkMetric = "rice_area"
+	LinkMetricSalePrice      LinkMetric = "sale_price"
+	LinkMetricSeasonStart    LinkMetric = "season_start"
+	LinkMetricSownPct        LinkMetric = "sown_pct"
+	LinkMetricStepsDone      LinkMetric = "steps_done"
+)
+
+// Valid indicates whether the value is a known member of the LinkMetric enum.
+func (e LinkMetric) Valid() bool {
+	switch e {
+	case LinkMetricCurrentStep:
+		return true
+	case LinkMetricExpectedYield:
+		return true
+	case LinkMetricHarvestedYield:
+		return true
+	case LinkMetricLastStep:
+		return true
+	case LinkMetricLastStepOn:
+		return true
+	case LinkMetricLotCount:
+		return true
+	case LinkMetricMainVariety:
+		return true
+	case LinkMetricMaterialPrice:
+		return true
+	case LinkMetricRiceArea:
+		return true
+	case LinkMetricSalePrice:
+		return true
+	case LinkMetricSeasonStart:
+		return true
+	case LinkMetricSownPct:
+		return true
+	case LinkMetricStepsDone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkMonths.
+const (
+	LinkMonthsN12 LinkMonths = 12
+	LinkMonthsN3  LinkMonths = 3
+	LinkMonthsN6  LinkMonths = 6
+)
+
+// Valid indicates whether the value is a known member of the LinkMonths enum.
+func (e LinkMonths) Valid() bool {
+	switch e {
+	case LinkMonthsN12:
+		return true
+	case LinkMonthsN3:
+		return true
+	case LinkMonthsN6:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkStatus.
+const (
+	LinkStatusActive       LinkStatus = "active"
+	LinkStatusExpired      LinkStatus = "expired"
+	LinkStatusMerged       LinkStatus = "merged"
+	LinkStatusPendingAdmin LinkStatus = "pending_admin"
+	LinkStatusPendingOwner LinkStatus = "pending_owner"
+	LinkStatusRejected     LinkStatus = "rejected"
+	LinkStatusRevoked      LinkStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the LinkStatus enum.
+func (e LinkStatus) Valid() bool {
+	switch e {
+	case LinkStatusActive:
+		return true
+	case LinkStatusExpired:
+		return true
+	case LinkStatusMerged:
+		return true
+	case LinkStatusPendingAdmin:
+		return true
+	case LinkStatusPendingOwner:
+		return true
+	case LinkStatusRejected:
+		return true
+	case LinkStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkTab.
+const (
+	LinkTabActive   LinkTab = "active"
+	LinkTabIncoming LinkTab = "incoming"
+	LinkTabSent     LinkTab = "sent"
+)
+
+// Valid indicates whether the value is a known member of the LinkTab enum.
+func (e LinkTab) Valid() bool {
+	switch e {
+	case LinkTabActive:
+		return true
+	case LinkTabIncoming:
+		return true
+	case LinkTabSent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkValueKind.
+const (
+	LinkValueKindArea     LinkValueKind = "area"
+	LinkValueKindCount    LinkValueKind = "count"
+	LinkValueKindDate     LinkValueKind = "date"
+	LinkValueKindMoney    LinkValueKind = "money"
+	LinkValueKindPercent  LinkValueKind = "percent"
+	LinkValueKindQuantity LinkValueKind = "quantity"
+	LinkValueKindRatio    LinkValueKind = "ratio"
+	LinkValueKindText     LinkValueKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the LinkValueKind enum.
+func (e LinkValueKind) Valid() bool {
+	switch e {
+	case LinkValueKindArea:
+		return true
+	case LinkValueKindCount:
+		return true
+	case LinkValueKindDate:
+		return true
+	case LinkValueKindMoney:
+		return true
+	case LinkValueKindPercent:
+		return true
+	case LinkValueKindQuantity:
+		return true
+	case LinkValueKindRatio:
+		return true
+	case LinkValueKindText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MachineDomain.
+const (
+	MachineDomainCrop      MachineDomain = "crop"
+	MachineDomainLivestock MachineDomain = "livestock"
+)
+
+// Valid indicates whether the value is a known member of the MachineDomain enum.
+func (e MachineDomain) Valid() bool {
+	switch e {
+	case MachineDomainCrop:
+		return true
+	case MachineDomainLivestock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MachineSource.
+const (
+	MachineSourceOwn    MachineSource = "own"
+	MachineSourceRented MachineSource = "rented"
+	MachineSourceStaff  MachineSource = "staff"
+)
+
+// Valid indicates whether the value is a known member of the MachineSource enum.
+func (e MachineSource) Valid() bool {
+	switch e {
+	case MachineSourceOwn:
+		return true
+	case MachineSourceRented:
+		return true
+	case MachineSourceStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaterialGroup.
+const (
+	MaterialGroupCollection  MaterialGroup = "collection"
+	MaterialGroupFeed        MaterialGroup = "feed"
+	MaterialGroupFertilizer  MaterialGroup = "fertilizer"
+	MaterialGroupFuel        MaterialGroup = "fuel"
+	MaterialGroupPesticide   MaterialGroup = "pesticide"
+	MaterialGroupSeed        MaterialGroup = "seed"
+	MaterialGroupVetMedicine MaterialGroup = "vet_medicine"
+)
+
+// Valid indicates whether the value is a known member of the MaterialGroup enum.
+func (e MaterialGroup) Valid() bool {
+	switch e {
+	case MaterialGroupCollection:
+		return true
+	case MaterialGroupFeed:
+		return true
+	case MaterialGroupFertilizer:
+		return true
+	case MaterialGroupFuel:
+		return true
+	case MaterialGroupPesticide:
+		return true
+	case MaterialGroupSeed:
+		return true
+	case MaterialGroupVetMedicine:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleKey.
+const (
+	ModuleKeyDiary     ModuleKey = "diary"
+	ModuleKeyInventory ModuleKey = "inventory"
+	ModuleKeyLinking   ModuleKey = "linking"
+	ModuleKeyPlan      ModuleKey = "plan"
+	ModuleKeyQr        ModuleKey = "qr"
+	ModuleKeyReport    ModuleKey = "report"
+	ModuleKeySales     ModuleKey = "sales"
+	ModuleKeyService   ModuleKey = "service"
+	ModuleKeyStaff     ModuleKey = "staff"
+	ModuleKeyTask      ModuleKey = "task"
+)
+
+// Valid indicates whether the value is a known member of the ModuleKey enum.
+func (e ModuleKey) Valid() bool {
+	switch e {
+	case ModuleKeyDiary:
+		return true
+	case ModuleKeyInventory:
+		return true
+	case ModuleKeyLinking:
+		return true
+	case ModuleKeyPlan:
+		return true
+	case ModuleKeyQr:
+		return true
+	case ModuleKeyReport:
+		return true
+	case ModuleKeySales:
+		return true
+	case ModuleKeyService:
+		return true
+	case ModuleKeyStaff:
+		return true
+	case ModuleKeyTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationType.
+const (
+	NotificationTypeAdminReview           NotificationType = "admin_review"
+	NotificationTypeCollectionAppointment NotificationType = "collection_appointment"
+	NotificationTypeContractPending       NotificationType = "contract_pending"
+	NotificationTypeContractSigned        NotificationType = "contract_signed"
+	NotificationTypeCropCalendar          NotificationType = "crop_calendar"
+	NotificationTypeLinkRequest           NotificationType = "link_request"
+	NotificationTypeLinkResult            NotificationType = "link_result"
+	NotificationTypeProcessVersion        NotificationType = "process_version"
+	NotificationTypeServiceCharge         NotificationType = "service_charge"
+	NotificationTypeTaskAssigned          NotificationType = "task_assigned"
+	NotificationTypeTaskCancelled         NotificationType = "task_cancelled"
+	NotificationTypeTaskDue               NotificationType = "task_due"
+	NotificationTypeTaskOverdue           NotificationType = "task_overdue"
+	NotificationTypeTaskReviewed          NotificationType = "task_reviewed"
+	NotificationTypeTaskSubmitted         NotificationType = "task_submitted"
+	NotificationTypeWeighReview           NotificationType = "weigh_review"
+)
+
+// Valid indicates whether the value is a known member of the NotificationType enum.
+func (e NotificationType) Valid() bool {
+	switch e {
+	case NotificationTypeAdminReview:
+		return true
+	case NotificationTypeCollectionAppointment:
+		return true
+	case NotificationTypeContractPending:
+		return true
+	case NotificationTypeContractSigned:
+		return true
+	case NotificationTypeCropCalendar:
+		return true
+	case NotificationTypeLinkRequest:
+		return true
+	case NotificationTypeLinkResult:
+		return true
+	case NotificationTypeProcessVersion:
+		return true
+	case NotificationTypeServiceCharge:
+		return true
+	case NotificationTypeTaskAssigned:
+		return true
+	case NotificationTypeTaskCancelled:
+		return true
+	case NotificationTypeTaskDue:
+		return true
+	case NotificationTypeTaskOverdue:
+		return true
+	case NotificationTypeTaskReviewed:
+		return true
+	case NotificationTypeTaskSubmitted:
+		return true
+	case NotificationTypeWeighReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PartnerKind.
+const (
+	PartnerKindBuyer       PartnerKind = "buyer"
+	PartnerKindDistributor PartnerKind = "distributor"
+	PartnerKindSupplier    PartnerKind = "supplier"
+)
+
+// Valid indicates whether the value is a known member of the PartnerKind enum.
+func (e PartnerKind) Valid() bool {
+	switch e {
+	case PartnerKindBuyer:
+		return true
+	case PartnerKindDistributor:
+		return true
+	case PartnerKindSupplier:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentStatus.
+const (
+	PaymentStatusDebt PaymentStatus = "debt"
+	PaymentStatusPaid PaymentStatus = "paid"
+)
+
+// Valid indicates whether the value is a known member of the PaymentStatus enum.
+func (e PaymentStatus) Valid() bool {
+	switch e {
+	case PaymentStatusDebt:
+		return true
+	case PaymentStatusPaid:
 		return true
 	default:
 		return false
@@ -48,11 +1029,50 @@ func (e PermissionLevel) Valid() bool {
 	}
 }
 
+// Defines values for PlanKind.
+const (
+	PlanKindCrop      PlanKind = "crop"
+	PlanKindLivestock PlanKind = "livestock"
+)
+
+// Valid indicates whether the value is a known member of the PlanKind enum.
+func (e PlanKind) Valid() bool {
+	switch e {
+	case PlanKindCrop:
+		return true
+	case PlanKindLivestock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlanStatus.
+const (
+	PlanStatusClosed     PlanStatus = "closed"
+	PlanStatusDraft      PlanStatus = "draft"
+	PlanStatusInProgress PlanStatus = "in_progress"
+)
+
+// Valid indicates whether the value is a known member of the PlanStatus enum.
+func (e PlanStatus) Valid() bool {
+	switch e {
+	case PlanStatusClosed:
+		return true
+	case PlanStatusDraft:
+		return true
+	case PlanStatusInProgress:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Position.
 const (
 	PositionAccountant  Position = "accountant"
-	PositionDirector    Position = "director"
-	PositionMember      Position = "member"
+	PositionMachinery   Position = "machinery"
+	PositionOther       Position = "other"
 	PositionStorekeeper Position = "storekeeper"
 	PositionTechnician  Position = "technician"
 )
@@ -62,9 +1082,9 @@ func (e Position) Valid() bool {
 	switch e {
 	case PositionAccountant:
 		return true
-	case PositionDirector:
+	case PositionMachinery:
 		return true
-	case PositionMember:
+	case PositionOther:
 		return true
 	case PositionStorekeeper:
 		return true
@@ -75,26 +1095,2137 @@ func (e Position) Valid() bool {
 	}
 }
 
-// AuthUser defines model for AuthUser.
-type AuthUser struct {
-	FullName        string             `json:"fullName"`
-	Id              openapi_types.UUID `json:"id"`
-	IsPlatformAdmin bool               `json:"isPlatformAdmin"`
-	Phone           string             `json:"phone"`
+// Defines values for PriceTrend.
+const (
+	PriceTrendDown PriceTrend = "down"
+	PriceTrendSame PriceTrend = "same"
+	PriceTrendUp   PriceTrend = "up"
+)
+
+// Valid indicates whether the value is a known member of the PriceTrend enum.
+func (e PriceTrend) Valid() bool {
+	switch e {
+	case PriceTrendDown:
+		return true
+	case PriceTrendSame:
+		return true
+	case PriceTrendUp:
+		return true
+	default:
+		return false
+	}
 }
 
-// CreateHousehold defines model for CreateHousehold.
-type CreateHousehold struct {
-	Address  *string `json:"address,omitempty"`
-	Code     string  `json:"code"`
-	HeadName string  `json:"headName"`
+// Defines values for ProcessDayRef.
+const (
+	ProcessDayRefActualHarvest   ProcessDayRef = "actual_harvest"
+	ProcessDayRefExpectedHarvest ProcessDayRef = "expected_harvest"
+	ProcessDayRefNone            ProcessDayRef = "none"
+	ProcessDayRefStage           ProcessDayRef = "stage"
+	ProcessDayRefStart           ProcessDayRef = "start"
+)
 
-	// Id UUID tạo trên máy (offline-first)
+// Valid indicates whether the value is a known member of the ProcessDayRef enum.
+func (e ProcessDayRef) Valid() bool {
+	switch e {
+	case ProcessDayRefActualHarvest:
+		return true
+	case ProcessDayRefExpectedHarvest:
+		return true
+	case ProcessDayRefNone:
+		return true
+	case ProcessDayRefStage:
+		return true
+	case ProcessDayRefStart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcessDomain.
+const (
+	ProcessDomainCrop      ProcessDomain = "crop"
+	ProcessDomainLivestock ProcessDomain = "livestock"
+)
+
+// Valid indicates whether the value is a known member of the ProcessDomain enum.
+func (e ProcessDomain) Valid() bool {
+	switch e {
+	case ProcessDomainCrop:
+		return true
+	case ProcessDomainLivestock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcessStatus.
+const (
+	ProcessStatusActive ProcessStatus = "active"
+	ProcessStatusClosed ProcessStatus = "closed"
+	ProcessStatusDraft  ProcessStatus = "draft"
+)
+
+// Valid indicates whether the value is a known member of the ProcessStatus enum.
+func (e ProcessStatus) Valid() bool {
+	switch e {
+	case ProcessStatusActive:
+		return true
+	case ProcessStatusClosed:
+		return true
+	case ProcessStatusDraft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcessStepKind.
+const (
+	ProcessStepKindFertilize ProcessStepKind = "fertilize"
+	ProcessStepKindHarvest   ProcessStepKind = "harvest"
+	ProcessStepKindLandPrep  ProcessStepKind = "land_prep"
+	ProcessStepKindMonitor   ProcessStepKind = "monitor"
+	ProcessStepKindOther     ProcessStepKind = "other"
+	ProcessStepKindPlanting  ProcessStepKind = "planting"
+	ProcessStepKindPrune     ProcessStepKind = "prune"
+	ProcessStepKindSpray     ProcessStepKind = "spray"
+	ProcessStepKindWater     ProcessStepKind = "water"
+)
+
+// Valid indicates whether the value is a known member of the ProcessStepKind enum.
+func (e ProcessStepKind) Valid() bool {
+	switch e {
+	case ProcessStepKindFertilize:
+		return true
+	case ProcessStepKindHarvest:
+		return true
+	case ProcessStepKindLandPrep:
+		return true
+	case ProcessStepKindMonitor:
+		return true
+	case ProcessStepKindOther:
+		return true
+	case ProcessStepKindPlanting:
+		return true
+	case ProcessStepKindPrune:
+		return true
+	case ProcessStepKindSpray:
+		return true
+	case ProcessStepKindWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PublicContractPurpose.
+const (
+	PublicContractPurposeCancel PublicContractPurpose = "cancel"
+	PublicContractPurposeSign   PublicContractPurpose = "sign"
+)
+
+// Valid indicates whether the value is a known member of the PublicContractPurpose enum.
+func (e PublicContractPurpose) Valid() bool {
+	switch e {
+	case PublicContractPurposeCancel:
+		return true
+	case PublicContractPurposeSign:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiptTab.
+const (
+	ReceiptTabPurchase ReceiptTab = "purchase"
+	ReceiptTabSupplied ReceiptTab = "supplied"
+)
+
+// Valid indicates whether the value is a known member of the ReceiptTab enum.
+func (e ReceiptTab) Valid() bool {
+	switch e {
+	case ReceiptTabPurchase:
+		return true
+	case ReceiptTabSupplied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordStatus.
+const (
+	RecordStatusActive   RecordStatus = "active"
+	RecordStatusInactive RecordStatus = "inactive"
+)
+
+// Valid indicates whether the value is a known member of the RecordStatus enum.
+func (e RecordStatus) Valid() bool {
+	switch e {
+	case RecordStatusActive:
+		return true
+	case RecordStatusInactive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewEntity.
+const (
+	ReviewEntityContract  ReviewEntity = "contract"
+	ReviewEntityDiaryStep ReviewEntity = "diary_step"
+	ReviewEntityHarvest   ReviewEntity = "harvest"
+	ReviewEntityIssue     ReviewEntity = "issue"
+	ReviewEntityPlan      ReviewEntity = "plan"
+	ReviewEntityReceipt   ReviewEntity = "receipt"
+	ReviewEntityService   ReviewEntity = "service"
+	ReviewEntityStaff     ReviewEntity = "staff"
+	ReviewEntityTask      ReviewEntity = "task"
+)
+
+// Valid indicates whether the value is a known member of the ReviewEntity enum.
+func (e ReviewEntity) Valid() bool {
+	switch e {
+	case ReviewEntityContract:
+		return true
+	case ReviewEntityDiaryStep:
+		return true
+	case ReviewEntityHarvest:
+		return true
+	case ReviewEntityIssue:
+		return true
+	case ReviewEntityPlan:
+		return true
+	case ReviewEntityReceipt:
+		return true
+	case ReviewEntityService:
+		return true
+	case ReviewEntityStaff:
+		return true
+	case ReviewEntityTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Role.
+const (
+	RoleManager Role = "manager"
+	RoleStaff   Role = "staff"
+)
+
+// Valid indicates whether the value is a known member of the Role enum.
+func (e Role) Valid() bool {
+	switch e {
+	case RoleManager:
+		return true
+	case RoleStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeasonKind.
+const (
+	SeasonKindAutumnWinter SeasonKind = "autumn_winter"
+	SeasonKindSummerAutumn SeasonKind = "summer_autumn"
+	SeasonKindWholeYear    SeasonKind = "whole_year"
+	SeasonKindWinterSpring SeasonKind = "winter_spring"
+)
+
+// Valid indicates whether the value is a known member of the SeasonKind enum.
+func (e SeasonKind) Valid() bool {
+	switch e {
+	case SeasonKindAutumnWinter:
+		return true
+	case SeasonKindSummerAutumn:
+		return true
+	case SeasonKindWholeYear:
+		return true
+	case SeasonKindWinterSpring:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeasonPlanStatus.
+const (
+	SeasonPlanStatusClosed     SeasonPlanStatus = "closed"
+	SeasonPlanStatusDraft      SeasonPlanStatus = "draft"
+	SeasonPlanStatusNotPlanned SeasonPlanStatus = "not_planned"
+	SeasonPlanStatusPlanned    SeasonPlanStatus = "planned"
+	SeasonPlanStatusRunning    SeasonPlanStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the SeasonPlanStatus enum.
+func (e SeasonPlanStatus) Valid() bool {
+	switch e {
+	case SeasonPlanStatusClosed:
+		return true
+	case SeasonPlanStatusDraft:
+		return true
+	case SeasonPlanStatusNotPlanned:
+		return true
+	case SeasonPlanStatusPlanned:
+		return true
+	case SeasonPlanStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeasonStatus.
+const (
+	SeasonStatusClosed   SeasonStatus = "closed"
+	SeasonStatusRunning  SeasonStatus = "running"
+	SeasonStatusUpcoming SeasonStatus = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the SeasonStatus enum.
+func (e SeasonStatus) Valid() bool {
+	switch e {
+	case SeasonStatusClosed:
+		return true
+	case SeasonStatusRunning:
+		return true
+	case SeasonStatusUpcoming:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServiceKind.
+const (
+	ServiceKindCustom   ServiceKind = "custom"
+	ServiceKindHarvest  ServiceKind = "harvest"
+	ServiceKindMaterial ServiceKind = "material"
+	ServiceKindPlow     ServiceKind = "plow"
+	ServiceKindPump     ServiceKind = "pump"
+)
+
+// Valid indicates whether the value is a known member of the ServiceKind enum.
+func (e ServiceKind) Valid() bool {
+	switch e {
+	case ServiceKindCustom:
+		return true
+	case ServiceKindHarvest:
+		return true
+	case ServiceKindMaterial:
+		return true
+	case ServiceKindPlow:
+		return true
+	case ServiceKindPump:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServiceStatus.
+const (
+	ServiceStatusCancelled ServiceStatus = "cancelled"
+	ServiceStatusDone      ServiceStatus = "done"
+	ServiceStatusRunning   ServiceStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the ServiceStatus enum.
+func (e ServiceStatus) Valid() bool {
+	switch e {
+	case ServiceStatusCancelled:
+		return true
+	case ServiceStatusDone:
+		return true
+	case ServiceStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServiceTab.
+const (
+	ServiceTabMachine  ServiceTab = "machine"
+	ServiceTabMaterial ServiceTab = "material"
+	ServiceTabOther    ServiceTab = "other"
+)
+
+// Valid indicates whether the value is a known member of the ServiceTab enum.
+func (e ServiceTab) Valid() bool {
+	switch e {
+	case ServiceTabMachine:
+		return true
+	case ServiceTabMaterial:
+		return true
+	case ServiceTabOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StockSource.
+const (
+	StockSourcePurchase StockSource = "purchase"
+	StockSourceSupplied StockSource = "supplied"
+	StockSourceSupport  StockSource = "support"
+)
+
+// Valid indicates whether the value is a known member of the StockSource enum.
+func (e StockSource) Valid() bool {
+	switch e {
+	case StockSourcePurchase:
+		return true
+	case StockSourceSupplied:
+		return true
+	case StockSourceSupport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StocktakeReason.
+const (
+	StocktakeReasonMiscount    StocktakeReason = "miscount"
+	StocktakeReasonNaturalLoss StocktakeReason = "natural_loss"
+	StocktakeReasonOther       StocktakeReason = "other"
+	StocktakeReasonRainDamage  StocktakeReason = "rain_damage"
+)
+
+// Valid indicates whether the value is a known member of the StocktakeReason enum.
+func (e StocktakeReason) Valid() bool {
+	switch e {
+	case StocktakeReasonMiscount:
+		return true
+	case StocktakeReasonNaturalLoss:
+		return true
+	case StocktakeReasonOther:
+		return true
+	case StocktakeReasonRainDamage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StocktakeStatus.
+const (
+	StocktakeStatusDraft StocktakeStatus = "draft"
+	StocktakeStatusSaved StocktakeStatus = "saved"
+)
+
+// Valid indicates whether the value is a known member of the StocktakeStatus enum.
+func (e StocktakeStatus) Valid() bool {
+	switch e {
+	case StocktakeStatusDraft:
+		return true
+	case StocktakeStatusSaved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskEventKind.
+const (
+	TaskEventKindApproved  TaskEventKind = "approved"
+	TaskEventKindAssigned  TaskEventKind = "assigned"
+	TaskEventKindCancelled TaskEventKind = "cancelled"
+	TaskEventKindEdited    TaskEventKind = "edited"
+	TaskEventKindProgress  TaskEventKind = "progress"
+	TaskEventKindReceived  TaskEventKind = "received"
+	TaskEventKindRework    TaskEventKind = "rework"
+	TaskEventKindSubmitted TaskEventKind = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the TaskEventKind enum.
+func (e TaskEventKind) Valid() bool {
+	switch e {
+	case TaskEventKindApproved:
+		return true
+	case TaskEventKindAssigned:
+		return true
+	case TaskEventKindCancelled:
+		return true
+	case TaskEventKindEdited:
+		return true
+	case TaskEventKindProgress:
+		return true
+	case TaskEventKindReceived:
+		return true
+	case TaskEventKindRework:
+		return true
+	case TaskEventKindSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskPriority.
+const (
+	TaskPriorityNormal TaskPriority = "normal"
+	TaskPriorityUrgent TaskPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the TaskPriority enum.
+func (e TaskPriority) Valid() bool {
+	switch e {
+	case TaskPriorityNormal:
+		return true
+	case TaskPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskProgress.
+const (
+	TaskProgressDone       TaskProgress = "done"
+	TaskProgressInProgress TaskProgress = "in_progress"
+	TaskProgressNew        TaskProgress = "new"
+)
+
+// Valid indicates whether the value is a known member of the TaskProgress enum.
+func (e TaskProgress) Valid() bool {
+	switch e {
+	case TaskProgressDone:
+		return true
+	case TaskProgressInProgress:
+		return true
+	case TaskProgressNew:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskResultKind.
+const (
+	TaskResultKindNone   TaskResultKind = "none"
+	TaskResultKindNumber TaskResultKind = "number"
+	TaskResultKindPhoto  TaskResultKind = "photo"
+)
+
+// Valid indicates whether the value is a known member of the TaskResultKind enum.
+func (e TaskResultKind) Valid() bool {
+	switch e {
+	case TaskResultKindNone:
+		return true
+	case TaskResultKindNumber:
+		return true
+	case TaskResultKindPhoto:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskReviewDecision.
+const (
+	TaskReviewDecisionApprove TaskReviewDecision = "approve"
+	TaskReviewDecisionRework  TaskReviewDecision = "rework"
+)
+
+// Valid indicates whether the value is a known member of the TaskReviewDecision enum.
+func (e TaskReviewDecision) Valid() bool {
+	switch e {
+	case TaskReviewDecisionApprove:
+		return true
+	case TaskReviewDecisionRework:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskStatus.
+const (
+	TaskStatusApproved   TaskStatus = "approved"
+	TaskStatusCancelled  TaskStatus = "cancelled"
+	TaskStatusInProgress TaskStatus = "in_progress"
+	TaskStatusNew        TaskStatus = "new"
+	TaskStatusReceived   TaskStatus = "received"
+	TaskStatusSubmitted  TaskStatus = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the TaskStatus enum.
+func (e TaskStatus) Valid() bool {
+	switch e {
+	case TaskStatusApproved:
+		return true
+	case TaskStatusCancelled:
+		return true
+	case TaskStatusInProgress:
+		return true
+	case TaskStatusNew:
+		return true
+	case TaskStatusReceived:
+		return true
+	case TaskStatusSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskTab.
+const (
+	TaskTabActive  TaskTab = "active"
+	TaskTabDone    TaskTab = "done"
+	TaskTabOverdue TaskTab = "overdue"
+)
+
+// Valid indicates whether the value is a known member of the TaskTab enum.
+func (e TaskTab) Valid() bool {
+	switch e {
+	case TaskTabActive:
+		return true
+	case TaskTabDone:
+		return true
+	case TaskTabOverdue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeatherDayKind.
+const (
+	WeatherDayKindForecast WeatherDayKind = "forecast"
+	WeatherDayKindObserved WeatherDayKind = "observed"
+)
+
+// Valid indicates whether the value is a known member of the WeatherDayKind enum.
+func (e WeatherDayKind) Valid() bool {
+	switch e {
+	case WeatherDayKindForecast:
+		return true
+	case WeatherDayKindObserved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeatherSource.
+const (
+	WeatherSourceMock      WeatherSource = "mock"
+	WeatherSourceOpenMeteo WeatherSource = "open_meteo"
+)
+
+// Valid indicates whether the value is a known member of the WeatherSource enum.
+func (e WeatherSource) Valid() bool {
+	switch e {
+	case WeatherSourceMock:
+		return true
+	case WeatherSourceOpenMeteo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeighBatchStatus.
+const (
+	WeighBatchStatusDraft         WeighBatchStatus = "draft"
+	WeighBatchStatusFailed        WeighBatchStatus = "failed"
+	WeighBatchStatusPassed        WeighBatchStatus = "passed"
+	WeighBatchStatusWaitingReview WeighBatchStatus = "waiting_review"
+)
+
+// Valid indicates whether the value is a known member of the WeighBatchStatus enum.
+func (e WeighBatchStatus) Valid() bool {
+	switch e {
+	case WeighBatchStatusDraft:
+		return true
+	case WeighBatchStatusFailed:
+		return true
+	case WeighBatchStatusPassed:
+		return true
+	case WeighBatchStatusWaitingReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeighReviewInputResult.
+const (
+	WeighReviewInputResultFailed   WeighReviewInputResult = "failed"
+	WeighReviewInputResultPassed   WeighReviewInputResult = "passed"
+	WeighReviewInputResultReturned WeighReviewInputResult = "returned"
+)
+
+// Valid indicates whether the value is a known member of the WeighReviewInputResult enum.
+func (e WeighReviewInputResult) Valid() bool {
+	switch e {
+	case WeighReviewInputResultFailed:
+		return true
+	case WeighReviewInputResultPassed:
+		return true
+	case WeighReviewInputResultReturned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkUnit.
+const (
+	WorkUnitHa          WorkUnit = "ha"
+	WorkUnitMachineHour WorkUnit = "machine_hour"
+	WorkUnitTon         WorkUnit = "ton"
+)
+
+// Valid indicates whether the value is a known member of the WorkUnit enum.
+func (e WorkUnit) Valid() bool {
+	switch e {
+	case WorkUnitHa:
+		return true
+	case WorkUnitMachineHour:
+		return true
+	case WorkUnitTon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for YieldUnit.
+const (
+	YieldUnitBunch YieldUnit = "bunch"
+	YieldUnitFruit YieldUnit = "fruit"
+	YieldUnitKg    YieldUnit = "kg"
+	YieldUnitTon   YieldUnit = "ton"
+)
+
+// Valid indicates whether the value is a known member of the YieldUnit enum.
+func (e YieldUnit) Valid() bool {
+	switch e {
+	case YieldUnitBunch:
+		return true
+	case YieldUnitFruit:
+		return true
+	case YieldUnitKg:
+		return true
+	case YieldUnitTon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminDataExportParamsFormat.
+const (
+	AdminDataExportParamsFormatCsv  AdminDataExportParamsFormat = "csv"
+	AdminDataExportParamsFormatXlsx AdminDataExportParamsFormat = "xlsx"
+)
+
+// Valid indicates whether the value is a known member of the AdminDataExportParamsFormat enum.
+func (e AdminDataExportParamsFormat) Valid() bool {
+	switch e {
+	case AdminDataExportParamsFormatCsv:
+		return true
+	case AdminDataExportParamsFormatXlsx:
+		return true
+	default:
+		return false
+	}
+}
+
+// AcceptTermsInput defines model for AcceptTermsInput.
+type AcceptTermsInput struct {
+	Version string `json:"version"`
+}
+
+// Account defines model for Account.
+type Account struct {
+	Activation *Activation `json:"activation"`
+
+	// ActivationEmailFailed Lần gửi email mật khẩu tạm gần nhất thất bại; Admin gửi lại
+	ActivationEmailFailed bool      `json:"activationEmailFailed"`
+	CreatedAt             time.Time `json:"createdAt"`
+
+	// EffectivePermissions Quyền thực tế (bỏ module HTX tắt; Quản lý HTX có Nhập mọi module đã bật)
+	EffectivePermissions PermissionGrants    `json:"effectivePermissions"`
+	Email                *string             `json:"email"`
+	FullName             string              `json:"fullName"`
+	HtxId                *openapi_types.UUID `json:"htxId"`
+	HtxName              *string             `json:"htxName"`
+	Id                   openapi_types.UUID  `json:"id"`
+	LastLoginAt          *time.Time          `json:"lastLoginAt"`
+	MustChangePassword   bool                `json:"mustChangePassword"`
+
+	// Permissions Quyền cấp cho Cán bộ HTX theo module (FN-07 B3); module không có khóa là Không
+	Permissions PermissionGrants `json:"permissions"`
+	Phone       string           `json:"phone"`
+	Position    *Position        `json:"position"`
+
+	// Role admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+	Role AccountRole `json:"role"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status    RecordStatus `json:"status"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+
+	// ViewHtx FN-07 B4: HTX khác Admin đã chọn cho người này xem (cột "Xem dữ liệu HTX"); chỉ có tác dụng khi liên kết còn chạy
+	ViewHtx []HtxRef `json:"viewHtx"`
+}
+
+// AccountCreated defines model for AccountCreated.
+type AccountCreated struct {
+	Account Account `json:"account"`
+
+	// EmailSent Công tắc OTP Bật và email mật khẩu tạm đã gửi được; false khi Bật thì Admin gửi lại
+	EmailSent bool `json:"emailSent"`
+
+	// Password Mật khẩu Admin đặt hoặc hệ thống tạo khi công tắc OTP Tắt; chỉ trả một lần (BR-06)
+	Password *string `json:"password"`
+}
+
+// AccountInput defines model for AccountInput.
+type AccountInput struct {
+	// Email Bắt buộc khi công tắc OTP Bật
+	Email    *string `json:"email"`
+	FullName string  `json:"fullName"`
+
+	// HtxId Bắt buộc với manager, staff; bỏ trống với admin
+	HtxId *openapi_types.UUID `json:"htxId"`
+
+	// Password Chỉ khi công tắc OTP Tắt; bỏ trống thì hệ thống tạo ngẫu nhiên. Ít nhất 8 ký tự, có chữ và số
+	Password *string `json:"password"`
+
+	// Permissions Chỉ với staff. Bỏ trống thì gán quyền gợi ý theo chức vụ (FN-08 B4); chỉ module HTX đã bật
+	Permissions *PermissionGrants `json:"permissions"`
+
+	// Phone 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+	Phone    Phone10   `json:"phone"`
+	Position *Position `json:"position"`
+
+	// Role admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+	Role AccountRole `json:"role"`
+
+	// ViewHtxIds FN-07 B4 "Được xem dữ liệu của HTX": HTX khác mà người này được xem qua liên kết đang chạy (HTX của mình luôn có). Bỏ trống là giữ nguyên
+	ViewHtxIds *[]openapi_types.UUID `json:"viewHtxIds"`
+}
+
+// AccountList defines model for AccountList.
+type AccountList struct {
+	Counts   StatusCounts `json:"counts"`
+	Items    []Account    `json:"items"`
+	Page     int          `json:"page"`
+	PageSize int          `json:"pageSize"`
+	Total    int          `json:"total"`
+}
+
+// AccountRole admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+type AccountRole string
+
+// AccountUpdate defines model for AccountUpdate.
+type AccountUpdate struct {
+	Email    *string `json:"email"`
+	FullName string  `json:"fullName"`
+
+	// Permissions Chỉ với staff; bỏ trống thì giữ quyền đang có
+	Permissions *PermissionGrants `json:"permissions"`
+	Position    *Position         `json:"position"`
+
+	// Role admin là Admin (nhân sự Mekong Green, web); manager là Quản lý HTX; staff là Cán bộ HTX (FN-08)
+	Role AccountRole `json:"role"`
+
+	// ViewHtxIds FN-07 B4 "Được xem dữ liệu của HTX": HTX khác mà người này được xem qua liên kết đang chạy (HTX của mình luôn có). Bỏ trống là giữ nguyên
+	ViewHtxIds *[]openapi_types.UUID `json:"viewHtxIds"`
+}
+
+// Activation Cách kích hoạt (FN-08 B1). email là gửi mật khẩu tạm qua email; admin_set là Admin đặt mật khẩu
+type Activation string
+
+// AdmUnit defines model for AdmUnit.
+type AdmUnit struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+// AdmUnitList defines model for AdmUnitList.
+type AdmUnitList struct {
+	Items []AdmUnit `json:"items"`
+}
+
+// AdminActivity defines model for AdminActivity.
+type AdminActivity struct {
+	// Action Mã hành động trong audit_log (vd plan.create, link.request, user.create, process.publish, season.create); web dịch qua vi.ts
+	Action   string              `json:"action"`
+	At       time.Time           `json:"at"`
+	Entity   string              `json:"entity"`
+	HtxId    *openapi_types.UUID `json:"htxId,omitempty"`
+	HtxName  *string             `json:"htxName,omitempty"`
+	UserName *string             `json:"userName,omitempty"`
+}
+
+// AdminDashboard defines model for AdminDashboard.
+type AdminDashboard struct {
+	// Accounts Tài khoản đang hoạt động
+	Accounts      int             `json:"accounts"`
+	Activities    []AdminActivity `json:"activities"`
+	AdminAccounts int             `json:"adminAccounts"`
+
+	// HtxAccounts Tài khoản có vai trò trong HTX
+	HtxAccounts     int `json:"htxAccounts"`
+	HtxNewThisMonth int `json:"htxNewThisMonth"`
+	HtxTotal        int `json:"htxTotal"`
+
+	// LivestockHeads Tổng số con của các kế hoạch vật nuôi của mùa
+	LivestockHeads int `json:"livestockHeads"`
+
+	// LivestockPlans Số kế hoạch vật nuôi của mùa (mọi HTX)
+	LivestockPlans int `json:"livestockPlans"`
+
+	// PendingLinks Liên kết chờ Admin duyệt
+	PendingLinks int `json:"pendingLinks"`
+
+	// PlanAreaHa Diện tích kế hoạch cây trồng của mùa (kế hoạch vật nuôi không có diện tích)
+	PlanAreaHa string          `json:"planAreaHa"`
+	Season     *AdminSeasonRef `json:"season,omitempty"`
+
+	// Sowing Tiến độ xuống giống theo HTX, chỉ kế hoạch cây trồng
+	Sowing []AdminSowingHtx `json:"sowing"`
+}
+
+// AdminDataColumn defines model for AdminDataColumn.
+type AdminDataColumn struct {
+	// Key Khóa cột snake_case, cũng là tiêu đề cột CSV
+	Key string `json:"key"`
+
+	// Kind Cách web định dạng ô: text; money (chuỗi số đồng); qty (số thập phân); date (yyyy-MM-dd); count (số nguyên); ratio ("x/y"); status (khóa trạng thái, web dịch qua vi.ts); masked (đã che)
+	Kind AdminDataColumnKind `json:"kind"`
+}
+
+// AdminDataColumnKind Cách web định dạng ô: text; money (chuỗi số đồng); qty (số thập phân); date (yyyy-MM-dd); count (số nguyên); ratio ("x/y"); status (khóa trạng thái, web dịch qua vi.ts); masked (đã che)
+type AdminDataColumnKind string
+
+// AdminDataRow defines model for AdminDataRow.
+type AdminDataRow struct {
+	// Cells Giá trị theo khóa cột; chuỗi rỗng là không có
+	Cells map[string]string  `json:"cells"`
+	HtxId openapi_types.UUID `json:"htxId"`
+	Id    openapi_types.UUID `json:"id"`
+}
+
+// AdminDataSectionKey 7 mục "Dữ liệu theo module" theo thiết kế (G8-06)
+type AdminDataSectionKey string
+
+// AdminDataTabCount defines model for AdminDataTabCount.
+type AdminDataTabCount struct {
+	Count int    `json:"count"`
+	Key   string `json:"key"`
+
+	// Label Chỉ có ở tab động (tab theo HTX của mục Thành viên HTX) là tên HTX
+	Label *string `json:"label,omitempty"`
+}
+
+// AdminDataTable defines model for AdminDataTable.
+type AdminDataTable struct {
+	Columns []AdminDataColumn `json:"columns"`
+
+	// HtxEnabled "Chỉ xem · N / M HTX bật module": N
+	HtxEnabled int `json:"htxEnabled"`
+
+	// HtxTotal M = số HTX đang hoạt động
+	HtxTotal int `json:"htxTotal"`
+
+	// ModuleOffHtxIds HTX tắt module của mục; dòng của HTX này hiện nhãn "Module … tắt" (FN-31 ngoại lệ)
+	ModuleOffHtxIds []openapi_types.UUID `json:"moduleOffHtxIds"`
+	Page            int                  `json:"page"`
+	PageSize        int                  `json:"pageSize"`
+	Rows            []AdminDataRow       `json:"rows"`
+	Season          *AdminSeasonRef      `json:"season,omitempty"`
+
+	// Section 7 mục "Dữ liệu theo module" theo thiết kế (G8-06)
+	Section AdminDataSectionKey `json:"section"`
+	Tab     string              `json:"tab"`
+	Tabs    []AdminDataTabCount `json:"tabs"`
+
+	// Total Số dòng của tab sau lọc (bằng count của tab đang chọn)
+	Total int `json:"total"`
+}
+
+// AdminDiaryGroup defines model for AdminDiaryGroup.
+type AdminDiaryGroup struct {
+	// Confirmed Bước đến hạn đã xác nhận
+	Confirmed int `json:"confirmed"`
+
+	// Due Bước đến hạn (ngày dự kiến tới hôm nay)
+	Due        int                `json:"due"`
+	HtxId      openapi_types.UUID `json:"htxId"`
+	HtxName    string             `json:"htxName"`
+	NeedReview int                `json:"needReview"`
+
+	// OnTimePct % bước đã xác nhận làm không trễ ngày dự kiến
+	OnTimePct int `json:"onTimePct"`
+	Plans     int `json:"plans"`
+
+	// Records Bước đã xác nhận trong bộ lọc
+	Records int `json:"records"`
+}
+
+// AdminDiaryGroups defines model for AdminDiaryGroups.
+type AdminDiaryGroups struct {
+	Items  []AdminDiaryGroup `json:"items"`
+	Season *AdminSeasonRef   `json:"season,omitempty"`
+}
+
+// AdminDiaryStep defines model for AdminDiaryStep.
+type AdminDiaryStep struct {
+	AdjustedAfterClose bool       `json:"adjustedAfterClose"`
+	AreaHa             *string    `json:"areaHa,omitempty"`
+	ConfirmedAt        *time.Time `json:"confirmedAt,omitempty"`
+	ConfirmedByName    *string    `json:"confirmedByName,omitempty"`
+
+	// Deviation HTX chọn "Có thay đổi" (Làm khác quy trình)
+	Deviation bool                `json:"deviation"`
+	DoneOn    *openapi_types.Date `json:"doneOn,omitempty"`
+	DueOn     openapi_types.Date  `json:"dueOn"`
+
+	// Guide Nội dung theo quy trình
+	Guide     *string             `json:"guide,omitempty"`
+	HtxId     openapi_types.UUID  `json:"htxId"`
+	HtxName   string              `json:"htxName"`
+	Id        openapi_types.UUID  `json:"id"`
+	Machines  []AdminStepMachine  `json:"machines"`
+	Materials []AdminStepMaterial `json:"materials"`
+	Name      string              `json:"name"`
+
+	// Note Ghi chú khi làm khác
+	Note          *string            `json:"note,omitempty"`
+	PhotoRequired bool               `json:"photoRequired"`
+	Photos        []AdminStepPhoto   `json:"photos"`
+	PlanId        openapi_types.UUID `json:"planId"`
+
+	// PlanLabel Cây · giống
+	PlanLabel string          `json:"planLabel"`
+	Position  int             `json:"position"`
+	Reviews   []ReviewRequest `json:"reviews"`
+	StageName string          `json:"stageName"`
+}
+
+// AdminLinkCounts defines model for AdminLinkCounts.
+type AdminLinkCounts struct {
+	Active       int `json:"active"`
+	Closed       int `json:"closed"`
+	PendingAdmin int `json:"pendingAdmin"`
+	PendingOwner int `json:"pendingOwner"`
+}
+
+// AdminLinkInput defines model for AdminLinkInput.
+type AdminLinkInput struct {
+	DataTypes []LinkDataType `json:"dataTypes"`
+
+	// Months Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)
+	Months LinkMonths `json:"months"`
+
+	// OwnerHtxId HTX có dữ liệu
+	OwnerHtxId openapi_types.UUID `json:"ownerHtxId"`
+	Reason     *string            `json:"reason"`
+
+	// ViewerHtxId HTX xin xem
+	ViewerHtxId openapi_types.UUID `json:"viewerHtxId"`
+}
+
+// AdminLinkList defines model for AdminLinkList.
+type AdminLinkList struct {
+	Counts   AdminLinkCounts `json:"counts"`
+	Items    []Link          `json:"items"`
+	Page     int             `json:"page"`
+	PageSize int             `json:"pageSize"`
+	Total    int             `json:"total"`
+}
+
+// AdminLinkTab Tab màn Admin duyệt liên kết (FN-27): Chờ Admin, Chờ chủ HTX, Đang hiệu lực, Đã đóng
+type AdminLinkTab string
+
+// AdminSeasonRef defines model for AdminSeasonRef.
+type AdminSeasonRef struct {
 	Id openapi_types.UUID `json:"id"`
 
-	// LandAreaHa Diện tích đất (ha), chuỗi thập phân tối đa 4 chữ số lẻ
-	LandAreaHa string  `json:"landAreaHa"`
-	Phone      *string `json:"phone,omitempty"`
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind SeasonKind `json:"kind"`
+	Year int        `json:"year"`
+}
+
+// AdminSowingHtx defines model for AdminSowingHtx.
+type AdminSowingHtx struct {
+	HtxId   openapi_types.UUID `json:"htxId"`
+	HtxName string             `json:"htxName"`
+	Pct     int                `json:"pct"`
+	PlanHa  string             `json:"planHa"`
+	SownHa  string             `json:"sownHa"`
+}
+
+// AdminStepMachine defines model for AdminStepMachine.
+type AdminStepMachine struct {
+	Count int    `json:"count"`
+	Name  string `json:"name"`
+
+	// Source own | rented | staff (nguồn máy)
+	Source   string `json:"source"`
+	Unit     string `json:"unit"`
+	Workload string `json:"workload"`
+}
+
+// AdminStepMaterial defines model for AdminStepMaterial.
+type AdminStepMaterial struct {
+	Name string `json:"name"`
+	Qty  string `json:"qty"`
+	Unit string `json:"unit"`
+}
+
+// AdminStepPhoto defines model for AdminStepPhoto.
+type AdminStepPhoto struct {
+	Id      openapi_types.UUID `json:"id"`
+	TakenAt time.Time          `json:"takenAt"`
+
+	// Url Link xem ảnh có hạn; không có khi chưa cấu hình kho ảnh
+	Url *string `json:"url,omitempty"`
+}
+
+// ApiError defines model for ApiError.
+type ApiError struct {
+	Code ErrorCode `json:"code"`
+
+	// Details Chi tiết tùy lỗi; VALIDATION_FAILED trả mảng FieldError
+	Details any    `json:"details,omitempty"`
+	Message string `json:"message"`
+}
+
+// AuthSettings defines model for AuthSettings.
+type AuthSettings struct {
+	// OtpEnabled Công tắc "Gửi OTP và email kích hoạt"
+	OtpEnabled bool `json:"otpEnabled"`
+}
+
+// AuthUser defines model for AuthUser.
+type AuthUser struct {
+	// Email Nhận mật khẩu tạm, OTP (ADR 0008)
+	Email           *openapi_types.Email `json:"email"`
+	FullName        string               `json:"fullName"`
+	Id              openapi_types.UUID   `json:"id"`
+	IsPlatformAdmin bool                 `json:"isPlatformAdmin"`
+
+	// MustChangePassword Đăng nhập lần đầu bằng mật khẩu tạm thì phải đổi mật khẩu trước khi vào app
+	MustChangePassword bool   `json:"mustChangePassword"`
+	Phone              string `json:"phone"`
+}
+
+// BulkCheck defines model for BulkCheck.
+type BulkCheck struct {
+	Errors []BulkRowError `json:"errors"`
+	Total  int            `json:"total"`
+	Valid  int            `json:"valid"`
+}
+
+// BulkFile defines model for BulkFile.
+type BulkFile struct {
+	// File File .xlsx theo mẫu, tối đa 500 dòng dữ liệu
+	File openapi_types.File `json:"file"`
+}
+
+// BulkResult defines model for BulkResult.
+type BulkResult struct {
+	Created int `json:"created"`
+
+	// EmailsSent Số email mật khẩu tạm đã gửi (0 khi công tắc OTP Tắt)
+	EmailsSent int `json:"emailsSent"`
+
+	// ErrorFile File .xlsx (base64) các dòng lỗi kèm lý do, không có cột Mật khẩu. Null khi không có dòng lỗi
+	ErrorFile *[]byte        `json:"errorFile"`
+	Errors    []BulkRowError `json:"errors"`
+
+	// ResultFile File .xlsx (base64) các tài khoản đã tạo; có cột Mật khẩu khi công tắc OTP Tắt. Null khi không tạo được tài khoản nào
+	ResultFile *[]byte `json:"resultFile"`
+	Total      int     `json:"total"`
+}
+
+// BulkRowError defines model for BulkRowError.
+type BulkRowError struct {
+	FullName string `json:"fullName"`
+	Message  string `json:"message"`
+
+	// Phone SĐT đã che phần giữa
+	Phone string `json:"phone"`
+
+	// Row Số dòng trong file Excel
+	Row int `json:"row"`
+}
+
+// BuyerOtpInput defines model for BuyerOtpInput.
+type BuyerOtpInput struct {
+	Otp string `json:"otp"`
+}
+
+// BuyerSignInput defines model for BuyerSignInput.
+type BuyerSignInput struct {
+	Agreed bool   `json:"agreed"`
+	Otp    string `json:"otp"`
+
+	// Signature Chữ ký vẽ bằng ngón tay, mỗi nét là dãy điểm [x, y] trong khung ký, tọa độ 0..1
+	Signature  Signature `json:"signature"`
+	SignerName string    `json:"signerName"`
+}
+
+// Byproduct defines model for Byproduct.
+type Byproduct struct {
+	CurrentParam *ByproductParam    `json:"currentParam,omitempty"`
+	Hidden       bool               `json:"hidden"`
+	Id           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+	SourceGroup  string             `json:"sourceGroup"`
+	Unit         string             `json:"unit"`
+	UpdatedAt    time.Time          `json:"updatedAt"`
+}
+
+// ByproductInput defines model for ByproductInput.
+type ByproductInput struct {
+	Name string `json:"name"`
+
+	// SourceGroup Nhóm (nguồn) của phụ phẩm, ví dụ Lúa, Dừa
+	SourceGroup string `json:"sourceGroup"`
+
+	// Unit Đơn vị thu gom, ví dụ cuộn, kg, tấn
+	Unit string `json:"unit"`
+}
+
+// ByproductList defines model for ByproductList.
+type ByproductList struct {
+	Items []Byproduct `json:"items"`
+}
+
+// ByproductParam defines model for ByproductParam.
+type ByproductParam struct {
+	// AvgKgPerUnit Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AvgKgPerUnit  *Quantity `json:"avgKgPerUnit,omitempty"`
+	EffectiveFrom time.Time `json:"effectiveFrom"`
+
+	// EquivalencePct Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	EquivalencePct *Quantity          `json:"equivalencePct,omitempty"`
+	Id             openapi_types.UUID `json:"id"`
+	MinSamples     *int               `json:"minSamples,omitempty"`
+
+	// UnitWeightMaxKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UnitWeightMaxKg Quantity `json:"unitWeightMaxKg"`
+
+	// UnitWeightMinKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UnitWeightMinKg Quantity `json:"unitWeightMinKg"`
+}
+
+// ByproductParamInput defines model for ByproductParamInput.
+type ByproductParamInput struct {
+	// AvgKgPerUnit Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AvgKgPerUnit *Quantity `json:"avgKgPerUnit,omitempty"`
+
+	// EquivalencePct Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	EquivalencePct *Quantity `json:"equivalencePct,omitempty"`
+	MinSamples     *int      `json:"minSamples,omitempty"`
+
+	// UnitWeightMaxKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UnitWeightMaxKg Quantity `json:"unitWeightMaxKg"`
+
+	// UnitWeightMinKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UnitWeightMinKg Quantity `json:"unitWeightMinKg"`
+}
+
+// ByproductParamList defines model for ByproductParamList.
+type ByproductParamList struct {
+	Items []ByproductParam `json:"items"`
+}
+
+// ByproductPrice defines model for ByproductPrice.
+type ByproductPrice struct {
+	ByproductId   openapi_types.UUID `json:"byproductId"`
+	ByproductName string             `json:"byproductName"`
+	CreatedAt     time.Time          `json:"createdAt"`
+
+	// DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
+	DeliveryPoint DeliveryPoint      `json:"deliveryPoint"`
+	EffectiveOn   openapi_types.Date `json:"effectiveOn"`
+	Id            openapi_types.UUID `json:"id"`
+
+	// MarketMax Số tiền nguyên đồng, dạng chuỗi
+	MarketMax *Money `json:"marketMax,omitempty"`
+
+	// MarketMin Số tiền nguyên đồng, dạng chuỗi
+	MarketMin *Money `json:"marketMin,omitempty"`
+
+	// Price Số tiền nguyên đồng, dạng chuỗi
+	Price        Money  `json:"price"`
+	ProvinceCode string `json:"provinceCode"`
+	ProvinceName string `json:"provinceName"`
+	Unit         string `json:"unit"`
+
+	// Upcoming Ngày áp dụng sau hôm nay (giờ Việt Nam), hiện "Sắp áp dụng"
+	Upcoming bool `json:"upcoming"`
+}
+
+// ByproductPriceInput defines model for ByproductPriceInput.
+type ByproductPriceInput struct {
+	ByproductId openapi_types.UUID `json:"byproductId"`
+
+	// DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
+	DeliveryPoint DeliveryPoint      `json:"deliveryPoint"`
+	EffectiveOn   openapi_types.Date `json:"effectiveOn"`
+
+	// MarketMax Số tiền nguyên đồng, dạng chuỗi
+	MarketMax *Money `json:"marketMax,omitempty"`
+
+	// MarketMin Số tiền nguyên đồng, dạng chuỗi
+	MarketMin *Money `json:"marketMin,omitempty"`
+
+	// Price Số tiền nguyên đồng, dạng chuỗi
+	Price        Money  `json:"price"`
+	ProvinceCode string `json:"provinceCode"`
+}
+
+// ByproductPriceList defines model for ByproductPriceList.
+type ByproductPriceList struct {
+	Items []ByproductPrice `json:"items"`
+}
+
+// CancelInput defines model for CancelInput.
+type CancelInput struct {
+	Reason string `json:"reason"`
+}
+
+// ChangePasswordRequest defines model for ChangePasswordRequest.
+type ChangePasswordRequest struct {
+	// CurrentPassword Mật khẩu đang dùng. Bỏ trống khi tài khoản đang dùng mật khẩu tạm (mustChangePassword = true): người dùng vừa đăng nhập bằng mật khẩu tạm nên không phải nhập lại.
+	CurrentPassword *string `json:"currentPassword,omitempty"`
+	DeviceId        *string `json:"deviceId,omitempty"`
+
+	// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
+	NewPassword NewPassword `json:"newPassword"`
+}
+
+// CollectionCounts defines model for CollectionCounts.
+type CollectionCounts struct {
+	All           int `json:"all"`
+	Done          int `json:"done"`
+	WaitingReview int `json:"waitingReview"`
+	WaitingWeigh  int `json:"waitingWeigh"`
+}
+
+// CollectionInput defines model for CollectionInput.
+type CollectionInput struct {
+	AppointmentOn openapi_types.Date `json:"appointmentOn"`
+	ExpectedRolls int                `json:"expectedRolls"`
+	Id            openapi_types.UUID `json:"id"`
+	PlanId        openapi_types.UUID `json:"planId"`
+
+	// StaffId Thành viên HTX tham gia kế hoạch
+	StaffId openapi_types.UUID `json:"staffId"`
+
+	// Vehicle Xe thu gom: Xe HTX, Thuê ngoài
+	Vehicle CollectionVehicle `json:"vehicle"`
+}
+
+// CollectionList defines model for CollectionList.
+type CollectionList struct {
+	Counts   CollectionCounts   `json:"counts"`
+	Items    []CollectionTicket `json:"items"`
+	Page     int                `json:"page"`
+	PageSize int                `json:"pageSize"`
+	Season   *SeasonWindow      `json:"season,omitempty"`
+	Total    int                `json:"total"`
+}
+
+// CollectionMemberOption defines model for CollectionMemberOption.
+type CollectionMemberOption struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// ForecastRolls Dự báo rơm (cuộn) = diện tích × hệ số rơm × 1.000 ÷ kg/cuộn (BR-03); trống khi thiếu thông số
+	ForecastRolls *int `json:"forecastRolls,omitempty"`
+
+	// ForecastTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ForecastTon *Quantity           `json:"forecastTon,omitempty"`
+	HarvestedOn *openapi_types.Date `json:"harvestedOn,omitempty"`
+	PlanId      openapi_types.UUID  `json:"planId"`
+	PlanName    string              `json:"planName"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind         `json:"seasonKind"`
+	SeasonYear int                `json:"seasonYear"`
+	StaffId    openapi_types.UUID `json:"staffId"`
+	StaffName  string             `json:"staffName"`
+}
+
+// CollectionOptions defines model for CollectionOptions.
+type CollectionOptions struct {
+	Members []CollectionMemberOption `json:"members"`
+
+	// StrawReady Loại phụ phẩm Rơm đang hiện và có thông số kiểm mẫu (FN-23 điều kiện tiên quyết)
+	StrawReady bool `json:"strawReady"`
+}
+
+// CollectionStatus Phiếu thu gom (FN-23): Chờ cân, Chờ duyệt, Đã xong, Kết thúc – không nhập kho
+type CollectionStatus string
+
+// CollectionStep defines model for CollectionStep.
+type CollectionStep struct {
+	Done       bool                `json:"done"`
+	DoneByName *string             `json:"doneByName,omitempty"`
+	DoneOn     *openapi_types.Date `json:"doneOn,omitempty"`
+	Lat        *string             `json:"lat,omitempty"`
+	Lng        *string             `json:"lng,omitempty"`
+	No         int                 `json:"no"`
+}
+
+// CollectionTicket defines model for CollectionTicket.
+type CollectionTicket struct {
+	AppointmentOn openapi_types.Date `json:"appointmentOn"`
+
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// AvgKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AvgKg     *Quantity `json:"avgKg,omitempty"`
+	BatchCode *string   `json:"batchCode,omitempty"`
+
+	// BatchId Phiếu cân gần nhất của phiếu thu gom
+	BatchId *openapi_types.UUID `json:"batchId,omitempty"`
+
+	// BatchStatus Phiếu cân & lô (FN-23 B4, B5): Nháp, Chờ duyệt, Đạt, Không đạt
+	BatchStatus *WeighBatchStatus `json:"batchStatus,omitempty"`
+	Code        string            `json:"code"`
+	CreatedAt   time.Time         `json:"createdAt"`
+
+	// DoneCount Tiến độ = số bước Xong / 6 (BR-06)
+	DoneCount     int  `json:"doneCount"`
+	ExpectedRolls int  `json:"expectedRolls"`
+	ForecastRolls *int `json:"forecastRolls,omitempty"`
+
+	// ForecastTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ForecastTon *Quantity `json:"forecastTon,omitempty"`
+
+	// HarvestedOn Ngày gặt (đợt thu hoạch gần nhất của kế hoạch)
+	HarvestedOn   *openapi_types.Date `json:"harvestedOn,omitempty"`
+	Id            openapi_types.UUID  `json:"id"`
+	PlanId        openapi_types.UUID  `json:"planId"`
+	PlanName      string              `json:"planName"`
+	ReceivedRolls *int                `json:"receivedRolls,omitempty"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind         `json:"seasonKind"`
+	SeasonYear int                `json:"seasonYear"`
+	StaffId    openapi_types.UUID `json:"staffId"`
+	StaffName  string             `json:"staffName"`
+
+	// Status Phiếu thu gom (FN-23): Chờ cân, Chờ duyệt, Đã xong, Kết thúc – không nhập kho
+	Status CollectionStatus `json:"status"`
+	Steps  []CollectionStep `json:"steps"`
+
+	// Vehicle Xe thu gom: Xe HTX, Thuê ngoài
+	Vehicle   CollectionVehicle   `json:"vehicle"`
+	WeighedOn *openapi_types.Date `json:"weighedOn,omitempty"`
+}
+
+// CollectionVehicle Xe thu gom: Xe HTX, Thuê ngoài
+type CollectionVehicle string
+
+// Completeness defines model for Completeness.
+type Completeness struct {
+	Items  []CompletenessRow `json:"items"`
+	Season *AdminSeasonRef   `json:"season,omitempty"`
+}
+
+// CompletenessItem defines model for CompletenessItem.
+type CompletenessItem struct {
+	// Item Hạng mục theo Mục IV.5
+	Item int  `json:"item"`
+	Met  bool `json:"met"`
+
+	// Score Điểm 0–1 (2 chữ số thập phân); hạng mục 4, 5 theo tỷ lệ
+	Score string `json:"score"`
+}
+
+// CompletenessRow defines model for CompletenessRow.
+type CompletenessRow struct {
+	HtxId   openapi_types.UUID `json:"htxId"`
+	HtxName string             `json:"htxName"`
+	Items   []CompletenessItem `json:"items"`
+	Pct     int                `json:"pct"`
+}
+
+// ConfirmResult defines model for ConfirmResult.
+type ConfirmResult struct {
+	NextStep *DiaryStep  `json:"nextStep,omitempty"`
+	Plan     PlanSummary `json:"plan"`
+	Steps    []DiaryStep `json:"steps"`
+}
+
+// ConfirmSteps defines model for ConfirmSteps.
+type ConfirmSteps struct {
+	DoneOn openapi_types.Date `json:"doneOn"`
+	Items  []DiaryWorkInput   `json:"items"`
+}
+
+// Consumption defines model for Consumption.
+type Consumption struct {
+	Items []ConsumptionItem `json:"items"`
+	Plan  PlanOption        `json:"plan"`
+}
+
+// ConsumptionItem defines model for ConsumptionItem.
+type ConsumptionItem struct {
+	// Diary Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Diary Quantity `json:"diary"`
+
+	// Issued Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Issued       Quantity           `json:"issued"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Norm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Norm Quantity `json:"norm"`
+	Unit string   `json:"unit"`
+}
+
+// ConsumptionMonth defines model for ConsumptionMonth.
+type ConsumptionMonth struct {
+	// Month yyyy-MM
+	Month string `json:"month"`
+
+	// Value Số tiền nguyên đồng, dạng chuỗi
+	Value Money `json:"value"`
+}
+
+// ConsumptionPlanRow defines model for ConsumptionPlanRow.
+type ConsumptionPlanRow struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa   Quantity `json:"areaHa"`
+	CropName string   `json:"cropName"`
+
+	// HeadCount Số con của kế hoạch vật nuôi
+	HeadCount *int `json:"headCount,omitempty"`
+
+	// Kind Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12
+	Kind   PlanKind           `json:"kind"`
+	PlanId openapi_types.UUID `json:"planId"`
+
+	// Steps Số bước nhật ký đã có phiếu xuất
+	Steps int `json:"steps"`
+
+	// Value Số tiền nguyên đồng, dạng chuỗi
+	Value       Money  `json:"value"`
+	VarietyName string `json:"varietyName"`
+}
+
+// ConsumptionReport defines model for ConsumptionReport.
+type ConsumptionReport struct {
+	AsOf openapi_types.Date `json:"asOf"`
+
+	// ByMonth Giá trị đã xuất theo tháng của ngày xuất, cũ trước
+	ByMonth []ConsumptionMonth   `json:"byMonth"`
+	ByPlan  []ConsumptionPlanRow `json:"byPlan"`
+
+	// DeviationPct % chênh so với định mức đến hạn (dương là dùng nhiều hơn); không có khi chưa có định mức đến hạn có giá
+	DeviationPct *int                    `json:"deviationPct,omitempty"`
+	Items        []ConsumptionReportItem `json:"items"`
+
+	// PlanCount Số kế hoạch trong vụ
+	PlanCount int          `json:"planCount"`
+	Season    SeasonWindow `json:"season"`
+
+	// TopOver Vật tư vượt định mức nhiều nhất (theo giá trị); không có khi không vật tư nào vượt
+	TopOver *string `json:"topOver,omitempty"`
+
+	// Unpriced Tên vật tư đã xuất mà chưa có phiếu nhập Mua nào để tính giá
+	Unpriced []string `json:"unpriced"`
+
+	// Value Số tiền nguyên đồng, dạng chuỗi
+	Value Money `json:"value"`
+}
+
+// ConsumptionReportItem defines model for ConsumptionReportItem.
+type ConsumptionReportItem struct {
+	// Issued Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Issued       Quantity           `json:"issued"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Norm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Norm Quantity `json:"norm"`
+
+	// NormDue Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	NormDue Quantity `json:"normDue"`
+	Unit    string   `json:"unit"`
+
+	// Value Số tiền nguyên đồng, dạng chuỗi
+	Value *Money `json:"value,omitempty"`
+}
+
+// Contract defines model for Contract.
+type Contract struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount          Money               `json:"amount"`
+	BuyerContact    *string             `json:"buyerContact,omitempty"`
+	BuyerEmail      string              `json:"buyerEmail"`
+	BuyerName       string              `json:"buyerName"`
+	BuyerPartnerId  *openapi_types.UUID `json:"buyerPartnerId,omitempty"`
+	BuyerSignedAt   *time.Time          `json:"buyerSignedAt,omitempty"`
+	BuyerSignerName *string             `json:"buyerSignerName,omitempty"`
+	CancelReason    *string             `json:"cancelReason,omitempty"`
+
+	// CancelRequested Đã gửi bên mua xác nhận hủy hợp đồng đã ký (G6-09)
+	CancelRequested      bool                `json:"cancelRequested"`
+	Code                 string              `json:"code"`
+	CreatedAt            time.Time           `json:"createdAt"`
+	CreatedByName        string              `json:"createdByName"`
+	DeliverFrom          openapi_types.Date  `json:"deliverFrom"`
+	DeliverTo            openapi_types.Date  `json:"deliverTo"`
+	DistributorName      *string             `json:"distributorName,omitempty"`
+	DistributorPartnerId *openapi_types.UUID `json:"distributorPartnerId,omitempty"`
+	EffectiveOn          *openapi_types.Date `json:"effectiveOn,omitempty"`
+	HasQr                bool                `json:"hasQr"`
+	Id                   openapi_types.UUID  `json:"id"`
+	LinkExpiresAt        *time.Time          `json:"linkExpiresAt,omitempty"`
+
+	// LinkSentAt Lần gửi link ký (hoặc link xác nhận hủy) gần nhất còn hiệu lực
+	LinkSentAt *time.Time `json:"linkSentAt,omitempty"`
+
+	// Paid Số tiền nguyên đồng, dạng chuỗi
+	Paid Money `json:"paid"`
+
+	// Payments Các lần ghi đã thu, mới trước (chỉ có ở chi tiết hợp đồng)
+	Payments []ContractPayment  `json:"payments"`
+	PlanId   openapi_types.UUID `json:"planId"`
+
+	// PlanName Cây giống của kế hoạch, ví dụ "Lúa OM18"
+	PlanName string `json:"planName"`
+
+	// Price Số tiền nguyên đồng, dạng chuỗi
+	Price Money `json:"price"`
+
+	// PriceUnit Đơn vị giá: kg với tấn, kg; còn lại bằng unit
+	PriceUnit string `json:"priceUnit"`
+
+	// Product Hàng bán theo hợp đồng (G6-10): sản phẩm chính của kế hoạch (đ/kg) hoặc rơm cuộn (đ/cuộn)
+	Product     ContractProduct `json:"product"`
+	ProductName string          `json:"productName"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty Quantity `json:"qty"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind       SeasonKind `json:"seasonKind"`
+	SeasonYear       int        `json:"seasonYear"`
+	SellerSignedAt   *time.Time `json:"sellerSignedAt,omitempty"`
+	SellerSignerName *string    `json:"sellerSignerName,omitempty"`
+
+	// Status Trạng thái hợp đồng bán (FN-21 BR-01): Chờ ký, Đã ký, Hoàn thành, Đã hủy
+	Status ContractStatus `json:"status"`
+
+	// Unit Đơn vị số lượng: ton, kg, fruit, bunch (theo giống) hoặc roll (rơm cuộn)
+	Unit string `json:"unit"`
+}
+
+// ContractCounts defines model for ContractCounts.
+type ContractCounts struct {
+	All       int `json:"all"`
+	Completed int `json:"completed"`
+	Pending   int `json:"pending"`
+	Signed    int `json:"signed"`
+}
+
+// ContractInput defines model for ContractInput.
+type ContractInput struct {
+	// BuyerContact Người liên hệ (G6-08)
+	BuyerContact *string `json:"buyerContact,omitempty"`
+
+	// BuyerEmail Email nhận link ký, OTP và bản hợp đồng (G6-08)
+	BuyerEmail string `json:"buyerEmail"`
+	BuyerName  string `json:"buyerName"`
+
+	// BuyerPartnerId Đơn vị mua chọn từ danh bạ; bỏ trống là gõ tự do (BR-05)
+	BuyerPartnerId       *openapi_types.UUID `json:"buyerPartnerId,omitempty"`
+	DeliverFrom          openapi_types.Date  `json:"deliverFrom"`
+	DeliverTo            openapi_types.Date  `json:"deliverTo"`
+	DistributorName      *string             `json:"distributorName,omitempty"`
+	DistributorPartnerId *openapi_types.UUID `json:"distributorPartnerId,omitempty"`
+
+	// Id Id tạo trên máy; khi sửa thì bằng id trên đường dẫn
+	Id     openapi_types.UUID `json:"id"`
+	PlanId openapi_types.UUID `json:"planId"`
+
+	// Price Số tiền nguyên đồng, dạng chuỗi
+	Price Money `json:"price"`
+
+	// Product Hàng bán theo hợp đồng (G6-10): sản phẩm chính của kế hoạch (đ/kg) hoặc rơm cuộn (đ/cuộn)
+	Product ContractProduct `json:"product"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty Quantity `json:"qty"`
+}
+
+// ContractList defines model for ContractList.
+type ContractList struct {
+	Counts   ContractCounts `json:"counts"`
+	Items    []Contract     `json:"items"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"pageSize"`
+	Total    int            `json:"total"`
+}
+
+// ContractPayment defines model for ContractPayment.
+type ContractPayment struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount    Money              `json:"amount"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	PaidOn    openapi_types.Date `json:"paidOn"`
+}
+
+// ContractProduct Hàng bán theo hợp đồng (G6-10): sản phẩm chính của kế hoạch (đ/kg) hoặc rơm cuộn (đ/cuộn)
+type ContractProduct string
+
+// ContractProductOption defines model for ContractProductOption.
+type ContractProductOption struct {
+	// Available Sản lượng còn bán = total − contracted (BR-02); có thể âm khi sản lượng thực tế giảm
+	Available string `json:"available"`
+
+	// Basis Dự kiến (chưa có đợt thu), thực tế (đã có đợt thu), dự báo rơm (BR-03)
+	Basis ContractProductOptionBasis `json:"basis"`
+
+	// Contracted Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Contracted Quantity           `json:"contracted"`
+	PlanId     openapi_types.UUID `json:"planId"`
+	PlanName   string             `json:"planName"`
+	PriceUnit  string             `json:"priceUnit"`
+
+	// Product Hàng bán theo hợp đồng (G6-10): sản phẩm chính của kế hoạch (đ/kg) hoặc rơm cuộn (đ/cuộn)
+	Product     ContractProduct `json:"product"`
+	ProductName string          `json:"productName"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind `json:"seasonKind"`
+	SeasonYear int        `json:"seasonYear"`
+
+	// Total Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Total Quantity `json:"total"`
+	Unit  string   `json:"unit"`
+}
+
+// ContractProductOptionBasis Dự kiến (chưa có đợt thu), thực tế (đã có đợt thu), dự báo rơm (BR-03)
+type ContractProductOptionBasis string
+
+// ContractProductOptionList defines model for ContractProductOptionList.
+type ContractProductOptionList struct {
+	Items []ContractProductOption `json:"items"`
+}
+
+// ContractStatus Trạng thái hợp đồng bán (FN-21 BR-01): Chờ ký, Đã ký, Hoàn thành, Đã hủy
+type ContractStatus string
+
+// ContractTab Tab DSSanPham: Chờ ký, Đã ký, Hoàn thành
+type ContractTab string
+
+// CreateProcess defines model for CreateProcess.
+type CreateProcess struct {
+	// AnchorName Tên mốc gốc; không có là Ngày bắt đầu
+	AnchorName *string `json:"anchorName,omitempty"`
+
+	// Code Mã quy trình, ví dụ QT-LUA-OM18; không có thì server tự đặt
+	Code *string `json:"code,omitempty"`
+
+	// CropId Quy trình cây trồng; gửi đúng một trong cropId, livestockId
+	CropId *openapi_types.UUID `json:"cropId,omitempty"`
+
+	// LivestockBreedId Không bắt buộc; có thì phải thuộc vật nuôi đã chọn
+	LivestockBreedId *openapi_types.UUID `json:"livestockBreedId,omitempty"`
+
+	// LivestockId Quy trình vật nuôi; gửi đúng một trong cropId, livestockId
+	LivestockId *openapi_types.UUID `json:"livestockId,omitempty"`
+
+	// Name Tên quy trình, ví dụ Xoài - Quy trình chăm sóc
+	Name string `json:"name"`
+
+	// Stages Tên các giai đoạn theo thứ tự; không có là một giai đoạn Giai đoạn 1
+	Stages *[]string `json:"stages,omitempty"`
+
+	// VarietyId Không bắt buộc; có thì phải thuộc cây đã chọn
+	VarietyId *openapi_types.UUID `json:"varietyId,omitempty"`
+}
+
+// CreateSeasonYear defines model for CreateSeasonYear.
+type CreateSeasonYear struct {
+	// Seasons Đủ 4 mùa, mỗi loại một lần
+	Seasons []SeasonDates `json:"seasons"`
+	Year    int           `json:"year"`
+}
+
+// Crop defines model for Crop.
+type Crop struct {
+	// CropGroup Mã nhóm cây trong danh mục nhóm cây (FN-02 B1, Q-17 đổi 09/12: Admin thêm được). Ba nhóm gốc rice (Lúa), vegetable (Hoa màu), fruit (Cây ăn trái); nhóm Admin thêm có mã do server tạo
+	CropGroup     CropGroup          `json:"cropGroup"`
+	CropGroupName string             `json:"cropGroupName"`
+	Hidden        bool               `json:"hidden"`
+	Id            openapi_types.UUID `json:"id"`
+
+	// InUse Cây đã có giống, quy trình, kế hoạch hoặc diện tích HTX khai (không xóa được, chỉ ẩn)
+	InUse bool   `json:"inUse"`
+	Name  string `json:"name"`
+
+	// VarietyCount Số giống của cây, kể cả giống đang ẩn
+	VarietyCount int `json:"varietyCount"`
+}
+
+// CropGroup Mã nhóm cây trong danh mục nhóm cây (FN-02 B1, Q-17 đổi 09/12: Admin thêm được). Ba nhóm gốc rice (Lúa), vegetable (Hoa màu), fruit (Cây ăn trái); nhóm Admin thêm có mã do server tạo
+type CropGroup = string
+
+// CropGroupInput defines model for CropGroupInput.
+type CropGroupInput struct {
+	Name string `json:"name"`
+}
+
+// CropGroupItem defines model for CropGroupItem.
+type CropGroupItem struct {
+	// Builtin Nhóm gốc (Lúa, Hoa màu, Cây ăn trái), giữ quy tắc riêng như hệ số rơm cho Lúa; không xóa được
+	Builtin bool `json:"builtin"`
+
+	// Code Mã nhóm cây trong danh mục nhóm cây (FN-02 B1, Q-17 đổi 09/12: Admin thêm được). Ba nhóm gốc rice (Lúa), vegetable (Hoa màu), fruit (Cây ăn trái); nhóm Admin thêm có mã do server tạo
+	Code CropGroup `json:"code"`
+
+	// CropCount Số cây trồng trong nhóm, kể cả cây đang ẩn
+	CropCount int `json:"cropCount"`
+
+	// MachineTypeCount Số loại máy chọn riêng nhóm này
+	MachineTypeCount int    `json:"machineTypeCount"`
+	Name             string `json:"name"`
+}
+
+// CropGroupList defines model for CropGroupList.
+type CropGroupList struct {
+	Items []CropGroupItem `json:"items"`
+}
+
+// CropInput defines model for CropInput.
+type CropInput struct {
+	// CropGroup Mã nhóm cây trong danh mục nhóm cây (FN-02 B1, Q-17 đổi 09/12: Admin thêm được). Ba nhóm gốc rice (Lúa), vegetable (Hoa màu), fruit (Cây ăn trái); nhóm Admin thêm có mã do server tạo
+	CropGroup CropGroup `json:"cropGroup"`
+	Name      string    `json:"name"`
+}
+
+// CropLifecycle Loại cây ngắn ngày / lâu năm (FN-02 B2)
+type CropLifecycle string
+
+// CropList defines model for CropList.
+type CropList struct {
+	Items []Crop `json:"items"`
+}
+
+// DayPart Buổi: Sáng 06–12h, Chiều 12–18h, Tối 18–24h (FN-29 B3)
+type DayPart string
+
+// DebtItem defines model for DebtItem.
+type DebtItem struct {
+	Code string `json:"code"`
+
+	// Id Id phiếu xuất (kind = issue) hoặc phiếu dịch vụ (kind = service); "Ghi đã thu" gọi đường dẫn theo loại
+	Id       openapi_types.UUID `json:"id"`
+	IssuedOn openapi_types.Date `json:"issuedOn"`
+
+	// Kind Khoản nợ từ phiếu xuất bán vật tư hoặc từ phiếu dịch vụ thuê máy (FN-13 BR-03, FN-20 BR-03)
+	Kind DebtKind `json:"kind"`
+
+	// Paid Số tiền nguyên đồng, dạng chuỗi
+	Paid Money `json:"paid"`
+
+	// Remaining Số tiền nguyên đồng, dạng chuỗi
+	Remaining Money `json:"remaining"`
+
+	// Total Số tiền nguyên đồng, dạng chuỗi
+	Total Money `json:"total"`
+}
+
+// DebtKind Khoản nợ từ phiếu xuất bán vật tư hoặc từ phiếu dịch vụ thuê máy (FN-13 BR-03, FN-20 BR-03)
+type DebtKind string
+
+// DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
+type DeliveryPoint string
+
+// DiaryOverdue defines model for DiaryOverdue.
+type DiaryOverdue struct {
+	MaxDays int `json:"maxDays"`
+
+	// Staff Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
+	Staff ReportStaffRef `json:"staff"`
+	Steps int            `json:"steps"`
+}
+
+// DiaryPhoto defines model for DiaryPhoto.
+type DiaryPhoto struct {
+	Id       openapi_types.UUID `json:"id"`
+	Lat      *string            `json:"lat,omitempty"`
+	Lng      *string            `json:"lng,omitempty"`
+	StepId   openapi_types.UUID `json:"stepId"`
+	TakenAt  *time.Time         `json:"takenAt,omitempty"`
+	Uploaded bool               `json:"uploaded"`
+
+	// Url Link xem có hạn; chỉ có khi tệp đã lên kho
+	Url *string `json:"url,omitempty"`
+}
+
+// DiaryPlanRow defines model for DiaryPlanRow.
+type DiaryPlanRow struct {
+	Confirmed   int                `json:"confirmed"`
+	CropName    string             `json:"cropName"`
+	Due         int                `json:"due"`
+	PlanId      openapi_types.UUID `json:"planId"`
+	VarietyName string             `json:"varietyName"`
+}
+
+// DiaryReport defines model for DiaryReport.
+type DiaryReport struct {
+	AsOf    openapi_types.Date `json:"asOf"`
+	ByPlan  []DiaryPlanRow     `json:"byPlan"`
+	ByStaff []DiaryStaffRow    `json:"byStaff"`
+
+	// Due Số bước đến hạn (hạn ≤ hôm nay)
+	Due     int `json:"due"`
+	Late    int `json:"late"`
+	Missing int `json:"missing"`
+	OnTime  int `json:"onTime"`
+
+	// Overdue Thành viên có bước quá 7 ngày chưa xác nhận
+	Overdue []DiaryOverdue `json:"overdue"`
+	Season  SeasonWindow   `json:"season"`
+	Weeks   []DiaryWeek    `json:"weeks"`
+}
+
+// DiarySeason defines model for DiarySeason.
+type DiarySeason struct {
+	ConfirmedCount int               `json:"confirmedCount"`
+	DueCount       int               `json:"dueCount"`
+	Season         PlanSeasonSummary `json:"season"`
+	UpcomingCount  int               `json:"upcomingCount"`
+}
+
+// DiarySeasonList defines model for DiarySeasonList.
+type DiarySeasonList struct {
+	Items []DiarySeason `json:"items"`
+	Year  int           `json:"year"`
+	Years []int         `json:"years"`
+}
+
+// DiaryStaffRow defines model for DiaryStaffRow.
+type DiaryStaffRow struct {
+	Late    int `json:"late"`
+	Missing int `json:"missing"`
+	OnTime  int `json:"onTime"`
+
+	// Staff Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
+	Staff ReportStaffRef `json:"staff"`
+}
+
+// DiaryStep defines model for DiaryStep.
+type DiaryStep struct {
+	AdjustedAfterClose bool `json:"adjustedAfterClose"`
+
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa          *Quantity  `json:"areaHa,omitempty"`
+	ConfirmedAt     *time.Time `json:"confirmedAt,omitempty"`
+	ConfirmedByName *string    `json:"confirmedByName,omitempty"`
+
+	// Deviation Có thay đổi so với quy trình (BR-02 "Làm khác quy trình")
+	Deviation bool                `json:"deviation"`
+	DoneOn    *openapi_types.Date `json:"doneOn,omitempty"`
+
+	// DueOn Ngày bắt đầu làm được
+	DueOn openapi_types.Date `json:"dueOn"`
+
+	// DueUntil Hạn cuối; không có là không báo trễ
+	DueUntil        *openapi_types.Date `json:"dueUntil,omitempty"`
+	Guide           string              `json:"guide"`
+	Id              openapi_types.UUID  `json:"id"`
+	IsHarvest       bool                `json:"isHarvest"`
+	MachineTypeId   *openapi_types.UUID `json:"machineTypeId,omitempty"`
+	MachineTypeName *string             `json:"machineTypeName,omitempty"`
+	Machines        []MachineUse        `json:"machines"`
+	Materials       []MaterialUse       `json:"materials"`
+	Name            string              `json:"name"`
+	Note            *string             `json:"note,omitempty"`
+	PhotoCount      int                 `json:"photoCount"`
+	PhotoRequired   bool                `json:"photoRequired"`
+	PlanId          openapi_types.UUID  `json:"planId"`
+
+	// Position Số bước (1..N)
+	Position           int                 `json:"position"`
+	StageName          string              `json:"stageName"`
+	Status             DiaryStepStatus     `json:"status"`
+	SuggestedMaterials []SuggestedMaterial `json:"suggestedMaterials"`
+}
+
+// DiaryStepDetail defines model for DiaryStepDetail.
+type DiaryStepDetail struct {
+	Photos []DiaryPhoto `json:"photos"`
+	Plan   PlanSummary  `json:"plan"`
+	Step   DiaryStep    `json:"step"`
+}
+
+// DiaryStepList defines model for DiaryStepList.
+type DiaryStepList struct {
+	Plan  PlanSummary `json:"plan"`
+	Steps []DiaryStep `json:"steps"`
+}
+
+// DiaryStepStatus defines model for DiaryStepStatus.
+type DiaryStepStatus string
+
+// DiaryWeek defines model for DiaryWeek.
+type DiaryWeek struct {
+	Due       int                `json:"due"`
+	OnTime    int                `json:"onTime"`
+	WeekStart openapi_types.Date `json:"weekStart"`
+}
+
+// DiaryWorkInput defines model for DiaryWorkInput.
+type DiaryWorkInput struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa    Quantity           `json:"areaHa"`
+	Deviation bool               `json:"deviation"`
+	Machines  []MachineUseInput  `json:"machines"`
+	Materials []MaterialUse      `json:"materials"`
+	Note      *string            `json:"note,omitempty"`
+	StepId    openapi_types.UUID `json:"stepId"`
+}
+
+// ErrorCode defines model for ErrorCode.
+type ErrorCode string
+
+// FarmingStage Khâu canh tác của loại máy (FN-03 B3)
+type FarmingStage string
+
+// Feedback defines model for Feedback.
+type Feedback struct {
+	Content        string             `json:"content"`
+	CreatedAt      time.Time          `json:"createdAt"`
+	HtxId          openapi_types.UUID `json:"htxId"`
+	HtxName        string             `json:"htxName"`
+	Id             openapi_types.UUID `json:"id"`
+	ProcessCode    string             `json:"processCode"`
+	ProcessId      openapi_types.UUID `json:"processId"`
+	ProcessVersion int                `json:"processVersion"`
+	SenderName     string             `json:"senderName"`
+	Status         FeedbackStatus     `json:"status"`
+}
+
+// FeedbackList defines model for FeedbackList.
+type FeedbackList struct {
+	Items    []Feedback `json:"items"`
+	NewCount int        `json:"newCount"`
+	Total    int        `json:"total"`
+}
+
+// FeedbackStatus defines model for FeedbackStatus.
+type FeedbackStatus string
+
+// FieldError defines model for FieldError.
+type FieldError struct {
+	Message string `json:"message"`
+
+	// Path Tên trường, ví dụ phone
+	Path string `json:"path"`
+}
+
+// ForgotPasswordRequest defines model for ForgotPasswordRequest.
+type ForgotPasswordRequest struct {
+	// Login Số điện thoại hoặc email đã đăng ký
+	Login string `json:"login"`
+}
+
+// HarvestBatch defines model for HarvestBatch.
+type HarvestBatch struct {
+	AdjustedAfterClose bool `json:"adjustedAfterClose"`
+
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa        *Quantity          `json:"areaHa,omitempty"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	CreatedByName string             `json:"createdByName"`
+	HarvestedOn   openapi_types.Date `json:"harvestedOn"`
+
+	// HeadCount Số con xuất chuồng trong đợt (kế hoạch vật nuôi)
+	HeadCount *int               `json:"headCount,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+	Machines  []MachineUse       `json:"machines"`
+
+	// MoisturePct Độ ẩm %, chỉ với lúa
+	MoisturePct *string            `json:"moisturePct,omitempty"`
+	Note        *string            `json:"note,omitempty"`
+	PlanId      openapi_types.UUID `json:"planId"`
+
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+
+	// Unit Đơn vị sản lượng của giống (FN-02 B2)
+	Unit YieldUnit `json:"unit"`
+}
+
+// HarvestInput defines model for HarvestInput.
+type HarvestInput struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa      *Quantity          `json:"areaHa,omitempty"`
+	HarvestedOn openapi_types.Date `json:"harvestedOn"`
+
+	// HeadCount Số con xuất chuồng, bắt buộc với kế hoạch vật nuôi; tổng các đợt không vượt số con của kế hoạch
+	HeadCount *int `json:"headCount,omitempty"`
+
+	// Id Bắt buộc khi tạo (UUID tạo trên máy)
+	Id       *openapi_types.UUID `json:"id,omitempty"`
+	Machines []MachineUseInput   `json:"machines"`
+
+	// MoisturePct Độ ẩm %, chỉ với lúa, không bắt buộc (G4-09)
+	MoisturePct *string `json:"moisturePct,omitempty"`
+	Note        *string `json:"note,omitempty"`
+
+	// PlanId Bắt buộc khi tạo
+	PlanId *openapi_types.UUID `json:"planId,omitempty"`
+
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+	Reason   *string  `json:"reason,omitempty"`
+}
+
+// HarvestMode Thu hoạch một lần / nhiều đợt (FN-02 B2, BR-02)
+type HarvestMode string
+
+// HarvestOverview defines model for HarvestOverview.
+type HarvestOverview struct {
+	// Finished Bước Thu hoạch đã hoàn thành
+	Finished bool `json:"finished"`
+
+	// HarvestedHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	HarvestedHa Quantity `json:"harvestedHa"`
+
+	// HeadCount Số con của kế hoạch vật nuôi
+	HeadCount *int `json:"headCount,omitempty"`
+
+	// HeadOut Số con đã xuất chuồng (kế hoạch vật nuôi)
+	HeadOut *int           `json:"headOut,omitempty"`
+	Items   []HarvestBatch `json:"items"`
+	Plan    PlanSummary    `json:"plan"`
+
+	// TotalQuantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	TotalQuantity Quantity `json:"totalQuantity"`
 }
 
 // HealthStatus defines model for HealthStatus.
@@ -106,24 +3237,725 @@ type HealthStatus struct {
 // HealthStatusStatus defines model for HealthStatus.Status.
 type HealthStatusStatus string
 
-// Household defines model for Household.
-type Household struct {
-	Address    *string            `json:"address"`
-	Code       string             `json:"code"`
-	CreatedAt  time.Time          `json:"createdAt"`
-	HeadName   string             `json:"headName"`
-	HtxId      openapi_types.UUID `json:"htxId"`
-	Id         openapi_types.UUID `json:"id"`
-	LandAreaHa string             `json:"landAreaHa"`
-	Phone      *string            `json:"phone"`
+// HomeInfo defines model for HomeInfo.
+type HomeInfo struct {
+	// Declared Quản lý HTX đã lưu khai báo lần đầu (FN-12 B5)
+	Declared bool               `json:"declared"`
+	FullName string             `json:"fullName"`
+	HtxId    openapi_types.UUID `json:"htxId"`
+	HtxName  string             `json:"htxName"`
+
+	// Modules Đủ 10 module theo thứ tự ModuleKey. Lưới trang chủ = enabled và level khác none (FN-28 BR-01).
+	Modules  []ModuleAccess `json:"modules"`
+	Position *Position      `json:"position"`
+
+	// Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
+	Role Role `json:"role"`
+
+	// TermsAccepted HTX đã đồng ý điều khoản (FN-12 B1)
+	TermsAccepted       bool `json:"termsAccepted"`
+	UnreadNotifications int  `json:"unreadNotifications"`
 }
 
-// HouseholdList defines model for HouseholdList.
-type HouseholdList struct {
-	Items    []Household `json:"items"`
-	Page     int         `json:"page"`
-	PageSize int         `json:"pageSize"`
-	Total    int         `json:"total"`
+// HtxDetail defines model for HtxDetail.
+type HtxDetail struct {
+	// ActiveManagerCount Số Quản lý HTX đang hoạt động; 0 thì cần thêm Quản lý HTX (Mục IV.5)
+	ActiveManagerCount int `json:"activeManagerCount"`
+
+	// Address Địa chỉ đầy đủ để hiển thị
+	Address        string             `json:"address"`
+	CommuneCode    *string            `json:"communeCode"`
+	CommuneName    *string            `json:"communeName"`
+	CreatedAt      time.Time          `json:"createdAt"`
+	EnabledModules []ModuleKey        `json:"enabledModules"`
+	Hamlet         *string            `json:"hamlet"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// LegacyAddress Địa chỉ gõ tự do của HTX tạo trước G2; sửa HTX thì phải chọn tỉnh, xã
+	LegacyAddress       *string `json:"legacyAddress"`
+	Name                string  `json:"name"`
+	ProvinceCode        *string `json:"provinceCode"`
+	ProvinceName        *string `json:"provinceName"`
+	RegistrationNo      string  `json:"registrationNo"`
+	Representative      *string `json:"representative"`
+	RepresentativePhone *string `json:"representativePhone"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status        RecordStatus `json:"status"`
+	StreetAddress *string      `json:"streetAddress"`
+	UpdatedAt     time.Time    `json:"updatedAt"`
+	UserCount     int          `json:"userCount"`
+}
+
+// HtxInput defines model for HtxInput.
+type HtxInput struct {
+	// CommuneCode Mã xã/phường thuộc tỉnh đã chọn
+	CommuneCode string `json:"communeCode"`
+
+	// Hamlet Ấp, gõ thêm
+	Hamlet *string `json:"hamlet"`
+
+	// Modules Module bật; ít nhất một module
+	Modules []ModuleKey `json:"modules"`
+	Name    string      `json:"name"`
+
+	// ProvinceCode Mã tỉnh ĐVHC 2025 còn hiệu lực
+	ProvinceCode string `json:"provinceCode"`
+
+	// RegistrationNo Số ĐKKD, duy nhất trong hệ thống (BR-01)
+	RegistrationNo string `json:"registrationNo"`
+	Representative string `json:"representative"`
+
+	// RepresentativePhone 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+	RepresentativePhone Phone10 `json:"representativePhone"`
+
+	// StreetAddress Số nhà, gõ thêm
+	StreetAddress *string `json:"streetAddress"`
+}
+
+// HtxList defines model for HtxList.
+type HtxList struct {
+	Counts   StatusCounts `json:"counts"`
+	Items    []HtxSummary `json:"items"`
+	Page     int          `json:"page"`
+	PageSize int          `json:"pageSize"`
+	Total    int          `json:"total"`
+}
+
+// HtxOverview defines model for HtxOverview.
+type HtxOverview struct {
+	Activities []AdminActivity `json:"activities"`
+
+	// LivestockHeads Tổng số con của các kế hoạch vật nuôi của mùa
+	LivestockHeads int `json:"livestockHeads"`
+
+	// LowStock Số loại sắp hết (tồn ≤ mức tối thiểu)
+	LowStock int `json:"lowStock"`
+
+	// Materials Số loại vật tư còn tồn
+	Materials    int    `json:"materials"`
+	ModulesOn    int    `json:"modulesOn"`
+	ModulesTotal int    `json:"modulesTotal"`
+	OnTimePct    int    `json:"onTimePct"`
+	PlanAreaHa   string `json:"planAreaHa"`
+
+	// Plans Số kế hoạch của mùa, gồm cả kế hoạch vật nuôi
+	Plans          int               `json:"plans"`
+	Progress       []HtxPlanProgress `json:"progress"`
+	Season         *AdminSeasonRef   `json:"season,omitempty"`
+	StepsConfirmed int               `json:"stepsConfirmed"`
+	StepsDue       int               `json:"stepsDue"`
+
+	// Varieties Tên giống cây và giống vật nuôi của các kế hoạch
+	Varieties []string `json:"varieties"`
+}
+
+// HtxPlanProgress defines model for HtxPlanProgress.
+type HtxPlanProgress struct {
+	Done   int                `json:"done"`
+	Label  string             `json:"label"`
+	PlanId openapi_types.UUID `json:"planId"`
+	Total  int                `json:"total"`
+}
+
+// HtxProfile defines model for HtxProfile.
+type HtxProfile struct {
+	// Address Địa chỉ đầy đủ để hiển thị (ấp, xã, tỉnh)
+	Address string `json:"address"`
+
+	// Areas Diện tích sản xuất theo cây trồng của phiên bản hiện hành (KhaiBaoHTX), sắp theo nhóm cây rồi tên; phiên bản khai trước 09/12 chỉ có tổng nên rỗng
+	Areas []LandUseArea `json:"areas"`
+
+	// CanEdit Người xem là Quản lý HTX (FN-12 BR-02, AC-03)
+	CanEdit     bool    `json:"canEdit"`
+	CommuneCode *string `json:"communeCode"`
+
+	// CreatedAt Ngày vào hệ thống
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DeclaredAt Lần lưu khai báo đầu; null là chưa khai báo
+	DeclaredAt *time.Time `json:"declaredAt"`
+	Hamlet     *string    `json:"hamlet"`
+
+	// HouseholdCount Số nông hộ (D18, G3-01)
+	HouseholdCount *int `json:"householdCount"`
+
+	// HqLat Vĩ độ trụ sở, chuỗi thập phân
+	HqLat *string `json:"hqLat"`
+
+	// HqLng Kinh độ trụ sở, chuỗi thập phân
+	HqLng           *string             `json:"hqLng"`
+	Id              openapi_types.UUID  `json:"id"`
+	LandEffectiveOn *openapi_types.Date `json:"landEffectiveOn"`
+
+	// Name Tên HTX do Admin đặt (FN-06), HTX không sửa
+	Name         string  `json:"name"`
+	ProvinceCode *string `json:"provinceCode"`
+
+	// RegistrationNo Số ĐKKD, cũng là mã HTX (O-09)
+	RegistrationNo      string  `json:"registrationNo"`
+	Representative      *string `json:"representative"`
+	RepresentativePhone *string `json:"representativePhone"`
+	StreetAddress       *string `json:"streetAddress"`
+	TermsAccepted       bool    `json:"termsAccepted"`
+
+	// TotalAreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	TotalAreaHa Quantity `json:"totalAreaHa"`
+}
+
+// HtxProfileInput defines model for HtxProfileInput.
+type HtxProfileInput struct {
+	// Areas Diện tích sản xuất theo cây trồng trong danh mục, mỗi cây một dòng; rỗng là chưa nhập (bị chặn khi lưu). Lỗi trường ở `areas` (cả danh sách), `areas.{i}.cropId` hoặc `areas.{i}.areaHa`
+	Areas               []LandUseAreaInput `json:"areas"`
+	CommuneCode         string             `json:"communeCode"`
+	Hamlet              *string            `json:"hamlet"`
+	HouseholdCount      *int               `json:"householdCount"`
+	HqLat               *string            `json:"hqLat"`
+	HqLng               *string            `json:"hqLng"`
+	ProvinceCode        string             `json:"provinceCode"`
+	RegistrationNo      string             `json:"registrationNo"`
+	Representative      string             `json:"representative"`
+	RepresentativePhone string             `json:"representativePhone"`
+	StreetAddress       *string            `json:"streetAddress"`
+}
+
+// HtxRef defines model for HtxRef.
+type HtxRef struct {
+	Id           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+	ProvinceName *string            `json:"provinceName"`
+}
+
+// HtxRefList defines model for HtxRefList.
+type HtxRefList struct {
+	Items []HtxRef `json:"items"`
+}
+
+// HtxSeasonInput defines model for HtxSeasonInput.
+type HtxSeasonInput struct {
+	EndsOn   openapi_types.Date `json:"endsOn"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+}
+
+// HtxSummary defines model for HtxSummary.
+type HtxSummary struct {
+	// Address Địa bàn để hiển thị (xã, tỉnh; HTX tạo trước G2 là địa chỉ gõ tự do)
+	Address        string             `json:"address"`
+	EnabledModules []ModuleKey        `json:"enabledModules"`
+	Id             openapi_types.UUID `json:"id"`
+	Name           string             `json:"name"`
+	RegistrationNo string             `json:"registrationNo"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
+
+	// UserCount Số tài khoản của HTX (kể cả đã khóa); 0 thì hiện nhãn "Chưa có người dùng" (BR-05)
+	UserCount int `json:"userCount"`
+}
+
+// InventoryOverview defines model for InventoryOverview.
+type InventoryOverview struct {
+	DraftStocktakeId  *openapi_types.UUID `json:"draftStocktakeId"`
+	IssuesThisMonth   int                 `json:"issuesThisMonth"`
+	Items             []StockItem         `json:"items"`
+	LastStocktakeOn   *openapi_types.Date `json:"lastStocktakeOn"`
+	LowCount          int                 `json:"lowCount"`
+	MaterialCount     int                 `json:"materialCount"`
+	ReceiptsThisMonth int                 `json:"receiptsThisMonth"`
+	WarehouseName     string              `json:"warehouseName"`
+}
+
+// Issue defines model for Issue.
+type Issue struct {
+	CancelReason *string `json:"cancelReason"`
+	Cancelled    bool    `json:"cancelled"`
+
+	// Code PX-yyyy-xxxx
+	Code          string             `json:"code"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	CreatedByName string             `json:"createdByName"`
+	Id            openapi_types.UUID `json:"id"`
+	IssuedOn      openapi_types.Date `json:"issuedOn"`
+	Lines         []IssueLine        `json:"lines"`
+	Note          *string            `json:"note"`
+
+	// Paid Đã thu (phiếu bán)
+	Paid     *string             `json:"paid"`
+	Payment  *PaymentStatus      `json:"payment"`
+	PlanId   *openapi_types.UUID `json:"planId"`
+	PlanName *string             `json:"planName"`
+
+	// Purpose Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho thành viên HTX, Khác
+	Purpose IssuePurpose `json:"purpose"`
+	Reason  *string      `json:"reason"`
+
+	// Remaining Còn nợ (phiếu bán Ghi nợ)
+	Remaining *string             `json:"remaining"`
+	StaffId   openapi_types.UUID  `json:"staffId"`
+	StaffName string              `json:"staffName"`
+	StepId    *openapi_types.UUID `json:"stepId"`
+	StepName  *string             `json:"stepName"`
+
+	// Stock Tồn còn lại của các vật tư trong phiếu (PhieuXuatXong)
+	Stock []StockItem `json:"stock"`
+
+	// Total Thành tiền (phiếu bán)
+	Total *string `json:"total"`
+}
+
+// IssueInput defines model for IssueInput.
+type IssueInput struct {
+	// Id UUID tạo trên máy
+	Id       *openapi_types.UUID `json:"id,omitempty"`
+	IssuedOn openapi_types.Date  `json:"issuedOn"`
+	Lines    []IssueLineInput    `json:"lines"`
+	Note     *string             `json:"note,omitempty"`
+
+	// Payment Đã thu, Ghi nợ
+	Payment *PaymentStatus `json:"payment,omitempty"`
+
+	// PlanId Bắt buộc khi Dùng cho kế hoạch
+	PlanId *openapi_types.UUID `json:"planId,omitempty"`
+
+	// Purpose Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho thành viên HTX, Khác
+	Purpose IssuePurpose `json:"purpose"`
+
+	// Reason Lý do xuất, bắt buộc với mục đích Khác (G5-09)
+	Reason *string `json:"reason,omitempty"`
+
+	// StaffId Người nhận (cho kế hoạch, khác) hoặc thành viên mua (bán)
+	StaffId *openapi_types.UUID `json:"staffId,omitempty"`
+
+	// StepId Bước quy trình của kế hoạch
+	StepId *openapi_types.UUID `json:"stepId,omitempty"`
+}
+
+// IssueLine defines model for IssueLine.
+type IssueLine struct {
+	Amount       *string            `json:"amount"`
+	Id           openapi_types.UUID `json:"id"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty       Quantity `json:"qty"`
+	Unit      string   `json:"unit"`
+	UnitPrice *string  `json:"unitPrice"`
+}
+
+// IssueLineInput defines model for IssueLineInput.
+type IssueLineInput struct {
+	MaterialId openapi_types.UUID `json:"materialId"`
+	Qty        string             `json:"qty"`
+
+	// UnitPrice Giá bán (đồng), bắt buộc khi bán cho thành viên HTX
+	UnitPrice *string `json:"unitPrice,omitempty"`
+}
+
+// IssueList defines model for IssueList.
+type IssueList struct {
+	// Counts Số phiếu mỗi tab theo ô tìm kiếm hiện tại
+	Counts   IssueTabCounts `json:"counts"`
+	Items    []IssueSummary `json:"items"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"pageSize"`
+	Total    int            `json:"total"`
+}
+
+// IssuePurpose Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho thành viên HTX, Khác
+type IssuePurpose string
+
+// IssueSummary defines model for IssueSummary.
+type IssueSummary struct {
+	Cancelled bool               `json:"cancelled"`
+	Code      string             `json:"code"`
+	Id        openapi_types.UUID `json:"id"`
+	IssuedOn  openapi_types.Date `json:"issuedOn"`
+	Lines     []IssueLine        `json:"lines"`
+
+	// Payment Chỉ với phiếu bán (Đã thu / Ghi nợ)
+	Payment *PaymentStatus `json:"payment"`
+
+	// Purpose Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho thành viên HTX, Khác
+	Purpose  IssuePurpose `json:"purpose"`
+	StepName *string      `json:"stepName"`
+
+	// Target Kế hoạch (cho kế hoạch) hoặc thành viên HTX (bán, khác)
+	Target string  `json:"target"`
+	Total  *string `json:"total"`
+}
+
+// IssueTabCounts Số phiếu mỗi tab theo ô tìm kiếm hiện tại
+type IssueTabCounts struct {
+	All   int `json:"all"`
+	Other int `json:"other"`
+	Plan  int `json:"plan"`
+	Sale  int `json:"sale"`
+}
+
+// LandAreaHistory defines model for LandAreaHistory.
+type LandAreaHistory struct {
+	Items []LandAreaVersion `json:"items"`
+}
+
+// LandAreaVersion defines model for LandAreaVersion.
+type LandAreaVersion struct {
+	CreatedAt     time.Time `json:"createdAt"`
+	CreatedByName string    `json:"createdByName"`
+
+	// EffectiveOn Ngày hiệu lực (BR-03)
+	EffectiveOn openapi_types.Date `json:"effectiveOn"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// TotalHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	TotalHa Quantity `json:"totalHa"`
+}
+
+// LandFree defines model for LandFree.
+type LandFree struct {
+	// DeclaredHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	DeclaredHa Quantity `json:"declaredHa"`
+
+	// FreeHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	FreeHa Quantity `json:"freeHa"`
+
+	// UsedHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UsedHa Quantity `json:"usedHa"`
+}
+
+// LandUseArea defines model for LandUseArea.
+type LandUseArea struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// CropGroup Mã nhóm cây trong danh mục nhóm cây (FN-02 B1, Q-17 đổi 09/12: Admin thêm được). Ba nhóm gốc rice (Lúa), vegetable (Hoa màu), fruit (Cây ăn trái); nhóm Admin thêm có mã do server tạo
+	CropGroup CropGroup          `json:"cropGroup"`
+	CropId    openapi_types.UUID `json:"cropId"`
+	CropName  string             `json:"cropName"`
+}
+
+// LandUseAreaInput defines model for LandUseAreaInput.
+type LandUseAreaInput struct {
+	// AreaHa Diện tích (ha) lớn hơn 0, chuỗi số thập phân tối đa 3 chữ số lẻ
+	AreaHa string `json:"areaHa"`
+
+	// CropId Cây trong danh mục cây trồng (đang hiện, hoặc đã có trong phiên bản hiện hành)
+	CropId openapi_types.UUID `json:"cropId"`
+}
+
+// LastRoleInput defines model for LastRoleInput.
+type LastRoleInput struct {
+	HtxId openapi_types.UUID `json:"htxId"`
+}
+
+// LedgerHistory defines model for LedgerHistory.
+type LedgerHistory struct {
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind SeasonKind `json:"kind"`
+
+	// ProfitPerHa Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+	ProfitPerHa SignedMoney        `json:"profitPerHa"`
+	SeasonId    openapi_types.UUID `json:"seasonId"`
+	Year        int                `json:"year"`
+}
+
+// LedgerReport defines model for LedgerReport.
+type LedgerReport struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// AvgPrice Số tiền nguyên đồng, dạng chuỗi
+	AvgPrice *Money `json:"avgPrice,omitempty"`
+
+	// History 4 vụ gần nhất tới vụ đang xem
+	History []LedgerHistory `json:"history"`
+
+	// MainKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	MainKg *Quantity `json:"mainKg,omitempty"`
+
+	// MaterialCost Số tiền nguyên đồng, dạng chuỗi
+	MaterialCost Money `json:"materialCost"`
+
+	// Production Sản lượng thành viên khai báo (đợt thu) theo đơn vị, chỉ kế hoạch cây trồng
+	Production []UnitQuantity `json:"production"`
+
+	// Profit Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+	Profit SignedMoney `json:"profit"`
+
+	// ProfitPerHa Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+	ProfitPerHa SignedMoney `json:"profitPerHa"`
+
+	// SalesRevenue Số tiền nguyên đồng, dạng chuỗi
+	SalesRevenue Money        `json:"salesRevenue"`
+	Season       SeasonWindow `json:"season"`
+
+	// ServiceCost Số tiền nguyên đồng, dạng chuỗi
+	ServiceCost Money `json:"serviceCost"`
+}
+
+// Link defines model for Link.
+type Link struct {
+	Actions        LinkActions `json:"actions"`
+	AdminDecidedAt *time.Time  `json:"adminDecidedAt"`
+
+	// ByAdmin Admin tạo (WebTaoLienKet)
+	ByAdmin bool `json:"byAdmin"`
+
+	// DataTypes Loại dữ liệu đang được xem (hoặc sẽ được xem khi duyệt)
+	DataTypes []LinkDataType `json:"dataTypes"`
+
+	// EndsOn Ngày cuối còn hiệu lực
+	EndsOn *openapi_types.Date `json:"endsOn"`
+	Id     openapi_types.UUID  `json:"id"`
+
+	// Months Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)
+	Months LinkMonths `json:"months"`
+
+	// Outgoing HTX của người gọi là bên xin xem (luôn false với Admin)
+	Outgoing bool `json:"outgoing"`
+
+	// Owner HTX có dữ liệu
+	Owner          HtxRef     `json:"owner"`
+	OwnerDecidedAt *time.Time `json:"ownerDecidedAt"`
+
+	// ParentId Yêu cầu xin thêm dữ liệu của liên kết này
+	ParentId *openapi_types.UUID `json:"parentId"`
+
+	// PendingExtra Yêu cầu xin thêm dữ liệu đang chờ (G7-16)
+	PendingExtra    *LinkExtra `json:"pendingExtra"`
+	Reason          *string    `json:"reason"`
+	RejectReason    *string    `json:"rejectReason"`
+	RejectedByAdmin bool       `json:"rejectedByAdmin"`
+	RequestedAt     time.Time  `json:"requestedAt"`
+	RequestedByName *string    `json:"requestedByName"`
+
+	// RequestedTypes Loại dữ liệu HTX xin lúc gửi
+	RequestedTypes []LinkDataType      `json:"requestedTypes"`
+	RevokedAt      *time.Time          `json:"revokedAt"`
+	StartsOn       *openapi_types.Date `json:"startsOn"`
+
+	// Status Liên kết HTX (FN-26, FN-27): chờ HTX đồng ý, chờ Admin duyệt, đang liên kết, hết hạn, đã thu hồi, bị từ chối; merged là yêu cầu xin thêm đã gộp vào liên kết cũ (G7-16)
+	Status LinkStatus `json:"status"`
+
+	// Viewer HTX xin xem
+	Viewer HtxRef `json:"viewer"`
+}
+
+// LinkActions defines model for LinkActions.
+type LinkActions struct {
+	// Decide Quản lý HTX có dữ liệu đồng ý hoặc từ chối được (đang chờ HTX đồng ý)
+	Decide bool `json:"decide"`
+
+	// RequestMore "Xin thêm dữ liệu" được (Quản lý HTX xin, liên kết đang chạy, chưa có yêu cầu thêm đang chờ)
+	RequestMore bool `json:"requestMore"`
+
+	// View Mở được XemLienKet (đủ điều kiện FN-07 BR-03)
+	View bool `json:"view"`
+}
+
+// LinkCounts defines model for LinkCounts.
+type LinkCounts struct {
+	Active   int `json:"active"`
+	Incoming int `json:"incoming"`
+	Sent     int `json:"sent"`
+}
+
+// LinkDataType Loại dữ liệu chia sẻ (FN-26 BR-03, G7-11): lịch thời vụ, nhật ký, năng suất, giá vật tư, giá bán, truy xuất QR
+type LinkDataType string
+
+// LinkDecision Quyết định trên DuyetLienKet, WebDuyetLienKet: Đồng ý chia sẻ / Duyệt, hoặc Từ chối
+type LinkDecision string
+
+// LinkDecisionInput defines model for LinkDecisionInput.
+type LinkDecisionInput struct {
+	// DataTypes Khi đồng ý/duyệt; chỉ bớt trong các loại đang xin (FN-27 BR-04, G7-14). Bỏ trống là giữ nguyên
+	DataTypes *[]LinkDataType `json:"dataTypes"`
+
+	// Decision Quyết định trên DuyetLienKet, WebDuyetLienKet: Đồng ý chia sẻ / Duyệt, hoặc Từ chối
+	Decision LinkDecision `json:"decision"`
+	Months   *LinkMonths  `json:"months"`
+
+	// Reason Lý do từ chối; Admin từ chối thì bắt buộc
+	Reason *string `json:"reason"`
+}
+
+// LinkExtra defines model for LinkExtra.
+type LinkExtra struct {
+	DataTypes []LinkDataType     `json:"dataTypes"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Status Liên kết HTX (FN-26, FN-27): chờ HTX đồng ý, chờ Admin duyệt, đang liên kết, hết hạn, đã thu hồi, bị từ chối; merged là yêu cầu xin thêm đã gộp vào liên kết cũ (G7-16)
+	Status LinkStatus `json:"status"`
+}
+
+// LinkHtxOptionList defines model for LinkHtxOptionList.
+type LinkHtxOptionList struct {
+	Items []HtxRef `json:"items"`
+}
+
+// LinkInput defines model for LinkInput.
+type LinkInput struct {
+	DataTypes []LinkDataType `json:"dataTypes"`
+
+	// Id UUID tạo trên máy
+	Id openapi_types.UUID `json:"id"`
+
+	// Months Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)
+	Months LinkMonths `json:"months"`
+
+	// OwnerHtxId HTX muốn xem dữ liệu
+	OwnerHtxId openapi_types.UUID `json:"ownerHtxId"`
+
+	// ParentId "Xin thêm dữ liệu" trên liên kết đang chạy (G7-16); duyệt xong gộp vào liên kết cũ, giữ thời hạn cũ
+	ParentId *openapi_types.UUID `json:"parentId"`
+	Reason   *string             `json:"reason"`
+}
+
+// LinkList defines model for LinkList.
+type LinkList struct {
+	Counts LinkCounts `json:"counts"`
+	Items  []Link     `json:"items"`
+}
+
+// LinkLot defines model for LinkLot.
+type LinkLot struct {
+	// Code Mã QR
+	Code        string    `json:"code"`
+	CreatedAt   time.Time `json:"createdAt"`
+	ProductName string    `json:"productName"`
+
+	// Url Trang truy xuất công khai {PUBLIC_WEB_URL}/t/{code}
+	Url string `json:"url"`
+}
+
+// LinkMetric Dòng so sánh trên XemLienKet (G7-12). Lịch vụ: ngày bắt đầu, diện tích lúa, giống chính, % đã xuống giống, bước hiện tại. Nhật ký: số bước đã xác nhận, bước gần nhất, ngày bước gần nhất. Sản lượng: dự kiến, đã thu theo cây. Giá vật tư, giá bán theo mặt hàng. Truy xuất QR: số lô.
+type LinkMetric string
+
+// LinkMonths Thời hạn: 3 tháng, 6 tháng, 1 năm (G7-13)
+type LinkMonths int
+
+// LinkRow defines model for LinkRow.
+type LinkRow struct {
+	// Kind Kiểu giá trị để app định dạng: ngày (yyyy-MM-dd), diện tích ha, chữ, phần trăm, tỉ số "a/b", khối lượng, tiền (đồng), số đếm
+	Kind LinkValueKind `json:"kind"`
+
+	// Label Tên cây trồng, vật tư hoặc sản phẩm của dòng
+	Label *string `json:"label"`
+
+	// Metric Dòng so sánh trên XemLienKet (G7-12). Lịch vụ: ngày bắt đầu, diện tích lúa, giống chính, % đã xuống giống, bước hiện tại. Nhật ký: số bước đã xác nhận, bước gần nhất, ngày bước gần nhất. Sản lượng: dự kiến, đã thu theo cây. Giá vật tư, giá bán theo mặt hàng. Truy xuất QR: số lô.
+	Metric LinkMetric `json:"metric"`
+
+	// Mine Giá trị của HTX mình; null là chưa có
+	Mine *string `json:"mine"`
+
+	// Owner Giá trị của HTX có dữ liệu; null là chưa có
+	Owner *string `json:"owner"`
+
+	// Unit Đơn vị (sản lượng theo yieldUnit; vật tư, sản phẩm theo đơn vị ghi trên phiếu, hợp đồng)
+	Unit *string `json:"unit"`
+}
+
+// LinkStatus Liên kết HTX (FN-26, FN-27): chờ HTX đồng ý, chờ Admin duyệt, đang liên kết, hết hạn, đã thu hồi, bị từ chối; merged là yêu cầu xin thêm đã gộp vào liên kết cũ (G7-16)
+type LinkStatus string
+
+// LinkTab Tab DSLienKet: Đang liên kết, Yêu cầu đến, Đã gửi
+type LinkTab string
+
+// LinkValueKind Kiểu giá trị để app định dạng: ngày (yyyy-MM-dd), diện tích ha, chữ, phần trăm, tỉ số "a/b", khối lượng, tiền (đồng), số đếm
+type LinkValueKind string
+
+// LinkView defines model for LinkView.
+type LinkView struct {
+	Link Link `json:"link"`
+
+	// Lots Truy xuất QR - lô của HTX có dữ liệu, mới nhất trước, tối đa 50
+	Lots []LinkLot `json:"lots"`
+	Rows []LinkRow `json:"rows"`
+
+	// Season Mùa đang chạy của HTX mình (Lịch vụ, Nhật ký, Sản lượng); null khi không có
+	Season *SeasonWindow `json:"season"`
+
+	// Type Loại dữ liệu chia sẻ (FN-26 BR-03, G7-11): lịch thời vụ, nhật ký, năng suất, giá vật tư, giá bán, truy xuất QR
+	Type LinkDataType `json:"type"`
+}
+
+// Livestock defines model for Livestock.
+type Livestock struct {
+	// BreedCount Số giống của vật nuôi, kể cả giống đang ẩn
+	BreedCount int                `json:"breedCount"`
+	Hidden     bool               `json:"hidden"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// InUse Vật nuôi đã có giống hoặc quy trình (không xóa được, chỉ ẩn)
+	InUse bool   `json:"inUse"`
+	Name  string `json:"name"`
+}
+
+// LivestockBreed defines model for LivestockBreed.
+type LivestockBreed struct {
+	Hidden bool               `json:"hidden"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// InUse Giống đã có quy trình (không xóa được, chỉ ẩn)
+	InUse          bool               `json:"inUse"`
+	LivestockId    openapi_types.UUID `json:"livestockId"`
+	LivestockName  string             `json:"livestockName"`
+	Name           string             `json:"name"`
+	RaisingDaysMax *int               `json:"raisingDaysMax,omitempty"`
+	RaisingDaysMin *int               `json:"raisingDaysMin,omitempty"`
+	UpdatedAt      time.Time          `json:"updatedAt"`
+
+	// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+	YieldUnit YieldUnit `json:"yieldUnit"`
+}
+
+// LivestockBreedInput defines model for LivestockBreedInput.
+type LivestockBreedInput struct {
+	LivestockId    openapi_types.UUID `json:"livestockId"`
+	Name           string             `json:"name"`
+	RaisingDaysMax *int               `json:"raisingDaysMax,omitempty"`
+
+	// RaisingDaysMin Thời gian nuôi (ngày), cho phép khoảng; bỏ trống cả hai khi không áp dụng
+	RaisingDaysMin *int `json:"raisingDaysMin,omitempty"`
+
+	// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+	YieldUnit YieldUnit `json:"yieldUnit"`
+}
+
+// LivestockBreedList defines model for LivestockBreedList.
+type LivestockBreedList struct {
+	Items    []LivestockBreed `json:"items"`
+	Page     int              `json:"page"`
+	PageSize int              `json:"pageSize"`
+	Total    int              `json:"total"`
+}
+
+// LivestockInput defines model for LivestockInput.
+type LivestockInput struct {
+	Name string `json:"name"`
+}
+
+// LivestockList defines model for LivestockList.
+type LivestockList struct {
+	Items []Livestock `json:"items"`
+}
+
+// LivestockOutput Xuất chuồng của một vật nuôi trong vụ (ThongKeVu)
+type LivestockOutput struct {
+	// HeadCount Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	HeadCount Quantity `json:"headCount"`
+
+	// HeadOut Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	HeadOut Quantity `json:"headOut"`
+
+	// Name Tên vật nuôi
+	Name string `json:"name"`
+
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+
+	// Unit Đơn vị sản lượng của giống (FN-02 B2)
+	Unit YieldUnit `json:"unit"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -141,52 +3973,2919 @@ type LoginResponse struct {
 	AccessToken string `json:"accessToken"`
 
 	// ExpiresIn Số giây access token còn hiệu lực
-	ExpiresIn    int          `json:"expiresIn"`
+	ExpiresIn int `json:"expiresIn"`
+
+	// Memberships HTX của tài khoản, tối đa một phần tử; rỗng với Admin
 	Memberships  []Membership `json:"memberships"`
 	RefreshToken string       `json:"refreshToken"`
 	User         AuthUser     `json:"user"`
 }
 
-// Membership defines model for Membership.
+// MachineDomain Lĩnh vực của loại máy, Trồng trọt / Chăn nuôi
+type MachineDomain string
+
+// MachineReport defines model for MachineReport.
+type MachineReport struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money `json:"amount"`
+
+	// Count Số lần làm dịch vụ (phiếu chưa hủy có loại máy)
+	Count       int                 `json:"count"`
+	Items       []MachineReportItem `json:"items"`
+	RentedCount int                 `json:"rentedCount"`
+	Year        int                 `json:"year"`
+	Years       []int               `json:"years"`
+}
+
+// MachineReportItem defines model for MachineReportItem.
+type MachineReportItem struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money `json:"amount"`
+
+	// AvgUnitPrice Số tiền nguyên đồng, dạng chuỗi
+	AvgUnitPrice  *Money             `json:"avgUnitPrice,omitempty"`
+	Count         int                `json:"count"`
+	MachineTypeId openapi_types.UUID `json:"machineTypeId"`
+	Name          string             `json:"name"`
+	OwnCount      int                `json:"ownCount"`
+	RentedCount   int                `json:"rentedCount"`
+
+	// WorkDays Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	WorkDays Quantity `json:"workDays"`
+}
+
+// MachineSource Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của thành viên
+type MachineSource string
+
+// MachineType defines model for MachineType.
+type MachineType struct {
+	AllCrops   bool        `json:"allCrops"`
+	CropGroups []CropGroup `json:"cropGroups"`
+
+	// Domain Lĩnh vực của loại máy, Trồng trọt / Chăn nuôi
+	Domain MachineDomain `json:"domain"`
+
+	// FarmingStage Khâu canh tác của loại máy (FN-03 B3)
+	FarmingStage FarmingStage       `json:"farmingStage"`
+	Hidden       bool               `json:"hidden"`
+	Id           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+	UpdatedAt    time.Time          `json:"updatedAt"`
+
+	// WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
+	WorkUnit WorkUnit `json:"workUnit"`
+}
+
+// MachineTypeCounts defines model for MachineTypeCounts.
+type MachineTypeCounts struct {
+	Crop      int `json:"crop"`
+	Livestock int `json:"livestock"`
+}
+
+// MachineTypeInput defines model for MachineTypeInput.
+type MachineTypeInput struct {
+	// AllCrops Máy Trồng trọt: áp dụng cho mọi cây; false thì cropGroups có ít nhất một nhóm. Máy Chăn nuôi: bỏ qua allCrops và cropGroups (lưu false và rỗng)
+	AllCrops   bool        `json:"allCrops"`
+	CropGroups []CropGroup `json:"cropGroups"`
+
+	// Domain Lĩnh vực của loại máy, Trồng trọt / Chăn nuôi
+	Domain MachineDomain `json:"domain"`
+
+	// FarmingStage Khâu canh tác của loại máy (FN-03 B3)
+	FarmingStage FarmingStage `json:"farmingStage"`
+	Name         string       `json:"name"`
+
+	// WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
+	WorkUnit WorkUnit `json:"workUnit"`
+}
+
+// MachineTypeList defines model for MachineTypeList.
+type MachineTypeList struct {
+	Counts   *MachineTypeCounts `json:"counts,omitempty"`
+	Items    []MachineType      `json:"items"`
+	Page     int                `json:"page"`
+	PageSize int                `json:"pageSize"`
+	Total    int                `json:"total"`
+}
+
+// MachineTypeOption defines model for MachineTypeOption.
+type MachineTypeOption struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// MachineUse defines model for MachineUse.
+type MachineUse struct {
+	MachineCount    int                `json:"machineCount"`
+	MachineTypeId   openapi_types.UUID `json:"machineTypeId"`
+	MachineTypeName string             `json:"machineTypeName"`
+
+	// Source Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của thành viên
+	Source MachineSource `json:"source"`
+
+	// WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
+	WorkUnit WorkUnit `json:"workUnit"`
+
+	// Workload Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Workload Quantity `json:"workload"`
+}
+
+// MachineUseInput defines model for MachineUseInput.
+type MachineUseInput struct {
+	MachineCount  int                `json:"machineCount"`
+	MachineTypeId openapi_types.UUID `json:"machineTypeId"`
+
+	// Source Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của thành viên
+	Source MachineSource `json:"source"`
+
+	// Workload Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Workload Quantity `json:"workload"`
+}
+
+// MarkReadInput Gửi ids để đọc từng thông báo, hoặc all = true cho "Đọc tất cả"
+type MarkReadInput struct {
+	All *bool                 `json:"all,omitempty"`
+	Ids *[]openapi_types.UUID `json:"ids,omitempty"`
+}
+
+// Material defines model for Material.
+type Material struct {
+	// Group Nhóm vật tư (FN-03 mô tả). feed (Thức ăn), vet_medicine (Vắc-xin/Thuốc) chỉ dùng cho vật nuôi; vật nuôi chỉ dùng feed, vet_medicine, fuel
+	Group  MaterialGroup      `json:"group"`
+	Hidden bool               `json:"hidden"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// MinStock Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	MinStock *Quantity `json:"minStock,omitempty"`
+	Name     string    `json:"name"`
+
+	// ReferencePrice Số tiền nguyên đồng, dạng chuỗi
+	ReferencePrice *Money    `json:"referencePrice,omitempty"`
+	Unit           string    `json:"unit"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+}
+
+// MaterialGroup Nhóm vật tư (FN-03 mô tả). feed (Thức ăn), vet_medicine (Vắc-xin/Thuốc) chỉ dùng cho vật nuôi; vật nuôi chỉ dùng feed, vet_medicine, fuel
+type MaterialGroup string
+
+// MaterialInput defines model for MaterialInput.
+type MaterialInput struct {
+	// Group Nhóm vật tư (FN-03 mô tả). feed (Thức ăn), vet_medicine (Vắc-xin/Thuốc) chỉ dùng cho vật nuôi; vật nuôi chỉ dùng feed, vet_medicine, fuel
+	Group MaterialGroup `json:"group"`
+
+	// MinStock Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	MinStock *Quantity `json:"minStock,omitempty"`
+	Name     string    `json:"name"`
+
+	// ReferencePrice Số tiền nguyên đồng, dạng chuỗi
+	ReferencePrice *Money `json:"referencePrice,omitempty"`
+
+	// Unit Đơn vị tính, ví dụ "Bao 50 kg", "Gói", "Lít"
+	Unit string `json:"unit"`
+}
+
+// MaterialList defines model for MaterialList.
+type MaterialList struct {
+	Items    []Material `json:"items"`
+	Page     int        `json:"page"`
+	PageSize int        `json:"pageSize"`
+	Total    int        `json:"total"`
+}
+
+// MaterialPerHa defines model for MaterialPerHa.
+type MaterialPerHa struct {
+	// FertilizerKgPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	FertilizerKgPerHa Quantity `json:"fertilizerKgPerHa"`
+
+	// SeedKgPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SeedKgPerHa Quantity `json:"seedKgPerHa"`
+
+	// Staff Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
+	Staff ReportStaffRef `json:"staff"`
+}
+
+// MaterialUse defines model for MaterialUse.
+type MaterialUse struct {
+	MaterialId openapi_types.UUID `json:"materialId"`
+
+	// MaterialName Chỉ có trong response
+	MaterialName *string `json:"materialName,omitempty"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty Quantity `json:"qty"`
+
+	// Unit Chỉ có trong response
+	Unit *string `json:"unit,omitempty"`
+}
+
+// MechanizationMachine defines model for MechanizationMachine.
+type MechanizationMachine struct {
+	MachineTypeId openapi_types.UUID `json:"machineTypeId"`
+	Name          string             `json:"name"`
+	Own           int                `json:"own"`
+	Rented        int                `json:"rented"`
+	Staff         int                `json:"staff"`
+	Uses          int                `json:"uses"`
+	Workloads     []Workload         `json:"workloads"`
+}
+
+// MechanizationReport defines model for MechanizationReport.
+type MechanizationReport struct {
+	ByCrop    []NamedCount           `json:"byCrop"`
+	ByMachine []MechanizationMachine `json:"byMachine"`
+
+	// ByStage Khâu canh tác = giai đoạn của bước quy trình; đợt thu tính vào khâu Thu hoạch
+	ByStage []NamedCount `json:"byStage"`
+	Own     int          `json:"own"`
+	Rented  int          `json:"rented"`
+	Season  SeasonWindow `json:"season"`
+	Staff   int          `json:"staff"`
+	Uses    int          `json:"uses"`
+}
+
+// Membership HTX của tài khoản. Mỗi tài khoản thuộc tối đa một HTX (ADR 0008).
 type Membership struct {
-	HtxId   openapi_types.UUID `json:"htxId"`
-	HtxName string             `json:"htxName"`
+	// HouseholdCount Số nông hộ HTX đã khai (FN-12, D18), hiện ở màn ChonVaiTro
+	HouseholdCount *int               `json:"householdCount"`
+	HtxId          openapi_types.UUID `json:"htxId"`
+	HtxName        string             `json:"htxName"`
+
+	// LastSelectedAt Lần chọn vai trò này gần nhất; có giá trị thì hiện nhãn "Lần trước" (FN-11 B1)
+	LastSelectedAt *time.Time `json:"lastSelectedAt"`
 
 	// Permissions Quyền thực tế theo module (đã bỏ module HTX tắt); module không có quyền thì không có khóa
 	Permissions map[string]PermissionLevel `json:"permissions"`
-	Position    Position                   `json:"position"`
+
+	// Position Chức vụ; null với Quản lý HTX hoặc khi chưa chọn
+	Position *Position `json:"position"`
+
+	// Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
+	Role Role `json:"role"`
 }
+
+// MinStockInput defines model for MinStockInput.
+type MinStockInput struct {
+	// MinQty null là "Dùng mức của danh mục"
+	MinQty *string `json:"minQty"`
+}
+
+// ModuleAccess defines model for ModuleAccess.
+type ModuleAccess struct {
+	// Enabled HTX đã bật module
+	Enabled bool            `json:"enabled"`
+	Level   PermissionLevel `json:"level"`
+	Module  ModuleKey       `json:"module"`
+}
+
+// ModuleKey defines model for ModuleKey.
+type ModuleKey string
+
+// Money Số tiền nguyên đồng, dạng chuỗi
+type Money = string
+
+// MonthAmount defines model for MonthAmount.
+type MonthAmount struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money `json:"amount"`
+	Month  int   `json:"month"`
+}
+
+// NamedAmount defines model for NamedAmount.
+type NamedAmount struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money  `json:"amount"`
+	Name   string `json:"name"`
+}
+
+// NamedCount defines model for NamedCount.
+type NamedCount struct {
+	Count int    `json:"count"`
+	Name  string `json:"name"`
+}
+
+// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
+type NewPassword = string
+
+// Notification defines model for Notification.
+type Notification struct {
+	Body      string             `json:"body"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Link Đường dẫn màn trên app để mở khi bấm
+	Link   *string    `json:"link"`
+	ReadAt *time.Time `json:"readAt"`
+	Title  string     `json:"title"`
+
+	// Type Loại thông báo (FN-28 luồng phụ): việc đến hạn, việc trễ, lịch thời vụ, áp dụng quy trình bản mới, yêu cầu xem lại từ Admin, kết quả liên kết
+	Type NotificationType `json:"type"`
+}
+
+// NotificationList defines model for NotificationList.
+type NotificationList struct {
+	Items       []Notification `json:"items"`
+	UnreadCount int            `json:"unreadCount"`
+}
+
+// NotificationType Loại thông báo (FN-28 luồng phụ): việc đến hạn, việc trễ, lịch thời vụ, áp dụng quy trình bản mới, yêu cầu xem lại từ Admin, kết quả liên kết
+type NotificationType string
+
+// OtpSent defines model for OtpSent.
+type OtpSent struct {
+	ResendAfterSeconds int `json:"resendAfterSeconds"`
+
+	// SentTo Email đã che, ví dụ "mu***@congty.vn"
+	SentTo string `json:"sentTo"`
+}
+
+// OtpSettingChange defines model for OtpSettingChange.
+type OtpSettingChange struct {
+	ChangedAt time.Time `json:"changedAt"`
+
+	// ChangedBy Họ tên Admin đã đổi
+	ChangedBy *string `json:"changedBy"`
+	Enabled   bool    `json:"enabled"`
+	Reason    *string `json:"reason"`
+}
+
+// OtpSettingHistory defines model for OtpSettingHistory.
+type OtpSettingHistory struct {
+	Items []OtpSettingChange `json:"items"`
+}
+
+// Partner defines model for Partner.
+type Partner struct {
+	Address *string            `json:"address"`
+	Code    string             `json:"code"`
+	Email   *string            `json:"email"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Kind Nhà cung cấp, Đơn vị mua
+	Kind  PartnerKind `json:"kind"`
+	Name  string      `json:"name"`
+	Phone *string     `json:"phone"`
+}
+
+// PartnerKind Nhà cung cấp, Đơn vị mua
+type PartnerKind string
+
+// PartnerList defines model for PartnerList.
+type PartnerList struct {
+	Items []Partner `json:"items"`
+}
+
+// PasswordResult defines model for PasswordResult.
+type PasswordResult struct {
+	AccountId openapi_types.UUID `json:"accountId"`
+	EmailSent bool               `json:"emailSent"`
+	FullName  string             `json:"fullName"`
+
+	// Password Chỉ khi công tắc OTP Tắt; chỉ trả một lần
+	Password *string `json:"password"`
+	Phone    string  `json:"phone"`
+}
+
+// PasswordResults defines model for PasswordResults.
+type PasswordResults struct {
+	Items []PasswordResult `json:"items"`
+}
+
+// PaymentInput defines model for PaymentInput.
+type PaymentInput struct {
+	// Amount Số tiền đã thu (đồng)
+	Amount string             `json:"amount"`
+	Id     openapi_types.UUID `json:"id"`
+	PaidOn openapi_types.Date `json:"paidOn"`
+}
+
+// PaymentStatus Đã thu, Ghi nợ
+type PaymentStatus string
+
+// PermissionGrants Quyền cấp cho Cán bộ HTX theo module (FN-07 B3); module không có khóa là Không
+type PermissionGrants map[string]PermissionLevel
 
 // PermissionLevel defines model for PermissionLevel.
 type PermissionLevel string
 
-// Position defines model for Position.
+// Phone10 10 số, bắt đầu bằng 0; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+type Phone10 = string
+
+// PhotoInput defines model for PhotoInput.
+type PhotoInput struct {
+	Id      openapi_types.UUID `json:"id"`
+	Lat     *string            `json:"lat,omitempty"`
+	Lng     *string            `json:"lng,omitempty"`
+	TakenAt *time.Time         `json:"takenAt,omitempty"`
+}
+
+// PhotoUpload defines model for PhotoUpload.
+type PhotoUpload struct {
+	ExpiresAt time.Time  `json:"expiresAt"`
+	Photo     DiaryPhoto `json:"photo"`
+
+	// UploadUrl Gửi PUT nội dung ảnh JPEG tới link này
+	UploadUrl string `json:"uploadUrl"`
+}
+
+// PlanDetail defines model for PlanDetail.
+type PlanDetail struct {
+	ClosedAt        *time.Time `json:"closedAt,omitempty"`
+	HarvestFinished bool       `json:"harvestFinished"`
+
+	// HasDiary Đã có bước nhật ký xác nhận; chỉ sửa được thời gian (AC-03)
+	HasDiary bool         `json:"hasDiary"`
+	LandFree LandFree     `json:"landFree"`
+	Members  []PlanMember `json:"members"`
+	NextStep *DiaryStep   `json:"nextStep,omitempty"`
+	Plan     PlanSummary  `json:"plan"`
+
+	// SkippedSteps Số bước đến hạn chưa xác nhận lúc chốt vụ
+	SkippedSteps *int `json:"skippedSteps,omitempty"`
+}
+
+// PlanDetailList defines model for PlanDetailList.
+type PlanDetailList struct {
+	Items []PlanDetail `json:"items"`
+}
+
+// PlanInput defines model for PlanInput.
+type PlanInput struct {
+	CopiedFromId *openapi_types.UUID `json:"copiedFromId,omitempty"`
+	EndsOn       openapi_types.Date  `json:"endsOn"`
+
+	// ExpectedYield Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ExpectedYield Quantity `json:"expectedYield"`
+
+	// Id Bắt buộc khi tạo (UUID tạo trên máy)
+	Id *openapi_types.UUID `json:"id,omitempty"`
+
+	// Kind Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12
+	Kind *PlanKind `json:"kind,omitempty"`
+
+	// LivestockBreedId Bắt buộc với kế hoạch vật nuôi
+	LivestockBreedId *openapi_types.UUID `json:"livestockBreedId,omitempty"`
+
+	// Members Thành viên HTX tham gia và diện tích của từng người; diện tích kế hoạch là tổng (bỏ thửa đất 09/12)
+	Members []PlanMemberInput `json:"members"`
+
+	// ProcessId Quy trình Đang dùng của cây (hoặc vật nuôi); lưu bản đang dùng lúc lưu (BR-04)
+	ProcessId openapi_types.UUID `json:"processId"`
+	SeasonId  openapi_types.UUID `json:"seasonId"`
+
+	// StartsOn Lịch gieo trồng từ ngày
+	StartsOn openapi_types.Date `json:"startsOn"`
+
+	// VarietyId Bắt buộc với kế hoạch cây trồng
+	VarietyId *openapi_types.UUID `json:"varietyId,omitempty"`
+}
+
+// PlanKind Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12
+type PlanKind string
+
+// PlanMember defines model for PlanMember.
+type PlanMember struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa   Quantity `json:"areaHa"`
+	Code     string   `json:"code"`
+	FullName string   `json:"fullName"`
+
+	// HeadCount Số con của thành viên (kế hoạch vật nuôi; khi đó areaHa là 0)
+	HeadCount *int               `json:"headCount,omitempty"`
+	StaffId   openapi_types.UUID `json:"staffId"`
+}
+
+// PlanMemberInput defines model for PlanMemberInput.
+type PlanMemberInput struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa *Quantity `json:"areaHa,omitempty"`
+
+	// HeadCount Số con của thành viên, bắt buộc với kế hoạch vật nuôi
+	HeadCount *int `json:"headCount,omitempty"`
+
+	// StaffId Thành viên HTX tham gia
+	StaffId openapi_types.UUID `json:"staffId"`
+}
+
+// PlanMemberOption defines model for PlanMemberOption.
+type PlanMemberOption struct {
+	Code     string             `json:"code"`
+	FullName string             `json:"fullName"`
+	Hamlet   *string            `json:"hamlet"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// LivestockAreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	LivestockAreaHa *Quantity `json:"livestockAreaHa,omitempty"`
+}
+
+// PlanMemberOptionList defines model for PlanMemberOptionList.
+type PlanMemberOptionList struct {
+	Items []PlanMemberOption `json:"items"`
+}
+
+// PlanOption defines model for PlanOption.
+type PlanOption struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// CropName Tên cây trồng; kế hoạch vật nuôi là tên vật nuôi
+	CropName string `json:"cropName"`
+
+	// HeadCount Số con của kế hoạch vật nuôi (khi đó areaHa là 0 và định mức vật tư theo ha không áp dụng, norm là 0)
+	HeadCount *int               `json:"headCount,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Kind Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12
+	Kind PlanKind `json:"kind"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind `json:"seasonKind"`
+	SeasonYear int        `json:"seasonYear"`
+
+	// Status Trạng thái kế hoạch (FN-14 BR-06): Nháp, Đang thực hiện, Đã chốt
+	Status      PlanStatus       `json:"status"`
+	Steps       []PlanStepOption `json:"steps"`
+	VarietyName string           `json:"varietyName"`
+}
+
+// PlanOptionList defines model for PlanOptionList.
+type PlanOptionList struct {
+	Items []PlanOption `json:"items"`
+}
+
+// PlanProcessOption defines model for PlanProcessOption.
+type PlanProcessOption struct {
+	Code        string             `json:"code"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+	PublishedAt time.Time          `json:"publishedAt"`
+	StageCount  int                `json:"stageCount"`
+	StepCount   int                `json:"stepCount"`
+	StepNames   *[]string          `json:"stepNames,omitempty"`
+
+	// Suggested Quy trình riêng của giống đã chọn ("Gợi ý theo giống")
+	Suggested   bool                `json:"suggested"`
+	VarietyId   *openapi_types.UUID `json:"varietyId,omitempty"`
+	VarietyName *string             `json:"varietyName,omitempty"`
+	Version     int                 `json:"version"`
+}
+
+// PlanProcessOptionList defines model for PlanProcessOptionList.
+type PlanProcessOptionList struct {
+	Items []PlanProcessOption `json:"items"`
+}
+
+// PlanSeasonDetail defines model for PlanSeasonDetail.
+type PlanSeasonDetail struct {
+	// LandTotalHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	LandTotalHa Quantity          `json:"landTotalHa"`
+	Plans       []PlanSummary     `json:"plans"`
+	Season      PlanSeasonSummary `json:"season"`
+}
+
+// PlanSeasonSummary defines model for PlanSeasonSummary.
+type PlanSeasonSummary struct {
+	CropCount int                 `json:"cropCount"`
+	EndsOn    *openapi_types.Date `json:"endsOn,omitempty"`
+
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind      SeasonKind `json:"kind"`
+	PlanCount int        `json:"planCount"`
+
+	// SeasonClosed Admin đã đóng mùa vụ, không lập thêm kế hoạch
+	SeasonClosed   bool               `json:"seasonClosed"`
+	SeasonId       openapi_types.UUID `json:"seasonId"`
+	StandardEndsOn openapi_types.Date `json:"standardEndsOn"`
+
+	// StandardStartsOn Khung chuẩn Admin
+	StandardStartsOn openapi_types.Date `json:"standardStartsOn"`
+
+	// StartsOn Khung vụ HTX chọn ở Bước 1; không có khi chưa chọn
+	StartsOn *openapi_types.Date `json:"startsOn,omitempty"`
+
+	// Status Trạng thái lập kế hoạch của mùa vụ (G4-06): Chưa lập (chưa có kế hoạch), Nháp (đã chọn khung vụ, chưa lưu kế hoạch), Đã lập (có kế hoạch, chưa bắt đầu), Đang làm (có kế hoạch Đang thực hiện), Đã chốt (mọi kế hoạch đã chốt)
+	Status SeasonPlanStatus `json:"status"`
+
+	// UsedHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	UsedHa Quantity `json:"usedHa"`
+	Year   int      `json:"year"`
+}
+
+// PlanStatus Trạng thái kế hoạch (FN-14 BR-06): Nháp, Đang thực hiện, Đã chốt
+type PlanStatus string
+
+// PlanStepMaterial defines model for PlanStepMaterial.
+type PlanStepMaterial struct {
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Norm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Norm Quantity `json:"norm"`
+
+	// QtyPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	QtyPerHa Quantity `json:"qtyPerHa"`
+	Unit     string   `json:"unit"`
+}
+
+// PlanStepOption defines model for PlanStepOption.
+type PlanStepOption struct {
+	DueOn     openapi_types.Date `json:"dueOn"`
+	Id        openapi_types.UUID `json:"id"`
+	Materials []PlanStepMaterial `json:"materials"`
+	Name      string             `json:"name"`
+	Position  int                `json:"position"`
+}
+
+// PlanSummary defines model for PlanSummary.
+type PlanSummary struct {
+	AdjustedAfterClose bool `json:"adjustedAfterClose"`
+
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa Quantity `json:"areaHa"`
+
+	// CropGroup Nhóm cây lúc lưu kế hoạch (rice, vegetable, fruit, industrial); kế hoạch vật nuôi để rỗng
+	CropGroup string `json:"cropGroup"`
+
+	// CropId Có khi kind là crop
+	CropId *openapi_types.UUID `json:"cropId,omitempty"`
+
+	// CropName Tên cây; kế hoạch vật nuôi là tên vật nuôi
+	CropName  string `json:"cropName"`
+	DoneCount int    `json:"doneCount"`
+
+	// DueCount Bước đến hạn chưa xác nhận (FN-15 BR-01)
+	DueCount int                `json:"dueCount"`
+	EndsOn   openapi_types.Date `json:"endsOn"`
+
+	// ExpectedYield Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ExpectedYield Quantity `json:"expectedYield"`
+
+	// HarvestMode Thu hoạch một lần / nhiều đợt (FN-02 B2, BR-02)
+	HarvestMode HarvestMode `json:"harvestMode"`
+
+	// HeadCount Số con của kế hoạch vật nuôi (tổng số con của thành viên)
+	HeadCount *int               `json:"headCount,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Kind Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12
+	Kind PlanKind `json:"kind"`
+
+	// LivestockBreedId Có khi kind là livestock
+	LivestockBreedId *openapi_types.UUID `json:"livestockBreedId,omitempty"`
+
+	// LivestockId Có khi kind là livestock
+	LivestockId    *openapi_types.UUID `json:"livestockId,omitempty"`
+	ProcessCode    string              `json:"processCode"`
+	ProcessId      openapi_types.UUID  `json:"processId"`
+	ProcessVersion int                 `json:"processVersion"`
+	SeasonId       openapi_types.UUID  `json:"seasonId"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind `json:"seasonKind"`
+	SeasonYear int        `json:"seasonYear"`
+
+	// StartsOn Lịch gieo trồng từ ngày; ngày dự kiến của nhật ký tính từ ngày này
+	StartsOn openapi_types.Date `json:"startsOn"`
+
+	// Status Trạng thái kế hoạch (FN-14 BR-06): Nháp, Đang thực hiện, Đã chốt
+	Status    PlanStatus `json:"status"`
+	StepCount int        `json:"stepCount"`
+
+	// VarietyId Có khi kind là crop
+	VarietyId *openapi_types.UUID `json:"varietyId,omitempty"`
+
+	// VarietyName Tên giống; kế hoạch vật nuôi là tên giống vật nuôi
+	VarietyName string `json:"varietyName"`
+
+	// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+	YieldUnit YieldUnit `json:"yieldUnit"`
+}
+
+// PlanSummaryList defines model for PlanSummaryList.
+type PlanSummaryList struct {
+	Items []PlanSummary `json:"items"`
+}
+
+// PlanYear defines model for PlanYear.
+type PlanYear struct {
+	// LandTotalHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	LandTotalHa Quantity            `json:"landTotalHa"`
+	Plans       []PlanSummary       `json:"plans"`
+	Seasons     []PlanSeasonSummary `json:"seasons"`
+	Year        int                 `json:"year"`
+	Years       []int               `json:"years"`
+}
+
+// Position Chức vụ của Cán bộ HTX, chỉ dùng để gợi ý quyền mặc định
 type Position string
+
+// PriceBoard defines model for PriceBoard.
+type PriceBoard struct {
+	Items        []PriceItem `json:"items"`
+	ProvinceCode *string     `json:"provinceCode"`
+	ProvinceName *string     `json:"provinceName"`
+}
+
+// PriceItem defines model for PriceItem.
+type PriceItem struct {
+	ByproductId openapi_types.UUID `json:"byproductId"`
+	Current     *PricePoint        `json:"current,omitempty"`
+
+	// DeliveryPoint Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
+	DeliveryPoint *DeliveryPoint `json:"deliveryPoint,omitempty"`
+
+	// History Tối đa 12 lần giá đã áp dụng gần nhất, cũ trước
+	History []PricePoint `json:"history"`
+	Name    string       `json:"name"`
+
+	// Trend Biến động so với lần giá trước (FN-24): tăng, giảm, không đổi
+	Trend    *PriceTrend `json:"trend,omitempty"`
+	Unit     string      `json:"unit"`
+	Upcoming *PricePoint `json:"upcoming,omitempty"`
+}
+
+// PricePoint defines model for PricePoint.
+type PricePoint struct {
+	EffectiveOn openapi_types.Date `json:"effectiveOn"`
+
+	// MarketMax Số tiền nguyên đồng, dạng chuỗi
+	MarketMax *Money `json:"marketMax,omitempty"`
+
+	// MarketMin Số tiền nguyên đồng, dạng chuỗi
+	MarketMin *Money `json:"marketMin,omitempty"`
+
+	// Price Số tiền nguyên đồng, dạng chuỗi
+	Price Money `json:"price"`
+}
+
+// PriceTrend Biến động so với lần giá trước (FN-24): tăng, giảm, không đổi
+type PriceTrend string
+
+// ProcessCounts defines model for ProcessCounts.
+type ProcessCounts struct {
+	Active int `json:"active"`
+	Closed int `json:"closed"`
+	Draft  int `json:"draft"`
+}
+
+// ProcessDayRef Cách tính ngày của bước: start (mốc gốc của quy trình), expected_harvest (ngày thu hoạch dự kiến = ngày kết thúc kế hoạch), actual_harvest (ngày thu hoạch thực tế, chưa thu thì tạm theo ngày dự kiến và không báo trễ), stage (khoảng ngày của giai đoạn), none (không ngày: làm được từ ngày bắt đầu, không báo trễ)
+type ProcessDayRef string
+
+// ProcessDetail defines model for ProcessDetail.
+type ProcessDetail struct {
+	AnchorName string `json:"anchorName"`
+	Code       string `json:"code"`
+
+	// CropId Có khi domain là crop
+	CropId   *openapi_types.UUID `json:"cropId,omitempty"`
+	CropName *string             `json:"cropName,omitempty"`
+
+	// Domain Quy trình của cây trồng / vật nuôi
+	Domain             ProcessDomain       `json:"domain"`
+	Id                 openapi_types.UUID  `json:"id"`
+	LivestockBreedId   *openapi_types.UUID `json:"livestockBreedId,omitempty"`
+	LivestockBreedName *string             `json:"livestockBreedName,omitempty"`
+
+	// LivestockId Có khi domain là livestock
+	LivestockId   *openapi_types.UUID `json:"livestockId,omitempty"`
+	LivestockName *string             `json:"livestockName,omitempty"`
+	Name          string              `json:"name"`
+
+	// Published Nội dung trả về là bản đã phát hành
+	Published bool           `json:"published"`
+	Stages    []ProcessStage `json:"stages"`
+
+	// Status Nháp, Đang dùng, Đã đóng (FN-05 B1)
+	Status      ProcessStatus       `json:"status"`
+	UpdatedAt   time.Time           `json:"updatedAt"`
+	VarietyId   *openapi_types.UUID `json:"varietyId,omitempty"`
+	VarietyName *string             `json:"varietyName,omitempty"`
+
+	// Version Số bản của nội dung trả về
+	Version  int                  `json:"version"`
+	Versions []ProcessVersionInfo `json:"versions"`
+}
+
+// ProcessDomain Quy trình của cây trồng / vật nuôi
+type ProcessDomain string
+
+// ProcessFeedbackInput defines model for ProcessFeedbackInput.
+type ProcessFeedbackInput struct {
+	Content   string              `json:"content"`
+	Id        *openapi_types.UUID `json:"id,omitempty"`
+	ProcessId openapi_types.UUID  `json:"processId"`
+	Version   int                 `json:"version"`
+}
+
+// ProcessList defines model for ProcessList.
+type ProcessList struct {
+	Counts   ProcessCounts    `json:"counts"`
+	Items    []ProcessSummary `json:"items"`
+	Page     int              `json:"page"`
+	PageSize int              `json:"pageSize"`
+	Total    int              `json:"total"`
+}
+
+// ProcessStage defines model for ProcessStage.
+type ProcessStage struct {
+	// DayFrom Khoảng ngày của giai đoạn (tùy chọn), tính từ mốc gốc, âm là trước mốc
+	DayFrom *int `json:"dayFrom,omitempty"`
+
+	// DayTo Không có là mở; chỉ có khi có dayFrom, lớn hơn hoặc bằng dayFrom
+	DayTo *int          `json:"dayTo,omitempty"`
+	Name  string        `json:"name"`
+	Steps []ProcessStep `json:"steps"`
+}
+
+// ProcessStatus Nháp, Đang dùng, Đã đóng (FN-05 B1)
+type ProcessStatus string
+
+// ProcessStep defines model for ProcessStep.
+type ProcessStep struct {
+	// DayOffset Từ: số ngày tính từ mốc của dayRef, âm là trước mốc. dayRef none thì luôn 0; dayRef stage thì server lấy theo khoảng ngày của giai đoạn
+	DayOffset int `json:"dayOffset"`
+
+	// DayRef Cách tính ngày của bước: start (mốc gốc của quy trình), expected_harvest (ngày thu hoạch dự kiến = ngày kết thúc kế hoạch), actual_harvest (ngày thu hoạch thực tế, chưa thu thì tạm theo ngày dự kiến và không báo trễ), stage (khoảng ngày của giai đoạn), none (không ngày: làm được từ ngày bắt đầu, không báo trễ)
+	DayRef ProcessDayRef `json:"dayRef"`
+
+	// DayTo Đến; không có là mở (không báo trễ), có thì lớn hơn hoặc bằng dayOffset
+	DayTo *int   `json:"dayTo,omitempty"`
+	Guide string `json:"guide"`
+
+	// Kind Loại việc của bước (Thư viện SOP)
+	Kind          ProcessStepKind     `json:"kind"`
+	MachineTypeId *openapi_types.UUID `json:"machineTypeId,omitempty"`
+
+	// MachineTypeName Chỉ có trong response
+	MachineTypeName *string               `json:"machineTypeName,omitempty"`
+	Materials       []ProcessStepMaterial `json:"materials"`
+	Name            string                `json:"name"`
+	PhotoRequired   bool                  `json:"photoRequired"`
+}
+
+// ProcessStepKind Loại việc của bước (Thư viện SOP)
+type ProcessStepKind string
+
+// ProcessStepMaterial defines model for ProcessStepMaterial.
+type ProcessStepMaterial struct {
+	MaterialId openapi_types.UUID `json:"materialId"`
+
+	// MaterialName Chỉ có trong response
+	MaterialName *string `json:"materialName,omitempty"`
+
+	// QtyPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	QtyPerHa Quantity `json:"qtyPerHa"`
+
+	// Unit Chỉ có trong response
+	Unit *string `json:"unit,omitempty"`
+}
+
+// ProcessSummary defines model for ProcessSummary.
+type ProcessSummary struct {
+	AnchorName string `json:"anchorName"`
+	Code       string `json:"code"`
+
+	// CropId Có khi domain là crop
+	CropId   *openapi_types.UUID `json:"cropId,omitempty"`
+	CropName *string             `json:"cropName,omitempty"`
+
+	// Domain Quy trình của cây trồng / vật nuôi
+	Domain             ProcessDomain       `json:"domain"`
+	Id                 openapi_types.UUID  `json:"id"`
+	LivestockBreedId   *openapi_types.UUID `json:"livestockBreedId,omitempty"`
+	LivestockBreedName *string             `json:"livestockBreedName,omitempty"`
+
+	// LivestockId Có khi domain là livestock
+	LivestockId   *openapi_types.UUID `json:"livestockId,omitempty"`
+	LivestockName *string             `json:"livestockName,omitempty"`
+	Name          string              `json:"name"`
+
+	// PublishedVersion Bản mới nhất đã phát hành; không có khi chưa phát hành bản nào
+	PublishedVersion *int `json:"publishedVersion,omitempty"`
+
+	// StageCount Số giai đoạn của bản mới nhất (bản nháp nếu có, với Admin)
+	StageCount int `json:"stageCount"`
+
+	// Status Nháp, Đang dùng, Đã đóng (FN-05 B1)
+	Status ProcessStatus `json:"status"`
+
+	// StepCount Số bước của bản mới nhất (bản nháp nếu có, với Admin)
+	StepCount   int                 `json:"stepCount"`
+	UpdatedAt   time.Time           `json:"updatedAt"`
+	VarietyId   *openapi_types.UUID `json:"varietyId,omitempty"`
+	VarietyName *string             `json:"varietyName,omitempty"`
+}
+
+// ProcessVersionInfo defines model for ProcessVersionInfo.
+type ProcessVersionInfo struct {
+	Published   bool       `json:"published"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+	Version     int        `json:"version"`
+}
+
+// PublicContract defines model for PublicContract.
+type PublicContract struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount          Money              `json:"amount"`
+	BuyerName       string             `json:"buyerName"`
+	BuyerSigned     bool               `json:"buyerSigned"`
+	BuyerSignerName *string            `json:"buyerSignerName,omitempty"`
+	CancelReason    *string            `json:"cancelReason,omitempty"`
+	Code            string             `json:"code"`
+	DeliverFrom     openapi_types.Date `json:"deliverFrom"`
+	DeliverTo       openapi_types.Date `json:"deliverTo"`
+	DistributorName *string            `json:"distributorName,omitempty"`
+
+	// Done Link đã dùng xong (đã ký / đã đồng ý hủy)
+	Done        bool                `json:"done"`
+	EffectiveOn *openapi_types.Date `json:"effectiveOn,omitempty"`
+	EmailMasked string              `json:"emailMasked"`
+	HtxName     string              `json:"htxName"`
+
+	// Price Số tiền nguyên đồng, dạng chuỗi
+	Price       Money                 `json:"price"`
+	PriceUnit   string                `json:"priceUnit"`
+	ProductName string                `json:"productName"`
+	Purpose     PublicContractPurpose `json:"purpose"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty              Quantity `json:"qty"`
+	SellerSigned     bool     `json:"sellerSigned"`
+	SellerSignerName *string  `json:"sellerSignerName,omitempty"`
+
+	// Status Trạng thái hợp đồng bán (FN-21 BR-01): Chờ ký, Đã ký, Hoàn thành, Đã hủy
+	Status ContractStatus `json:"status"`
+	Unit   string         `json:"unit"`
+}
+
+// PublicContractPurpose defines model for PublicContract.Purpose.
+type PublicContractPurpose string
+
+// PublicLot Dữ liệu công khai của lô hàng cho trang QR /t/[code] (chưa có endpoint)
+type PublicLot struct {
+	Code        string     `json:"code"`
+	HarvestedAt *time.Time `json:"harvestedAt"`
+	HtxName     string     `json:"htxName"`
+	ProductName string     `json:"productName"`
+	QuantityKg  string     `json:"quantityKg"`
+	Steps       []struct {
+		DoneAt time.Time `json:"doneAt"`
+		Name   string    `json:"name"`
+	} `json:"steps"`
+}
+
+// PublicTrace defines model for PublicTrace.
+type PublicTrace struct {
+	Address *string `json:"address,omitempty"`
+
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa          Quantity            `json:"areaHa"`
+	BuyerName       string              `json:"buyerName"`
+	Code            string              `json:"code"`
+	DistributorName *string             `json:"distributorName,omitempty"`
+	HarvestFrom     *openapi_types.Date `json:"harvestFrom,omitempty"`
+	HarvestTo       *openapi_types.Date `json:"harvestTo,omitempty"`
+
+	// HeadCount Số con của kế hoạch vật nuôi; kế hoạch vật nuôi có areaHa là 0, ngày harvestFrom/harvestTo là ngày xuất chuồng
+	HeadCount *int   `json:"headCount,omitempty"`
+	HtxName   string `json:"htxName"`
+
+	// Kind Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12
+	Kind           PlanKind `json:"kind"`
+	Lat            *string  `json:"lat,omitempty"`
+	Lng            *string  `json:"lng,omitempty"`
+	PlanName       string   `json:"planName"`
+	ProductName    string   `json:"productName"`
+	RegistrationNo *string  `json:"registrationNo,omitempty"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind  `json:"seasonKind"`
+	SeasonYear int         `json:"seasonYear"`
+	Steps      []TraceStep `json:"steps"`
+}
+
+// QrContract defines model for QrContract.
+type QrContract struct {
+	BuyerName    string             `json:"buyerName"`
+	ContractCode string             `json:"contractCode"`
+	ContractId   openapi_types.UUID `json:"contractId"`
+
+	// ContractStatus Trạng thái hợp đồng bán (FN-21 BR-01): Chờ ký, Đã ký, Hoàn thành, Đã hủy
+	ContractStatus  ContractStatus `json:"contractStatus"`
+	DistributorName *string        `json:"distributorName,omitempty"`
+	ProductName     string         `json:"productName"`
+	QrCode          *string        `json:"qrCode,omitempty"`
+	QrCreatedAt     *time.Time     `json:"qrCreatedAt,omitempty"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty Quantity `json:"qty"`
+
+	// Signed Đã ký đủ 2 bên (Đã ký hoặc Hoàn thành)
+	Signed bool   `json:"signed"`
+	Unit   string `json:"unit"`
+}
+
+// QrContractList defines model for QrContractList.
+type QrContractList struct {
+	Items []QrContract `json:"items"`
+}
+
+// QrLabel defines model for QrLabel.
+type QrLabel struct {
+	Address *string `json:"address,omitempty"`
+
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa          Quantity            `json:"areaHa"`
+	BuyerName       string              `json:"buyerName"`
+	Code            string              `json:"code"`
+	ContractCode    string              `json:"contractCode"`
+	ContractId      openapi_types.UUID  `json:"contractId"`
+	CreatedAt       time.Time           `json:"createdAt"`
+	DistributorName *string             `json:"distributorName,omitempty"`
+	HarvestFrom     *openapi_types.Date `json:"harvestFrom,omitempty"`
+	HarvestTo       *openapi_types.Date `json:"harvestTo,omitempty"`
+
+	// HeadCount Số con của kế hoạch vật nuôi; kế hoạch vật nuôi có areaHa là 0, ngày harvestFrom/harvestTo là ngày xuất chuồng
+	HeadCount *int   `json:"headCount,omitempty"`
+	HtxName   string `json:"htxName"`
+
+	// Kind Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12
+	Kind        PlanKind `json:"kind"`
+	Lat         *string  `json:"lat,omitempty"`
+	Lng         *string  `json:"lng,omitempty"`
+	PlanName    string   `json:"planName"`
+	ProcessCode string   `json:"processCode"`
+	ProductName string   `json:"productName"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty            Quantity `json:"qty"`
+	RegistrationNo string   `json:"registrationNo"`
+	ScanCount      int      `json:"scanCount"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind `json:"seasonKind"`
+	SeasonYear int        `json:"seasonYear"`
+	Unit       string     `json:"unit"`
+
+	// Url Đường dẫn trang truy xuất công khai, nội dung của mã QR
+	Url string `json:"url"`
+}
+
+// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+type Quantity = string
+
+// ReasonInput defines model for ReasonInput.
+type ReasonInput struct {
+	// Reason Lý do của phiếu điều chỉnh, bắt buộc khi kế hoạch đã chốt (FN-14 BR-06)
+	Reason *string `json:"reason,omitempty"`
+}
+
+// Receipt defines model for Receipt.
+type Receipt struct {
+	CancelReason *string `json:"cancelReason"`
+	Cancelled    bool    `json:"cancelled"`
+
+	// Code PN-yyyy-xxxx
+	Code          string             `json:"code"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	CreatedByName string             `json:"createdByName"`
+	Id            openapi_types.UUID `json:"id"`
+	Lines         []ReceiptLine      `json:"lines"`
+	Note          *string            `json:"note"`
+	Photos        []ReceiptPhoto     `json:"photos"`
+	ReceivedOn    openapi_types.Date `json:"receivedOn"`
+
+	// Source Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ
+	Source StockSource `json:"source"`
+
+	// Stock Tồn hiện tại của các vật tư trong phiếu (màn lưu xong)
+	Stock        []StockItem         `json:"stock"`
+	SupplierId   *openapi_types.UUID `json:"supplierId"`
+	SupplierName *string             `json:"supplierName"`
+
+	// Total Số tiền nguyên đồng, dạng chuỗi
+	Total Money `json:"total"`
+}
+
+// ReceiptInput defines model for ReceiptInput.
+type ReceiptInput struct {
+	// Id Bắt buộc khi tạo (UUID tạo trên máy)
+	Id    *openapi_types.UUID `json:"id,omitempty"`
+	Lines []ReceiptLineInput  `json:"lines"`
+	Note  *string             `json:"note,omitempty"`
+
+	// Reason "Vì sao sửa?", bắt buộc khi sửa
+	Reason     *string            `json:"reason,omitempty"`
+	ReceivedOn openapi_types.Date `json:"receivedOn"`
+
+	// Source Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ
+	Source StockSource `json:"source"`
+
+	// SupplierId Nhà cung cấp trong danh bạ
+	SupplierId *openapi_types.UUID `json:"supplierId,omitempty"`
+
+	// SupplierName Gõ mới thì lưu vào danh bạ đối tác
+	SupplierName *string `json:"supplierName,omitempty"`
+}
+
+// ReceiptLine defines model for ReceiptLine.
+type ReceiptLine struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount Money `json:"amount"`
+
+	// Expiry yyyy-MM
+	Expiry       *string            `json:"expiry"`
+	Id           openapi_types.UUID `json:"id"`
+	LotNo        *string            `json:"lotNo"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty  Quantity `json:"qty"`
+	Unit string   `json:"unit"`
+
+	// UnitPrice Số tiền nguyên đồng, dạng chuỗi
+	UnitPrice Money `json:"unitPrice"`
+}
+
+// ReceiptLineInput defines model for ReceiptLineInput.
+type ReceiptLineInput struct {
+	// Expiry Hạn sử dụng tháng/năm dạng yyyy-MM, không bắt buộc (G5-12)
+	Expiry     *string            `json:"expiry,omitempty"`
+	LotNo      *string            `json:"lotNo,omitempty"`
+	MaterialId openapi_types.UUID `json:"materialId"`
+	Qty        string             `json:"qty"`
+
+	// UnitPrice Đơn giá (đồng); bắt buộc với nguồn Mua (G5-11)
+	UnitPrice *string `json:"unitPrice,omitempty"`
+}
+
+// ReceiptList defines model for ReceiptList.
+type ReceiptList struct {
+	// Counts Số phiếu mỗi tab theo ô tìm kiếm hiện tại (chip "Tất cả 8", "Mua 6", "Được cấp 2")
+	Counts   ReceiptTabCounts `json:"counts"`
+	Items    []ReceiptSummary `json:"items"`
+	Page     int              `json:"page"`
+	PageSize int              `json:"pageSize"`
+	Total    int              `json:"total"`
+}
+
+// ReceiptPhoto defines model for ReceiptPhoto.
+type ReceiptPhoto struct {
+	Id       openapi_types.UUID `json:"id"`
+	Uploaded bool               `json:"uploaded"`
+
+	// Url Link xem ảnh (ký sẵn, hết hạn sau 1 giờ)
+	Url *string `json:"url"`
+}
+
+// ReceiptPhotoUpload defines model for ReceiptPhotoUpload.
+type ReceiptPhotoUpload struct {
+	ExpiresAt time.Time    `json:"expiresAt"`
+	Photo     ReceiptPhoto `json:"photo"`
+	UploadUrl string       `json:"uploadUrl"`
+}
+
+// ReceiptSummary defines model for ReceiptSummary.
+type ReceiptSummary struct {
+	Cancelled bool               `json:"cancelled"`
+	Code      string             `json:"code"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Lines Số lượng từng vật tư (dòng phiếu được cấp hiện "Giống OM18 · 8,6 tấn" thay cho tiền)
+	Lines      []ReceiptSummaryLine `json:"lines"`
+	Materials  []string             `json:"materials"`
+	ReceivedOn openapi_types.Date   `json:"receivedOn"`
+
+	// Source Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ
+	Source       StockSource `json:"source"`
+	SupplierName *string     `json:"supplierName"`
+
+	// Total Số tiền nguyên đồng, dạng chuỗi
+	Total Money `json:"total"`
+}
+
+// ReceiptSummaryLine defines model for ReceiptSummaryLine.
+type ReceiptSummaryLine struct {
+	MaterialName string `json:"materialName"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty  Quantity `json:"qty"`
+	Unit string   `json:"unit"`
+}
+
+// ReceiptTab Tab DSPhieuNhap: Mua; Được cấp (Mekong Green cấp và Hỗ trợ)
+type ReceiptTab string
+
+// ReceiptTabCounts Số phiếu mỗi tab theo ô tìm kiếm hiện tại (chip "Tất cả 8", "Mua 6", "Được cấp 2")
+type ReceiptTabCounts struct {
+	All      int `json:"all"`
+	Purchase int `json:"purchase"`
+	Supplied int `json:"supplied"`
+}
+
+// RecordStatus active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+type RecordStatus string
 
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+// Removed defines model for Removed.
+type Removed struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+// ReportSeasons defines model for ReportSeasons.
+type ReportSeasons struct {
+	// CurrentId Vụ mặc định của báo cáo
+	CurrentId *openapi_types.UUID `json:"currentId,omitempty"`
+	Items     []SeasonWindow      `json:"items"`
+}
+
+// ReportStaffRef Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
+type ReportStaffRef struct {
+	Name    *string             `json:"name,omitempty"`
+	StaffId *openapi_types.UUID `json:"staffId,omitempty"`
+}
+
+// ResetPasswordRequest defines model for ResetPasswordRequest.
+type ResetPasswordRequest struct {
+	// NewPassword Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
+	NewPassword NewPassword `json:"newPassword"`
+	ResetToken  string      `json:"resetToken"`
+}
+
+// ResetPasswordsInput defines model for ResetPasswordsInput.
+type ResetPasswordsInput struct {
+	AccountIds []openapi_types.UUID `json:"accountIds"`
+
+	// Password Chỉ khi công tắc OTP Tắt; bỏ trống thì tạo ngẫu nhiên từng tài khoản
+	Password *string `json:"password"`
+}
+
+// ReviewEntity Loại bản ghi Admin yêu cầu xem lại
+type ReviewEntity string
+
+// ReviewRequest defines model for ReviewRequest.
+type ReviewRequest struct {
+	CreatedAt     time.Time `json:"createdAt"`
+	CreatedByName string    `json:"createdByName"`
+
+	// Entity Loại bản ghi Admin yêu cầu xem lại
+	Entity   ReviewEntity       `json:"entity"`
+	EntityId openapi_types.UUID `json:"entityId"`
+	HtxId    openapi_types.UUID `json:"htxId"`
+	Id       openapi_types.UUID `json:"id"`
+	Note     string             `json:"note"`
+}
+
+// ReviewRequestInput defines model for ReviewRequestInput.
+type ReviewRequestInput struct {
+	// Entity Loại bản ghi Admin yêu cầu xem lại
+	Entity   ReviewEntity       `json:"entity"`
+	EntityId openapi_types.UUID `json:"entityId"`
+	Note     string             `json:"note"`
+}
+
+// Role Vai trò trong HTX. manager là Quản lý HTX (quyền edit mọi module đã bật), staff là Cán bộ HTX (quyền theo module). Admin là AuthUser.isPlatformAdmin.
+type Role string
+
+// SalesCustomer defines model for SalesCustomer.
+type SalesCustomer struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount    Money `json:"amount"`
+	Contracts int   `json:"contracts"`
+
+	// Debt Số tiền nguyên đồng, dạng chuỗi
+	Debt Money  `json:"debt"`
+	Name string `json:"name"`
+}
+
+// SalesReport defines model for SalesReport.
+type SalesReport struct {
+	ByMonth   []MonthAmount `json:"byMonth"`
+	ByProduct []NamedAmount `json:"byProduct"`
+
+	// Collected Số tiền nguyên đồng, dạng chuỗi
+	Collected Money           `json:"collected"`
+	Customers []SalesCustomer `json:"customers"`
+
+	// Debt Số tiền nguyên đồng, dạng chuỗi
+	Debt Money `json:"debt"`
+
+	// Revenue Số tiền nguyên đồng, dạng chuỗi
+	Revenue Money         `json:"revenue"`
+	Season  *SeasonWindow `json:"season,omitempty"`
+
+	// Seasons Tab vụ của năm đang xem
+	Seasons []SeasonWindow `json:"seasons"`
+	Year    *int           `json:"year,omitempty"`
+	Years   []int          `json:"years"`
+}
+
+// SaveProcessContent defines model for SaveProcessContent.
+type SaveProcessContent struct {
+	// AnchorName Không có là giữ tên mốc gốc cũ
+	AnchorName *string `json:"anchorName,omitempty"`
+
+	// BaseVersion Số bản mới nhất client đang sửa
+	BaseVersion int `json:"baseVersion"`
+
+	// Name Không có là giữ tên cũ
+	Name   *string        `json:"name,omitempty"`
+	Stages []ProcessStage `json:"stages"`
+}
+
+// Season defines model for Season.
+type Season struct {
+	ClosedAt *time.Time         `json:"closedAt,omitempty"`
+	EndsOn   openapi_types.Date `json:"endsOn"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind     SeasonKind         `json:"kind"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+
+	// Status Sắp tới, Đang chạy (tính theo ngày), Đã đóng (Admin đóng) (FN-01 B1)
+	Status    SeasonStatus `json:"status"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+
+	// Year Năm bắt đầu của năm sản xuất (2026 là "2026 – 2027")
+	Year int `json:"year"`
+}
+
+// SeasonDates defines model for SeasonDates.
+type SeasonDates struct {
+	EndsOn openapi_types.Date `json:"endsOn"`
+
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind     SeasonKind         `json:"kind"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+}
+
+// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+type SeasonKind string
+
+// SeasonList defines model for SeasonList.
+type SeasonList struct {
+	Items []Season `json:"items"`
+
+	// Years Các năm đã có mùa vụ, mới nhất trước
+	Years []int `json:"years"`
+}
+
+// SeasonPlanStatus Trạng thái lập kế hoạch của mùa vụ (G4-06): Chưa lập (chưa có kế hoạch), Nháp (đã chọn khung vụ, chưa lưu kế hoạch), Đã lập (có kế hoạch, chưa bắt đầu), Đang làm (có kế hoạch Đang thực hiện), Đã chốt (mọi kế hoạch đã chốt)
+type SeasonPlanStatus string
+
+// SeasonStatsReport defines model for SeasonStatsReport.
+type SeasonStatsReport struct {
+	ByStaff []SeasonStatsStaff `json:"byStaff"`
+
+	// FertilizerKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	FertilizerKg    Quantity `json:"fertilizerKg"`
+	FertilizerKinds int      `json:"fertilizerKinds"`
+
+	// Harvest Sản lượng cây trồng theo đơn vị (không gồm vật nuôi)
+	Harvest []UnitQuantity `json:"harvest"`
+
+	// HarvestedHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	HarvestedHa Quantity `json:"harvestedHa"`
+
+	// Livestock Xuất chuồng theo vật nuôi
+	Livestock []LivestockOutput `json:"livestock"`
+
+	// PlanHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PlanHa Quantity     `json:"planHa"`
+	Season SeasonWindow `json:"season"`
+
+	// SeedKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SeedKg    Quantity  `json:"seedKg"`
+	SeedKinds int       `json:"seedKinds"`
+	Seeds     []SeedUse `json:"seeds"`
+
+	// StrawExpectedTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawExpectedTon Quantity `json:"strawExpectedTon"`
+
+	// StrawTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawTon Quantity `json:"strawTon"`
+}
+
+// SeasonStatsStaff defines model for SeasonStatsStaff.
+type SeasonStatsStaff struct {
+	// FertilizerKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	FertilizerKg Quantity `json:"fertilizerKg"`
+
+	// Harvest Sản lượng cây trồng theo đơn vị
+	Harvest   []UnitQuantity `json:"harvest"`
+	Harvested bool           `json:"harvested"`
+
+	// Livestock Xuất chuồng theo vật nuôi; số con là phần của thành viên
+	Livestock []LivestockOutput `json:"livestock"`
+
+	// SeedKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SeedKg Quantity `json:"seedKg"`
+
+	// Staff Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
+	Staff ReportStaffRef `json:"staff"`
+
+	// StrawTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawTon Quantity `json:"strawTon"`
+}
+
+// SeasonStatus Sắp tới, Đang chạy (tính theo ngày), Đã đóng (Admin đóng) (FN-01 B1)
+type SeasonStatus string
+
+// SeasonWindow defines model for SeasonWindow.
+type SeasonWindow struct {
+	EndsOn openapi_types.Date `json:"endsOn"`
+
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind     SeasonKind         `json:"kind"`
+	SeasonId openapi_types.UUID `json:"seasonId"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+	Year     int                `json:"year"`
+}
+
+// SeedUse defines model for SeedUse.
+type SeedUse struct {
+	Name string `json:"name"`
+
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+	Unit     string   `json:"unit"`
+}
+
+// SellerSignInput defines model for SellerSignInput.
+type SellerSignInput struct {
+	// Agreed Đã tích "Tôi đã đọc và đồng ý các điều khoản giao hàng, chất lượng và thanh toán của hợp đồng."
+	Agreed bool `json:"agreed"`
+
+	// Signature Chữ ký vẽ bằng ngón tay, mỗi nét là dãy điểm [x, y] trong khung ký, tọa độ 0..1
+	Signature Signature `json:"signature"`
+}
+
+// ServiceCounts defines model for ServiceCounts.
+type ServiceCounts struct {
+	All      int `json:"all"`
+	Machine  int `json:"machine"`
+	Material int `json:"material"`
+	Other    int `json:"other"`
+}
+
+// ServiceInput defines model for ServiceInput.
+type ServiceInput struct {
+	// CustomName Tên loại tự tạo (kind = custom)
+	CustomName *string `json:"customName,omitempty"`
+
+	// Id Id tạo trên máy; khi sửa thì bằng id trên đường dẫn
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind Loại dịch vụ: Bán vật tư, Thuê máy cày, Thuê máy bơm, Gặt lúa, loại tự tạo (FN-20 B2)
+	Kind ServiceKind `json:"kind"`
+
+	// MachineSource Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của thành viên
+	MachineSource *MachineSource `json:"machineSource,omitempty"`
+
+	// MachineTypeId Loại máy (FN-03), không bắt buộc (D09-10); có thì phải kèm machineSource, dùng cho lịch máy và báo cáo máy (G6-01)
+	MachineTypeId *openapi_types.UUID `json:"machineTypeId,omitempty"`
+	MaterialId    *openapi_types.UUID `json:"materialId,omitempty"`
+	Note          *string             `json:"note,omitempty"`
+
+	// Payment Đã thu, Ghi nợ
+	Payment PaymentStatus `json:"payment"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty *Quantity `json:"qty,omitempty"`
+
+	// StaffId Thành viên HTX nhận dịch vụ; chọn một trong staffId hoặc teamId (G6-03)
+	StaffId *openapi_types.UUID `json:"staffId,omitempty"`
+
+	// TeamId Tổ nhận dịch vụ thuê máy; chỉ Đã thu (G6-03)
+	TeamId *openapi_types.UUID `json:"teamId,omitempty"`
+
+	// UnitPrice Số tiền nguyên đồng, dạng chuỗi
+	UnitPrice Money `json:"unitPrice"`
+
+	// WorkDays Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	WorkDays *Quantity          `json:"workDays,omitempty"`
+	WorkOn   openapi_types.Date `json:"workOn"`
+}
+
+// ServiceKind Loại dịch vụ: Bán vật tư, Thuê máy cày, Thuê máy bơm, Gặt lúa, loại tự tạo (FN-20 B2)
+type ServiceKind string
+
+// ServiceList defines model for ServiceList.
+type ServiceList struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount   Money           `json:"amount"`
+	Counts   ServiceCounts   `json:"counts"`
+	Items    []ServiceTicket `json:"items"`
+	Page     int             `json:"page"`
+	PageSize int             `json:"pageSize"`
+	Season   *SeasonWindow   `json:"season,omitempty"`
+	Total    int             `json:"total"`
+
+	// WorkDays Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	WorkDays Quantity `json:"workDays"`
+}
+
+// ServiceOptions defines model for ServiceOptions.
+type ServiceOptions struct {
+	MachineTypes []MachineTypeOption `json:"machineTypes"`
+
+	// Materials Vật tư còn tồn trong kho của HTX
+	Materials []StockItem         `json:"materials"`
+	Staff     []StaffOption       `json:"staff"`
+	Teams     []ServiceTeamOption `json:"teams"`
+
+	// WarehouseName Kho bị trừ khi bán vật tư ("trừ kho ...")
+	WarehouseName string `json:"warehouseName"`
+}
+
+// ServiceStatus Đang làm (chưa qua ngày làm cuối), Xong, Đã hủy (G6-04)
+type ServiceStatus string
+
+// ServiceTab Tab DSDichVu: Bán vật tư, Thuê máy (cày, bơm, gặt), Khác (loại tự tạo)
+type ServiceTab string
+
+// ServiceTeamOption defines model for ServiceTeamOption.
+type ServiceTeamOption struct {
+	Id          openapi_types.UUID `json:"id"`
+	MemberCount int                `json:"memberCount"`
+	Name        string             `json:"name"`
+}
+
+// ServiceTicket defines model for ServiceTicket.
+type ServiceTicket struct {
+	// Amount Số tiền nguyên đồng, dạng chuỗi
+	Amount        Money              `json:"amount"`
+	CancelReason  *string            `json:"cancelReason,omitempty"`
+	Cancelled     bool               `json:"cancelled"`
+	Code          string             `json:"code"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	CreatedByName string             `json:"createdByName"`
+	CustomName    *string            `json:"customName,omitempty"`
+	Id            openapi_types.UUID `json:"id"`
+	IssueCode     *string            `json:"issueCode,omitempty"`
+
+	// IssueId Phiếu xuất "Bán cho thành viên" của dịch vụ bán vật tư (G6-05)
+	IssueId *openapi_types.UUID `json:"issueId,omitempty"`
+
+	// Kind Loại dịch vụ: Bán vật tư, Thuê máy cày, Thuê máy bơm, Gặt lúa, loại tự tạo (FN-20 B2)
+	Kind ServiceKind `json:"kind"`
+
+	// MachineSource Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của thành viên
+	MachineSource   *MachineSource      `json:"machineSource,omitempty"`
+	MachineTypeId   *openapi_types.UUID `json:"machineTypeId,omitempty"`
+	MachineTypeName *string             `json:"machineTypeName,omitempty"`
+	MaterialId      *openapi_types.UUID `json:"materialId,omitempty"`
+	MaterialName    *string             `json:"materialName,omitempty"`
+	MaterialUnit    *string             `json:"materialUnit,omitempty"`
+	Note            *string             `json:"note,omitempty"`
+
+	// Paid Số tiền nguyên đồng, dạng chuỗi
+	Paid Money `json:"paid"`
+
+	// Payment Đã thu, Ghi nợ
+	Payment PaymentStatus `json:"payment"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty           *Quantity `json:"qty,omitempty"`
+	RecipientName string    `json:"recipientName"`
+
+	// Remaining Số tiền nguyên đồng, dạng chuỗi
+	Remaining *Money              `json:"remaining,omitempty"`
+	StaffId   *openapi_types.UUID `json:"staffId,omitempty"`
+
+	// Status Đang làm (chưa qua ngày làm cuối), Xong, Đã hủy (G6-04)
+	Status          ServiceStatus       `json:"status"`
+	TeamId          *openapi_types.UUID `json:"teamId,omitempty"`
+	TeamMemberCount *int                `json:"teamMemberCount,omitempty"`
+
+	// UnitPrice Số tiền nguyên đồng, dạng chuỗi
+	UnitPrice Money `json:"unitPrice"`
+
+	// WorkDays Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	WorkDays *Quantity          `json:"workDays,omitempty"`
+	WorkOn   openapi_types.Date `json:"workOn"`
+}
+
+// SetOtpEnabledRequest defines model for SetOtpEnabledRequest.
+type SetOtpEnabledRequest struct {
+	Enabled bool `json:"enabled"`
+
+	// Reason Lý do đổi, ghi vào audit_log
+	Reason string `json:"reason"`
+
+	// RequirePasswordChange Khi bật lại: bắt đổi mật khẩu ở lần đăng nhập tới cho các tài khoản Admin đặt mật khẩu lúc Tắt (FN-08 luồng phụ)
+	RequirePasswordChange *bool `json:"requirePasswordChange,omitempty"`
+}
+
+// Signature Chữ ký vẽ bằng ngón tay, mỗi nét là dãy điểm [x, y] trong khung ký, tọa độ 0..1
+type Signature struct {
+	Strokes [][][]float64 `json:"strokes"`
+}
+
+// SignedMoney Số tiền nguyên đồng có thể âm (lãi, lỗ), dạng chuỗi
+type SignedMoney = string
+
+// SignedQuantity Số có dấu, tối đa 3 chữ số thập phân, dạng chuỗi (lệch kiểm kê)
+type SignedQuantity = string
+
+// SowingPoint defines model for SowingPoint.
+type SowingPoint struct {
+	// ActualHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ActualHa *Quantity          `json:"actualHa,omitempty"`
+	Date     openapi_types.Date `json:"date"`
+
+	// PlanHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PlanHa Quantity `json:"planHa"`
+}
+
+// SowingReport defines model for SowingReport.
+type SowingReport struct {
+	AsOf    openapi_types.Date `json:"asOf"`
+	ByStaff []SowingStaff      `json:"byStaff"`
+
+	// PlanHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PlanHa Quantity `json:"planHa"`
+
+	// Points Cộng dồn theo ngày; actualHa chỉ có tới hôm nay
+	Points []SowingPoint `json:"points"`
+	Season SeasonWindow  `json:"season"`
+
+	// SownHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SownHa Quantity `json:"sownHa"`
+
+	// SownYesterdayHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SownYesterdayHa Quantity `json:"sownYesterdayHa"`
+}
+
+// SowingStaff defines model for SowingStaff.
+type SowingStaff struct {
+	// PlanHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PlanHa Quantity `json:"planHa"`
+
+	// SownHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SownHa Quantity `json:"sownHa"`
+
+	// Staff Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
+	Staff ReportStaffRef `json:"staff"`
+}
+
+// StaffDebt defines model for StaffDebt.
+type StaffDebt struct {
+	// Items Phiếu bán Ghi nợ còn hiệu lực, mới nhất trước
+	Items []DebtItem `json:"items"`
+
+	// Remaining Số tiền nguyên đồng, dạng chuỗi
+	Remaining Money              `json:"remaining"`
+	StaffId   openapi_types.UUID `json:"staffId"`
+}
+
+// StaffInput defines model for StaffInput.
+type StaffInput struct {
+	ContactPerson *string `json:"contactPerson,omitempty"`
+
+	// CropAreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	CropAreaHa *Quantity `json:"cropAreaHa,omitempty"`
+	FullName   string    `json:"fullName"`
+	Hamlet     *string   `json:"hamlet,omitempty"`
+
+	// Id Bắt buộc khi tạo (UUID tạo trên máy)
+	Id       *openapi_types.UUID `json:"id,omitempty"`
+	JoinedOn *openapi_types.Date `json:"joinedOn,omitempty"`
+
+	// LivestockAreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	LivestockAreaHa *Quantity `json:"livestockAreaHa,omitempty"`
+
+	// NationalId CCCD 12 số, duy nhất trong HTX (BR-01)
+	NationalId *string `json:"nationalId,omitempty"`
+
+	// Phone SĐT 10 số; nhận cả dấu cách, dấu chấm, gạch ngang, +84
+	Phone *string `json:"phone,omitempty"`
+}
+
+// StaffOption defines model for StaffOption.
+type StaffOption struct {
+	Code     string             `json:"code"`
+	FullName string             `json:"fullName"`
+	Hamlet   *string            `json:"hamlet"`
+	Id       openapi_types.UUID `json:"id"`
+}
+
+// StaffOptionList defines model for StaffOptionList.
+type StaffOptionList struct {
+	Items []StaffOption `json:"items"`
+}
+
+// StaffPlan defines model for StaffPlan.
+type StaffPlan struct {
+	CropName string             `json:"cropName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// SeasonKind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	SeasonKind SeasonKind `json:"seasonKind"`
+	SeasonYear int        `json:"seasonYear"`
+
+	// Status Trạng thái kế hoạch (FN-14 BR-06): Nháp, Đang thực hiện, Đã chốt
+	Status      PlanStatus `json:"status"`
+	VarietyName string     `json:"varietyName"`
+}
+
+// StaffProfile Hồ sơ Thành viên HTX (FN-13); khác tài khoản đăng nhập
+type StaffProfile struct {
+	// CanEditIdentity Người đang xem được sửa SĐT, CCCD; chỉ Quản lý HTX (BR-07, G5-20)
+	CanEditIdentity bool                `json:"canEditIdentity"`
+	Code            string              `json:"code"`
+	ContactPerson   *string             `json:"contactPerson"`
+	CreatedAt       time.Time           `json:"createdAt"`
+	CreatedByName   *string             `json:"createdByName"`
+	CropAreaHa      *string             `json:"cropAreaHa"`
+	FullName        string              `json:"fullName"`
+	Hamlet          *string             `json:"hamlet"`
+	Id              openapi_types.UUID  `json:"id"`
+	JoinedOn        *openapi_types.Date `json:"joinedOn"`
+	LivestockAreaHa *string             `json:"livestockAreaHa"`
+	NationalId      *string             `json:"nationalId"`
+	Phone           *string             `json:"phone"`
+
+	// Plans Kế hoạch có thành viên tham gia
+	Plans []StaffPlan `json:"plans"`
+
+	// QrLots Lô truy xuất có hộ (ChiTietHo): mã QR đang hiệu lực của hợp đồng bán thuộc kế hoạch có thành viên tham gia, mới nhất trước
+	QrLots []string `json:"qrLots"`
+
+	// SeasonCount Số vụ có kế hoạch thành viên tham gia
+	SeasonCount int `json:"seasonCount"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
+	Teams  []TeamRef    `json:"teams"`
+}
+
+// StaffProfileList defines model for StaffProfileList.
+type StaffProfileList struct {
+	ActiveCount int `json:"activeCount"`
+	AllCount    int `json:"allCount"`
+
+	// DeclaredCount Số nông hộ HTX khai báo (FN-12, HoXaVienTrong)
+	DeclaredCount *int `json:"declaredCount"`
+
+	// Hamlets Các ấp đã có trong hồ sơ (bộ lọc ấp)
+	Hamlets       []string       `json:"hamlets"`
+	InactiveCount int            `json:"inactiveCount"`
+	Items         []StaffSummary `json:"items"`
+	Page          int            `json:"page"`
+	PageSize      int            `json:"pageSize"`
+	Total         int            `json:"total"`
+}
+
+// StaffRef defines model for StaffRef.
+type StaffRef struct {
+	Code     string             `json:"code"`
+	FullName string             `json:"fullName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
+}
+
+// StaffSummary defines model for StaffSummary.
+type StaffSummary struct {
+	// Code Mã TV-xxxx do server cấp
+	Code            string             `json:"code"`
+	CropAreaHa      *string            `json:"cropAreaHa"`
+	FullName        string             `json:"fullName"`
+	Hamlet          *string            `json:"hamlet"`
+	Id              openapi_types.UUID `json:"id"`
+	LivestockAreaHa *string            `json:"livestockAreaHa"`
+
+	// Phone Đã che giữa (BR-04)
+	Phone *string `json:"phone"`
+
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
+}
+
+// StatusCounts defines model for StatusCounts.
+type StatusCounts struct {
+	Active   int `json:"active"`
+	All      int `json:"all"`
+	Inactive int `json:"inactive"`
+}
+
+// StatusInput defines model for StatusInput.
+type StatusInput struct {
+	// Status active là đang hoạt động; inactive là HTX ngừng hoạt động hoặc tài khoản đã khóa
+	Status RecordStatus `json:"status"`
+}
+
+// StepConfirmInput defines model for StepConfirmInput.
+type StepConfirmInput struct {
+	DoneOn openapi_types.Date `json:"doneOn"`
+	Lat    *string            `json:"lat,omitempty"`
+	Lng    *string            `json:"lng,omitempty"`
+
+	// ReceivedRolls Số cuộn nhập thực tế, bắt buộc ở bước 6 Nhập kho (G6-17)
+	ReceivedRolls *int `json:"receivedRolls,omitempty"`
+}
+
+// StockItem defines model for StockItem.
+type StockItem struct {
+	// Group Nhóm vật tư (FN-03 mô tả). feed (Thức ăn), vet_medicine (Vắc-xin/Thuốc) chỉ dùng cho vật nuôi; vật nuôi chỉ dùng feed, vet_medicine, fuel
+	Group MaterialGroup `json:"group"`
+
+	// Low Sắp hết khi tồn < mức tối thiểu (BR-02)
+	Low        bool               `json:"low"`
+	MaterialId openapi_types.UUID `json:"materialId"`
+
+	// MinCustom Mức tối thiểu riêng của HTX (không phải mức danh mục)
+	MinCustom bool `json:"minCustom"`
+
+	// MinQty Mức tối thiểu đang áp dụng
+	MinQty *string `json:"minQty"`
+	Name   string  `json:"name"`
+
+	// Qty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Qty  Quantity `json:"qty"`
+	Unit string   `json:"unit"`
+}
+
+// StockSource Nguồn vật tư (FN-18 B2): Mua, Mekong Green cấp, Hỗ trợ
+type StockSource string
+
+// Stocktake defines model for Stocktake.
+type Stocktake struct {
+	// Code KK-yyyy-xxxx
+	Code          string             `json:"code"`
+	CountedCount  int                `json:"countedCount"`
+	CountedOn     openapi_types.Date `json:"countedOn"`
+	CreatedByName string             `json:"createdByName"`
+	DiffCount     int                `json:"diffCount"`
+	Id            openapi_types.UUID `json:"id"`
+	Lines         []StocktakeLine    `json:"lines"`
+	SavedAt       *time.Time         `json:"savedAt"`
+	SavedByName   *string            `json:"savedByName"`
+
+	// Status Nháp, Đã lưu
+	Status StocktakeStatus `json:"status"`
+}
+
+// StocktakeCreate defines model for StocktakeCreate.
+type StocktakeCreate struct {
+	CountedOn openapi_types.Date `json:"countedOn"`
+	Id        openapi_types.UUID `json:"id"`
+}
+
+// StocktakeInput defines model for StocktakeInput.
+type StocktakeInput struct {
+	CountedOn openapi_types.Date   `json:"countedOn"`
+	Lines     []StocktakeLineInput `json:"lines"`
+
+	// Save false là "Lưu tạm", true là "Lưu số kiểm kê"
+	Save bool `json:"save"`
+}
+
+// StocktakeLine defines model for StocktakeLine.
+type StocktakeLine struct {
+	ActualQty *string `json:"actualQty"`
+
+	// Diff Lệch = thực tế − hệ thống (BR-03)
+	Diff         *string            `json:"diff"`
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+	Note         *string            `json:"note"`
+	Reason       *StocktakeReason   `json:"reason"`
+
+	// SystemQty Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	SystemQty Quantity `json:"systemQty"`
+	Unit      string   `json:"unit"`
+}
+
+// StocktakeLineInput defines model for StocktakeLineInput.
+type StocktakeLineInput struct {
+	// ActualQty Số thực tế; bỏ trống là chưa đếm
+	ActualQty  *string            `json:"actualQty"`
+	MaterialId openapi_types.UUID `json:"materialId"`
+	Note       *string            `json:"note,omitempty"`
+	Reason     *StocktakeReason   `json:"reason"`
+}
+
+// StocktakeList defines model for StocktakeList.
+type StocktakeList struct {
+	Items []StocktakeSummary `json:"items"`
+}
+
+// StocktakeReason Lý do lệch (FN-17 B2): Hao hụt tự nhiên, Hư hỏng do mưa, Đếm sai khi nhập, Khác
+type StocktakeReason string
+
+// StocktakeStatus Nháp, Đã lưu
+type StocktakeStatus string
+
+// StocktakeSummary defines model for StocktakeSummary.
+type StocktakeSummary struct {
+	Code         string             `json:"code"`
+	CountedCount int                `json:"countedCount"`
+	CountedOn    openapi_types.Date `json:"countedOn"`
+	DiffCount    int                `json:"diffCount"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// Status Nháp, Đã lưu
+	Status StocktakeStatus `json:"status"`
+}
+
+// StrawReport defines model for StrawReport.
+type StrawReport struct {
+	// ActualTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ActualTon     Quantity     `json:"actualTon"`
+	BatchesFailed int          `json:"batchesFailed"`
+	BatchesPassed int          `json:"batchesPassed"`
+	ByStaff       []StrawStaff `json:"byStaff"`
+	ExpectedRolls int          `json:"expectedRolls"`
+
+	// ExpectedTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ExpectedTon Quantity `json:"expectedTon"`
+
+	// KgPerRoll Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	KgPerRoll     *Quantity    `json:"kgPerRoll,omitempty"`
+	ReceivedRolls int          `json:"receivedRolls"`
+	Samples       int          `json:"samples"`
+	SamplesPassed int          `json:"samplesPassed"`
+	Season        SeasonWindow `json:"season"`
+
+	// Weeks 8 tuần gần nhất, theo ngày nhập kho (bước 6)
+	Weeks []StrawWeek `json:"weeks"`
+}
+
+// StrawStaff defines model for StrawStaff.
+type StrawStaff struct {
+	// ActualTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ActualTon Quantity `json:"actualTon"`
+
+	// ExpectedTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	ExpectedTon Quantity `json:"expectedTon"`
+
+	// Staff Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
+	Staff ReportStaffRef `json:"staff"`
+}
+
+// StrawWeek defines model for StrawWeek.
+type StrawWeek struct {
+	// Ton Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Ton       Quantity           `json:"ton"`
+	WeekStart openapi_types.Date `json:"weekStart"`
+}
+
+// SuggestedMaterial defines model for SuggestedMaterial.
+type SuggestedMaterial struct {
+	MaterialId   openapi_types.UUID `json:"materialId"`
+	MaterialName string             `json:"materialName"`
+
+	// QtyPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	QtyPerHa Quantity `json:"qtyPerHa"`
+	Unit     string   `json:"unit"`
+}
+
+// Task defines model for Task.
+type Task struct {
+	// Actions Thao tác người đang xem được làm
+	Actions TaskActions `json:"actions"`
+
+	// AssigneeId Tài khoản Cán bộ HTX được giao (G7-01 đổi 09/12)
+	AssigneeId    openapi_types.UUID  `json:"assigneeId"`
+	CreatedAt     time.Time           `json:"createdAt"`
+	CreatedByName string              `json:"createdByName"`
+	DueOn         openapi_types.Date  `json:"dueOn"`
+	Events        []TaskEvent         `json:"events"`
+	Id            openapi_types.UUID  `json:"id"`
+	Overdue       bool                `json:"overdue"`
+	Photos        []TaskPhoto         `json:"photos"`
+	PlanId        *openapi_types.UUID `json:"planId,omitempty"`
+
+	// Priority Mức độ: Bình thường, Gấp
+	Priority      TaskPriority `json:"priority"`
+	RecipientName string       `json:"recipientName"`
+
+	// Requirement Yêu cầu (G7-06)
+	Requirement *string `json:"requirement,omitempty"`
+
+	// ResultKind Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần
+	ResultKind   TaskResultKind `json:"resultKind"`
+	ResultNote   *string        `json:"resultNote,omitempty"`
+	ResultValue  *string        `json:"resultValue,omitempty"`
+	ReworkReason *string        `json:"reworkReason,omitempty"`
+
+	// Status Trạng thái việc (FN-25 BR-01): Mới giao, Đã nhận, Đang làm, Chờ duyệt, Đã duyệt, Đã hủy
+	Status TaskStatus          `json:"status"`
+	StepId *openapi_types.UUID `json:"stepId,omitempty"`
+
+	// StepLabel Gắn với bước quy trình, ví dụ "Lúa OM18 · bước 9" (G7-05)
+	StepLabel       *string    `json:"stepLabel,omitempty"`
+	SubmittedAt     *time.Time `json:"submittedAt,omitempty"`
+	SubmittedByName *string    `json:"submittedByName,omitempty"`
+	Title           string     `json:"title"`
+}
+
+// TaskActions Thao tác người đang xem được làm
+type TaskActions struct {
+	// Edit Sửa, hủy (Quản lý HTX hoặc người giao, việc chưa Chờ duyệt)
+	Edit    bool `json:"edit"`
+	Receive bool `json:"receive"`
+	Review  bool `json:"review"`
+	Submit  bool `json:"submit"`
+}
+
+// TaskAssigneeOption defines model for TaskAssigneeOption.
+type TaskAssigneeOption struct {
+	FullName string `json:"fullName"`
+
+	// Id Id tài khoản
+	Id openapi_types.UUID `json:"id"`
+}
+
+// TaskCounts defines model for TaskCounts.
+type TaskCounts struct {
+	Active  int `json:"active"`
+	Done    int `json:"done"`
+	Overdue int `json:"overdue"`
+}
+
+// TaskEvent defines model for TaskEvent.
+type TaskEvent struct {
+	At     time.Time `json:"at"`
+	ByName string    `json:"byName"`
+
+	// Kind Mốc trên dòng thời gian ChiTietViec
+	Kind TaskEventKind `json:"kind"`
+	Note *string       `json:"note,omitempty"`
+}
+
+// TaskEventKind Mốc trên dòng thời gian ChiTietViec
+type TaskEventKind string
+
+// TaskInput defines model for TaskInput.
+type TaskInput struct {
+	// AssigneeId Tài khoản Cán bộ HTX đang hoạt động của HTX nhận việc; thiếu thì báo lỗi ở trường này
+	AssigneeId *openapi_types.UUID `json:"assigneeId,omitempty"`
+	DueOn      openapi_types.Date  `json:"dueOn"`
+
+	// Id Id do máy tạo; khi sửa phải trùng id trên đường dẫn
+	Id     openapi_types.UUID  `json:"id"`
+	PlanId *openapi_types.UUID `json:"planId,omitempty"`
+
+	// Priority Mức độ: Bình thường, Gấp
+	Priority TaskPriority `json:"priority"`
+
+	// Progress Chip Tiến độ trên SuaGiaoViec (G7-04 theo thiết kế): Mới giao, Đang làm, Xong (Đã duyệt)
+	Progress    *TaskProgress `json:"progress,omitempty"`
+	Requirement *string       `json:"requirement,omitempty"`
+
+	// ResultKind Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần
+	ResultKind TaskResultKind      `json:"resultKind"`
+	StepId     *openapi_types.UUID `json:"stepId,omitempty"`
+	Title      string              `json:"title"`
+}
+
+// TaskList defines model for TaskList.
+type TaskList struct {
+	Counts TaskCounts    `json:"counts"`
+	Items  []TaskSummary `json:"items"`
+}
+
+// TaskOptions defines model for TaskOptions.
+type TaskOptions struct {
+	Assignees []TaskAssigneeOption `json:"assignees"`
+	Plans     []TaskPlanOption     `json:"plans"`
+}
+
+// TaskPhoto defines model for TaskPhoto.
+type TaskPhoto struct {
+	Id       openapi_types.UUID `json:"id"`
+	Uploaded bool               `json:"uploaded"`
+
+	// Url Link xem có hạn; chỉ có khi tệp đã lên kho
+	Url *string `json:"url,omitempty"`
+}
+
+// TaskPhotoUpload defines model for TaskPhotoUpload.
+type TaskPhotoUpload struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	Photo     TaskPhoto `json:"photo"`
+	UploadUrl string    `json:"uploadUrl"`
+}
+
+// TaskPlanOption defines model for TaskPlanOption.
+type TaskPlanOption struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Label Ví dụ "Lúa OM18 · Đông Xuân 2026"
+	Label string           `json:"label"`
+	Steps []TaskStepOption `json:"steps"`
+}
+
+// TaskPriority Mức độ: Bình thường, Gấp
+type TaskPriority string
+
+// TaskProgress Chip Tiến độ trên SuaGiaoViec (G7-04 theo thiết kế): Mới giao, Đang làm, Xong (Đã duyệt)
+type TaskProgress string
+
+// TaskResultInput defines model for TaskResultInput.
+type TaskResultInput struct {
+	Note *string `json:"note,omitempty"`
+
+	// Value Số liệu, ví dụ "12 con/m²"
+	Value *string `json:"value,omitempty"`
+}
+
+// TaskResultKind Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần
+type TaskResultKind string
+
+// TaskReviewDecision Duyệt xong hoặc Yêu cầu làm lại
+type TaskReviewDecision string
+
+// TaskReviewInput defines model for TaskReviewInput.
+type TaskReviewInput struct {
+	// Decision Duyệt xong hoặc Yêu cầu làm lại
+	Decision TaskReviewDecision `json:"decision"`
+	Reason   *string            `json:"reason,omitempty"`
+}
+
+// TaskStatus Trạng thái việc (FN-25 BR-01): Mới giao, Đã nhận, Đang làm, Chờ duyệt, Đã duyệt, Đã hủy
+type TaskStatus string
+
+// TaskStepOption defines model for TaskStepOption.
+type TaskStepOption struct {
+	Id       openapi_types.UUID `json:"id"`
+	Name     string             `json:"name"`
+	Position int                `json:"position"`
+}
+
+// TaskSummary defines model for TaskSummary.
+type TaskSummary struct {
+	DueOn openapi_types.Date `json:"dueOn"`
+	Id    openapi_types.UUID `json:"id"`
+
+	// Overdue Quá hạn (BR-01) là nhãn khi hạn trước hôm nay mà việc chưa Chờ duyệt, Đã duyệt, Đã hủy
+	Overdue bool `json:"overdue"`
+
+	// Priority Mức độ: Bình thường, Gấp
+	Priority TaskPriority `json:"priority"`
+
+	// RecipientName Tên Cán bộ HTX được giao
+	RecipientName string `json:"recipientName"`
+
+	// ResultKind Khi xong cần: Chụp ảnh, Ghi số liệu, Không cần
+	ResultKind TaskResultKind `json:"resultKind"`
+
+	// Status Trạng thái việc (FN-25 BR-01): Mới giao, Đã nhận, Đang làm, Chờ duyệt, Đã duyệt, Đã hủy
+	Status TaskStatus `json:"status"`
+	Title  string     `json:"title"`
+}
+
+// TaskTab Tab DSGiaoViec (G7-03): Đang làm (Mới giao, Đã nhận, Đang làm, Chờ duyệt), Quá hạn, Xong (Đã duyệt, Đã hủy)
+type TaskTab string
+
+// Team defines model for Team.
+type Team struct {
+	Id        openapi_types.UUID `json:"id"`
+	Leader    *StaffRef          `json:"leader"`
+	Members   []StaffRef         `json:"members"`
+	Name      string             `json:"name"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+}
+
+// TeamInput defines model for TeamInput.
+type TeamInput struct {
+	// Id Bắt buộc khi tạo
+	Id        *openapi_types.UUID  `json:"id,omitempty"`
+	LeaderId  *openapi_types.UUID  `json:"leaderId"`
+	MemberIds []openapi_types.UUID `json:"memberIds"`
+	Name      string               `json:"name"`
+}
+
+// TeamList defines model for TeamList.
+type TeamList struct {
+	Items []Team `json:"items"`
+}
+
+// TeamRef defines model for TeamRef.
+type TeamRef struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// Terms defines model for Terms.
+type Terms struct {
+	AcceptedAt *time.Time `json:"acceptedAt"`
+
+	// AcceptedVersion Phiên bản HTX đã đồng ý gần nhất
+	AcceptedVersion *string `json:"acceptedVersion"`
+	Content         string  `json:"content"`
+
+	// Version Phiên bản hiện hành
+	Version string `json:"version"`
+}
+
+// TraceStep defines model for TraceStep.
+type TraceStep struct {
+	DoneOn    openapi_types.Date `json:"doneOn"`
+	Materials []string           `json:"materials"`
+	Name      string             `json:"name"`
+	Note      *string            `json:"note,omitempty"`
+
+	// Photos Link xem ảnh có hạn
+	Photos []string `json:"photos"`
+}
+
+// UnitQuantity defines model for UnitQuantity.
+type UnitQuantity struct {
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+
+	// Unit Đơn vị sản lượng của giống (FN-02 B2)
+	Unit YieldUnit `json:"unit"`
+}
+
+// UnreadCount defines model for UnreadCount.
+type UnreadCount struct {
+	UnreadCount int `json:"unreadCount"`
+}
+
+// UpdateDiaryStep defines model for UpdateDiaryStep.
+type UpdateDiaryStep struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa    Quantity           `json:"areaHa"`
+	Deviation bool               `json:"deviation"`
+	DoneOn    openapi_types.Date `json:"doneOn"`
+	Machines  []MachineUseInput  `json:"machines"`
+	Materials []MaterialUse      `json:"materials"`
+	Note      *string            `json:"note,omitempty"`
+	Reason    *string            `json:"reason,omitempty"`
+}
+
+// UpdateSeason defines model for UpdateSeason.
+type UpdateSeason struct {
+	EndsOn   openapi_types.Date `json:"endsOn"`
+	StartsOn openapi_types.Date `json:"startsOn"`
+}
+
+// Variety defines model for Variety.
+type Variety struct {
+	// CropGroup Mã nhóm cây trong danh mục nhóm cây (FN-02 B1, Q-17 đổi 09/12: Admin thêm được). Ba nhóm gốc rice (Lúa), vegetable (Hoa màu), fruit (Cây ăn trái); nhóm Admin thêm có mã do server tạo
+	CropGroup     CropGroup          `json:"cropGroup"`
+	CropId        openapi_types.UUID `json:"cropId"`
+	CropName      string             `json:"cropName"`
+	GrowthDaysMax *int               `json:"growthDaysMax,omitempty"`
+	GrowthDaysMin *int               `json:"growthDaysMin,omitempty"`
+
+	// HarvestMode Thu hoạch một lần / nhiều đợt (FN-02 B2, BR-02)
+	HarvestMode HarvestMode        `json:"harvestMode"`
+	Hidden      bool               `json:"hidden"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Lifecycle Loại cây ngắn ngày / lâu năm (FN-02 B2)
+	Lifecycle   CropLifecycle `json:"lifecycle"`
+	Name        string        `json:"name"`
+	SeasonKinds []SeasonKind  `json:"seasonKinds"`
+
+	// StrawTonPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawTonPerHa *Quantity `json:"strawTonPerHa,omitempty"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+
+	// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+	YieldUnit YieldUnit `json:"yieldUnit"`
+}
+
+// VarietyCounts defines model for VarietyCounts.
+type VarietyCounts struct {
+	All int `json:"all"`
+
+	// Groups Số giống theo mã nhóm cây; nhóm chưa có giống thì không có khóa
+	Groups map[string]int `json:"groups"`
+}
+
+// VarietyInput defines model for VarietyInput.
+type VarietyInput struct {
+	CropId        openapi_types.UUID `json:"cropId"`
+	GrowthDaysMax *int               `json:"growthDaysMax,omitempty"`
+
+	// GrowthDaysMin Thời gian sinh trưởng (ngày), cho phép khoảng; bỏ trống cả hai khi không áp dụng
+	GrowthDaysMin *int `json:"growthDaysMin,omitempty"`
+
+	// HarvestMode Thu hoạch một lần / nhiều đợt (FN-02 B2, BR-02)
+	HarvestMode HarvestMode `json:"harvestMode"`
+
+	// Lifecycle Loại cây ngắn ngày / lâu năm (FN-02 B2)
+	Lifecycle CropLifecycle `json:"lifecycle"`
+	Name      string        `json:"name"`
+
+	// SeasonKinds Mùa vụ phù hợp
+	SeasonKinds []SeasonKind `json:"seasonKinds"`
+
+	// StrawTonPerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	StrawTonPerHa *Quantity `json:"strawTonPerHa,omitempty"`
+
+	// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+	YieldUnit YieldUnit `json:"yieldUnit"`
+}
+
+// VarietyList defines model for VarietyList.
+type VarietyList struct {
+	Counts   VarietyCounts `json:"counts"`
+	Items    []Variety     `json:"items"`
+	Page     int           `json:"page"`
+	PageSize int           `json:"pageSize"`
+	Total    int           `json:"total"`
+}
+
+// VerifyOtpRequest defines model for VerifyOtpRequest.
+type VerifyOtpRequest struct {
+	// Login Giống login đã gửi ở bước quên mật khẩu
+	Login string `json:"login"`
+	Otp   string `json:"otp"`
+}
+
+// VerifyOtpResponse defines model for VerifyOtpResponse.
+type VerifyOtpResponse struct {
+	// ExpiresIn Số giây mã đặt lại còn hiệu lực
+	ExpiresIn  int    `json:"expiresIn"`
+	ResetToken string `json:"resetToken"`
+}
+
+// Visibility defines model for Visibility.
+type Visibility struct {
+	Hidden bool `json:"hidden"`
+}
+
+// WeatherDay defines model for WeatherDay.
+type WeatherDay struct {
+	Date      openapi_types.Date `json:"date"`
+	FetchedAt time.Time          `json:"fetchedAt"`
+
+	// Kind Dự báo hay số liệu đã đo
+	Kind         WeatherDayKind `json:"kind"`
+	LocationName string         `json:"locationName"`
+	Parts        []WeatherPart  `json:"parts"`
+
+	// RainMm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	RainMm Quantity `json:"rainMm"`
+
+	// Source Nguồn số liệu (app ghi nguồn dưới lịch): mock là số liệu giả cho máy dev; open_meteo là Open-Meteo.com, giấy phép CC BY 4.0, gói miễn phí chỉ để thử nghiệm (G3-06)
+	Source   WeatherSource `json:"source"`
+	Stale    bool          `json:"stale"`
+	Summary  string        `json:"summary"`
+	TempMaxC int           `json:"tempMaxC"`
+	TempMinC int           `json:"tempMinC"`
+}
+
+// WeatherDayKind Dự báo hay số liệu đã đo
+type WeatherDayKind string
+
+// WeatherForecastDay defines model for WeatherForecastDay.
+type WeatherForecastDay struct {
+	Date          openapi_types.Date `json:"date"`
+	RainChancePct int                `json:"rainChancePct"`
+	Summary       string             `json:"summary"`
+	TempMaxC      int                `json:"tempMaxC"`
+	TempMinC      int                `json:"tempMinC"`
+}
+
+// WeatherMonth defines model for WeatherMonth.
+type WeatherMonth struct {
+	// FetchedAt Giờ cập nhật
+	FetchedAt time.Time `json:"fetchedAt"`
+
+	// Forecast Dự báo 7 ngày tới
+	Forecast []WeatherForecastDay `json:"forecast"`
+
+	// LocationName Tên HTX có trụ sở dùng để lấy thời tiết
+	LocationName string `json:"locationName"`
+	Month        int    `json:"month"`
+
+	// Observed Lượng mưa thực đo các ngày đã qua của tháng
+	Observed []WeatherObservedDay `json:"observed"`
+
+	// Source Nguồn số liệu (app ghi nguồn dưới lịch): mock là số liệu giả cho máy dev; open_meteo là Open-Meteo.com, giấy phép CC BY 4.0, gói miễn phí chỉ để thử nghiệm (G3-06)
+	Source WeatherSource `json:"source"`
+
+	// Stale true là bản gần nhất lưu lại do chưa lấy được bản mới (FN-29 ngoại lệ)
+	Stale bool `json:"stale"`
+	Year  int  `json:"year"`
+}
+
+// WeatherObservedDay defines model for WeatherObservedDay.
+type WeatherObservedDay struct {
+	Date openapi_types.Date `json:"date"`
+
+	// RainMm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	RainMm Quantity `json:"rainMm"`
+}
+
+// WeatherPart defines model for WeatherPart.
+type WeatherPart struct {
+	HumidityPct int `json:"humidityPct"`
+
+	// Part Buổi: Sáng 06–12h, Chiều 12–18h, Tối 18–24h (FN-29 B3)
+	Part          DayPart `json:"part"`
+	RainChancePct int     `json:"rainChancePct"`
+
+	// RainMm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	RainMm  Quantity `json:"rainMm"`
+	Summary string   `json:"summary"`
+	TempC   int      `json:"tempC"`
+
+	// WindDir Hướng gió viết tắt tiếng Việt (Đ, ĐB, B…)
+	WindDir string `json:"windDir"`
+	WindKmh int    `json:"windKmh"`
+}
+
+// WeatherSource Nguồn số liệu (app ghi nguồn dưới lịch): mock là số liệu giả cho máy dev; open_meteo là Open-Meteo.com, giấy phép CC BY 4.0, gói miễn phí chỉ để thử nghiệm (G3-06)
+type WeatherSource string
+
+// WeighBatch defines model for WeighBatch.
+type WeighBatch struct {
+	// AvgKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AvgKg           *Quantity          `json:"avgKg,omitempty"`
+	Code            string             `json:"code"`
+	CollectionPoint string             `json:"collectionPoint"`
+	Id              openapi_types.UUID `json:"id"`
+
+	// MaxKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	MaxKg Quantity `json:"maxKg"`
+
+	// MinKg Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	MinKg          Quantity      `json:"minKg"`
+	MinSamples     int           `json:"minSamples"`
+	PassedCount    int           `json:"passedCount"`
+	Photos         []WeighPhoto  `json:"photos"`
+	ReviewNote     *string       `json:"reviewNote,omitempty"`
+	ReviewedAt     *time.Time    `json:"reviewedAt,omitempty"`
+	ReviewedByName *string       `json:"reviewedByName,omitempty"`
+	Samples        []WeighSample `json:"samples"`
+
+	// Status Phiếu cân & lô (FN-23 B4, B5): Nháp, Chờ duyệt, Đạt, Không đạt
+	Status WeighBatchStatus `json:"status"`
+
+	// SuggestedRolls Số cuộn gợi ý ngẫu nhiên, không trùng, từ 1 tới tổng số cuộn (G6-16)
+	SuggestedRolls []int              `json:"suggestedRolls"`
+	Tickets        []WeighBatchTicket `json:"tickets"`
+	TotalRolls     int                `json:"totalRolls"`
+	WeighedByName  string             `json:"weighedByName"`
+	WeighedOn      openapi_types.Date `json:"weighedOn"`
+}
+
+// WeighBatchInput defines model for WeighBatchInput.
+type WeighBatchInput struct {
+	CollectionPoint string               `json:"collectionPoint"`
+	Id              openapi_types.UUID   `json:"id"`
+	TicketIds       []openapi_types.UUID `json:"ticketIds"`
+}
+
+// WeighBatchStatus Phiếu cân & lô (FN-23 B4, B5): Nháp, Chờ duyệt, Đạt, Không đạt
+type WeighBatchStatus string
+
+// WeighBatchTicket defines model for WeighBatchTicket.
+type WeighBatchTicket struct {
+	Code          string             `json:"code"`
+	ExpectedRolls int                `json:"expectedRolls"`
+	Id            openapi_types.UUID `json:"id"`
+	StaffName     string             `json:"staffName"`
+}
+
+// WeighPhoto defines model for WeighPhoto.
+type WeighPhoto struct {
+	Id       openapi_types.UUID `json:"id"`
+	Uploaded bool               `json:"uploaded"`
+
+	// Url Link xem có hạn; chỉ có khi tệp đã lên kho
+	Url *string `json:"url,omitempty"`
+}
+
+// WeighPhotoUpload defines model for WeighPhotoUpload.
+type WeighPhotoUpload struct {
+	ExpiresAt time.Time  `json:"expiresAt"`
+	Photo     WeighPhoto `json:"photo"`
+	UploadUrl string     `json:"uploadUrl"`
+}
+
+// WeighReviewInput defines model for WeighReviewInput.
+type WeighReviewInput struct {
+	Note *string `json:"note,omitempty"`
+
+	// Result Đạt chuẩn, Không đạt chuẩn, Trả lại để sửa
+	Result WeighReviewInputResult `json:"result"`
+}
+
+// WeighReviewInputResult Đạt chuẩn, Không đạt chuẩn, Trả lại để sửa
+type WeighReviewInputResult string
+
+// WeighSample defines model for WeighSample.
+type WeighSample struct {
+	Id       openapi_types.UUID `json:"id"`
+	Passed   bool               `json:"passed"`
+	Photo    WeighPhoto         `json:"photo"`
+	RollNo   int                `json:"rollNo"`
+	Tight    bool               `json:"tight"`
+	WeightKg string             `json:"weightKg"`
+}
+
+// WeighSampleInput defines model for WeighSampleInput.
+type WeighSampleInput struct {
+	Id     openapi_types.UUID `json:"id"`
+	Photo  *PhotoInput        `json:"photo,omitempty"`
+	RollNo int                `json:"rollNo"`
+	Tight  bool               `json:"tight"`
+
+	// WeightKg Khối lượng cân thực tế, lẻ 0,1 kg (dấu chấm)
+	WeightKg string `json:"weightKg"`
+}
+
+// WorkUnit Đơn vị đo công việc của loại máy (FN-03 B3)
+type WorkUnit string
+
+// Workload defines model for Workload.
+type Workload struct {
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+
+	// Unit Đơn vị đo công việc của loại máy (FN-03 B3)
+	Unit WorkUnit `json:"unit"`
+}
+
+// YieldHistory defines model for YieldHistory.
+type YieldHistory struct {
+	// Kind Đông Xuân, Hè Thu, Thu Đông (mùa theo năm) và Cả năm (FN-01)
+	Kind SeasonKind `json:"kind"`
+
+	// PerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PerHa    Quantity           `json:"perHa"`
+	SeasonId openapi_types.UUID `json:"seasonId"`
+
+	// Unit Đơn vị sản lượng của giống (FN-02 B2)
+	Unit YieldUnit `json:"unit"`
+	Year int       `json:"year"`
+}
+
+// YieldReport defines model for YieldReport.
+type YieldReport struct {
+	// History 5 vụ gần nhất có sản lượng của kế hoạch cây trồng, tới vụ đang xem
+	History []YieldHistory `json:"history"`
+
+	// Items Năng suất theo Thành viên HTX phụ trách, mỗi đơn vị một dòng
+	Items []YieldRow `json:"items"`
+
+	// Materials Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch cây trồng (không gồm kế hoạch vật nuôi); dòng không có staff là cả HTX
+	Materials []MaterialPerHa `json:"materials"`
+	Season    SeasonWindow    `json:"season"`
+	Totals    []YieldRow      `json:"totals"`
+}
+
+// YieldRow Một dòng năng suất. Cây trồng (kind crop): areaHa, perHa theo diện tích kế hoạch. Vật nuôi (kind livestock): mỗi vật nuôi một dòng (name), headOut là số con đã xuất chuồng, perHead là khối lượng mỗi con; không có areaHa, perHa.
+type YieldRow struct {
+	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	AreaHa *Quantity `json:"areaHa,omitempty"`
+
+	// HeadOut Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	HeadOut *Quantity `json:"headOut,omitempty"`
+
+	// Kind Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12
+	Kind PlanKind `json:"kind"`
+
+	// Name Tên vật nuôi (chỉ dòng vật nuôi)
+	Name *string `json:"name,omitempty"`
+
+	// PerHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PerHa *Quantity `json:"perHa,omitempty"`
+
+	// PerHead Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	PerHead *Quantity `json:"perHead,omitempty"`
+
+	// Quantity Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	Quantity Quantity `json:"quantity"`
+
+	// Staff Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
+	Staff *ReportStaffRef `json:"staff,omitempty"`
+
+	// Unit Đơn vị sản lượng của giống (FN-02 B2)
+	Unit YieldUnit `json:"unit"`
+}
+
+// YieldUnit Đơn vị sản lượng của giống (FN-02 B2)
+type YieldUnit string
+
+// AdminDataCrop defines model for AdminDataCrop.
+type AdminDataCrop = openapi_types.UUID
+
+// AdminDataFlag defines model for AdminDataFlag.
+type AdminDataFlag = string
+
+// AdminDataFrom defines model for AdminDataFrom.
+type AdminDataFrom = openapi_types.Date
+
+// AdminDataGroup defines model for AdminDataGroup.
+type AdminDataGroup = string
+
+// AdminDataHtx defines model for AdminDataHtx.
+type AdminDataHtx = openapi_types.UUID
+
+// AdminDataLivestock defines model for AdminDataLivestock.
+type AdminDataLivestock = openapi_types.UUID
+
+// AdminDataPlan defines model for AdminDataPlan.
+type AdminDataPlan = openapi_types.UUID
+
+// AdminDataSearch defines model for AdminDataSearch.
+type AdminDataSearch = string
+
+// AdminDataSeason defines model for AdminDataSeason.
+type AdminDataSeason = openapi_types.UUID
+
+// AdminDataSection 7 mục "Dữ liệu theo module" theo thiết kế (G8-06)
+type AdminDataSection = AdminDataSectionKey
+
+// AdminDataTab defines model for AdminDataTab.
+type AdminDataTab = string
+
+// AdminDataTo defines model for AdminDataTo.
+type AdminDataTo = openapi_types.Date
+
 // HtxId defines model for HtxId.
 type HtxId = openapi_types.UUID
+
+// Id defines model for Id.
+type Id = openapi_types.UUID
 
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
-// HouseholdsListParams defines parameters for HouseholdsList.
-type HouseholdsListParams struct {
-	// Q Tìm theo tên chủ hộ
-	Q        *string `form:"q,omitempty" json:"q,omitempty"`
-	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+// Page defines model for Page.
+type Page = int
 
-	// XHtxId Id HTX đang làm việc
-	XHtxId HtxId `json:"X-Htx-Id"`
+// PageSize defines model for PageSize.
+type PageSize = int
+
+// Q defines model for Q.
+type Q = string
+
+// ReportSeason defines model for ReportSeason.
+type ReportSeason = openapi_types.UUID
+
+// ReportStaff defines model for ReportStaff.
+type ReportStaff = openapi_types.UUID
+
+// ReportVariety defines model for ReportVariety.
+type ReportVariety = openapi_types.UUID
+
+// AdminAccountsListParams defines parameters for AdminAccountsList.
+type AdminAccountsListParams struct {
+	HtxId *openapi_types.UUID `form:"htxId,omitempty" json:"htxId,omitempty"`
+	Role  *AccountRole        `form:"role,omitempty" json:"role,omitempty"`
+
+	// Status Bỏ trống là tất cả
+	Status *RecordStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Q Tìm theo họ tên, SĐT, email
+	Q        *string   `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
-// HouseholdsCreateParams defines parameters for HouseholdsCreate.
-type HouseholdsCreateParams struct {
+// AdminCatalogListByproductPricesParams defines parameters for AdminCatalogListByproductPrices.
+type AdminCatalogListByproductPricesParams struct {
+	ByproductId  *openapi_types.UUID `form:"byproductId,omitempty" json:"byproductId,omitempty"`
+	ProvinceCode *string             `form:"provinceCode,omitempty" json:"provinceCode,omitempty"`
+}
+
+// AdminCatalogListLivestockBreedsParams defines parameters for AdminCatalogListLivestockBreeds.
+type AdminCatalogListLivestockBreedsParams struct {
+	// LivestockId Bỏ trống là mọi vật nuôi
+	LivestockId *openapi_types.UUID `form:"livestockId,omitempty" json:"livestockId,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminCatalogListMachineTypesParams defines parameters for AdminCatalogListMachineTypes.
+type AdminCatalogListMachineTypesParams struct {
+	// Domain Lọc theo lĩnh vực; bỏ trống là mọi lĩnh vực
+	Domain *MachineDomain `form:"domain,omitempty" json:"domain,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminCatalogListMaterialsParams defines parameters for AdminCatalogListMaterials.
+type AdminCatalogListMaterialsParams struct {
+	Group *MaterialGroup `form:"group,omitempty" json:"group,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminCatalogListProcessesParams defines parameters for AdminCatalogListProcesses.
+type AdminCatalogListProcessesParams struct {
+	// Domain Quy trình cây trồng hoặc vật nuôi; bỏ trống là cả hai
+	Domain *ProcessDomain `form:"domain,omitempty" json:"domain,omitempty"`
+	Status *ProcessStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminCatalogListSeasonsParams defines parameters for AdminCatalogListSeasons.
+type AdminCatalogListSeasonsParams struct {
+	// Year Năm bắt đầu của năm sản xuất (2026 là "2026 – 2027"); bỏ trống là mọi năm
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+}
+
+// AdminCatalogSeasonDefaultsParams defines parameters for AdminCatalogSeasonDefaults.
+type AdminCatalogSeasonDefaultsParams struct {
+	Year int `form:"year" json:"year"`
+}
+
+// AdminCatalogListVarietiesParams defines parameters for AdminCatalogListVarieties.
+type AdminCatalogListVarietiesParams struct {
+	// CropGroup Bỏ trống là mọi nhóm
+	CropGroup *CropGroup `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
+
+	// CropId Chỉ giống của cây trồng này; bỏ trống là mọi cây
+	CropId *openapi_types.UUID `form:"cropId,omitempty" json:"cropId,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminDataCompletenessParams defines parameters for AdminDataCompleteness.
+type AdminDataCompletenessParams struct {
+	// SeasonId Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Thành viên HTX), các mục khác là mọi mùa
+	SeasonId *AdminDataSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+}
+
+// AdminDataDiaryGroupsParams defines parameters for AdminDataDiaryGroups.
+type AdminDataDiaryGroupsParams struct {
+	// HtxId "Đổi HTX": chỉ xem một HTX
+	HtxId *AdminDataHtx `form:"htxId,omitempty" json:"htxId,omitempty"`
+
+	// SeasonId Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Thành viên HTX), các mục khác là mọi mùa
+	SeasonId *AdminDataSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// PlanId Kế hoạch (Nhật ký)
+	PlanId *AdminDataPlan `form:"planId,omitempty" json:"planId,omitempty"`
+
+	// CropId Cây trồng (Kế hoạch, Nhật ký, Thành viên HTX)
+	CropId *AdminDataCrop `form:"cropId,omitempty" json:"cropId,omitempty"`
+
+	// LivestockId Vật nuôi (Kế hoạch, Nhật ký, Thành viên HTX); dùng thay cropId
+	LivestockId *AdminDataLivestock `form:"livestockId,omitempty" json:"livestockId,omitempty"`
+
+	// From Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm)
+	From *AdminDataFrom `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Đến ngày, tính cả ngày này
+	To *AdminDataTo `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// AdminDataTableParams defines parameters for AdminDataTable.
+type AdminDataTableParams struct {
+	// Tab Khóa tab của mục (xem AdminDataTable.tabs); bỏ trống là tab đầu
+	Tab *AdminDataTab `form:"tab,omitempty" json:"tab,omitempty"`
+
+	// HtxId "Đổi HTX": chỉ xem một HTX
+	HtxId *AdminDataHtx `form:"htxId,omitempty" json:"htxId,omitempty"`
+
+	// SeasonId Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Thành viên HTX), các mục khác là mọi mùa
+	SeasonId *AdminDataSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// CropId Cây trồng (Kế hoạch, Nhật ký, Thành viên HTX)
+	CropId *AdminDataCrop `form:"cropId,omitempty" json:"cropId,omitempty"`
+
+	// LivestockId Vật nuôi (Kế hoạch, Nhật ký, Thành viên HTX); dùng thay cropId
+	LivestockId *AdminDataLivestock `form:"livestockId,omitempty" json:"livestockId,omitempty"`
+
+	// PlanId Kế hoạch (Nhật ký)
+	PlanId *AdminDataPlan `form:"planId,omitempty" json:"planId,omitempty"`
+
+	// Group Nhóm vật tư (Kho)
+	Group *AdminDataGroup `form:"group,omitempty" json:"group,omitempty"`
+
+	// Flag Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Thành viên HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)
+	Flag *AdminDataFlag `form:"flag,omitempty" json:"flag,omitempty"`
+
+	// From Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm)
+	From *AdminDataFrom `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Đến ngày, tính cả ngày này
+	To *AdminDataTo `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q Tìm trong các cột chữ của dòng (không phân biệt hoa thường)
+	Q        *AdminDataSearch `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page            `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize        `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminDataExportParams defines parameters for AdminDataExport.
+type AdminDataExportParams struct {
+	Format AdminDataExportParamsFormat `form:"format" json:"format"`
+
+	// Tab Khóa tab của mục (xem AdminDataTable.tabs); bỏ trống là tab đầu
+	Tab *AdminDataTab `form:"tab,omitempty" json:"tab,omitempty"`
+
+	// HtxId "Đổi HTX": chỉ xem một HTX
+	HtxId *AdminDataHtx `form:"htxId,omitempty" json:"htxId,omitempty"`
+
+	// SeasonId Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Thành viên HTX), các mục khác là mọi mùa
+	SeasonId *AdminDataSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// CropId Cây trồng (Kế hoạch, Nhật ký, Thành viên HTX)
+	CropId *AdminDataCrop `form:"cropId,omitempty" json:"cropId,omitempty"`
+
+	// LivestockId Vật nuôi (Kế hoạch, Nhật ký, Thành viên HTX); dùng thay cropId
+	LivestockId *AdminDataLivestock `form:"livestockId,omitempty" json:"livestockId,omitempty"`
+
+	// PlanId Kế hoạch (Nhật ký)
+	PlanId *AdminDataPlan `form:"planId,omitempty" json:"planId,omitempty"`
+
+	// Group Nhóm vật tư (Kho)
+	Group *AdminDataGroup `form:"group,omitempty" json:"group,omitempty"`
+
+	// Flag Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Thành viên HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)
+	Flag *AdminDataFlag `form:"flag,omitempty" json:"flag,omitempty"`
+
+	// From Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm)
+	From *AdminDataFrom `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Đến ngày, tính cả ngày này
+	To *AdminDataTo `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q Tìm trong các cột chữ của dòng (không phân biệt hoa thường)
+	Q *AdminDataSearch `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// AdminDataExportParamsFormat defines parameters for AdminDataExport.
+type AdminDataExportParamsFormat string
+
+// AdminHtxListParams defines parameters for AdminHtxList.
+type AdminHtxListParams struct {
+	// Status Bỏ trống là tất cả
+	Status *RecordStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q        *Q        `form:"q,omitempty" json:"q,omitempty"`
+	Page     *Page     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// AdminLinkListParams defines parameters for AdminLinkList.
+type AdminLinkListParams struct {
+	Page     *Page         `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize     `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Q        *string       `form:"q,omitempty" json:"q,omitempty"`
+	Tab      *AdminLinkTab `form:"tab,omitempty" json:"tab,omitempty"`
+}
+
+// AdminDataFeedbackParams defines parameters for AdminDataFeedback.
+type AdminDataFeedbackParams struct {
+	Status   *FeedbackStatus `form:"status,omitempty" json:"status,omitempty"`
+	Page     *Page           `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize       `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// CatalogListLivestockBreedsParams defines parameters for CatalogListLivestockBreeds.
+type CatalogListLivestockBreedsParams struct {
+	LivestockId *openapi_types.UUID `form:"livestockId,omitempty" json:"livestockId,omitempty"`
+}
+
+// CatalogListMachineTypesParams defines parameters for CatalogListMachineTypes.
+type CatalogListMachineTypesParams struct {
+	Domain    *MachineDomain `form:"domain,omitempty" json:"domain,omitempty"`
+	CropGroup *CropGroup     `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
+}
+
+// CatalogListProcessesParams defines parameters for CatalogListProcesses.
+type CatalogListProcessesParams struct {
+	CropId      *openapi_types.UUID `form:"cropId,omitempty" json:"cropId,omitempty"`
+	LivestockId *openapi_types.UUID `form:"livestockId,omitempty" json:"livestockId,omitempty"`
+}
+
+// CatalogListVarietiesParams defines parameters for CatalogListVarieties.
+type CatalogListVarietiesParams struct {
+	CropGroup *CropGroup `form:"cropGroup,omitempty" json:"cropGroup,omitempty"`
+}
+
+// DiaryConfirmParams defines parameters for DiaryConfirm.
+type DiaryConfirmParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 
@@ -194,11 +6893,1319 @@ type HouseholdsCreateParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
-// HouseholdsGetParams defines parameters for HouseholdsGet.
-type HouseholdsGetParams struct {
+// DiaryPhotoUploadUrlParams defines parameters for DiaryPhotoUploadUrl.
+type DiaryPhotoUploadUrlParams struct {
 	// XHtxId Id HTX đang làm việc
 	XHtxId HtxId `json:"X-Htx-Id"`
 }
+
+// DiaryPhotoUploadedParams defines parameters for DiaryPhotoUploaded.
+type DiaryPhotoUploadedParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// DiaryPlansParams defines parameters for DiaryPlans.
+type DiaryPlansParams struct {
+	SeasonId openapi_types.UUID `form:"seasonId" json:"seasonId"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// DiaryStepsParams defines parameters for DiarySteps.
+type DiaryStepsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// DiarySeasonsParams defines parameters for DiarySeasons.
+type DiarySeasonsParams struct {
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// DiaryStepParams defines parameters for DiaryStep.
+type DiaryStepParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// DiaryUpdateStepParams defines parameters for DiaryUpdateStep.
+type DiaryUpdateStepParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// DiaryAddPhotoParams defines parameters for DiaryAddPhoto.
+type DiaryAddPhotoParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// DiaryUnconfirmParams defines parameters for DiaryUnconfirm.
+type DiaryUnconfirmParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HarvestCreateParams defines parameters for HarvestCreate.
+type HarvestCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HarvestPlansParams defines parameters for HarvestPlans.
+type HarvestPlansParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HarvestOverviewParams defines parameters for HarvestOverview.
+type HarvestOverviewParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HarvestFinishParams defines parameters for HarvestFinish.
+type HarvestFinishParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HarvestUpdateParams defines parameters for HarvestUpdate.
+type HarvestUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HarvestDeleteParams defines parameters for HarvestDelete.
+type HarvestDeleteParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HtxProfileLandAreaHistoryParams defines parameters for HtxProfileLandAreaHistory.
+type HtxProfileLandAreaHistoryParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HtxProfileGetParams defines parameters for HtxProfileGet.
+type HtxProfileGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HtxProfileSaveParams defines parameters for HtxProfileSave.
+type HtxProfileSaveParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// HtxProfileTermsParams defines parameters for HtxProfileTerms.
+type HtxProfileTermsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// HtxProfileAcceptTermsParams defines parameters for HtxProfileAcceptTerms.
+type HtxProfileAcceptTermsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventoryOverviewParams defines parameters for InventoryOverview.
+type InventoryOverviewParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// InventoryConsumptionParams defines parameters for InventoryConsumption.
+type InventoryConsumptionParams struct {
+	PlanId openapi_types.UUID `form:"planId" json:"planId"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// InventoryStaffDebtParams defines parameters for InventoryStaffDebt.
+type InventoryStaffDebtParams struct {
+	StaffId openapi_types.UUID `form:"staffId" json:"staffId"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// IssueListParams defines parameters for IssueList.
+type IssueListParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// Purpose Bỏ trống là tất cả
+	Purpose  *IssuePurpose `form:"purpose,omitempty" json:"purpose,omitempty"`
+	Page     *int          `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int          `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// IssueCreateParams defines parameters for IssueCreate.
+type IssueCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// IssueGetParams defines parameters for IssueGet.
+type IssueGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// IssueCancelParams defines parameters for IssueCancel.
+type IssueCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// IssueAddPaymentParams defines parameters for IssueAddPayment.
+type IssueAddPaymentParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventorySetMinimumParams defines parameters for InventorySetMinimum.
+type InventorySetMinimumParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventoryPlanOptionsParams defines parameters for InventoryPlanOptions.
+type InventoryPlanOptionsParams struct {
+	// IncludeClosed Gồm cả kế hoạch đã chốt (báo cáo tiêu thụ)
+	IncludeClosed *bool `form:"includeClosed,omitempty" json:"includeClosed,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptPhotoUploadUrlParams defines parameters for ReceiptPhotoUploadUrl.
+type ReceiptPhotoUploadUrlParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptPhotoUploadedParams defines parameters for ReceiptPhotoUploaded.
+type ReceiptPhotoUploadedParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptListParams defines parameters for ReceiptList.
+type ReceiptListParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// Source Bỏ trống là tất cả
+	Source   *ReceiptTab `form:"source,omitempty" json:"source,omitempty"`
+	Page     *int        `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int        `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptCreateParams defines parameters for ReceiptCreate.
+type ReceiptCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReceiptGetParams defines parameters for ReceiptGet.
+type ReceiptGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReceiptUpdateParams defines parameters for ReceiptUpdate.
+type ReceiptUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReceiptCancelParams defines parameters for ReceiptCancel.
+type ReceiptCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReceiptAddPhotoParams defines parameters for ReceiptAddPhoto.
+type ReceiptAddPhotoParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventoryStaffOptionsParams defines parameters for InventoryStaffOptions.
+type InventoryStaffOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StocktakeListParams defines parameters for StocktakeList.
+type StocktakeListParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StocktakeCreateParams defines parameters for StocktakeCreate.
+type StocktakeCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StocktakeGetParams defines parameters for StocktakeGet.
+type StocktakeGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StocktakeSaveParams defines parameters for StocktakeSave.
+type StocktakeSaveParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// InventorySuppliersParams defines parameters for InventorySuppliers.
+type InventorySuppliersParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// LinkListParams defines parameters for LinkList.
+type LinkListParams struct {
+	Q   *string  `form:"q,omitempty" json:"q,omitempty"`
+	Tab *LinkTab `form:"tab,omitempty" json:"tab,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// LinkCreateParams defines parameters for LinkCreate.
+type LinkCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// LinkOptionsParams defines parameters for LinkOptions.
+type LinkOptionsParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// LinkGetParams defines parameters for LinkGet.
+type LinkGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// LinkDecideParams defines parameters for LinkDecide.
+type LinkDecideParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// LinkViewParams defines parameters for LinkView.
+type LinkViewParams struct {
+	Type *LinkDataType `form:"type,omitempty" json:"type,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// MeHomeParams defines parameters for MeHome.
+type MeHomeParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// MeSetLastRoleParams defines parameters for MeSetLastRole.
+type MeSetLastRoleParams struct {
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// NotificationListParams defines parameters for NotificationList.
+type NotificationListParams struct {
+	// Unread true là chỉ thông báo chưa đọc (tab "Chưa đọc")
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// NotificationMarkReadParams defines parameters for NotificationMarkRead.
+type NotificationMarkReadParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// PlanYearParams defines parameters for PlanYear.
+type PlanYearParams struct {
+	// Year Năm sản xuất (năm bắt đầu, "2026 – 2027" là 2026); bỏ trống là năm có mùa vụ đang chạy hoặc gần nhất
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// PlanCreateParams defines parameters for PlanCreate.
+type PlanCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// PlanCopySourcesParams defines parameters for PlanCopySources.
+type PlanCopySourcesParams struct {
+	SeasonId openapi_types.UUID `form:"seasonId" json:"seasonId"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// PlanLandFreeParams defines parameters for PlanLandFree.
+type PlanLandFreeParams struct {
+	SeasonId openapi_types.UUID `form:"seasonId" json:"seasonId"`
+	From     openapi_types.Date `form:"from" json:"from"`
+	To       openapi_types.Date `form:"to" json:"to"`
+
+	// ExcludePlanId Kế hoạch đang sửa, không tính vào phần đã xếp
+	ExcludePlanId *openapi_types.UUID `form:"excludePlanId,omitempty" json:"excludePlanId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// PlanMemberOptionsParams defines parameters for PlanMemberOptions.
+type PlanMemberOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// PlanProcessOptionsParams defines parameters for PlanProcessOptions.
+type PlanProcessOptionsParams struct {
+	// VarietyId Giống cây của kế hoạch cây trồng
+	VarietyId *openapi_types.UUID `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// LivestockBreedId Giống vật nuôi của kế hoạch vật nuôi
+	LivestockBreedId *openapi_types.UUID `form:"livestockBreedId,omitempty" json:"livestockBreedId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// PlanProcessOptionParams defines parameters for PlanProcessOption.
+type PlanProcessOptionParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// PlanSeasonParams defines parameters for PlanSeason.
+type PlanSeasonParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// PlanSaveSeasonParams defines parameters for PlanSaveSeason.
+type PlanSaveSeasonParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// PlanGetParams defines parameters for PlanGet.
+type PlanGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// PlanUpdateParams defines parameters for PlanUpdate.
+type PlanUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// PlanCloseParams defines parameters for PlanClose.
+type PlanCloseParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// PlanRemoveParams defines parameters for PlanRemove.
+type PlanRemoveParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// PlanSendProcessFeedbackParams defines parameters for PlanSendProcessFeedback.
+type PlanSendProcessFeedbackParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// QrListParams defines parameters for QrList.
+type QrListParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// QrLabelParams defines parameters for QrLabel.
+type QrLabelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// QrCreateParams defines parameters for QrCreate.
+type QrCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReportConsumptionParams defines parameters for ReportConsumption.
+type ReportConsumptionParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportDiaryParams defines parameters for ReportDiary.
+type ReportDiaryParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// StaffId Lọc theo Thành viên HTX phụ trách
+	StaffId *ReportStaff `form:"staffId,omitempty" json:"staffId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportExportParams defines parameters for ReportExport.
+type ReportExportParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportLedgerParams defines parameters for ReportLedger.
+type ReportLedgerParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportMechanizationParams defines parameters for ReportMechanization.
+type ReportMechanizationParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSalesParams defines parameters for ReportSales.
+type ReportSalesParams struct {
+	// Year Bỏ trống cả year và seasonId là năm nay
+	Year     *int                `form:"year,omitempty" json:"year,omitempty"`
+	SeasonId *openapi_types.UUID `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSeasonStatsParams defines parameters for ReportSeasonStats.
+type ReportSeasonStatsParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSeasonsParams defines parameters for ReportSeasons.
+type ReportSeasonsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportSowingParams defines parameters for ReportSowing.
+type ReportSowingParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// StaffId Lọc theo Thành viên HTX phụ trách
+	StaffId *ReportStaff `form:"staffId,omitempty" json:"staffId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportStrawParams defines parameters for ReportStraw.
+type ReportStrawParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// StaffId Lọc theo Thành viên HTX phụ trách
+	StaffId *ReportStaff `form:"staffId,omitempty" json:"staffId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ReportYieldParams defines parameters for ReportYield.
+type ReportYieldParams struct {
+	// SeasonId Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch
+	SeasonId *ReportSeason `form:"seasonId,omitempty" json:"seasonId,omitempty"`
+
+	// VarietyId Lọc theo giống
+	VarietyId *ReportVariety `form:"varietyId,omitempty" json:"varietyId,omitempty"`
+
+	// StaffId Lọc theo Thành viên HTX phụ trách
+	StaffId *ReportStaff `form:"staffId,omitempty" json:"staffId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeighBatchPhotoUploadUrlParams defines parameters for WeighBatchPhotoUploadUrl.
+type WeighBatchPhotoUploadUrlParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeighBatchPhotoUploadedParams defines parameters for WeighBatchPhotoUploaded.
+type WeighBatchPhotoUploadedParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// CollectionOptionsParams defines parameters for CollectionOptions.
+type CollectionOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// CollectionListParams defines parameters for CollectionList.
+type CollectionListParams struct {
+	Q        *string           `form:"q,omitempty" json:"q,omitempty"`
+	Tab      *CollectionStatus `form:"tab,omitempty" json:"tab,omitempty"`
+	Page     *int              `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int              `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// CollectionCreateParams defines parameters for CollectionCreate.
+type CollectionCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// CollectionGetParams defines parameters for CollectionGet.
+type CollectionGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// CollectionConfirmStepParams defines parameters for CollectionConfirmStep.
+type CollectionConfirmStepParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ContractListParams defines parameters for ContractList.
+type ContractListParams struct {
+	Q        *string      `form:"q,omitempty" json:"q,omitempty"`
+	Tab      *ContractTab `form:"tab,omitempty" json:"tab,omitempty"`
+	Page     *int         `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int         `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ContractCreateParams defines parameters for ContractCreate.
+type ContractCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ContractGetParams defines parameters for ContractGet.
+type ContractGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ContractUpdateParams defines parameters for ContractUpdate.
+type ContractUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ContractCancelParams defines parameters for ContractCancel.
+type ContractCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ContractCompleteParams defines parameters for ContractComplete.
+type ContractCompleteParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ContractAddPaymentParams defines parameters for ContractAddPayment.
+type ContractAddPaymentParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ContractResendParams defines parameters for ContractResend.
+type ContractResendParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ContractSignParams defines parameters for ContractSign.
+type ContractSignParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// SalesPartnersParams defines parameters for SalesPartners.
+type SalesPartnersParams struct {
+	Kind *PartnerKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Q    *string      `form:"q,omitempty" json:"q,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// SalesPricesParams defines parameters for SalesPrices.
+type SalesPricesParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// SalesProductOptionsParams defines parameters for SalesProductOptions.
+type SalesProductOptionsParams struct {
+	ExcludeContractId *openapi_types.UUID `form:"excludeContractId,omitempty" json:"excludeContractId,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeighSamplePhotoUploadUrlParams defines parameters for WeighSamplePhotoUploadUrl.
+type WeighSamplePhotoUploadUrlParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeighSamplePhotoUploadedParams defines parameters for WeighSamplePhotoUploaded.
+type WeighSamplePhotoUploadedParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeighCreateParams defines parameters for WeighCreate.
+type WeighCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// WeighGetParams defines parameters for WeighGet.
+type WeighGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeighAddPhotoParams defines parameters for WeighAddPhoto.
+type WeighAddPhotoParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// WeighReviewParams defines parameters for WeighReview.
+type WeighReviewParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// WeighAddSampleParams defines parameters for WeighAddSample.
+type WeighAddSampleParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// WeighCandidatesParams defines parameters for WeighCandidates.
+type WeighCandidatesParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceListParams defines parameters for ServiceList.
+type ServiceListParams struct {
+	// Q Tìm theo tên hoặc mã, không phân biệt hoa thường
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// Tab Bỏ trống là tất cả
+	Tab      *ServiceTab `form:"tab,omitempty" json:"tab,omitempty"`
+	Page     *Page       `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *PageSize   `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceCreateParams defines parameters for ServiceCreate.
+type ServiceCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ServiceMachineReportParams defines parameters for ServiceMachineReport.
+type ServiceMachineReportParams struct {
+	// Year Bỏ trống là năm nay
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceMachineReportExportParams defines parameters for ServiceMachineReportExport.
+type ServiceMachineReportExportParams struct {
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceOptionsParams defines parameters for ServiceOptions.
+type ServiceOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceGetParams defines parameters for ServiceGet.
+type ServiceGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// ServiceUpdateParams defines parameters for ServiceUpdate.
+type ServiceUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ServiceCancelParams defines parameters for ServiceCancel.
+type ServiceCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ServiceAddPaymentParams defines parameters for ServiceAddPayment.
+type ServiceAddPaymentParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StaffListParams defines parameters for StaffList.
+type StaffListParams struct {
+	// Q Tìm theo mã, họ tên, CCCD, SĐT
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Status Bỏ trống là tất cả
+	Status *RecordStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Hamlet Lọc theo ấp
+	Hamlet   *string `form:"hamlet,omitempty" json:"hamlet,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StaffCreateParams defines parameters for StaffCreate.
+type StaffCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StaffTeamsParams defines parameters for StaffTeams.
+type StaffTeamsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StaffCreateTeamParams defines parameters for StaffCreateTeam.
+type StaffCreateTeamParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StaffUpdateTeamParams defines parameters for StaffUpdateTeam.
+type StaffUpdateTeamParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StaffGetParams defines parameters for StaffGet.
+type StaffGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// StaffUpdateParams defines parameters for StaffUpdate.
+type StaffUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// StaffSetStatusParams defines parameters for StaffSetStatus.
+type StaffSetStatusParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskPhotoUploadUrlParams defines parameters for TaskPhotoUploadUrl.
+type TaskPhotoUploadUrlParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskPhotoUploadedParams defines parameters for TaskPhotoUploaded.
+type TaskPhotoUploadedParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskListParams defines parameters for TaskList.
+type TaskListParams struct {
+	Q   *string  `form:"q,omitempty" json:"q,omitempty"`
+	Tab *TaskTab `form:"tab,omitempty" json:"tab,omitempty"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskCreateParams defines parameters for TaskCreate.
+type TaskCreateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskMineParams defines parameters for TaskMine.
+type TaskMineParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskOptionsParams defines parameters for TaskOptions.
+type TaskOptionsParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskGetParams defines parameters for TaskGet.
+type TaskGetParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// TaskUpdateParams defines parameters for TaskUpdate.
+type TaskUpdateParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskCancelParams defines parameters for TaskCancel.
+type TaskCancelParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskAddPhotoParams defines parameters for TaskAddPhoto.
+type TaskAddPhotoParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskReceiveParams defines parameters for TaskReceive.
+type TaskReceiveParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskReviewParams defines parameters for TaskReview.
+type TaskReviewParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TaskSubmitParams defines parameters for TaskSubmit.
+type TaskSubmitParams struct {
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+
+	// IdempotencyKey Mã chống gửi trùng tạo trên máy (UUID), 8–100 ký tự chữ, số, gạch ngang
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// WeatherDayParams defines parameters for WeatherDay.
+type WeatherDayParams struct {
+	Date openapi_types.Date `form:"date" json:"date"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// WeatherMonthParams defines parameters for WeatherMonth.
+type WeatherMonthParams struct {
+	Year  int `form:"year" json:"year"`
+	Month int `form:"month" json:"month"`
+
+	// XHtxId Id HTX đang làm việc
+	XHtxId HtxId `json:"X-Htx-Id"`
+}
+
+// AdminAccountsCreateJSONRequestBody defines body for AdminAccountsCreate for application/json ContentType.
+type AdminAccountsCreateJSONRequestBody = AccountInput
+
+// AdminAccountsBulkCreateMultipartRequestBody defines body for AdminAccountsBulkCreate for multipart/form-data ContentType.
+type AdminAccountsBulkCreateMultipartRequestBody = BulkFile
+
+// AdminAccountsBulkCheckMultipartRequestBody defines body for AdminAccountsBulkCheck for multipart/form-data ContentType.
+type AdminAccountsBulkCheckMultipartRequestBody = BulkFile
+
+// AdminAccountsResetPasswordJSONRequestBody defines body for AdminAccountsResetPassword for application/json ContentType.
+type AdminAccountsResetPasswordJSONRequestBody = ResetPasswordsInput
+
+// AdminAccountsUpdateJSONRequestBody defines body for AdminAccountsUpdate for application/json ContentType.
+type AdminAccountsUpdateJSONRequestBody = AccountUpdate
+
+// AdminAccountsSetStatusJSONRequestBody defines body for AdminAccountsSetStatus for application/json ContentType.
+type AdminAccountsSetStatusJSONRequestBody = StatusInput
+
+// AdminCatalogCreateByproductPriceJSONRequestBody defines body for AdminCatalogCreateByproductPrice for application/json ContentType.
+type AdminCatalogCreateByproductPriceJSONRequestBody = ByproductPriceInput
+
+// AdminCatalogCreateByproductJSONRequestBody defines body for AdminCatalogCreateByproduct for application/json ContentType.
+type AdminCatalogCreateByproductJSONRequestBody = ByproductInput
+
+// AdminCatalogUpdateByproductJSONRequestBody defines body for AdminCatalogUpdateByproduct for application/json ContentType.
+type AdminCatalogUpdateByproductJSONRequestBody = ByproductInput
+
+// AdminCatalogSaveByproductParamsJSONRequestBody defines body for AdminCatalogSaveByproductParams for application/json ContentType.
+type AdminCatalogSaveByproductParamsJSONRequestBody = ByproductParamInput
+
+// AdminCatalogSetByproductVisibilityJSONRequestBody defines body for AdminCatalogSetByproductVisibility for application/json ContentType.
+type AdminCatalogSetByproductVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogCreateCropGroupJSONRequestBody defines body for AdminCatalogCreateCropGroup for application/json ContentType.
+type AdminCatalogCreateCropGroupJSONRequestBody = CropGroupInput
+
+// AdminCatalogUpdateCropGroupJSONRequestBody defines body for AdminCatalogUpdateCropGroup for application/json ContentType.
+type AdminCatalogUpdateCropGroupJSONRequestBody = CropGroupInput
+
+// AdminCatalogCreateCropJSONRequestBody defines body for AdminCatalogCreateCrop for application/json ContentType.
+type AdminCatalogCreateCropJSONRequestBody = CropInput
+
+// AdminCatalogUpdateCropJSONRequestBody defines body for AdminCatalogUpdateCrop for application/json ContentType.
+type AdminCatalogUpdateCropJSONRequestBody = CropInput
+
+// AdminCatalogSetCropVisibilityJSONRequestBody defines body for AdminCatalogSetCropVisibility for application/json ContentType.
+type AdminCatalogSetCropVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogCreateLivestockJSONRequestBody defines body for AdminCatalogCreateLivestock for application/json ContentType.
+type AdminCatalogCreateLivestockJSONRequestBody = LivestockInput
+
+// AdminCatalogCreateLivestockBreedJSONRequestBody defines body for AdminCatalogCreateLivestockBreed for application/json ContentType.
+type AdminCatalogCreateLivestockBreedJSONRequestBody = LivestockBreedInput
+
+// AdminCatalogUpdateLivestockBreedJSONRequestBody defines body for AdminCatalogUpdateLivestockBreed for application/json ContentType.
+type AdminCatalogUpdateLivestockBreedJSONRequestBody = LivestockBreedInput
+
+// AdminCatalogSetLivestockBreedVisibilityJSONRequestBody defines body for AdminCatalogSetLivestockBreedVisibility for application/json ContentType.
+type AdminCatalogSetLivestockBreedVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogUpdateLivestockJSONRequestBody defines body for AdminCatalogUpdateLivestock for application/json ContentType.
+type AdminCatalogUpdateLivestockJSONRequestBody = LivestockInput
+
+// AdminCatalogSetLivestockVisibilityJSONRequestBody defines body for AdminCatalogSetLivestockVisibility for application/json ContentType.
+type AdminCatalogSetLivestockVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogCreateMachineTypeJSONRequestBody defines body for AdminCatalogCreateMachineType for application/json ContentType.
+type AdminCatalogCreateMachineTypeJSONRequestBody = MachineTypeInput
+
+// AdminCatalogUpdateMachineTypeJSONRequestBody defines body for AdminCatalogUpdateMachineType for application/json ContentType.
+type AdminCatalogUpdateMachineTypeJSONRequestBody = MachineTypeInput
+
+// AdminCatalogSetMachineTypeVisibilityJSONRequestBody defines body for AdminCatalogSetMachineTypeVisibility for application/json ContentType.
+type AdminCatalogSetMachineTypeVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogCreateMaterialJSONRequestBody defines body for AdminCatalogCreateMaterial for application/json ContentType.
+type AdminCatalogCreateMaterialJSONRequestBody = MaterialInput
+
+// AdminCatalogUpdateMaterialJSONRequestBody defines body for AdminCatalogUpdateMaterial for application/json ContentType.
+type AdminCatalogUpdateMaterialJSONRequestBody = MaterialInput
+
+// AdminCatalogSetMaterialVisibilityJSONRequestBody defines body for AdminCatalogSetMaterialVisibility for application/json ContentType.
+type AdminCatalogSetMaterialVisibilityJSONRequestBody = Visibility
+
+// AdminCatalogCreateProcessJSONRequestBody defines body for AdminCatalogCreateProcess for application/json ContentType.
+type AdminCatalogCreateProcessJSONRequestBody = CreateProcess
+
+// AdminCatalogSaveProcessContentJSONRequestBody defines body for AdminCatalogSaveProcessContent for application/json ContentType.
+type AdminCatalogSaveProcessContentJSONRequestBody = SaveProcessContent
+
+// AdminCatalogCreateSeasonYearJSONRequestBody defines body for AdminCatalogCreateSeasonYear for application/json ContentType.
+type AdminCatalogCreateSeasonYearJSONRequestBody = CreateSeasonYear
+
+// AdminCatalogUpdateSeasonJSONRequestBody defines body for AdminCatalogUpdateSeason for application/json ContentType.
+type AdminCatalogUpdateSeasonJSONRequestBody = UpdateSeason
+
+// AdminCatalogCreateVarietyJSONRequestBody defines body for AdminCatalogCreateVariety for application/json ContentType.
+type AdminCatalogCreateVarietyJSONRequestBody = VarietyInput
+
+// AdminCatalogUpdateVarietyJSONRequestBody defines body for AdminCatalogUpdateVariety for application/json ContentType.
+type AdminCatalogUpdateVarietyJSONRequestBody = VarietyInput
+
+// AdminCatalogSetVarietyVisibilityJSONRequestBody defines body for AdminCatalogSetVarietyVisibility for application/json ContentType.
+type AdminCatalogSetVarietyVisibilityJSONRequestBody = Visibility
+
+// AdminDataRequestReviewJSONRequestBody defines body for AdminDataRequestReview for application/json ContentType.
+type AdminDataRequestReviewJSONRequestBody = ReviewRequestInput
+
+// AdminHtxCreateJSONRequestBody defines body for AdminHtxCreate for application/json ContentType.
+type AdminHtxCreateJSONRequestBody = HtxInput
+
+// AdminHtxUpdateJSONRequestBody defines body for AdminHtxUpdate for application/json ContentType.
+type AdminHtxUpdateJSONRequestBody = HtxInput
+
+// AdminHtxSetStatusJSONRequestBody defines body for AdminHtxSetStatus for application/json ContentType.
+type AdminHtxSetStatusJSONRequestBody = StatusInput
+
+// AdminLinkCreateJSONRequestBody defines body for AdminLinkCreate for application/json ContentType.
+type AdminLinkCreateJSONRequestBody = AdminLinkInput
+
+// AdminLinkDecideJSONRequestBody defines body for AdminLinkDecide for application/json ContentType.
+type AdminLinkDecideJSONRequestBody = LinkDecisionInput
+
+// AdminLinkRevokeJSONRequestBody defines body for AdminLinkRevoke for application/json ContentType.
+type AdminLinkRevokeJSONRequestBody = ReasonInput
+
+// AdminSetOtpEnabledJSONRequestBody defines body for AdminSetOtpEnabled for application/json ContentType.
+type AdminSetOtpEnabledJSONRequestBody = SetOtpEnabledRequest
 
 // AuthLoginJSONRequestBody defines body for AuthLogin for application/json ContentType.
 type AuthLoginJSONRequestBody = LoginRequest
@@ -206,8 +8213,236 @@ type AuthLoginJSONRequestBody = LoginRequest
 // AuthLogoutJSONRequestBody defines body for AuthLogout for application/json ContentType.
 type AuthLogoutJSONRequestBody = RefreshRequest
 
+// AuthChangePasswordJSONRequestBody defines body for AuthChangePassword for application/json ContentType.
+type AuthChangePasswordJSONRequestBody = ChangePasswordRequest
+
+// AuthForgotPasswordJSONRequestBody defines body for AuthForgotPassword for application/json ContentType.
+type AuthForgotPasswordJSONRequestBody = ForgotPasswordRequest
+
+// AuthResetPasswordJSONRequestBody defines body for AuthResetPassword for application/json ContentType.
+type AuthResetPasswordJSONRequestBody = ResetPasswordRequest
+
+// AuthVerifyOtpJSONRequestBody defines body for AuthVerifyOtp for application/json ContentType.
+type AuthVerifyOtpJSONRequestBody = VerifyOtpRequest
+
 // AuthRefreshJSONRequestBody defines body for AuthRefresh for application/json ContentType.
 type AuthRefreshJSONRequestBody = RefreshRequest
 
-// HouseholdsCreateJSONRequestBody defines body for HouseholdsCreate for application/json ContentType.
-type HouseholdsCreateJSONRequestBody = CreateHousehold
+// DiaryConfirmJSONRequestBody defines body for DiaryConfirm for application/json ContentType.
+type DiaryConfirmJSONRequestBody = ConfirmSteps
+
+// DiaryPhotoUploadUrlJSONRequestBody defines body for DiaryPhotoUploadUrl for application/json ContentType.
+type DiaryPhotoUploadUrlJSONRequestBody = ReasonInput
+
+// DiaryPhotoUploadedJSONRequestBody defines body for DiaryPhotoUploaded for application/json ContentType.
+type DiaryPhotoUploadedJSONRequestBody = ReasonInput
+
+// DiaryUpdateStepJSONRequestBody defines body for DiaryUpdateStep for application/json ContentType.
+type DiaryUpdateStepJSONRequestBody = UpdateDiaryStep
+
+// DiaryAddPhotoJSONRequestBody defines body for DiaryAddPhoto for application/json ContentType.
+type DiaryAddPhotoJSONRequestBody = PhotoInput
+
+// DiaryUnconfirmJSONRequestBody defines body for DiaryUnconfirm for application/json ContentType.
+type DiaryUnconfirmJSONRequestBody = ReasonInput
+
+// HarvestCreateJSONRequestBody defines body for HarvestCreate for application/json ContentType.
+type HarvestCreateJSONRequestBody = HarvestInput
+
+// HarvestFinishJSONRequestBody defines body for HarvestFinish for application/json ContentType.
+type HarvestFinishJSONRequestBody = ReasonInput
+
+// HarvestUpdateJSONRequestBody defines body for HarvestUpdate for application/json ContentType.
+type HarvestUpdateJSONRequestBody = HarvestInput
+
+// HarvestDeleteJSONRequestBody defines body for HarvestDelete for application/json ContentType.
+type HarvestDeleteJSONRequestBody = ReasonInput
+
+// HtxProfileSaveJSONRequestBody defines body for HtxProfileSave for application/json ContentType.
+type HtxProfileSaveJSONRequestBody = HtxProfileInput
+
+// HtxProfileAcceptTermsJSONRequestBody defines body for HtxProfileAcceptTerms for application/json ContentType.
+type HtxProfileAcceptTermsJSONRequestBody = AcceptTermsInput
+
+// IssueCreateJSONRequestBody defines body for IssueCreate for application/json ContentType.
+type IssueCreateJSONRequestBody = IssueInput
+
+// IssueCancelJSONRequestBody defines body for IssueCancel for application/json ContentType.
+type IssueCancelJSONRequestBody = CancelInput
+
+// IssueAddPaymentJSONRequestBody defines body for IssueAddPayment for application/json ContentType.
+type IssueAddPaymentJSONRequestBody = PaymentInput
+
+// InventorySetMinimumJSONRequestBody defines body for InventorySetMinimum for application/json ContentType.
+type InventorySetMinimumJSONRequestBody = MinStockInput
+
+// ReceiptPhotoUploadUrlJSONRequestBody defines body for ReceiptPhotoUploadUrl for application/json ContentType.
+type ReceiptPhotoUploadUrlJSONRequestBody = ReasonInput
+
+// ReceiptPhotoUploadedJSONRequestBody defines body for ReceiptPhotoUploaded for application/json ContentType.
+type ReceiptPhotoUploadedJSONRequestBody = ReasonInput
+
+// ReceiptCreateJSONRequestBody defines body for ReceiptCreate for application/json ContentType.
+type ReceiptCreateJSONRequestBody = ReceiptInput
+
+// ReceiptUpdateJSONRequestBody defines body for ReceiptUpdate for application/json ContentType.
+type ReceiptUpdateJSONRequestBody = ReceiptInput
+
+// ReceiptCancelJSONRequestBody defines body for ReceiptCancel for application/json ContentType.
+type ReceiptCancelJSONRequestBody = CancelInput
+
+// ReceiptAddPhotoJSONRequestBody defines body for ReceiptAddPhoto for application/json ContentType.
+type ReceiptAddPhotoJSONRequestBody = PhotoInput
+
+// StocktakeCreateJSONRequestBody defines body for StocktakeCreate for application/json ContentType.
+type StocktakeCreateJSONRequestBody = StocktakeCreate
+
+// StocktakeSaveJSONRequestBody defines body for StocktakeSave for application/json ContentType.
+type StocktakeSaveJSONRequestBody = StocktakeInput
+
+// LinkCreateJSONRequestBody defines body for LinkCreate for application/json ContentType.
+type LinkCreateJSONRequestBody = LinkInput
+
+// LinkDecideJSONRequestBody defines body for LinkDecide for application/json ContentType.
+type LinkDecideJSONRequestBody = LinkDecisionInput
+
+// MeSetLastRoleJSONRequestBody defines body for MeSetLastRole for application/json ContentType.
+type MeSetLastRoleJSONRequestBody = LastRoleInput
+
+// NotificationMarkReadJSONRequestBody defines body for NotificationMarkRead for application/json ContentType.
+type NotificationMarkReadJSONRequestBody = MarkReadInput
+
+// PlanCreateJSONRequestBody defines body for PlanCreate for application/json ContentType.
+type PlanCreateJSONRequestBody = PlanInput
+
+// PlanSaveSeasonJSONRequestBody defines body for PlanSaveSeason for application/json ContentType.
+type PlanSaveSeasonJSONRequestBody = HtxSeasonInput
+
+// PlanUpdateJSONRequestBody defines body for PlanUpdate for application/json ContentType.
+type PlanUpdateJSONRequestBody = PlanInput
+
+// PlanCloseJSONRequestBody defines body for PlanClose for application/json ContentType.
+type PlanCloseJSONRequestBody = ReasonInput
+
+// PlanRemoveJSONRequestBody defines body for PlanRemove for application/json ContentType.
+type PlanRemoveJSONRequestBody = ReasonInput
+
+// PlanSendProcessFeedbackJSONRequestBody defines body for PlanSendProcessFeedback for application/json ContentType.
+type PlanSendProcessFeedbackJSONRequestBody = ProcessFeedbackInput
+
+// PublicContractConfirmCancelJSONRequestBody defines body for PublicContractConfirmCancel for application/json ContentType.
+type PublicContractConfirmCancelJSONRequestBody = BuyerOtpInput
+
+// PublicContractSendOtpJSONRequestBody defines body for PublicContractSendOtp for application/json ContentType.
+type PublicContractSendOtpJSONRequestBody = ReasonInput
+
+// PublicContractSignJSONRequestBody defines body for PublicContractSign for application/json ContentType.
+type PublicContractSignJSONRequestBody = BuyerSignInput
+
+// QrCreateJSONRequestBody defines body for QrCreate for application/json ContentType.
+type QrCreateJSONRequestBody = ReasonInput
+
+// WeighBatchPhotoUploadUrlJSONRequestBody defines body for WeighBatchPhotoUploadUrl for application/json ContentType.
+type WeighBatchPhotoUploadUrlJSONRequestBody = ReasonInput
+
+// WeighBatchPhotoUploadedJSONRequestBody defines body for WeighBatchPhotoUploaded for application/json ContentType.
+type WeighBatchPhotoUploadedJSONRequestBody = ReasonInput
+
+// CollectionCreateJSONRequestBody defines body for CollectionCreate for application/json ContentType.
+type CollectionCreateJSONRequestBody = CollectionInput
+
+// CollectionConfirmStepJSONRequestBody defines body for CollectionConfirmStep for application/json ContentType.
+type CollectionConfirmStepJSONRequestBody = StepConfirmInput
+
+// ContractCreateJSONRequestBody defines body for ContractCreate for application/json ContentType.
+type ContractCreateJSONRequestBody = ContractInput
+
+// ContractUpdateJSONRequestBody defines body for ContractUpdate for application/json ContentType.
+type ContractUpdateJSONRequestBody = ContractInput
+
+// ContractCancelJSONRequestBody defines body for ContractCancel for application/json ContentType.
+type ContractCancelJSONRequestBody = CancelInput
+
+// ContractCompleteJSONRequestBody defines body for ContractComplete for application/json ContentType.
+type ContractCompleteJSONRequestBody = ReasonInput
+
+// ContractAddPaymentJSONRequestBody defines body for ContractAddPayment for application/json ContentType.
+type ContractAddPaymentJSONRequestBody = PaymentInput
+
+// ContractResendJSONRequestBody defines body for ContractResend for application/json ContentType.
+type ContractResendJSONRequestBody = ReasonInput
+
+// ContractSignJSONRequestBody defines body for ContractSign for application/json ContentType.
+type ContractSignJSONRequestBody = SellerSignInput
+
+// WeighSamplePhotoUploadUrlJSONRequestBody defines body for WeighSamplePhotoUploadUrl for application/json ContentType.
+type WeighSamplePhotoUploadUrlJSONRequestBody = ReasonInput
+
+// WeighSamplePhotoUploadedJSONRequestBody defines body for WeighSamplePhotoUploaded for application/json ContentType.
+type WeighSamplePhotoUploadedJSONRequestBody = ReasonInput
+
+// WeighCreateJSONRequestBody defines body for WeighCreate for application/json ContentType.
+type WeighCreateJSONRequestBody = WeighBatchInput
+
+// WeighAddPhotoJSONRequestBody defines body for WeighAddPhoto for application/json ContentType.
+type WeighAddPhotoJSONRequestBody = PhotoInput
+
+// WeighReviewJSONRequestBody defines body for WeighReview for application/json ContentType.
+type WeighReviewJSONRequestBody = WeighReviewInput
+
+// WeighAddSampleJSONRequestBody defines body for WeighAddSample for application/json ContentType.
+type WeighAddSampleJSONRequestBody = WeighSampleInput
+
+// ServiceCreateJSONRequestBody defines body for ServiceCreate for application/json ContentType.
+type ServiceCreateJSONRequestBody = ServiceInput
+
+// ServiceUpdateJSONRequestBody defines body for ServiceUpdate for application/json ContentType.
+type ServiceUpdateJSONRequestBody = ServiceInput
+
+// ServiceCancelJSONRequestBody defines body for ServiceCancel for application/json ContentType.
+type ServiceCancelJSONRequestBody = CancelInput
+
+// ServiceAddPaymentJSONRequestBody defines body for ServiceAddPayment for application/json ContentType.
+type ServiceAddPaymentJSONRequestBody = PaymentInput
+
+// StaffCreateJSONRequestBody defines body for StaffCreate for application/json ContentType.
+type StaffCreateJSONRequestBody = StaffInput
+
+// StaffCreateTeamJSONRequestBody defines body for StaffCreateTeam for application/json ContentType.
+type StaffCreateTeamJSONRequestBody = TeamInput
+
+// StaffUpdateTeamJSONRequestBody defines body for StaffUpdateTeam for application/json ContentType.
+type StaffUpdateTeamJSONRequestBody = TeamInput
+
+// StaffUpdateJSONRequestBody defines body for StaffUpdate for application/json ContentType.
+type StaffUpdateJSONRequestBody = StaffInput
+
+// StaffSetStatusJSONRequestBody defines body for StaffSetStatus for application/json ContentType.
+type StaffSetStatusJSONRequestBody = StatusInput
+
+// TaskPhotoUploadUrlJSONRequestBody defines body for TaskPhotoUploadUrl for application/json ContentType.
+type TaskPhotoUploadUrlJSONRequestBody = ReasonInput
+
+// TaskPhotoUploadedJSONRequestBody defines body for TaskPhotoUploaded for application/json ContentType.
+type TaskPhotoUploadedJSONRequestBody = ReasonInput
+
+// TaskCreateJSONRequestBody defines body for TaskCreate for application/json ContentType.
+type TaskCreateJSONRequestBody = TaskInput
+
+// TaskUpdateJSONRequestBody defines body for TaskUpdate for application/json ContentType.
+type TaskUpdateJSONRequestBody = TaskInput
+
+// TaskCancelJSONRequestBody defines body for TaskCancel for application/json ContentType.
+type TaskCancelJSONRequestBody = ReasonInput
+
+// TaskAddPhotoJSONRequestBody defines body for TaskAddPhoto for application/json ContentType.
+type TaskAddPhotoJSONRequestBody = PhotoInput
+
+// TaskReceiveJSONRequestBody defines body for TaskReceive for application/json ContentType.
+type TaskReceiveJSONRequestBody = ReasonInput
+
+// TaskReviewJSONRequestBody defines body for TaskReview for application/json ContentType.
+type TaskReviewJSONRequestBody = TaskReviewInput
+
+// TaskSubmitJSONRequestBody defines body for TaskSubmit for application/json ContentType.
+type TaskSubmitJSONRequestBody = TaskResultInput

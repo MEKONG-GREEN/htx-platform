@@ -25,6 +25,23 @@ export function formatVnd(amount: bigint | number): string {
   return `${sign}${digits} đ`;
 }
 
+/** Đơn giá: 7500n, "kg" → "7.500 đ/kg". Nhận cả đơn vị API dạng "đ/kg"; đơn vị viết thường. */
+export function formatVndPer(amount: bigint | number, unit: string): string {
+  const u = unit
+    .trim()
+    .replace(/^(đ|đồng)\//i, '')
+    .toLowerCase();
+  return u ? `${formatVnd(amount)}/${u}` : formatVnd(amount);
+}
+
+/** Ô nhập tiền: chỉ giữ chữ số, nhóm hàng nghìn bằng dấu chấm. "850000" → "850.000"; rỗng giữ rỗng. */
+export function groupMoneyInput(value: string | number | bigint | undefined | null): string {
+  const digits = String(value ?? '')
+    .replace(/\D/g, '')
+    .replace(/^0+(?=\d)/, '');
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 /** Số lượng, diện tích (Decimal truyền dạng chuỗi). "86.5" → "86,5". */
 export function formatNumber(value: string | number): string {
   return numberFmt.format(typeof value === 'string' ? Number(value) : value);
@@ -45,8 +62,29 @@ export function formatDateTime(value: Date | string): string {
   return `${timeFmt.format(d)} ${dateFmt.format(d)}`;
 }
 
+/** Việt Nam dùng UTC+7 cố định (không đổi giờ mùa hè). */
+const VN_OFFSET_MS = 7 * 3600 * 1000;
+
+/**
+ * Ngày hôm nay theo giờ Việt Nam, dạng yyyy-MM-dd (kiểu ngày của API). Không dùng getFullYear() hay
+ * toISOString().slice(0, 10): chúng theo múi giờ máy chạy hoặc UTC.
+ */
+export function todayVn(now: Date = new Date()): string {
+  const v = new Date(now.getTime() + VN_OFFSET_MS);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}-${pad(v.getUTCDate())}`;
+}
+
 /** Chuẩn hóa số điện thoại: bỏ khoảng trắng, +84 → 0. */
 export function normalizePhone(input: string): string {
   const digits = input.replace(/[\s.-]/g, '');
   return digits.startsWith('+84') ? `0${digits.slice(3)}` : digits;
+}
+
+/**
+ * SĐT di động Việt Nam (đã chuẩn hóa): 10 số, đầu số 032-039, 052/055/056/058/059, 070/076-079, 081-089, 09x.
+ * Giống ValidMobile của backend (internal/platform/auth/validate.go); sửa thì sửa cả hai.
+ */
+export function isMobilePhone(phone: string): boolean {
+  return /^0(3[2-9]|5[25689]|7[06-9]|8[1-9]|9\d)\d{7}$/.test(phone);
 }
