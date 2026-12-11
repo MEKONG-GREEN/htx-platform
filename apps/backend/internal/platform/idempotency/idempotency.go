@@ -55,6 +55,11 @@ const Retention = 30 * 24 * time.Hour
 // finishTimeout giới hạn thời gian lưu kết quả hoặc bỏ giữ chỗ sau khi handler xong (không phụ thuộc request đã hủy).
 const finishTimeout = 5 * time.Second
 
+// finishDelays là thời gian chờ trước mỗi lần thử lại lưu kết quả hoặc bỏ giữ chỗ khi DB lỗi tạm thời (mất kết nối,
+// failover): handler đã ghi xong mà không lưu được response thì chỗ giữ còn treo, quá StaleAfter request gửi lại sẽ
+// chạy handler lần nữa (ghi trùng).
+var finishDelays = []time.Duration{50 * time.Millisecond, 200 * time.Millisecond, 500 * time.Millisecond}
+
 // maxReserveTries là số lần thử giữ chỗ khi bản ghi vừa bị xóa giữa lúc giữ chỗ và lúc đọc (request trước lỗi).
 const maxReserveTries = 3
 
@@ -197,30 +202,47 @@ SELECT user_id, method, path, COALESCE(request_hash, ''), status_code, response_
 	return &r, nil
 }
 
-// save lưu response vào chỗ đã giữ. Chỗ đã bị request khác lấy lại (quá StaleAfter) thì không ghi đè.
+// save lưu response vào chỗ đã giữ, thử lại khi DB lỗi tạm thời. Chỗ đã bị request khác lấy lại (quá StaleAfter) thì
+// không ghi đè.
 func (s *Store) save(ctx context.Context, res reservation, status int, body []byte) error {
 	if len(bytes.TrimSpace(body)) == 0 {
 		body = []byte("null")
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
-	defer cancel()
-	if _, err := s.pool.Exec(ctx, `
+	return finish(ctx, func(ctx context.Context) error {
+		if _, err := s.pool.Exec(ctx, `
 UPDATE idempotency_record SET status_code = $3, response_body = $4
 WHERE key = $1 AND created_at = $2 AND status_code IS NULL`, res.key, res.at, status, body); err != nil {
-		return fmt.Errorf("idempotency: lưu mã: %w", err)
-	}
-	return nil
+			return fmt.Errorf("idempotency: lưu mã: %w", err)
+		}
+		return nil
+	})
 }
 
-// release bỏ chỗ đã giữ (handler lỗi hoặc panic) để máy gửi lại được cùng mã.
+// release bỏ chỗ đã giữ (handler lỗi hoặc panic) để máy gửi lại được cùng mã; thử lại khi DB lỗi tạm thời.
 func (s *Store) release(ctx context.Context, res reservation) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
-	defer cancel()
-	if _, err := s.pool.Exec(ctx, `
+	return finish(ctx, func(ctx context.Context) error {
+		if _, err := s.pool.Exec(ctx, `
 DELETE FROM idempotency_record WHERE key = $1 AND created_at = $2 AND status_code IS NULL`, res.key, res.at); err != nil {
-		return fmt.Errorf("idempotency: bỏ giữ chỗ mã: %w", err)
+			return fmt.Errorf("idempotency: bỏ giữ chỗ mã: %w", err)
+		}
+		return nil
+	})
+}
+
+// finish chạy fn (lưu kết quả hoặc bỏ giữ chỗ) không phụ thuộc request đã hủy, mỗi lần tối đa finishTimeout; lỗi thì
+// thử lại sau finishDelays.
+func finish(ctx context.Context, fn func(ctx context.Context) error) error {
+	ctx = context.WithoutCancel(ctx)
+	var err error
+	for attempt := 0; ; attempt++ {
+		actx, cancel := context.WithTimeout(ctx, finishTimeout)
+		err = fn(actx)
+		cancel()
+		if err == nil || attempt == len(finishDelays) {
+			return err
+		}
+		time.Sleep(finishDelays[attempt])
 	}
-	return nil
 }
 
 // Purge xóa bản ghi tạo trước now - olderThan (cả giữ chỗ bỏ dở), trả số bản ghi đã xóa.

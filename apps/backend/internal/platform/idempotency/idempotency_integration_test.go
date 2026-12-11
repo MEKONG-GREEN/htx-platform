@@ -493,3 +493,33 @@ VALUES ('khoa-xoa-cu-0001', $1, 'POST', '/v1/test/echo', 201, '{}', now() - inte
 		t.Errorf("còn lại %v", keys)
 	}
 }
+
+// DB lỗi tạm thời đúng lúc lưu response sau khi handler đã ghi xong: lưu lại được thì gửi lại nhận response cũ (lỗi cũ:
+// chỗ giữ treo, gửi lại nhận REQUEST_IN_PROGRESS rồi quá StaleAfter thì handler chạy lần hai, ghi trùng).
+func TestSaveRetriesTransientFailure(t *testing.T) {
+	e := setup(t)
+	// Hai lần UPDATE đầu vào idempotency_record lỗi (sequence không bị rollback cùng lệnh lỗi).
+	for _, sql := range []string{
+		`CREATE SEQUENCE save_fail_seq`,
+		`CREATE FUNCTION save_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+		 BEGIN IF nextval('save_fail_seq') <= 2 THEN RAISE EXCEPTION 'mất kết nối giả'; END IF; RETURN NEW; END $$`,
+		`CREATE TRIGGER save_fail BEFORE UPDATE ON idempotency_record FOR EACH ROW EXECUTE FUNCTION save_fail()`,
+	} {
+		if _, err := e.pool.Exec(context.Background(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := e.do(http.MethodPost, "/v1/test/echo", e.tokA, "khoa-luu-loi-01", `{"a":1}`)
+	if first.code != http.StatusCreated {
+		t.Fatalf("lần đầu %d: %s", first.code, first.body)
+	}
+	again := e.do(http.MethodPost, "/v1/test/echo", e.tokA, "khoa-luu-loi-01", `{"a":1}`)
+	var a, b map[string]any
+	if again.code != http.StatusCreated || json.Unmarshal([]byte(first.body), &a) != nil || json.Unmarshal([]byte(again.body), &b) != nil ||
+		a["call"] != b["call"] {
+		t.Fatalf("gửi lại %d: %s, lần đầu %s", again.code, again.body, first.body)
+	}
+	if e.calls.Load() != 1 {
+		t.Errorf("handler chạy %d lần, muốn 1", e.calls.Load())
+	}
+}
