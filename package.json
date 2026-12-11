@@ -21,6 +21,7 @@
     "backend:generate": "cd apps/backend && go generate ./...",
     "backend:test": "cd apps/backend && go test -race ./...",
     "backend:test:db": "cd apps/backend && go test -race -count=1 -tags=integration ./...",
+    "itest": "pnpm backend:test:db",
     "backend:migration:new": "cd apps/backend && go run github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1 create -ext sql -dir migrations -tz UTC",
     "api:gen": "pnpm --filter @htx/api-client generate",
     "prepare": "husky"

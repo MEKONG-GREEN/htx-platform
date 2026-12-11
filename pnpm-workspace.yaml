@@ -7,3 +7,6 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Không cài phiên bản gói phát hành chưa đủ 24 giờ (phút), giảm rủi ro gói npm bị chiếm quyền.
+minimumReleaseAge: 1440
