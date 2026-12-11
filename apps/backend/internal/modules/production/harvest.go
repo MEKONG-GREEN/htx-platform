@@ -48,29 +48,37 @@ func (s *service) overview(ctx context.Context, q querier, htxID, planID uuid.UU
 	if err != nil {
 		return api.HarvestOverview{}, err
 	}
-	total, area := new(big.Rat), new(big.Rat)
+	total, area, heads := new(big.Rat), new(big.Rat), 0
 	for _, b := range items {
 		total.Add(total, rat(b.Quantity))
 		if b.AreaHa != nil {
 			area.Add(area, rat(*b.AreaHa))
 		}
+		if b.HeadCount != nil {
+			heads += *b.HeadCount
+		}
 	}
-	return api.HarvestOverview{Plan: p.PlanSummary, Items: items, TotalQuantity: fmtQty(total), HarvestedHa: fmtQty(area),
-		Finished: p.harvestFinishedAt != nil}, nil
+	out := api.HarvestOverview{Plan: p.PlanSummary, Items: items, TotalQuantity: fmtQty(total), HarvestedHa: fmtQty(area),
+		Finished: p.harvestFinishedAt != nil}
+	if p.Kind == api.PlanKindLivestock {
+		out.HeadCount, out.HeadOut = p.HeadCount, &heads
+	}
+	return out, nil
 }
 
 // harvestValues là HarvestInput đã kiểm.
 type harvestValues struct {
 	on       time.Time
 	area     *string
+	heads    *int // số con xuất chuồng (kế hoạch vật nuôi)
 	quantity string
 	moisture *string
 	note     *string
 	machines []api.MachineUse
 }
 
-// checkHarvest kiểm đợt thu (FN-16 B2, luồng ngoại lệ, BR-05). otherArea là tổng diện tích các đợt khác của kế hoạch.
-func (s *service) checkHarvest(ctx context.Context, p planRow, in api.HarvestInput, otherArea *big.Rat) (harvestValues, error) {
+// checkHarvest kiểm đợt thu (FN-16 B2, luồng ngoại lệ, BR-05). other là tổng các đợt khác của kế hoạch.
+func (s *service) checkHarvest(ctx context.Context, p planRow, in api.HarvestInput, other harvestTotals) (harvestValues, error) {
 	var fe httpx.FieldErrors
 	v := harvestValues{on: day(in.HarvestedOn.Time), note: httpx.OptionalText(in.Note)}
 	if v.on.After(vnToday(s.now())) {
@@ -81,6 +89,24 @@ func (s *service) checkHarvest(ctx context.Context, p planRow, in api.HarvestInp
 	} else {
 		fe.Add("quantity", "Sản lượng phải là số lớn hơn 0")
 	}
+	if p.Kind == api.PlanKindLivestock {
+		v.heads = checkHeadsOut(&fe, p, in, other.heads)
+	} else {
+		if in.HeadCount != nil {
+			fe.Add("headCount", "Chỉ ghi số con khi xuất chuồng")
+		}
+		checkCropHarvest(&fe, &v, p, in, other.area)
+	}
+	ms, err := s.checkMachines(ctx, &fe, "", p, in.Machines)
+	if err != nil {
+		return v, err
+	}
+	v.machines = ms
+	return v, fe.Err()
+}
+
+// checkCropHarvest kiểm diện tích, độ ẩm của đợt thu cây trồng.
+func checkCropHarvest(fe *httpx.FieldErrors, v *harvestValues, p planRow, in api.HarvestInput, otherArea *big.Rat) {
 	single := p.HarvestMode == api.HarvestModeSingle
 	switch a, ok := parsePositive(deref(in.AreaHa)); {
 	case in.AreaHa == nil || deref(in.AreaHa) == "":
@@ -112,24 +138,28 @@ func (s *service) checkHarvest(ctx context.Context, p planRow, in api.HarvestInp
 			v.moisture = &x
 		}
 	}
-	ms, err := s.checkMachines(ctx, &fe, "", api.CropGroup(p.CropGroup), in.Machines)
-	if err != nil {
-		return v, err
-	}
-	v.machines = ms
-	return v, fe.Err()
 }
 
-// harvestArea cộng diện tích các đợt còn hiệu lực của kế hoạch, trừ đợt exclude.
-func (r *repository) harvestArea(ctx context.Context, q querier, htxID, planID uuid.UUID, exclude *uuid.UUID) (*big.Rat, error) {
-	var s string
+// harvestTotals là tổng diện tích và số con của các đợt còn hiệu lực.
+type harvestTotals struct {
+	area  *big.Rat
+	heads int
+}
+
+// harvestTotals cộng diện tích, số con các đợt còn hiệu lực của kế hoạch, trừ đợt exclude.
+func (r *repository) harvestTotals(ctx context.Context, q querier, htxID, planID uuid.UUID, exclude *uuid.UUID) (harvestTotals, error) {
+	var (
+		s string
+		t harvestTotals
+	)
 	err := q.QueryRow(ctx, `
-SELECT COALESCE(sum(area_ha), 0)::text FROM harvest_batch
-WHERE htx_id = $1 AND plan_id = $2 AND deleted_at IS NULL AND ($3::uuid IS NULL OR id <> $3)`, htxID, planID, exclude).Scan(&s)
+SELECT COALESCE(sum(area_ha), 0)::text, COALESCE(sum(head_count), 0) FROM harvest_batch
+WHERE htx_id = $1 AND plan_id = $2 AND deleted_at IS NULL AND ($3::uuid IS NULL OR id <> $3)`, htxID, planID, exclude).Scan(&s, &t.heads)
 	if err != nil {
-		return nil, fmt.Errorf("production: cộng diện tích đã thu: %w", err)
+		return t, fmt.Errorf("production: cộng diện tích, số con đã thu: %w", err)
 	}
-	return rat(s), nil
+	t.area = rat(s)
+	return t, nil
 }
 
 func (s *service) CreateHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, in api.HarvestInput) (api.HarvestOverview, error) {
@@ -168,7 +198,7 @@ func (s *service) CreateHarvest(ctx context.Context, htxID uuid.UUID, actor Acto
 		if p.harvestFinishedAt != nil {
 			return httpx.InvalidField("planId", "Kế hoạch đã kết thúc thu hoạch")
 		}
-		other, err := s.repo.harvestArea(ctx, tx, htxID, planID, nil)
+		other, err := s.repo.harvestTotals(ctx, tx, htxID, planID, nil)
 		if err != nil {
 			return err
 		}
@@ -197,17 +227,21 @@ func (s *service) CreateHarvest(ctx context.Context, htxID uuid.UUID, actor Acto
 	return s.overview(ctx, s.repo.pool, htxID, b.PlanId)
 }
 
-// syncHarvest: cây thu một lần thu đủ diện tích thì bước Thu hoạch tự hoàn thành; sửa, xóa đợt làm thiếu diện tích
-// thì bước mở lại (FN-16 BR-02, AC-02).
+// syncHarvest: cây thu một lần thu đủ diện tích (vật nuôi xuất chuồng đủ số con) thì bước Thu hoạch tự hoàn thành;
+// sửa, xóa đợt làm thiếu thì bước mở lại (FN-16 BR-02, AC-02).
 func (s *service) syncHarvest(ctx context.Context, tx pgx.Tx, htxID, actor uuid.UUID, p planRow, now time.Time) error {
-	if p.HarvestMode != api.HarvestModeSingle {
+	livestock := p.Kind == api.PlanKindLivestock
+	if !livestock && p.HarvestMode != api.HarvestModeSingle {
 		return nil
 	}
-	area, err := s.repo.harvestArea(ctx, tx, htxID, p.Id, nil)
+	t, err := s.repo.harvestTotals(ctx, tx, htxID, p.Id, nil)
 	if err != nil {
 		return err
 	}
-	full := area.Cmp(rat(p.AreaHa)) >= 0
+	full := t.area.Cmp(rat(p.AreaHa)) >= 0
+	if livestock {
+		full = p.HeadCount != nil && t.heads >= *p.HeadCount
+	}
 	switch {
 	case full && p.harvestFinishedAt == nil:
 		return s.repo.finishHarvest(ctx, tx, htxID, actor, p.Id, false, now)
@@ -240,7 +274,7 @@ func (s *service) UpdateHarvest(ctx context.Context, htxID uuid.UUID, actor Acto
 			return err
 		}
 		planID = p.Id
-		other, err := s.repo.harvestArea(ctx, tx, htxID, p.Id, &id)
+		other, err := s.repo.harvestTotals(ctx, tx, htxID, p.Id, &id)
 		if err != nil {
 			return err
 		}
@@ -333,7 +367,7 @@ func (s *service) FinishHarvest(ctx context.Context, htxID uuid.UUID, actor Acto
 
 const batchSelect = `
 SELECT b.id, b.plan_id, b.harvested_on, b.area_ha::text, b.quantity::text, b.unit, b.moisture_pct::text, b.note,
-       b.adjusted_after_close, b.created_at, u.full_name
+       b.adjusted_after_close, b.created_at, u.full_name, b.head_count
 FROM harvest_batch b JOIN "user" u ON u.id = b.created_by`
 
 func (r *repository) batches(ctx context.Context, q querier, htxID uuid.UUID, where string, args ...any) ([]api.HarvestBatch, error) {
@@ -351,7 +385,7 @@ ORDER BY b.harvested_on DESC, b.created_at DESC`, append([]any{htxID}, args...).
 			unit           string
 		)
 		err := row.Scan(&b.Id, &b.PlanId, &on, &area, &b.Quantity, &unit, &moisture, &b.Note, &b.AdjustedAfterClose,
-			&b.CreatedAt, &b.CreatedByName)
+			&b.CreatedAt, &b.CreatedByName, &b.HeadCount)
 		b.HarvestedOn, b.Unit, b.Quantity = date(on), api.YieldUnit(unit), fmtQty(rat(b.Quantity))
 		if area != nil {
 			a := fmtQty(rat(*area))
@@ -430,9 +464,9 @@ func (r *repository) harvestStep(ctx context.Context, q querier, htxID, planID u
 func (r *repository) insertBatch(ctx context.Context, tx pgx.Tx, htxID, actor, id uuid.UUID, p planRow, v harvestValues, now time.Time) error {
 	if _, err := tx.Exec(ctx, `
 INSERT INTO harvest_batch (id, htx_id, plan_id, harvested_on, area_ha, quantity, unit, moisture_pct, note, created_by,
-  created_at, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5::numeric, $6::numeric, $7, $8::numeric, $9, $10, $11, $10, $11)`,
-		id, htxID, p.Id, v.on, v.area, v.quantity, p.YieldUnit, v.moisture, v.note, actor, now); err != nil {
+  created_at, updated_by, updated_at, head_count)
+VALUES ($1, $2, $3, $4, $5::numeric, $6::numeric, $7, $8::numeric, $9, $10, $11, $10, $11, $12)`,
+		id, htxID, p.Id, v.on, v.area, v.quantity, p.YieldUnit, v.moisture, v.note, actor, now, v.heads); err != nil {
 		return fmt.Errorf("production: lưu đợt thu: %w", err)
 	}
 	return nil
@@ -441,8 +475,8 @@ VALUES ($1, $2, $3, $4, $5::numeric, $6::numeric, $7, $8::numeric, $9, $10, $11,
 func (r *repository) updateBatch(ctx context.Context, tx pgx.Tx, htxID, actor, id uuid.UUID, v harvestValues, adjusted bool, now time.Time) error {
 	if _, err := tx.Exec(ctx, `
 UPDATE harvest_batch SET harvested_on = $3, area_ha = $4::numeric, quantity = $5::numeric, moisture_pct = $6::numeric,
-  note = $7, updated_by = $8, updated_at = $9, adjusted_after_close = adjusted_after_close OR $10
-WHERE htx_id = $1 AND id = $2`, htxID, id, v.on, v.area, v.quantity, v.moisture, v.note, actor, now, adjusted); err != nil {
+  note = $7, updated_by = $8, updated_at = $9, adjusted_after_close = adjusted_after_close OR $10, head_count = $11
+WHERE htx_id = $1 AND id = $2`, htxID, id, v.on, v.area, v.quantity, v.moisture, v.note, actor, now, adjusted, v.heads); err != nil {
 		return fmt.Errorf("production: sửa đợt thu: %w", err)
 	}
 	return nil
@@ -467,6 +501,9 @@ UPDATE diary_step d SET status = 'confirmed', confirmed_by = $3, confirmed_at = 
 WHERE d.htx_id = $1 AND d.plan_id = $2 AND d.is_harvest`, htxID, planID, actor, now); err != nil {
 		return fmt.Errorf("production: hoàn thành bước Thu hoạch: %w", err)
 	}
+	if err := r.recomputeDueDates(ctx, tx, htxID, planID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE plan SET harvest_finished_at = $3, harvest_finished_manual = $4 WHERE htx_id = $1 AND id = $2`,
 		htxID, planID, now, manual); err != nil {
 		return fmt.Errorf("production: kết thúc thu hoạch: %w", err)
@@ -480,6 +517,9 @@ UPDATE diary_step SET status = 'pending', done_on = NULL, area_ha = NULL, confir
   updated_by = $3, updated_at = $4
 WHERE htx_id = $1 AND plan_id = $2 AND is_harvest`, htxID, planID, actor, now); err != nil {
 		return fmt.Errorf("production: mở lại bước Thu hoạch: %w", err)
+	}
+	if err := r.recomputeDueDates(ctx, tx, htxID, planID); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE plan SET harvest_finished_at = NULL, harvest_finished_manual = false WHERE htx_id = $1 AND id = $2`, htxID, planID); err != nil {
 		return fmt.Errorf("production: mở lại thu hoạch: %w", err)

@@ -38,7 +38,7 @@ func (h *Handler) Register(r gin.IRouter, requireUser gin.HandlerFunc, g Guards)
 	pv.GET("", h.year)
 	pv.GET("/seasons/:id", h.season)
 	pv.GET("/land-free", h.landFree)
-	pv.GET("/parcel-options", h.parcelOptions)
+	pv.GET("/member-options", h.memberOptions)
 	pv.GET("/process-options", h.processOptions)
 	pv.GET("/process-options/:id", h.processOption)
 	pv.GET("/copy-sources", h.copySources)
@@ -181,32 +181,28 @@ func (r *rangeQuery) parse(q *httpx.Query) {
 
 func (h *Handler) landFree(c *gin.Context) {
 	var (
-		r        rangeQuery
-		landType *uuid.UUID
+		r rangeQuery
 	)
 	read(c, false, func(q *httpx.Query) {
 		r.parse(q)
-		landType = q.UUID("landTypeId")
-		q.Need("landTypeId", landType != nil || q.Str("landTypeId") != nil)
 	}, func(htxID, _ uuid.UUID) (api.LandFree, error) {
-		return h.svc.LandFree(c.Request.Context(), htxID, *r.season, *landType, *r.from, *r.to, r.exclude)
+		return h.svc.LandFree(c.Request.Context(), htxID, *r.season, *r.from, *r.to, r.exclude)
 	})
 }
 
-func (h *Handler) parcelOptions(c *gin.Context) {
-	var r rangeQuery
-	read(c, false, r.parse, func(htxID, _ uuid.UUID) (api.PlanParcelOptionList, error) {
-		return h.svc.ParcelOptions(c.Request.Context(), htxID, *r.season, *r.from, *r.to, r.exclude)
+func (h *Handler) memberOptions(c *gin.Context) {
+	read(c, false, nil, func(htxID, _ uuid.UUID) (api.PlanMemberOptionList, error) {
+		return h.svc.MemberOptions(c.Request.Context(), htxID)
 	})
 }
 
 func (h *Handler) processOptions(c *gin.Context) {
-	var variety *uuid.UUID
+	var variety, breed *uuid.UUID
 	read(c, false, func(q *httpx.Query) {
-		variety = q.UUID("varietyId")
-		q.Need("varietyId", variety != nil || q.Str("varietyId") != nil)
+		variety, breed = q.UUID("varietyId"), q.UUID("livestockBreedId")
+		q.Need("varietyId", variety != nil || breed != nil || q.Str("varietyId") != nil || q.Str("livestockBreedId") != nil)
 	}, func(_, _ uuid.UUID) (api.PlanProcessOptionList, error) {
-		return h.svc.ProcessOptions(c.Request.Context(), *variety)
+		return h.svc.ProcessOptions(c.Request.Context(), variety, breed)
 	})
 }
 

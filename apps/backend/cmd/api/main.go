@@ -56,6 +56,9 @@ const shutdownTimeout = 15 * time.Second
 // reminderEvery là chu kỳ job nhắc việc trước hạn và báo quá hạn (G7-10).
 const reminderEvery = 15 * time.Minute
 
+// idempotencyPurgeEvery là chu kỳ dọn bản ghi Idempotency-Key quá hạn giữ.
+const idempotencyPurgeEvery = time.Hour
+
 func main() {
 	// `api healthcheck`: lệnh kiểm sống cho Docker HEALTHCHECK (image distroless không có curl, shell).
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
@@ -95,7 +98,11 @@ func run() error {
 	}
 	defer pool.Close()
 
-	router := httpserver.NewRouter(httpserver.Options{Logger: logger, CORSOrigins: cfg.CORSOrigins})
+	// Giới hạn request theo IP cho đăng nhập, quên mật khẩu, trang công khai (H6); IP lấy qua proxy tin cậy.
+	router := httpserver.NewRouter(httpserver.Options{
+		Logger: logger, CORSOrigins: cfg.CORSOrigins,
+		TrustedProxies: cfg.TrustedProxies, RateLimits: httpserver.DefaultRateLimits(),
+	})
 	health.New(pool).Register(router)
 
 	tokens, err := auth.NewTokens(cfg.Auth.JWTSecret, cfg.Auth.AccessTTL, cfg.Auth.RefreshTTL)
@@ -111,19 +118,23 @@ func run() error {
 	}
 	authHandler, err := authmodule.New(authmodule.Deps{
 		Pool: pool, Tokens: tokens, Mailer: mailer, Logger: logger, Secret: cfg.Auth.JWTSecret,
+		AccountRateLimit: true,
 	})
 	if err != nil {
 		return err
 	}
 	authHandler.Register(router)
 	// Danh mục dùng chung: ghi chỉ cho Admin nền tảng, đọc cho mọi tài khoản đã đăng nhập (ADR 0010).
-	guard, idem := access.NewGuard(pool), idempotency.NewStore(pool).Require()
+	idemStore := idempotency.NewStore(pool)
+	guard, idem := access.NewGuard(pool), idemStore.Require()
+	// Dọn mã chống gửi trùng quá hạn mỗi giờ; giữ ít nhất bằng hạn refresh token để máy offline gửi lại vẫn được trả lại.
+	go idemStore.RunPurge(ctx, idempotencyPurgeEvery, max(idempotency.Retention, cfg.Auth.RefreshTTL), logger)
 	requireUser, requireAdmin := auth.RequireUser(tokens), guard.RequirePlatformAdmin()
 	authHandler.RegisterMe(router, idem)
 	catalogHandler := catalog.New(pool, nil)
 	catalogHandler.Register(router, requireUser, requireAdmin)
 	// HTX, module và tài khoản: Admin nền tảng (ADR 0011). Hồ sơ HTX tự khai: thành viên HTX (FN-12).
-	htxHandler := htx.New(pool, nil, catalogHandler.Service())
+	htxHandler := htx.New(pool, nil)
 	htxHandler.Register(router, requireUser, requireAdmin)
 	memberView, memberEdit := guard.RequireMember(shared.LevelView), guard.RequireMember(shared.LevelEdit)
 	htxHandler.RegisterProfile(router, requireUser, htx.HtxGuards{
@@ -134,10 +145,14 @@ func run() error {
 	notifications.Register(router, requireUser, memberView, idem)
 	home.New(authHandler.Service(), htxHandler.Service(), notifications.Service()).Register(router, requireUser, memberView)
 	var weatherProvider weather.Provider
-	if cfg.WeatherProvider == config.WeatherMock {
+	switch cfg.WeatherProvider {
+	case config.WeatherOpenMeteo:
+		weatherProvider = weather.NewOpenMeteo()
+		logger.Warn("WEATHER_PROVIDER=openmeteo: Open-Meteo gói miễn phí, chỉ để thử nghiệm")
+	case config.WeatherMock:
 		weatherProvider = weather.MockProvider{}
 		logger.Warn("WEATHER_PROVIDER=mock: thời tiết là số liệu giả")
-	} else {
+	default:
 		logger.Warn("chưa cấu hình WEATHER_PROVIDER: thời tiết chỉ trả bản đã lưu hoặc WEATHER_UNAVAILABLE")
 	}
 	weather.New(pool, htxHandler.Service(), weatherProvider, logger, nil).Register(router, requireUser, memberView)
@@ -180,7 +195,7 @@ func run() error {
 	})
 	// Dịch vụ và báo cáo máy (FN-20).
 	serviceHandler := servicemod.New(servicemod.Deps{Pool: pool, Catalog: servicemod.FromCatalog(catalogHandler.Service()),
-		Staff: staffHandler.Service(), Stock: inventoryHandler.Service(), Seasons: productionHandler.Service(), Notify: notifications.Service()})
+		Staff: staffHandler.Service(), Stock: inventoryHandler.Service(), Seasons: productionHandler.Service()})
 	debts.target = serviceHandler.Service()
 	serviceHandler.Register(router, requireUser, servicemod.Guards{
 		View: guard.Require(shared.ModuleService, shared.LevelView), Edit: guard.Require(shared.ModuleService, shared.LevelEdit),
@@ -191,7 +206,7 @@ func run() error {
 	qrHandler := qr.New(qr.Deps{Pool: pool, Plans: productionHandler.Service(), Htx: htxHandler.Service(), Storage: photos,
 		WebURL: cfg.PublicWebURL})
 	salesHandler := sales.New(sales.Deps{Pool: pool, Plans: productionHandler.Service(), Catalog: catalogHandler.Service(),
-		Htx: htxHandler.Service(), Staff: staffHandler.Service(), Notify: notifications.Service(), Mailer: mailer, Storage: files,
+		Htx: htxHandler.Service(), Notify: notifications.Service(), Mailer: mailer, Storage: files,
 		Qr: qrHandler.Service(), Logger: logger, Secret: cfg.Auth.JWTSecret, WebURL: cfg.PublicWebURL})
 	qrHandler.SetContracts(salesHandler.Service())
 	salesHandler.Register(router, requireUser, sales.Guards{
@@ -204,11 +219,10 @@ func run() error {
 	})
 	qrHandler.RegisterPublic(router)
 	// Báo cáo HTX (FN-30): chỉ đọc; "Gửi nhắc lại" tạo thông báo cho Cán bộ HTX.
-	report.New(report.Deps{Pool: pool, Seasons: productionHandler.Service(), Straw: salesHandler.Service(),
-		Staff: staffHandler.Service(), Notify: notifications.Service()}).
-		Register(router, requireUser, report.Guards{View: guard.Require(shared.ModuleReport, shared.LevelView), Idempotency: idem})
+	report.New(report.Deps{Pool: pool, Seasons: productionHandler.Service(), Straw: salesHandler.Service()}).
+		Register(router, requireUser, report.Guards{View: guard.Require(shared.ModuleReport, shared.LevelView)})
 	// Công việc (FN-25): người nhận việc không cần quyền module (RequireModuleMember); job nhắc hạn, quá hạn (G7-10).
-	taskHandler := task.New(task.Deps{Pool: pool, Staff: staffHandler.Service(), Plans: productionHandler.Service(),
+	taskHandler := task.New(task.Deps{Pool: pool, Plans: productionHandler.Service(),
 		Notify: notifications.Service(), Storage: photos, Logger: logger})
 	taskHandler.Register(router, requireUser, task.Guards{
 		View: guard.Require(shared.ModuleTask, shared.LevelView), Edit: guard.Require(shared.ModuleTask, shared.LevelEdit),

@@ -23,8 +23,10 @@ type MaterialFilter struct {
 	VisibleOnly bool
 }
 
-// MachineTypeFilter là bộ lọc loại máy. CropGroup: chỉ loại máy áp dụng cho nhóm cây đó hoặc Mọi cây (AC-02).
+// MachineTypeFilter là bộ lọc loại máy. Domain: chỉ loại máy của lĩnh vực đó; Domain livestock thì bỏ qua CropGroup.
+// CropGroup: chỉ loại máy Trồng trọt áp dụng cho nhóm cây đó hoặc Mọi cây (AC-02). Không có cả hai: mọi lĩnh vực.
 type MachineTypeFilter struct {
+	Domain      *api.MachineDomain
 	CropGroup   *api.CropGroup
 	Q           *string
 	Page        *int
@@ -118,18 +120,24 @@ func (s *service) MaterialsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.
 
 type machineTypeValues struct {
 	name     string
+	domain   api.MachineDomain
 	stage    api.FarmingStage
 	allCrops bool
 	groups   []string
 	workUnit api.WorkUnit
 }
 
-// checkMachineType kiểm loại máy (FN-03 B3): nhóm cây áp dụng một hoặc nhiều, hoặc Mọi cây.
-func checkMachineType(in api.MachineTypeInput) (machineTypeValues, error) {
+// checkMachineType kiểm loại máy (FN-03 B3): lĩnh vực bắt buộc. Máy Trồng trọt áp dụng cho một hoặc nhiều nhóm cây,
+// hoặc Mọi cây; máy Chăn nuôi không chọn nhóm cây (lưu Mọi cây false, nhóm rỗng).
+func (s *service) checkMachineType(ctx context.Context, in api.MachineTypeInput) (machineTypeValues, error) {
 	var fe fieldErrors
-	v := machineTypeValues{name: cleanName(in.Name), stage: in.FarmingStage, allCrops: in.AllCrops, workUnit: in.WorkUnit, groups: []string{}}
+	v := machineTypeValues{name: cleanName(in.Name), domain: in.Domain, stage: in.FarmingStage, allCrops: in.AllCrops,
+		workUnit: in.WorkUnit, groups: []string{}}
 	if v.name == "" {
 		fe.add("name", "Nhập tên loại máy")
+	}
+	if !in.Domain.Valid() {
+		fe.add("domain", "Chọn lĩnh vực Trồng trọt hoặc Chăn nuôi")
 	}
 	if !in.FarmingStage.Valid() {
 		fe.add("farmingStage", "Chọn khâu canh tác")
@@ -137,16 +145,24 @@ func checkMachineType(in api.MachineTypeInput) (machineTypeValues, error) {
 	if !in.WorkUnit.Valid() {
 		fe.add("workUnit", "Chọn đơn vị đo công việc")
 	}
-	seen := map[api.CropGroup]bool{}
+	// Máy Chăn nuôi không có nhóm cây: chỉ bỏ qua phần kiểm nhóm cây.
+	if in.Domain == api.MachineDomainLivestock {
+		v.allCrops = false
+		return v, fe.err()
+	}
+	seen := map[string]bool{}
 	for _, g := range in.CropGroups {
-		if !g.Valid() {
-			fe.add("cropGroups", "Nhóm cây không hợp lệ")
-			break
-		}
 		if !seen[g] && !in.AllCrops {
 			seen[g] = true
-			v.groups = append(v.groups, string(g))
+			v.groups = append(v.groups, g)
 		}
+	}
+	unknown, err := s.repo.unknownGroups(ctx, v.groups)
+	if err != nil {
+		return v, err
+	}
+	if len(unknown) > 0 {
+		fe.add("cropGroups", "Nhóm cây không hợp lệ")
 	}
 	if !in.AllCrops && len(v.groups) == 0 {
 		fe.add("cropGroups", "Chọn ít nhất một nhóm cây hoặc Mọi cây")
@@ -155,7 +171,7 @@ func checkMachineType(in api.MachineTypeInput) (machineTypeValues, error) {
 }
 
 func (s *service) CreateMachineType(ctx context.Context, actor uuid.UUID, in api.MachineTypeInput) (api.MachineType, error) {
-	v, err := checkMachineType(in)
+	v, err := s.checkMachineType(ctx, in)
 	if err != nil {
 		return api.MachineType{}, err
 	}
@@ -163,7 +179,7 @@ func (s *service) CreateMachineType(ctx context.Context, actor uuid.UUID, in api
 }
 
 func (s *service) UpdateMachineType(ctx context.Context, actor, id uuid.UUID, in api.MachineTypeInput) (api.MachineType, error) {
-	v, err := checkMachineType(in)
+	v, err := s.checkMachineType(ctx, in)
 	if err != nil {
 		return api.MachineType{}, err
 	}
@@ -183,6 +199,57 @@ func (s *service) ListMachineTypes(ctx context.Context, f MachineTypeFilter) (ap
 }
 
 // --- repository: vật tư ---
+
+// Vật tư, loại máy đã có dữ liệu sử dụng (quy trình, nhật ký, phiếu kho, kiểm kê, thẻ kho, phiếu dịch vụ, lượt dùng
+// máy) thì không đổi lĩnh vực. Mọi bảng lịch sử có khóa ngoại tới material/machine_type đều phải có ở đây;
+// stock_min_override là cấu hình tồn tối thiểu, không phải lịch sử, nên không tính. Danh mục là dữ liệu chung của nền
+// tảng nên kiểm mọi HTX.
+const (
+	materialInUseSQL = `
+SELECT EXISTS (SELECT 1 FROM process_step_material WHERE material_id = $1)
+    OR EXISTS (SELECT 1 FROM diary_material WHERE material_id = $1)
+    OR EXISTS (SELECT 1 FROM stock_receipt_line WHERE material_id = $1)
+    OR EXISTS (SELECT 1 FROM stock_issue_line WHERE material_id = $1)
+    OR EXISTS (SELECT 1 FROM stocktake_line WHERE material_id = $1)
+    OR EXISTS (SELECT 1 FROM stock_movement WHERE material_id = $1)
+    OR EXISTS (SELECT 1 FROM service_ticket WHERE material_id = $1)`
+	machineTypeInUseSQL = `
+SELECT EXISTS (SELECT 1 FROM process_step WHERE machine_type_id = $1)
+    OR EXISTS (SELECT 1 FROM diary_step WHERE machine_type_id = $1)
+    OR EXISTS (SELECT 1 FROM machine_usage WHERE machine_type_id = $1)
+    OR EXISTS (SELECT 1 FROM service_ticket WHERE machine_type_id = $1)`
+
+	materialInUseMessage = "Vật tư đã có dữ liệu sử dụng (quy trình, nhật ký, phiếu kho, phiếu dịch vụ…) nên không đổi sang nhóm của " +
+		"lĩnh vực khác. Hãy ẩn vật tư này rồi tạo vật tư mới"
+	machineTypeInUseMessage = "Loại máy đã có dữ liệu sử dụng (quy trình, nhật ký, lượt dùng máy, phiếu dịch vụ…) nên không đổi lĩnh " +
+		"vực được. Hãy ẩn loại máy này rồi tạo loại máy mới"
+)
+
+// lockRow khóa dòng danh mục (FOR UPDATE chặn bảng khác thêm khóa ngoại trỏ tới dòng này và chặn lượt sửa đồng thời
+// cho tới khi transaction xong). Gọi trước khi đọc bản trước khi sửa để bản đó và bước kiểm đang dùng nhất quán.
+func lockRow(ctx context.Context, tx pgx.Tx, lockSQL string, id uuid.UUID) error {
+	var locked uuid.UUID
+	if err := tx.QueryRow(ctx, lockSQL, id).Scan(&locked); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		return fmt.Errorf("catalog: khóa mục danh mục: %w", err)
+	}
+	return nil
+}
+
+// rejectIfUsed trả VALIDATION_FAILED ở trường path nếu mục đã được dùng (FN-03: đổi lĩnh vực của mục đã dùng thì ẩn và
+// tạo mục mới). Người gọi phải khóa dòng bằng lockRow trước.
+func rejectIfUsed(ctx context.Context, tx pgx.Tx, inUseSQL string, id uuid.UUID, path, message string) error {
+	var inUse bool
+	if err := tx.QueryRow(ctx, inUseSQL, id).Scan(&inUse); err != nil {
+		return fmt.Errorf("catalog: kiểm mục danh mục đang dùng: %w", err)
+	}
+	if inUse {
+		return invalidField(path, message)
+	}
+	return nil
+}
 
 const materialSelect = `
 SELECT id, name, material_group, unit, reference_price::text, min_stock::text, hidden, updated_at FROM material`
@@ -229,11 +296,19 @@ VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $7, $8)`,
 			}
 		} else {
 			mid = *id
+			if err := lockRow(ctx, tx, `SELECT id FROM material WHERE id = $1 FOR UPDATE`, mid); err != nil {
+				return err
+			}
 			b, err := getMaterial(ctx, tx, mid)
 			if err != nil {
 				return err
 			}
 			before = &b
+			if materialGroupLosesDomain(b.Group, v.group) {
+				if err := rejectIfUsed(ctx, tx, materialInUseSQL, mid, "group", materialInUseMessage); err != nil {
+					return err
+				}
+			}
 			if _, err := tx.Exec(ctx, `
 UPDATE material SET name = $2, material_group = $3, unit = $4, reference_price = $5, min_stock = $6::numeric,
                     updated_by = $7, updated_at = $8
@@ -271,7 +346,7 @@ WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR name ILIKE $2) AND ($3::text IS NUL
 		limit, out.PageSize = out.Total, out.Total
 	}
 	rows, err := r.pool.Query(ctx, materialSelect+where+`
-ORDER BY array_position(ARRAY['fertilizer','pesticide','seed','fuel','collection'], material_group), name
+ORDER BY array_position(ARRAY['fertilizer','pesticide','seed','fuel','collection','feed','vet_medicine'], material_group), name
 LIMIT $4 OFFSET $5`, append(args, limit, (pg-1)*max(size, 1))...)
 	if err != nil {
 		return out, fmt.Errorf("catalog: đọc vật tư: %w", err)
@@ -289,14 +364,14 @@ LIMIT $4 OFFSET $5`, append(args, limit, (pg-1)*max(size, 1))...)
 // --- repository: loại máy ---
 
 const machineTypeSelect = `
-SELECT id, name, farming_stage, all_crops, crop_groups, work_unit, hidden, updated_at FROM machine_type`
+SELECT id, name, domain, farming_stage, all_crops, crop_groups, work_unit, hidden, updated_at FROM machine_type`
 
 var hideMachineType = hideSpec[api.MachineType]{update: `UPDATE machine_type` + hideUpdate, entity: "machine_type", get: getMachineType}
 
 func scanMachineType(row pgx.Row) (api.MachineType, error) {
 	var m api.MachineType
 	var groups []string
-	err := row.Scan(&m.Id, &m.Name, &m.FarmingStage, &m.AllCrops, &groups, &m.WorkUnit, &m.Hidden, &m.UpdatedAt)
+	err := row.Scan(&m.Id, &m.Name, &m.Domain, &m.FarmingStage, &m.AllCrops, &groups, &m.WorkUnit, &m.Hidden, &m.UpdatedAt)
 	m.CropGroups = make([]api.CropGroup, 0, len(groups))
 	for _, g := range groups {
 		m.CropGroups = append(m.CropGroups, api.CropGroup(g))
@@ -320,6 +395,10 @@ func (r *repository) saveMachineType(ctx context.Context, actor uuid.UUID, id *u
 	err := r.inTx(ctx, func(tx pgx.Tx) error {
 		var before *api.MachineType
 		var mid uuid.UUID
+		// Kiểm lại nhóm cây trong transaction: nhóm có thể vừa bị xóa sau bước kiểm ở service.
+		if err := lockCropGroups(ctx, tx, v.groups); err != nil {
+			return err
+		}
 		if id == nil {
 			newID, err := uuid.NewV7()
 			if err != nil {
@@ -327,22 +406,31 @@ func (r *repository) saveMachineType(ctx context.Context, actor uuid.UUID, id *u
 			}
 			mid = newID
 			if _, err := tx.Exec(ctx, `
-INSERT INTO machine_type (id, name, farming_stage, all_crops, crop_groups, work_unit, created_by, created_at, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $7, $8)`,
-				mid, v.name, string(v.stage), v.allCrops, v.groups, string(v.workUnit), actor, now); err != nil {
+INSERT INTO machine_type (id, name, domain, farming_stage, all_crops, crop_groups, work_unit, created_by, created_at,
+                          updated_by, updated_at)
+VALUES ($1, $2, $9, $3, $4, $5, $6, $7, $8, $7, $8)`,
+				mid, v.name, string(v.stage), v.allCrops, v.groups, string(v.workUnit), actor, now, string(v.domain)); err != nil {
 				return fmt.Errorf("catalog: tạo loại máy: %w", err)
 			}
 		} else {
 			mid = *id
+			if err := lockRow(ctx, tx, `SELECT id FROM machine_type WHERE id = $1 FOR UPDATE`, mid); err != nil {
+				return err
+			}
 			b, err := getMachineType(ctx, tx, mid)
 			if err != nil {
 				return err
 			}
 			before = &b
+			if b.Domain != v.domain {
+				if err := rejectIfUsed(ctx, tx, machineTypeInUseSQL, mid, "domain", machineTypeInUseMessage); err != nil {
+					return err
+				}
+			}
 			if _, err := tx.Exec(ctx, `
-UPDATE machine_type SET name = $2, farming_stage = $3, all_crops = $4, crop_groups = $5, work_unit = $6,
+UPDATE machine_type SET name = $2, domain = $9, farming_stage = $3, all_crops = $4, crop_groups = $5, work_unit = $6,
                         updated_by = $7, updated_at = $8
-WHERE id = $1`, mid, v.name, string(v.stage), v.allCrops, v.groups, string(v.workUnit), actor, now); err != nil {
+WHERE id = $1`, mid, v.name, string(v.stage), v.allCrops, v.groups, string(v.workUnit), actor, now, string(v.domain)); err != nil {
 				return fmt.Errorf("catalog: sửa loại máy: %w", err)
 			}
 		}
@@ -359,15 +447,29 @@ WHERE id = $1`, mid, v.name, string(v.stage), v.allCrops, v.groups, string(v.wor
 }
 
 func (r *repository) listMachineTypes(ctx context.Context, f MachineTypeFilter, pg, size int) (api.MachineTypeList, error) {
-	out := api.MachineTypeList{Items: []api.MachineType{}, Page: pg, PageSize: size}
-	var group *string
-	if f.CropGroup != nil {
+	out := api.MachineTypeList{Items: []api.MachineType{}, Page: pg, PageSize: size, Counts: &api.MachineTypeCounts{}}
+	var group, domain *string
+	if f.Domain != nil {
+		d := string(*f.Domain)
+		domain = &d
+	}
+	// Máy Chăn nuôi không có nhóm cây: lọc theo nhóm chỉ áp dụng khi không chọn lĩnh vực Chăn nuôi.
+	if f.CropGroup != nil && (f.Domain == nil || *f.Domain == api.MachineDomainCrop) {
 		g := string(*f.CropGroup)
 		group = &g
 	}
-	const where = `
-WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR name ILIKE $2) AND ($3::text IS NULL OR all_crops OR $3 = ANY (crop_groups))`
-	args := []any{f.VisibleOnly, likePattern(f.Q), group}
+	// $3, $4 lọc lĩnh vực, nhóm cây; phần đếm theo lĩnh vực chỉ dùng $1, $2 (tab lọc lĩnh vực của Admin).
+	const base = `
+WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR name ILIKE $2)`
+	const where = base + `
+  AND ($3::text IS NULL OR domain = $3)
+  AND ($4::text IS NULL OR (domain = 'crop' AND (all_crops OR $4 = ANY (crop_groups))))`
+	if err := r.pool.QueryRow(ctx, `
+SELECT count(*) FILTER (WHERE domain = 'crop'), count(*) FILTER (WHERE domain = 'livestock') FROM machine_type`+base,
+		f.VisibleOnly, likePattern(f.Q)).Scan(&out.Counts.Crop, &out.Counts.Livestock); err != nil {
+		return out, fmt.Errorf("catalog: đếm loại máy: %w", err)
+	}
+	args := []any{f.VisibleOnly, likePattern(f.Q), domain, group}
 	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM machine_type`+where, args...).Scan(&out.Total); err != nil {
 		return out, fmt.Errorf("catalog: đếm loại máy: %w", err)
 	}
@@ -377,7 +479,7 @@ WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR name ILIKE $2) AND ($3::text IS NUL
 	}
 	rows, err := r.pool.Query(ctx, machineTypeSelect+where+`
 ORDER BY array_position(ARRAY['land_prep','planting','care_spraying','irrigation','harvest','post_harvest'], farming_stage), name
-LIMIT $4 OFFSET $5`, append(args, limit, (pg-1)*max(size, 1))...)
+LIMIT $5 OFFSET $6`, append(args, limit, (pg-1)*max(size, 1))...)
 	if err != nil {
 		return out, fmt.Errorf("catalog: đọc loại máy: %w", err)
 	}

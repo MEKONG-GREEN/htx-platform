@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -11,13 +12,14 @@ import (
 )
 
 // SeasonStats là ThongKeVu (FN-30 B9): giống, phân ghi trong nhật ký (đơn vị kg), sản lượng các đợt thu, rơm thu gom;
-// theo Cán bộ HTX phụ trách (BR-05).
+// theo Cán bộ HTX phụ trách (BR-05). Xuất chuồng của kế hoạch vật nuôi tính riêng theo vật nuôi, kèm số con.
 func (s *service) SeasonStats(ctx context.Context, htxID uuid.UUID, f Filter) (api.SeasonStatsReport, error) {
 	sc, err := s.load(ctx, htxID, Filter{SeasonID: f.SeasonID})
 	if err != nil {
 		return api.SeasonStatsReport{}, err
 	}
-	out := api.SeasonStatsReport{Season: sc.Season, Harvest: []api.UnitQuantity{}, Seeds: []api.SeedUse{}, ByStaff: []api.SeasonStatsStaff{}}
+	out := api.SeasonStatsReport{Season: sc.Season, Harvest: []api.UnitQuantity{}, Livestock: []api.LivestockOutput{}, Seeds: []api.SeedUse{},
+		ByStaff: []api.SeasonStatsStaff{}}
 	ids := sc.planIDs()
 	seed, fert, err := s.kgMaterials(ctx, htxID, ids)
 	if err != nil {
@@ -63,9 +65,14 @@ GROUP BY m.material_group, dm.material_name, dm.unit ORDER BY sum(dm.qty) DESC, 
 	if err != nil {
 		return out, err
 	}
+	heads, err := s.headsOut(ctx, htxID, ids)
+	if err != nil {
+		return out, err
+	}
 	type acc struct {
 		seed, fert *big.Rat
 		harvest    map[api.YieldUnit]*big.Rat
+		livestock  livestockOutputs
 		straw      *big.Rat
 		harvested  bool
 	}
@@ -73,28 +80,35 @@ GROUP BY m.material_group, dm.material_name, dm.unit ORDER BY sum(dm.qty) DESC, 
 	get := func(k uuid.UUID) *acc {
 		a := by[k]
 		if a == nil {
-			a = &acc{seed: zero(), fert: zero(), harvest: map[api.YieldUnit]*big.Rat{}, straw: zero()}
+			a = &acc{seed: zero(), fert: zero(), harvest: map[api.YieldUnit]*big.Rat{}, livestock: livestockOutputs{}, straw: zero()}
 			by[k] = a
 		}
 		return a
 	}
 	tSeed, tFert, plan, hArea := zero(), zero(), zero(), zero()
-	tHarvest := map[api.YieldUnit]*big.Rat{}
+	tHarvest, tLivestock := map[api.YieldUnit]*big.Rat{}, livestockOutputs{}
 	for _, p := range sc.Plans {
 		plan = add(plan, p.Area)
 		hArea = add(hArea, orZero(harvested[p.ID]))
 		tSeed, tFert = add(tSeed, orZero(seed[p.ID])), add(tFert, orZero(fert[p.ID]))
 		q, ok := hv[p.ID]
-		if ok {
+		livestock := p.Kind == api.PlanKindLivestock
+		switch {
+		case livestock:
+			tLivestock.add(p, orZero(q), orZero(heads[p.ID]), big.NewRat(1, 1))
+		case ok:
 			tHarvest[p.Unit] = add(orZero(tHarvest[p.Unit]), q)
 		}
 		for _, pt := range sc.portions(p.ID) {
 			a := get(staffKey(pt.Staff))
 			a.seed, a.fert = add(a.seed, mul(orZero(seed[p.ID]), pt.Frac)), add(a.fert, mul(orZero(fert[p.ID]), pt.Frac))
-			if ok {
+			switch {
+			case livestock:
+				a.livestock.add(p, orZero(q), orZero(heads[p.ID]), pt.Frac)
+			case ok:
 				a.harvest[p.Unit] = add(orZero(a.harvest[p.Unit]), mul(q, pt.Frac))
-				a.harvested = true
 			}
+			a.harvested = a.harvested || ok
 		}
 	}
 	d, err := s.strawData(ctx, htxID, sc, nil)
@@ -119,7 +133,7 @@ GROUP BY m.material_group, dm.material_name, dm.unit ORDER BY sum(dm.qty) DESC, 
 		}
 		return l
 	}
-	out.Harvest = harvestList(tHarvest)
+	out.Harvest, out.Livestock = harvestList(tHarvest), tLivestock.list()
 	keys := make([]uuid.UUID, 0, len(by))
 	for k := range by {
 		keys = append(keys, k)
@@ -127,7 +141,7 @@ GROUP BY m.material_group, dm.material_name, dm.unit ORDER BY sum(dm.qty) DESC, 
 	for _, k := range sc.staffOrder(keys) {
 		a := by[k]
 		out.ByStaff = append(out.ByStaff, api.SeasonStatsStaff{Staff: sc.ref(k), SeedKg: fmtQty(a.seed), FertilizerKg: fmtQty(a.fert),
-			Harvest: harvestList(a.harvest), StrawTon: fmtQty(a.straw), Harvested: a.harvested})
+			Harvest: harvestList(a.harvest), Livestock: a.livestock.list(), StrawTon: fmtQty(a.straw), Harvested: a.harvested})
 	}
 	return out, nil
 }
@@ -160,4 +174,43 @@ WHERE h.htx_id = $1 AND h.plan_id = ANY($2) AND h.deleted_at IS NULL GROUP BY h.
 		return nil, fmt.Errorf("report: đọc diện tích đã gặt: %w", err)
 	}
 	return out, nil
+}
+
+// livestockKey là khóa gom xuất chuồng: tên vật nuôi và đơn vị.
+type livestockKey struct {
+	name string
+	unit api.YieldUnit
+}
+
+// livestockOutputs cộng xuất chuồng theo vật nuôi: khối lượng, số con của kế hoạch, số con đã xuất chuồng.
+type livestockOutputs map[livestockKey]*[3]*big.Rat
+
+func (l livestockOutputs) add(p planRow, qty, out, frac *big.Rat) {
+	k := livestockKey{p.CropName, p.Unit}
+	v := l[k]
+	if v == nil {
+		v = &[3]*big.Rat{zero(), zero(), zero()}
+		l[k] = v
+	}
+	v[0], v[1], v[2] = add(v[0], mul(qty, frac)), add(v[1], mul(big.NewRat(p.Heads, 1), frac)), add(v[2], mul(out, frac))
+}
+
+func (l livestockOutputs) list() []api.LivestockOutput {
+	keys := make([]livestockKey, 0, len(l))
+	for k := range l {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b livestockKey) int {
+		if c := compareText(a.name, b.name); c != 0 {
+			return c
+		}
+		return slices.Index(unitOrder, a.unit) - slices.Index(unitOrder, b.unit)
+	})
+	out := make([]api.LivestockOutput, 0, len(keys))
+	for _, k := range keys {
+		v := l[k]
+		out = append(out, api.LivestockOutput{Name: k.name, Unit: k.unit, Quantity: fmtQty(v[0]), HeadCount: fmtQty(v[1]),
+			HeadOut: fmtQty(v[2])})
+	}
+	return out
 }

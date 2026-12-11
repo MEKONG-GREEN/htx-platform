@@ -20,6 +20,7 @@ import (
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/doccode"
 )
 
 // MinAdminPasswordLen là độ dài tối thiểu mật khẩu admin đầu tiên.
@@ -101,7 +102,7 @@ type demoHtx struct {
 	enabledModules []shared.ModuleKey
 }
 
-// demoMembership: Quản lý HTX không có chức vụ, quyền tính theo vai trò; Cán bộ HTX nhận quyền gợi ý theo chức vụ.
+// demoMembership: Quản lý HTX không có chức vụ, quyền tính theo vai trò; Thành viên HTX nhận quyền gợi ý theo chức vụ.
 type demoMembership struct {
 	id       uuid.UUID
 	user     DemoUser
@@ -117,13 +118,12 @@ type demoStaffProfile struct {
 	fullName string
 	hamlet   string
 	areaHa   string
-	userID   *uuid.UUID
 }
 
 var (
 	demoHtxs = []demoHtx{
 		{HtxCayTrom, "HTX Nông nghiệp Cây Trôm", "1501234567", "Tân Phú, An Giang", shared.Modules()},
-		// HTX Tân Phú không bật module Cán bộ HTX: Quản lý HTX cũng không thấy module này.
+		// HTX Tân Phú không bật module Thành viên HTX: Quản lý HTX cũng không thấy module này.
 		{HtxTanPhu, "HTX Tân Phú", "1501778120", "Ấp 1, xã Tân Phú, An Giang",
 			[]shared.ModuleKey{shared.ModulePlan, shared.ModuleDiary, shared.ModuleInventory, shared.ModuleTask, shared.ModuleLinking}},
 	}
@@ -136,20 +136,64 @@ var (
 		{uuid.MustParse("5a6b7c8d-0000-4000-8000-000000000004"), DemoMai, HtxCayTrom, shared.RoleManager, nil},
 	}
 	demoStaffProfiles = []demoStaffProfile{
-		{uuid.MustParse("3c4d5e6f-0000-4000-8000-000000000001"), HtxCayTrom, "CB-0001", "Nguyễn Văn Ba", "Ấp Tân Thạnh", "2.5", nil},
-		{uuid.MustParse("3c4d5e6f-0000-4000-8000-000000000002"), HtxCayTrom, "CB-0002", "Lê Thị Hoa", "Ấp Tân Thạnh", "1.8", nil},
-		{uuid.MustParse("3c4d5e6f-0000-4000-8000-000000000004"), HtxCayTrom, "CB-0003", DemoSang.FullName, "Ấp Tân Hòa", "1.2", &DemoSang.ID},
-		{uuid.MustParse("3c4d5e6f-0000-4000-8000-000000000003"), HtxTanPhu, "CB-0001", "Võ Văn Tư", "Ấp 1", "3.2", nil},
+		{uuid.MustParse("3c4d5e6f-0000-4000-8000-000000000001"), HtxCayTrom, "TV-0001", "Nguyễn Văn Ba", "Ấp Tân Thạnh", "2.5"},
+		{uuid.MustParse("3c4d5e6f-0000-4000-8000-000000000002"), HtxCayTrom, "TV-0002", "Lê Thị Hoa", "Ấp Tân Thạnh", "1.8"},
+		{uuid.MustParse("3c4d5e6f-0000-4000-8000-000000000004"), HtxCayTrom, "TV-0003", "Trần Văn Út", "Ấp Tân Hòa", "1.2"},
+		{uuid.MustParse("3c4d5e6f-0000-4000-8000-000000000003"), HtxTanPhu, "TV-0001", "Võ Văn Tư", "Ấp 1", "3.2"},
+	}
+)
+
+// Danh mục vật nuôi mẫu (Diệu chốt 10/12, ADR 0013): 2 cấp Vật nuôi → Giống, giống có thời gian nuôi và đơn vị
+// xuất chuồng; loại máy lĩnh vực Chăn nuôi. Id cố định để chạy lại không thêm trùng.
+type demoLivestock struct {
+	id     uuid.UUID
+	name   string
+	breeds []demoBreed
+}
+
+type demoBreed struct {
+	id                             uuid.UUID
+	name                           string
+	raisingDaysMin, raisingDaysMax int
+	yieldUnit                      shared.YieldUnit
+}
+
+type demoMachineType struct {
+	id       uuid.UUID
+	name     string
+	stage    shared.FarmingStage
+	workUnit shared.WorkUnit
+	domain   shared.MachineDomain
+}
+
+var (
+	demoLivestocks = []demoLivestock{
+		{uuid.MustParse("4e5f6a7b-0000-4000-8000-000000000001"), "Bò", []demoBreed{
+			{uuid.MustParse("4e5f6a7b-0000-4000-8000-000000000101"), "Bò lai Sind", 365, 540, shared.YieldUnitTon},
+			{uuid.MustParse("4e5f6a7b-0000-4000-8000-000000000102"), "Bò vàng", 365, 450, shared.YieldUnitTon},
+		}},
+		{uuid.MustParse("4e5f6a7b-0000-4000-8000-000000000002"), "Heo", []demoBreed{
+			{uuid.MustParse("4e5f6a7b-0000-4000-8000-000000000201"), "Heo thịt", 150, 180, shared.YieldUnitKg},
+		}},
+		{uuid.MustParse("4e5f6a7b-0000-4000-8000-000000000003"), "Gà", []demoBreed{
+			{uuid.MustParse("4e5f6a7b-0000-4000-8000-000000000301"), "Gà ta", 90, 120, shared.YieldUnitKg},
+		}},
+	}
+	demoLivestockMachines = []demoMachineType{
+		{uuid.MustParse("4e5f6a7b-0000-4000-8000-000000000901"), "Máy băm cỏ", shared.FarmingStageCareSpraying,
+			shared.WorkUnitMachineHour, shared.MachineDomainLivestock},
 	}
 )
 
 // DemoSummary đếm bản ghi mẫu vừa thêm.
 type DemoSummary struct {
-	Htx, Users, Memberships, StaffProfiles int64
+	Htx, Users, Memberships, StaffProfiles   int64
+	Livestock, LivestockBreeds, MachineTypes int64
 }
 
-// Demo thêm 2 HTX, 4 tài khoản (Admin, 2 Quản lý HTX, 1 Cán bộ HTX; mật khẩu chung password), quyền gợi ý theo
-// chức vụ cho Cán bộ HTX, 4 hồ sơ Cán bộ HTX. Chạy trong một transaction; bản ghi đã có được giữ nguyên.
+// Demo thêm 2 HTX, 4 tài khoản (Admin, 2 Quản lý HTX, 1 Thành viên HTX; mật khẩu chung password), quyền gợi ý theo
+// chức vụ cho Thành viên HTX, 4 hồ sơ Thành viên HTX, danh mục vật nuôi mẫu (3 vật nuôi, 4 giống, 1 loại máy
+// Chăn nuôi; người tạo là Admin mẫu). Chạy trong một transaction; bản ghi đã có được giữ nguyên.
 func Demo(ctx context.Context, pool *pgxpool.Pool, password string) (DemoSummary, error) {
 	var sum DemoSummary
 	if password == "" {
@@ -207,18 +251,63 @@ INSERT INTO user_permission (membership_id, module, level) VALUES ($1, $2, $3) O
 		}
 		for _, p := range demoStaffProfiles {
 			n, err := exec(ctx, tx, `
-INSERT INTO staff_profile (id, htx_id, code, full_name, hamlet, crop_area_ha, user_id, updated_at)
-SELECT $1, $2, $3, $4, $5, $6::numeric, $7, now()
-WHERE $7::uuid IS NULL OR EXISTS (SELECT 1 FROM "user" WHERE id = $7)
-ON CONFLICT DO NOTHING`, p.id, p.htxID, p.code, p.fullName, p.hamlet, p.areaHa, p.userID)
+INSERT INTO staff_profile (id, htx_id, code, full_name, hamlet, crop_area_ha, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6::numeric, now())
+ON CONFLICT DO NOTHING`, p.id, p.htxID, p.code, p.fullName, p.hamlet, p.areaHa)
 			if err != nil {
-				return fmt.Errorf("seed: thêm hồ sơ Cán bộ HTX: %w", err)
+				return fmt.Errorf("seed: thêm hồ sơ Thành viên HTX: %w", err)
 			}
 			sum.StaffProfiles += n
 		}
-		return nil
+		// Mã TV-xxxx của hồ sơ mẫu đặt sẵn, nên đưa bộ đếm lên theo để lần thêm thành viên sau không cấp trùng mã.
+		if _, err := exec(ctx, tx, `
+INSERT INTO doc_counter (htx_id, kind, year, last)
+SELECT htx_id, $1, 0, max(substring(code FROM 4)::int) FROM staff_profile WHERE code ~ '^TV-\d{1,9}$' GROUP BY htx_id
+ON CONFLICT (htx_id, kind, year) DO UPDATE SET last = GREATEST(doc_counter.last, EXCLUDED.last)`, doccode.Staff); err != nil {
+			return fmt.Errorf("seed: đồng bộ bộ đếm mã thành viên: %w", err)
+		}
+		return demoLivestockCatalog(ctx, tx, &sum)
 	})
 	return sum, err
+}
+
+// demoLivestockCatalog thêm vật nuôi, giống, loại máy Chăn nuôi mẫu. Chỉ thêm khi tài khoản Admin mẫu có (người
+// tạo) và, với giống, khi vật nuôi mẫu có; tên đã có (Admin tự tạo trước) thì bỏ qua, không báo lỗi.
+func demoLivestockCatalog(ctx context.Context, tx pgx.Tx, sum *DemoSummary) error {
+	admin := DemoAdmin.ID
+	for _, l := range demoLivestocks {
+		n, err := exec(ctx, tx, `
+INSERT INTO livestock (id, name, created_by, updated_by) SELECT $1, $2, $3, $3
+WHERE EXISTS (SELECT 1 FROM "user" WHERE id = $3)
+ON CONFLICT DO NOTHING`, l.id, l.name, admin)
+		if err != nil {
+			return fmt.Errorf("seed: thêm vật nuôi: %w", err)
+		}
+		sum.Livestock += n
+		for _, b := range l.breeds {
+			n, err := exec(ctx, tx, `
+INSERT INTO livestock_breed (id, livestock_id, name, raising_days_min, raising_days_max, yield_unit, created_by, updated_by)
+SELECT $1, $2, $3, $4, $5, $6, $7, $7
+WHERE EXISTS (SELECT 1 FROM livestock WHERE id = $2) AND EXISTS (SELECT 1 FROM "user" WHERE id = $7)
+ON CONFLICT DO NOTHING`, b.id, l.id, b.name, b.raisingDaysMin, b.raisingDaysMax, string(b.yieldUnit), admin)
+			if err != nil {
+				return fmt.Errorf("seed: thêm giống vật nuôi: %w", err)
+			}
+			sum.LivestockBreeds += n
+		}
+	}
+	for _, m := range demoLivestockMachines {
+		n, err := exec(ctx, tx, `
+INSERT INTO machine_type (id, name, farming_stage, all_crops, crop_groups, work_unit, domain, created_by, updated_by)
+SELECT $1, $2, $3, false, '{}', $4, $5, $6, $6
+WHERE EXISTS (SELECT 1 FROM "user" WHERE id = $6)
+ON CONFLICT DO NOTHING`, m.id, m.name, string(m.stage), string(m.workUnit), string(m.domain), admin)
+		if err != nil {
+			return fmt.Errorf("seed: thêm loại máy Chăn nuôi: %w", err)
+		}
+		sum.MachineTypes += n
+	}
+	return nil
 }
 
 var phoneRe = regexp.MustCompile(`^0\d{9}$`)

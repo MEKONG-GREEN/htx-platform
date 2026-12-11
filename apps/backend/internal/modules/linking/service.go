@@ -163,7 +163,7 @@ func (s *service) toAPI(r row, htxID uuid.UUID, a Actor) api.Link {
 	if htxID != uuid.Nil {
 		root := r.parentID == nil
 		l.Actions.Decide = a.Manager && r.owner.Id == htxID && r.eff == string(api.LinkStatusPendingOwner)
-		l.Actions.View = root && l.Outgoing && r.eff == string(api.LinkStatusActive) && r.granted && r.ownerActive && r.ownerModule
+		l.Actions.View = root && l.Outgoing && r.eff == string(api.LinkStatusActive) && r.ownerActive && r.ownerModule
 		l.Actions.RequestMore = root && l.Outgoing && a.Manager && r.eff == string(api.LinkStatusActive) && l.PendingExtra == nil &&
 			len(r.types) < len(shared.LinkDataTypeValues())
 	}

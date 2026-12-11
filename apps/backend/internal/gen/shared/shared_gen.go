@@ -12,6 +12,7 @@ const (
 	CodeUnauthenticated         ErrorCode = "UNAUTHENTICATED"
 	CodeInvalidCredentials      ErrorCode = "INVALID_CREDENTIALS"
 	CodeAccountLocked           ErrorCode = "ACCOUNT_LOCKED"
+	CodeRateLimited             ErrorCode = "RATE_LIMITED"
 	CodeForbidden               ErrorCode = "FORBIDDEN"
 	CodeModuleDisabled          ErrorCode = "MODULE_DISABLED"
 	CodeNotFound                ErrorCode = "NOT_FOUND"
@@ -28,11 +29,11 @@ const (
 	CodeWeatherUnavailable      ErrorCode = "WEATHER_UNAVAILABLE"
 	CodePlanClosed              ErrorCode = "PLAN_CLOSED"
 	CodePhotoStorageUnavailable ErrorCode = "PHOTO_STORAGE_UNAVAILABLE"
-	CodeParcelAssigned          ErrorCode = "PARCEL_ASSIGNED"
 	CodeStockNegative           ErrorCode = "STOCK_NEGATIVE"
 	CodeStocktakeRequired       ErrorCode = "STOCKTAKE_REQUIRED"
 	CodeStocktakeSaved          ErrorCode = "STOCKTAKE_SAVED"
 	CodeDocumentCancelled       ErrorCode = "DOCUMENT_CANCELLED"
+	CodeIssueFromService        ErrorCode = "ISSUE_FROM_SERVICE"
 	CodeContractNotSigned       ErrorCode = "CONTRACT_NOT_SIGNED"
 	CodeContractStatus          ErrorCode = "CONTRACT_STATUS"
 	CodeLinkExpired             ErrorCode = "LINK_EXPIRED"
@@ -40,6 +41,7 @@ const (
 	CodeStepLocked              ErrorCode = "STEP_LOCKED"
 	CodeTaskStatus              ErrorCode = "TASK_STATUS"
 	CodeLinkStatus              ErrorCode = "LINK_STATUS"
+	CodeRequestInProgress       ErrorCode = "REQUEST_IN_PROGRESS"
 	CodeInternalError           ErrorCode = "INTERNAL_ERROR"
 )
 
@@ -48,6 +50,7 @@ var errorStatus = map[ErrorCode]int{
 	CodeUnauthenticated:         401,
 	CodeInvalidCredentials:      401,
 	CodeAccountLocked:           423,
+	CodeRateLimited:             429,
 	CodeForbidden:               403,
 	CodeModuleDisabled:          403,
 	CodeNotFound:                404,
@@ -64,11 +67,11 @@ var errorStatus = map[ErrorCode]int{
 	CodeWeatherUnavailable:      503,
 	CodePlanClosed:              409,
 	CodePhotoStorageUnavailable: 503,
-	CodeParcelAssigned:          409,
 	CodeStockNegative:           409,
 	CodeStocktakeRequired:       409,
 	CodeStocktakeSaved:          409,
 	CodeDocumentCancelled:       409,
+	CodeIssueFromService:        409,
 	CodeContractNotSigned:       409,
 	CodeContractStatus:          409,
 	CodeLinkExpired:             410,
@@ -76,6 +79,7 @@ var errorStatus = map[ErrorCode]int{
 	CodeStepLocked:              409,
 	CodeTaskStatus:              409,
 	CodeLinkStatus:              409,
+	CodeRequestInProgress:       409,
 	CodeInternalError:           500,
 }
 
@@ -84,6 +88,7 @@ var errorMessage = map[ErrorCode]string{
 	CodeUnauthenticated:         "Phiên đăng nhập đã hết, vui lòng đăng nhập lại",
 	CodeInvalidCredentials:      "Sai tài khoản hoặc mật khẩu",
 	CodeAccountLocked:           "Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút",
+	CodeRateLimited:             "Thao tác quá nhanh, thử lại sau ít phút",
 	CodeForbidden:               "Bạn không có quyền thực hiện thao tác này",
 	CodeModuleDisabled:          "HTX chưa bật module này",
 	CodeNotFound:                "Không tìm thấy dữ liệu",
@@ -100,11 +105,11 @@ var errorMessage = map[ErrorCode]string{
 	CodeWeatherUnavailable:      "Chưa lấy được dữ liệu thời tiết",
 	CodePlanClosed:              "Kế hoạch đã chốt nên chỉ xem được; Quản lý HTX sửa qua phiếu điều chỉnh",
 	CodePhotoStorageUnavailable: "Chưa lưu được ảnh, vui lòng thử lại sau",
-	CodeParcelAssigned:          "Thửa đã có cán bộ khác phụ trách",
 	CodeStockNegative:           "Vật tư của phiếu này đã xuất nên hủy hoặc sửa sẽ làm tồn kho âm",
 	CodeStocktakeRequired:       "Vụ chưa có lần kiểm kê kho nào đã lưu. Kiểm kê kho trước khi chốt vụ.",
 	CodeStocktakeSaved:          "Phiếu kiểm kê đã lưu không sửa được; sai thì lập phiếu kiểm kê mới",
 	CodeDocumentCancelled:       "Phiếu đã hủy",
+	CodeIssueFromService:        "Phiếu xuất này lập từ phiếu dịch vụ; hủy hoặc sửa ở phiếu dịch vụ",
 	CodeContractNotSigned:       "Chưa tạo được QR. Hợp đồng chưa ký đủ 2 bên. Ký xong mới tạo được mã.",
 	CodeContractStatus:          "Trạng thái hợp đồng đã thay đổi, vui lòng tải lại",
 	CodeLinkExpired:             "Link đã hết hạn hoặc không còn hiệu lực. Liên hệ HTX để nhận link mới.",
@@ -112,12 +117,13 @@ var errorMessage = map[ErrorCode]string{
 	CodeStepLocked:              "Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho",
 	CodeTaskStatus:              "Trạng thái việc đã thay đổi, vui lòng tải lại",
 	CodeLinkStatus:              "Trạng thái liên kết đã thay đổi, vui lòng tải lại",
+	CodeRequestInProgress:       "Yêu cầu đang được xử lý, thử lại sau",
 	CodeInternalError:           "Có lỗi xảy ra, vui lòng thử lại",
 }
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeParcelAssigned, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeContractNotSigned, CodeContractStatus, CodeLinkExpired, CodeQrExpired, CodeStepLocked, CodeTaskStatus, CodeLinkStatus, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeRateLimited, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeIssueFromService, CodeContractNotSigned, CodeContractStatus, CodeLinkExpired, CodeQrExpired, CodeStepLocked, CodeTaskStatus, CodeLinkStatus, CodeRequestInProgress, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.
@@ -176,20 +182,6 @@ func PositionLabels() map[Position]string {
 		PositionMachinery:   "Tổ máy",
 		PositionOther:       "Khác",
 	}
-}
-
-// CoreModules trả module lõi luôn bật với mọi HTX, không tắt được (BRD FN-06 BR-06).
-func CoreModules() []ModuleKey {
-	return []ModuleKey{ModulePlan, ModuleDiary, ModuleInventory}
-}
-
-// IsCore cho biết module là module lõi.
-func (m ModuleKey) IsCore() bool {
-	switch m {
-	case ModulePlan, ModuleDiary, ModuleInventory:
-		return true
-	}
-	return false
 }
 
 // PermissionLevel là quyền của người dùng trên một module; edit bao gồm view.
@@ -395,30 +387,6 @@ func ContractTabValues() []ContractTab {
 func (v ContractTab) Valid() bool {
 	switch v {
 	case ContractTabPending, ContractTabSigned, ContractTabCompleted:
-		return true
-	}
-	return false
-}
-
-// CropGroup là giá trị của enum cropGroup (danh mục dùng chung, ADR 0010).
-type CropGroup string
-
-// Giá trị của CropGroup, theo thứ tự hiển thị.
-const (
-	CropGroupRice      CropGroup = "rice"
-	CropGroupVegetable CropGroup = "vegetable"
-	CropGroupFruit     CropGroup = "fruit"
-)
-
-// CropGroupValues trả mọi giá trị của CropGroup theo thứ tự hiển thị.
-func CropGroupValues() []CropGroup {
-	return []CropGroup{CropGroupRice, CropGroupVegetable, CropGroupFruit}
-}
-
-// Valid cho biết v có trong CropGroup.
-func (v CropGroup) Valid() bool {
-	switch v {
-	case CropGroupRice, CropGroupVegetable, CropGroupFruit:
 		return true
 	}
 	return false
@@ -756,6 +724,29 @@ func (v LinkValueKind) Valid() bool {
 	return false
 }
 
+// MachineDomain là giá trị của enum machineDomain (danh mục dùng chung, ADR 0010).
+type MachineDomain string
+
+// Giá trị của MachineDomain, theo thứ tự hiển thị.
+const (
+	MachineDomainCrop      MachineDomain = "crop"
+	MachineDomainLivestock MachineDomain = "livestock"
+)
+
+// MachineDomainValues trả mọi giá trị của MachineDomain theo thứ tự hiển thị.
+func MachineDomainValues() []MachineDomain {
+	return []MachineDomain{MachineDomainCrop, MachineDomainLivestock}
+}
+
+// Valid cho biết v có trong MachineDomain.
+func (v MachineDomain) Valid() bool {
+	switch v {
+	case MachineDomainCrop, MachineDomainLivestock:
+		return true
+	}
+	return false
+}
+
 // MachineSource là giá trị của enum machineSource (danh mục dùng chung, ADR 0010).
 type MachineSource string
 
@@ -785,22 +776,24 @@ type MaterialGroup string
 
 // Giá trị của MaterialGroup, theo thứ tự hiển thị.
 const (
-	MaterialGroupFertilizer MaterialGroup = "fertilizer"
-	MaterialGroupPesticide  MaterialGroup = "pesticide"
-	MaterialGroupSeed       MaterialGroup = "seed"
-	MaterialGroupFuel       MaterialGroup = "fuel"
-	MaterialGroupCollection MaterialGroup = "collection"
+	MaterialGroupFertilizer  MaterialGroup = "fertilizer"
+	MaterialGroupPesticide   MaterialGroup = "pesticide"
+	MaterialGroupSeed        MaterialGroup = "seed"
+	MaterialGroupFuel        MaterialGroup = "fuel"
+	MaterialGroupCollection  MaterialGroup = "collection"
+	MaterialGroupFeed        MaterialGroup = "feed"
+	MaterialGroupVetMedicine MaterialGroup = "vet_medicine"
 )
 
 // MaterialGroupValues trả mọi giá trị của MaterialGroup theo thứ tự hiển thị.
 func MaterialGroupValues() []MaterialGroup {
-	return []MaterialGroup{MaterialGroupFertilizer, MaterialGroupPesticide, MaterialGroupSeed, MaterialGroupFuel, MaterialGroupCollection}
+	return []MaterialGroup{MaterialGroupFertilizer, MaterialGroupPesticide, MaterialGroupSeed, MaterialGroupFuel, MaterialGroupCollection, MaterialGroupFeed, MaterialGroupVetMedicine}
 }
 
 // Valid cho biết v có trong MaterialGroup.
 func (v MaterialGroup) Valid() bool {
 	switch v {
-	case MaterialGroupFertilizer, MaterialGroupPesticide, MaterialGroupSeed, MaterialGroupFuel, MaterialGroupCollection:
+	case MaterialGroupFertilizer, MaterialGroupPesticide, MaterialGroupSeed, MaterialGroupFuel, MaterialGroupCollection, MaterialGroupFeed, MaterialGroupVetMedicine:
 		return true
 	}
 	return false
@@ -890,6 +883,29 @@ func (v PaymentStatus) Valid() bool {
 	return false
 }
 
+// PlanKind là giá trị của enum planKind (danh mục dùng chung, ADR 0010).
+type PlanKind string
+
+// Giá trị của PlanKind, theo thứ tự hiển thị.
+const (
+	PlanKindCrop      PlanKind = "crop"
+	PlanKindLivestock PlanKind = "livestock"
+)
+
+// PlanKindValues trả mọi giá trị của PlanKind theo thứ tự hiển thị.
+func PlanKindValues() []PlanKind {
+	return []PlanKind{PlanKindCrop, PlanKindLivestock}
+}
+
+// Valid cho biết v có trong PlanKind.
+func (v PlanKind) Valid() bool {
+	switch v {
+	case PlanKindCrop, PlanKindLivestock:
+		return true
+	}
+	return false
+}
+
 // PlanStatus là giá trị của enum planStatus (danh mục dùng chung, ADR 0010).
 type PlanStatus string
 
@@ -938,6 +954,55 @@ func (v PriceTrend) Valid() bool {
 	return false
 }
 
+// ProcessDayRef là giá trị của enum processDayRef (danh mục dùng chung, ADR 0010).
+type ProcessDayRef string
+
+// Giá trị của ProcessDayRef, theo thứ tự hiển thị.
+const (
+	ProcessDayRefStart           ProcessDayRef = "start"
+	ProcessDayRefExpectedHarvest ProcessDayRef = "expected_harvest"
+	ProcessDayRefActualHarvest   ProcessDayRef = "actual_harvest"
+	ProcessDayRefStage           ProcessDayRef = "stage"
+	ProcessDayRefNone            ProcessDayRef = "none"
+)
+
+// ProcessDayRefValues trả mọi giá trị của ProcessDayRef theo thứ tự hiển thị.
+func ProcessDayRefValues() []ProcessDayRef {
+	return []ProcessDayRef{ProcessDayRefStart, ProcessDayRefExpectedHarvest, ProcessDayRefActualHarvest, ProcessDayRefStage, ProcessDayRefNone}
+}
+
+// Valid cho biết v có trong ProcessDayRef.
+func (v ProcessDayRef) Valid() bool {
+	switch v {
+	case ProcessDayRefStart, ProcessDayRefExpectedHarvest, ProcessDayRefActualHarvest, ProcessDayRefStage, ProcessDayRefNone:
+		return true
+	}
+	return false
+}
+
+// ProcessDomain là giá trị của enum processDomain (danh mục dùng chung, ADR 0010).
+type ProcessDomain string
+
+// Giá trị của ProcessDomain, theo thứ tự hiển thị.
+const (
+	ProcessDomainCrop      ProcessDomain = "crop"
+	ProcessDomainLivestock ProcessDomain = "livestock"
+)
+
+// ProcessDomainValues trả mọi giá trị của ProcessDomain theo thứ tự hiển thị.
+func ProcessDomainValues() []ProcessDomain {
+	return []ProcessDomain{ProcessDomainCrop, ProcessDomainLivestock}
+}
+
+// Valid cho biết v có trong ProcessDomain.
+func (v ProcessDomain) Valid() bool {
+	switch v {
+	case ProcessDomainCrop, ProcessDomainLivestock:
+		return true
+	}
+	return false
+}
+
 // ProcessStatus là giá trị của enum processStatus (danh mục dùng chung, ADR 0010).
 type ProcessStatus string
 
@@ -957,6 +1022,36 @@ func ProcessStatusValues() []ProcessStatus {
 func (v ProcessStatus) Valid() bool {
 	switch v {
 	case ProcessStatusDraft, ProcessStatusActive, ProcessStatusClosed:
+		return true
+	}
+	return false
+}
+
+// ProcessStepKind là giá trị của enum processStepKind (danh mục dùng chung, ADR 0010).
+type ProcessStepKind string
+
+// Giá trị của ProcessStepKind, theo thứ tự hiển thị.
+const (
+	ProcessStepKindLandPrep  ProcessStepKind = "land_prep"
+	ProcessStepKindPlanting  ProcessStepKind = "planting"
+	ProcessStepKindWater     ProcessStepKind = "water"
+	ProcessStepKindFertilize ProcessStepKind = "fertilize"
+	ProcessStepKindSpray     ProcessStepKind = "spray"
+	ProcessStepKindMonitor   ProcessStepKind = "monitor"
+	ProcessStepKindPrune     ProcessStepKind = "prune"
+	ProcessStepKindHarvest   ProcessStepKind = "harvest"
+	ProcessStepKindOther     ProcessStepKind = "other"
+)
+
+// ProcessStepKindValues trả mọi giá trị của ProcessStepKind theo thứ tự hiển thị.
+func ProcessStepKindValues() []ProcessStepKind {
+	return []ProcessStepKind{ProcessStepKindLandPrep, ProcessStepKindPlanting, ProcessStepKindWater, ProcessStepKindFertilize, ProcessStepKindSpray, ProcessStepKindMonitor, ProcessStepKindPrune, ProcessStepKindHarvest, ProcessStepKindOther}
+}
+
+// Valid cho biết v có trong ProcessStepKind.
+func (v ProcessStepKind) Valid() bool {
+	switch v {
+	case ProcessStepKindLandPrep, ProcessStepKindPlanting, ProcessStepKindWater, ProcessStepKindFertilize, ProcessStepKindSpray, ProcessStepKindMonitor, ProcessStepKindPrune, ProcessStepKindHarvest, ProcessStepKindOther:
 		return true
 	}
 	return false
@@ -1440,7 +1535,6 @@ func Enums() map[string][]string {
 		"contractProduct":    {"main", "straw"},
 		"contractStatus":     {"pending", "signed", "completed", "cancelled"},
 		"contractTab":        {"pending", "signed", "completed"},
-		"cropGroup":          {"rice", "vegetable", "fruit"},
 		"cropLifecycle":      {"short", "perennial"},
 		"debtKind":           {"issue", "service"},
 		"deliveryPoint":      {"field", "collection_point", "htx_warehouse"},
@@ -1454,14 +1548,19 @@ func Enums() map[string][]string {
 		"linkStatus":         {"pending_owner", "pending_admin", "active", "expired", "revoked", "rejected", "merged"},
 		"linkTab":            {"active", "incoming", "sent"},
 		"linkValueKind":      {"date", "area", "text", "percent", "ratio", "quantity", "money", "count"},
+		"machineDomain":      {"crop", "livestock"},
 		"machineSource":      {"own", "rented", "staff"},
-		"materialGroup":      {"fertilizer", "pesticide", "seed", "fuel", "collection"},
+		"materialGroup":      {"fertilizer", "pesticide", "seed", "fuel", "collection", "feed", "vet_medicine"},
 		"notificationType":   {"task_due", "task_overdue", "crop_calendar", "process_version", "admin_review", "link_result", "service_charge", "contract_pending", "contract_signed", "collection_appointment", "weigh_review", "task_assigned", "task_submitted", "task_reviewed", "task_cancelled", "link_request"},
 		"partnerKind":        {"supplier", "buyer", "distributor"},
 		"paymentStatus":      {"paid", "debt"},
+		"planKind":           {"crop", "livestock"},
 		"planStatus":         {"draft", "in_progress", "closed"},
 		"priceTrend":         {"up", "down", "same"},
+		"processDayRef":      {"start", "expected_harvest", "actual_harvest", "stage", "none"},
+		"processDomain":      {"crop", "livestock"},
 		"processStatus":      {"draft", "active", "closed"},
+		"processStepKind":    {"land_prep", "planting", "water", "fertilize", "spray", "monitor", "prune", "harvest", "other"},
 		"seasonKind":         {"winter_spring", "summer_autumn", "autumn_winter", "whole_year"},
 		"seasonPlanStatus":   {"not_planned", "draft", "planned", "running", "closed"},
 		"seasonStatus":       {"upcoming", "running", "closed"},

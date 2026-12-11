@@ -65,10 +65,10 @@ func summarize(se api.Season, frames map[uuid.UUID][2]time.Time, plans []planRow
 			continue
 		}
 		out.PlanCount++
-		crops[p.CropId] = true
-		if !p.Intercrop {
-			used.Add(used, rat(p.AreaHa))
+		if p.CropId != nil { // số cây trồng; kế hoạch vật nuôi không tính
+			crops[*p.CropId] = true
 		}
+		used.Add(used, rat(p.AreaHa))
 		switch p.Status {
 		case api.PlanStatusClosed:
 			closed++
@@ -99,7 +99,7 @@ func (s *service) Year(ctx context.Context, htxID uuid.UUID, year *int) (api.Pla
 	}
 	today := vnToday(s.now())
 	y, years := pickYear(all, year, today)
-	_, total, err := s.landAreas(ctx, htxID)
+	total, err := s.totalArea(ctx, htxID)
 	if err != nil {
 		return api.PlanYear{}, err
 	}
@@ -113,9 +113,15 @@ func (s *service) Year(ctx context.Context, htxID uuid.UUID, year *int) (api.Pla
 	}
 	out := api.PlanYear{Year: y, Years: years, LandTotalHa: total, Seasons: []api.PlanSeasonSummary{}, Plans: make([]api.PlanSummary, 0, len(plans))}
 	for _, se := range all {
-		if se.Year == y {
-			out.Seasons = append(out.Seasons, summarize(se, frames, plans))
+		if se.Year != y {
+			continue
 		}
+		sum := summarize(se, frames, plans)
+		// Mùa vụ Admin đã đóng mà HTX chưa lập kế hoạch nào thì không còn việc gì để làm: ẩn khỏi màn của HTX.
+		if se.ClosedAt != nil && sum.PlanCount == 0 {
+			continue
+		}
+		out.Seasons = append(out.Seasons, sum)
 	}
 	slices.SortStableFunc(out.Seasons, func(a, b api.PlanSeasonSummary) int { return seasonOrder(a.Kind) - seasonOrder(b.Kind) })
 	for _, p := range plans {
@@ -129,7 +135,7 @@ func (s *service) Season(ctx context.Context, htxID, seasonID uuid.UUID) (api.Pl
 	if err != nil {
 		return api.PlanSeasonDetail{}, err
 	}
-	_, total, err := s.landAreas(ctx, htxID)
+	total, err := s.totalArea(ctx, htxID)
 	if err != nil {
 		return api.PlanSeasonDetail{}, err
 	}
@@ -210,28 +216,12 @@ func (s *service) CopySources(ctx context.Context, htxID, seasonID uuid.UUID) (a
 	if err != nil {
 		return out, err
 	}
-	parcels, err := s.parcelMap(ctx, htxID)
-	if err != nil {
-		return out, err
-	}
 	for _, p := range plans {
-		d, err := s.detail(ctx, htxID, p, parcels)
+		d, err := s.detail(ctx, htxID, p)
 		if err != nil {
 			return out, err
 		}
 		out.Items = append(out.Items, d)
-	}
-	return out, nil
-}
-
-func (s *service) parcelMap(ctx context.Context, htxID uuid.UUID) (map[uuid.UUID]api.Parcel, error) {
-	list, err := s.htx.ListParcels(ctx, htxID, nil)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[uuid.UUID]api.Parcel, len(list.Items))
-	for _, x := range list.Items {
-		out[x.Id] = x
 	}
 	return out, nil
 }
@@ -300,21 +290,21 @@ func (s *service) SeasonWindow(ctx context.Context, htxID, seasonID uuid.UUID) (
 }
 
 // ReportSeasons là chip chọn vụ của báo cáo (FN-30): vụ có kế hoạch của HTX và vụ đang chạy, mới nhất trước. Vụ mặc
-// định là vụ đang chạy, không có thì vụ gần nhất có kế hoạch.
+// định là vụ đang chạy nếu vụ đó có kế hoạch, không thì vụ gần nhất có kế hoạch.
 func (s *service) ReportSeasons(ctx context.Context, htxID uuid.UUID) (api.ReportSeasons, error) {
 	out := api.ReportSeasons{Items: []api.SeasonWindow{}}
 	rows, err := s.repo.pool.Query(ctx, `SELECT DISTINCT season_id FROM plan WHERE htx_id = $1`, htxID)
 	if err != nil {
 		return out, fmt.Errorf("production: đọc vụ có kế hoạch: %w", err)
 	}
-	used := map[uuid.UUID]bool{}
+	used, planned := map[uuid.UUID]bool{}, map[uuid.UUID]bool{}
 	for rows.Next() {
 		var id uuid.UUID
 		if err := rows.Scan(&id); err != nil {
 			rows.Close()
 			return out, fmt.Errorf("production: đọc vụ có kế hoạch: %w", err)
 		}
-		used[id] = true
+		used[id], planned[id] = true, true
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -343,20 +333,30 @@ func (s *service) ReportSeasons(ctx context.Context, htxID uuid.UUID) (api.Repor
 		out.Items = append(out.Items, api.SeasonWindow{SeasonId: se.Id, Kind: se.Kind, Year: se.Year, StartsOn: date(from), EndsOn: date(to)})
 	}
 	slices.SortStableFunc(out.Items, func(a, b api.SeasonWindow) int { return b.StartsOn.Compare(a.StartsOn.Time) })
+	// Vụ đang chạy chỉ làm mặc định khi đã có kế hoạch; chưa có thì báo cáo trống, nên chọn vụ gần nhất có kế hoạch
+	// (đã bắt đầu, mới nhất trước; chưa vụ nào bắt đầu thì vụ sắp tới gần nhất).
+	if cur != nil && planned[cur.SeasonId] {
+		out.CurrentId = &cur.SeasonId
+		return out, nil
+	}
+	today := vnToday(s.now())
+	var upcoming *uuid.UUID
+	for i := range out.Items {
+		w := &out.Items[i]
+		if !planned[w.SeasonId] {
+			continue
+		}
+		if !w.StartsOn.After(today) {
+			out.CurrentId = &w.SeasonId
+			return out, nil
+		}
+		upcoming = &w.SeasonId // danh sách mới nhất trước: vụ chưa bắt đầu gặp sau cùng là vụ gần nhất
+	}
 	switch {
+	case upcoming != nil:
+		out.CurrentId = upcoming
 	case cur != nil:
 		out.CurrentId = &cur.SeasonId
-	case len(out.Items) > 0:
-		today := vnToday(s.now())
-		for i := range out.Items {
-			if !out.Items[i].StartsOn.After(today) {
-				out.CurrentId = &out.Items[i].SeasonId
-				break
-			}
-		}
-		if out.CurrentId == nil {
-			out.CurrentId = &out.Items[len(out.Items)-1].SeasonId
-		}
 	}
 	return out, nil
 }

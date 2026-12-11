@@ -101,6 +101,9 @@ func writeErrors(logger *slog.Logger) gin.HandlerFunc {
 		}
 		err := c.Errors.Last().Err
 		status, body, internal := apperr.Response(err)
+		if body.Code == shared.CodeRateLimited && c.Writer.Header().Get(retryAfterHeader) == "" {
+			c.Header(retryAfterHeader, retryAfterSeconds(defaultRetryAfter))
+		}
 		if internal {
 			logger.ErrorContext(c.Request.Context(), "lỗi hệ thống",
 				slog.String("request_id", RequestID(c)),

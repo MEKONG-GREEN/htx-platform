@@ -20,7 +20,6 @@ import (
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 )
 
 // Catalog là phần danh mục module cần; catalog.Service thỏa (bọc qua CatalogAdapter ở main).
@@ -35,7 +34,6 @@ type Staff interface {
 	Options(ctx context.Context, htxID uuid.UUID) (api.StaffOptionList, error)
 	Active(ctx context.Context, htxID, id uuid.UUID) (api.StaffOption, error)
 	Teams(ctx context.Context, htxID uuid.UUID) (api.TeamList, error)
-	UserIDs(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 }
 
 // Stock đọc tồn kho để hiện "còn x" ở form; inventory.Service thỏa.
@@ -48,11 +46,6 @@ type Seasons interface {
 	CurrentSeason(ctx context.Context, htxID uuid.UUID) (*api.SeasonWindow, error)
 }
 
-// Notifier tạo thông báo; notification.Service thỏa. Nil là không gửi.
-type Notifier interface {
-	Create(ctx context.Context, htxID uuid.UUID, n notification.Draft) (api.Notification, error)
-}
-
 // Deps là phụ thuộc của module. Now nil là time.Now.
 type Deps struct {
 	Pool    *pgxpool.Pool
@@ -60,7 +53,6 @@ type Deps struct {
 	Staff   Staff
 	Stock   Stock
 	Seasons Seasons
-	Notify  Notifier
 	Now     func() time.Time
 }
 
@@ -70,7 +62,7 @@ func New(d Deps) *Handler {
 		d.Now = time.Now
 	}
 	return &Handler{svc: &service{repo: &repository{pool: d.Pool}, cat: d.Catalog, staff: d.Staff, stock: d.Stock, seasons: d.Seasons,
-		notify: d.Notify, now: d.Now}}
+		now: d.Now}}
 }
 
 // CatalogSource là phần catalog.Service mà FromCatalog cần.

@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 )
 
 // Sales là BCBanHang (FN-30 B6, AC-01): hợp đồng chưa hủy; theo năm (ngày tạo, giờ Việt Nam) hoặc theo vụ (kế hoạch
@@ -153,37 +155,76 @@ func cmpInt(a, b int64) int {
 	return 0
 }
 
-// ledgerMoney là các khoản tiền của một vụ cho SoSachVu.
+// ledgerMoney là các khoản tiền của một vụ cho SoSachVu. sales, material, service là tổng cả HTX (cây trồng và vật
+// nuôi). crop* là phần của cây trồng, dùng cho lãi/ha vì diện tích chỉ có ở kế hoạch cây trồng (kế hoạch vật nuôi
+// area_ha = 0): doanh thu hợp đồng của kế hoạch cây trồng; chi vật tư, dịch vụ trừ phần chỉ dùng cho vật nuôi.
 type ledgerMoney struct {
-	sales, material, service int64
-	area                     *big.Rat
+	sales, material, service             int64
+	cropSales, cropMaterial, cropService int64
+	area                                 *big.Rat
+}
+
+// livestockOnlyGroups là nhóm vật tư chỉ dùng cho vật nuôi (Thức ăn, Vắc-xin/Thuốc), theo luật nhóm của danh mục.
+func livestockOnlyGroups() []string {
+	var out []string
+	for _, g := range shared.MaterialGroupValues() {
+		if !catalog.MaterialGroupAllowed(api.ProcessDomainCrop, api.MaterialGroup(g)) {
+			out = append(out, string(g))
+		}
+	}
+	return out
 }
 
 func (s *service) ledgerMoney(ctx context.Context, htxID uuid.UUID, w api.SeasonWindow) (ledgerMoney, error) {
 	m := ledgerMoney{area: zero()}
 	var area string
+	var livestockMaterial, livestockService int64
+	// Chi của vật nuôi trừ khỏi chi cây trồng khi tính lãi/ha:
+	//   - Vật tư: dòng phiếu nhập có vật tư thuộc nhóm chỉ dùng cho vật nuôi (Thức ăn, Vắc-xin/Thuốc). Chi vật tư cây
+	//     trồng = tổng stock_receipt.total − tổng các dòng đó. Phép trừ đúng vì total luôn bằng tổng amount của các dòng:
+	//     inventory/receipt.go tính total = Σ amount dòng (addAmount) khi tạo và khi sửa, phiếu nhập không có khoản ngoài
+	//     dòng (cước, chiết khấu…), và chỉ receipt.go ghi stock_receipt. Nếu sau này thêm khoản ngoài dòng thì phải đổi
+	//     sang cộng dòng của nhóm cây trồng.
+	//   - Dịch vụ: một phiếu dịch vụ tính TRỌN cho vật nuôi khi dùng loại máy lĩnh vực Chăn nuôi, hoặc bán vật tư nhóm
+	//     chỉ dùng cho vật nuôi; không chia một phiếu cho hai lĩnh vực. Mọi phiếu khác (máy Trồng trọt, ngày công không
+	//     máy, bán Nhiên liệu/Phân bón…) tính trọn cho cây trồng.
+	// Phần còn lại (kể cả Nhiên liệu dùng chung) tính cho cây trồng.
 	if err := s.pool.QueryRow(ctx, `
 SELECT
   (SELECT COALESCE(sum(c.amount), 0) FROM sales_contract c JOIN plan p ON p.id = c.plan_id AND p.htx_id = c.htx_id
    WHERE c.htx_id = $1 AND p.season_id = $2 AND c.status <> 'cancelled'),
+  (SELECT COALESCE(sum(c.amount), 0) FROM sales_contract c JOIN plan p ON p.id = c.plan_id AND p.htx_id = c.htx_id
+   WHERE c.htx_id = $1 AND p.season_id = $2 AND c.status <> 'cancelled' AND p.kind = 'crop'),
   (SELECT COALESCE(sum(total), 0) FROM stock_receipt WHERE htx_id = $1 AND cancelled_at IS NULL AND received_on BETWEEN $3 AND $4),
+  (SELECT COALESCE(sum(l.amount), 0)
+   FROM stock_receipt r JOIN stock_receipt_line l ON l.receipt_id = r.id AND l.htx_id = r.htx_id JOIN material m ON m.id = l.material_id
+   WHERE r.htx_id = $1 AND r.cancelled_at IS NULL AND r.received_on BETWEEN $3 AND $4 AND m.material_group = ANY ($5)),
   (SELECT COALESCE(sum(amount), 0) FROM service_ticket WHERE htx_id = $1 AND cancelled_at IS NULL AND work_on BETWEEN $3 AND $4),
-  (SELECT COALESCE(sum(area_ha), 0)::text FROM plan WHERE htx_id = $1 AND season_id = $2 AND NOT intercrop)`,
-		htxID, w.SeasonId, w.StartsOn.Time, w.EndsOn.Time).Scan(&m.sales, &m.material, &m.service, &area); err != nil {
+  (SELECT COALESCE(sum(t.amount), 0)
+   FROM service_ticket t LEFT JOIN machine_type mt ON mt.id = t.machine_type_id LEFT JOIN material m ON m.id = t.material_id
+   WHERE t.htx_id = $1 AND t.cancelled_at IS NULL AND t.work_on BETWEEN $3 AND $4
+     AND (mt.domain = 'livestock' OR m.material_group = ANY ($5))),
+  (SELECT COALESCE(sum(area_ha), 0)::text FROM plan WHERE htx_id = $1 AND season_id = $2 AND kind = 'crop')`,
+		htxID, w.SeasonId, w.StartsOn.Time, w.EndsOn.Time, livestockOnlyGroups()).Scan(&m.sales, &m.cropSales, &m.material,
+		&livestockMaterial, &m.service, &livestockService, &area); err != nil {
 		return m, fmt.Errorf("report: đọc sổ sách vụ: %w", err)
 	}
+	m.cropMaterial, m.cropService = m.material-livestockMaterial, m.service-livestockService
 	m.area = rat(area)
 	return m, nil
 }
 
 func (m ledgerMoney) profit() int64 { return m.sales - m.material - m.service }
 
+// perHa là lãi trên 1 ha của cây trồng (M3): (doanh thu cây trồng − chi vật tư cây trồng − chi dịch vụ cây trồng) /
+// diện tích kế hoạch cây trồng. Doanh thu, chi của vật nuôi không chia cho diện tích cây trồng.
 func (m ledgerMoney) perHa() int64 {
-	return roundInt(div(big.NewRat(m.profit(), 1), m.area))
+	return roundInt(div(big.NewRat(m.cropSales-m.cropMaterial-m.cropService, 1), m.area))
 }
 
 // Ledger là SoSachVu (FN-30 B7, AC-02; G8-16 theo thiết kế): Thu là doanh thu hợp đồng; Chi là vật tư theo phiếu nhập
-// và dịch vụ (máy, ngày công). Giá bán chỉnh tay chỉ mô phỏng trên màn (BR-02), API trả giá bình quân hợp đồng làm mốc.
+// và dịch vụ (máy, ngày công). Sản lượng, số kg, giá bình quân để mô phỏng và lãi/ha chỉ tính kế hoạch cây trồng
+// (ledgerMoney.perHa). Giá bán chỉnh tay chỉ mô phỏng trên màn (BR-02), API trả giá bình quân hợp đồng làm mốc.
 func (s *service) Ledger(ctx context.Context, htxID uuid.UUID, f Filter) (api.LedgerReport, error) {
 	sc, err := s.load(ctx, htxID, Filter{SeasonID: f.SeasonID})
 	if err != nil {
@@ -203,7 +244,7 @@ func (s *service) Ledger(ctx context.Context, htxID uuid.UUID, f Filter) (api.Le
 	units, kg := map[api.YieldUnit]*big.Rat{}, zero()
 	for _, p := range sc.Plans {
 		q, ok := hv[p.ID]
-		if !ok {
+		if !ok || p.Kind == api.PlanKindLivestock {
 			continue
 		}
 		units[p.Unit] = add(orZero(units[p.Unit]), q)
@@ -227,7 +268,7 @@ func (s *service) Ledger(ctx context.Context, htxID uuid.UUID, f Filter) (api.Le
 	if err := s.pool.QueryRow(ctx, `
 SELECT round(sum(c.price * c.qty) / NULLIF(sum(c.qty), 0))::bigint::text
 FROM sales_contract c JOIN plan p ON p.id = c.plan_id AND p.htx_id = c.htx_id
-WHERE c.htx_id = $1 AND p.season_id = $2 AND c.status <> 'cancelled' AND c.product = 'main'`, htxID, sc.Season.SeasonId).Scan(&avg); err != nil {
+WHERE c.htx_id = $1 AND p.season_id = $2 AND c.status <> 'cancelled' AND c.product = 'main' AND p.kind = 'crop'`, htxID, sc.Season.SeasonId).Scan(&avg); err != nil {
 		return out, fmt.Errorf("report: đọc giá bình quân: %w", err)
 	}
 	out.AvgPrice = avg

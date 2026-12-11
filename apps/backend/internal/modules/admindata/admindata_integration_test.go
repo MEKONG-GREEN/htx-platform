@@ -11,7 +11,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -54,10 +53,6 @@ var (
 	managerA = uuid.MustParse("0193c000-0000-7000-8000-000000000101")
 	staffA   = uuid.MustParse("0193c000-0000-7000-8000-000000000102")
 	managerB = uuid.MustParse("0193c000-0000-7000-8000-000000000201")
-	landLua  = uuid.MustParse("01938a00-0000-7000-8000-000000000001")
-	p1       = uuid.MustParse("0193d000-0000-7000-8000-000000000001")
-	p2       = uuid.MustParse("0193d000-0000-7000-8000-000000000002")
-	pB       = uuid.MustParse("0193d000-0000-7000-8000-0000000000b1")
 )
 
 const buyerEmail = "mua@example.test"
@@ -213,19 +208,11 @@ func setup(t *testing.T) *env {
 	      FROM (VALUES ($1::uuid, $2::uuid), ($3::uuid, $4::uuid)) AS x(h, u)`, htxA, managerA, htxB, managerB)
 	land := func(h, by uuid.UUID, area string) {
 		v := uuid.Must(uuid.NewV7())
-		exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, created_by, created_at) VALUES ($1, $2, '2026-11-01', $3, now())`, v, h, by)
-		exec(`INSERT INTO htx_land_area (version_id, htx_id, land_type_id, area_ha) VALUES ($1, $2, $3, $4::numeric)`, v, h, landLua, area)
+		exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, total_area_ha, created_by, created_at)
+		      VALUES ($1, $2, '2026-11-01', $3::numeric, $4, now())`, v, h, area, by)
 	}
 	land(htxA, managerA, "100")
 	land(htxB, managerB, "20")
-	parcel := func(id, h uuid.UUID, seq int, area string, by uuid.UUID) {
-		exec(`INSERT INTO parcel (id, htx_id, seq, code, name, land_type_id, area_ha, lat, lng, created_by, created_at, updated_by, updated_at)
-		      VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, 10.5, 105.3, $8, now(), $8, now())`, id, h, seq, fmt.Sprintf("T%03d", seq),
-			fmt.Sprintf("Thửa %d", seq), landLua, area, by)
-	}
-	parcel(p1, htxA, 1, "10", managerA)
-	parcel(p2, htxA, 2, "5", managerA)
-	parcel(pB, htxB, 1, "20", managerB)
 
 	secret := []byte("khoa-ky-token-cho-test-du-32-ky-tu!!")
 	tokens, err := auth.NewTokens(secret, 15*time.Minute, 24*time.Hour)
@@ -251,7 +238,7 @@ func setup(t *testing.T) *env {
 	requireUser, requireAdmin := auth.RequireUser(tokens), guard.RequirePlatformAdmin()
 	cat := catalog.New(pool, nowFn)
 	cat.Register(r, requireUser, requireAdmin)
-	h := htx.New(pool, nowFn, cat.Service())
+	h := htx.New(pool, nowFn)
 	prod := production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Storage: store, Now: nowFn,
 		Stocktakes: inventory.StocktakeChecker(pool)})
 	prod.Register(r, requireUser, production.Guards{
@@ -265,7 +252,7 @@ func setup(t *testing.T) *env {
 	})
 	notes := notification.New(pool, nowFn)
 	qrh := qr.New(qr.Deps{Pool: pool, Plans: prod.Service(), Htx: h.Service(), Storage: store, WebURL: "https://web.test", Now: nowFn})
-	sh := sales.New(sales.Deps{Pool: pool, Plans: prod.Service(), Catalog: cat.Service(), Htx: h.Service(), Staff: st.Service(),
+	sh := sales.New(sales.Deps{Pool: pool, Plans: prod.Service(), Catalog: cat.Service(), Htx: h.Service(),
 		Notify: notes.Service(), Mailer: mailer, Storage: store, Qr: qrh.Service(), Logger: logger, Secret: secret,
 		WebURL: "https://web.test", Now: nowFn, Dispatch: func(f func()) { f() }})
 	qrh.SetContracts(sh.Service())
@@ -311,11 +298,11 @@ func (e *env) catalog() {
 		SeasonKinds: []api.SeasonKind{api.SeasonKindWinterSpring}, YieldUnit: api.YieldUnitTon, StrawTonPerHa: ptr("6"),
 	}, &e.om18)
 	step := func(name string, day int) api.ProcessStep {
-		return api.ProcessStep{Name: name, DayOffset: day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
+		return api.ProcessStep{Name: name, Kind: api.ProcessStepKindOther, DayRef: api.ProcessDayRefStart, DayOffset: day, DayTo: &day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
 	}
 	var p api.ProcessDetail
-	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Code: "qt-lua-om18", CropId: rice.Id, VarietyId: &e.om18.Id,
-		Stages: []string{"Làm đất", "Thu hoạch"}}, &p)
+	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Name: "qt-lua-om18", Code: ptr("qt-lua-om18"), CropId: &rice.Id, VarietyId: &e.om18.Id,
+		Stages: &[]string{"Làm đất", "Thu hoạch"}}, &p)
 	path := "/v1/admin/catalog/processes/" + p.Id.String()
 	admin(http.MethodPut, path+"/content", api.SaveProcessContent{BaseVersion: 1, Stages: []api.ProcessStage{
 		{Name: "Làm đất", Steps: []api.ProcessStep{step("Sạ giống", 0)}},
@@ -328,15 +315,16 @@ func (e *env) catalog() {
 	}, nil)
 }
 
-// production: kế hoạch lúa OM18 Đông Xuân trên thửa 1 (10 ha, dự kiến 60 tấn), thửa 1 giao cho một Cán bộ HTX.
+// production: Thành viên HTX Thử; kế hoạch lúa OM18 Đông Xuân 10 ha (dự kiến 60 tấn) gồm thành viên Thử.
 func (e *env) production() {
-	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{
-		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: e.om18.Id, ProcessId: e.qtLua.Id,
-		Parcels: []api.PlanParcelInput{{ParcelId: p1, AreaHa: "10"}}, StartsOn: d("2026-11-20"), EndsOn: d("2027-03-10"), ExpectedYield: "60",
-	}), http.StatusCreated, &e.plan)
 	phone, cccd := "0911000001", "079000000001"
 	e.ok(write(http.MethodPost, "/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: "Nguyễn Văn Thử",
-		Phone: &phone, NationalId: &cccd, ParcelIds: []uuid.UUID{p1}}), http.StatusCreated, &e.worker)
+		Phone: &phone, NationalId: &cccd}), http.StatusCreated, &e.worker)
+	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{
+		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: &e.om18.Id, ProcessId: e.qtLua.Id,
+		Members:  []api.PlanMemberInput{{StaffId: e.worker.Id, AreaHa: ptr("10")}},
+		StartsOn: d("2026-11-20"), EndsOn: d("2027-03-10"), ExpectedYield: "60",
+	}), http.StatusCreated, &e.plan)
 }
 
 // harvest thêm một đợt thu của kế hoạch (dữ liệu nền; FN-16 đã có test riêng).
@@ -350,8 +338,9 @@ VALUES ($1, $2, $3, '2026-12-01', 10, $4::numeric, 'ton', $5, now(), $5, now())`
 }
 
 type resp struct {
-	code int
-	body []byte
+	code   int
+	body   []byte
+	header http.Header
 }
 
 type req struct {
@@ -386,7 +375,7 @@ func (e *env) send(q req) resp {
 	}
 	w := httptest.NewRecorder()
 	e.router.ServeHTTP(w, r)
-	return resp{code: w.Code, body: w.Body.Bytes()}
+	return resp{code: w.Code, body: w.Body.Bytes(), header: w.Header()}
 }
 
 func (e *env) ok(q req, status int, out any) resp {
@@ -481,8 +470,8 @@ func (e *env) firstStep(plan uuid.UUID) uuid.UUID {
 func (e *env) data() (plan2 api.PlanDetail) {
 	e.t.Helper()
 	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{
-		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: e.om18.Id, ProcessId: e.qtLua.Id,
-		Parcels: []api.PlanParcelInput{{ParcelId: p2, AreaHa: "5"}}, StartsOn: d("2026-12-01"), EndsOn: d("2027-03-20"), ExpectedYield: "30",
+		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: &e.om18.Id, ProcessId: e.qtLua.Id,
+		Members: []api.PlanMemberInput{{StaffId: e.worker.Id, AreaHa: ptr("5")}}, StartsOn: d("2026-12-01"), EndsOn: d("2027-03-20"), ExpectedYield: "30",
 	}), http.StatusCreated, &plan2)
 	e.exec(`UPDATE diary_step SET status = 'confirmed', done_on = '2026-11-21', confirmed_at = now(), confirmed_by = $2 WHERE id = $1`,
 		e.firstStep(e.plan.Plan.Id), managerA)
@@ -514,10 +503,10 @@ func (e *env) fixtures() api.Contract {
 	svc("DV-1", "debt")
 	svc("DV-2", "paid")
 	task := func(title, status, due string) {
-		e.exec(`INSERT INTO task (id, htx_id, title, staff_id, recipient_name, due_on, priority, result_kind, plan_id, status,
+		e.exec(`INSERT INTO task (id, htx_id, title, assignee_id, recipient_name, due_on, priority, result_kind, plan_id, status,
 		        created_by, created_at, updated_by, updated_at)
 		        VALUES ($1, $2, $3, $4, $5, $6, 'normal', 'none', $7, $8, $9, now(), $9, now())`,
-			uuid.Must(uuid.NewV7()), htxA, title, e.worker.Id, e.worker.FullName, d(due).Time, e.plan.Plan.Id, status, managerA)
+			uuid.Must(uuid.NewV7()), htxA, title, managerA, e.worker.FullName, d(due).Time, e.plan.Plan.Id, status, managerA)
 	}
 	task("Thăm đồng", "received", "2026-12-01")
 	task("Bón phân đợt 1", "submitted", "2026-12-20")
@@ -697,6 +686,27 @@ func TestExportDetailAndAccessLog(t *testing.T) {
 	}
 }
 
+// /data/diary/export không được rơi vào route chi tiết bước /data/diary/:id (nút "Xuất" mục Nhật ký trên web Admin).
+func TestDiaryExport(t *testing.T) {
+	e := setup(t)
+	e.fixtures()
+	c := e.ok(req{method: http.MethodGet, path: "/v1/admin/data/diary/export?format=csv", token: e.adminTok}, http.StatusOK, nil)
+	if !strings.HasPrefix(c.header.Get("Content-Type"), "text/csv") {
+		t.Fatalf("Content-Type CSV: %s", c.header.Get("Content-Type"))
+	}
+	lines := strings.Split(strings.TrimSpace(strings.TrimPrefix(string(c.body), "\uFEFF")), "\n")
+	if len(lines) < 2 || !strings.Contains(lines[0], "htx_id") {
+		t.Fatalf("CSV nhật ký: %v", lines)
+	}
+	x := e.ok(req{method: http.MethodGet, path: "/v1/admin/data/diary/export?format=xlsx", token: e.adminTok}, http.StatusOK, nil)
+	if !bytes.HasPrefix(x.body, []byte("PK")) {
+		t.Fatal("tệp Excel nhật ký không hợp lệ")
+	}
+	if n := e.count(`SELECT count(*) FROM audit_log WHERE action = 'access.export' AND user_id = $1`, adminID); n != 2 {
+		t.Fatalf("nhật ký xuất: %d", n)
+	}
+}
+
 func TestReviewRequest(t *testing.T) {
 	e := setup(t)
 	e.fixtures()
@@ -780,17 +790,37 @@ func TestDashboardCompletenessFeedback(t *testing.T) {
 		t.Fatalf("mức độ đầy đủ: %+v", cp)
 	}
 	a := cp.Items[0]
-	// Hạng mục 2, 3 đạt (thửa có GPS; có Quản lý HTX, thửa 1 có người phụ trách nhưng thửa 2 chưa) → 3 chưa đạt.
-	// Hạng mục 4: 15 / 100 ha; hạng mục 5: 1 / 4 bước đến hạn.
-	want := []string{"0.00", "1.00", "0.00", "0.15", "0.25", "0.00", "0.00"}
+	// Hạng mục 2 đạt (mùa có kế hoạch, kế hoạch nào cũng có thành viên tham gia); hạng mục 3 đạt (Quản lý HTX đang hoạt
+	// động và có Thành viên HTX đang tham gia). Hạng mục 4: 15 / 100 ha; hạng mục 5: 1 / 4 bước đến hạn.
+	want := []string{"0.00", "1.00", "1.00", "0.15", "0.25", "0.00", "0.00"}
 	for i, it := range a.Items {
 		if it.Score != want[i] {
 			t.Fatalf("hạng mục %d: %+v", it.Item, a.Items)
 		}
 	}
-	if a.Pct != 20 {
+	if a.Pct != 34 {
 		t.Fatalf("%% đầy đủ: %d", a.Pct)
 	}
+	// HTX B: chưa có kế hoạch (hạng mục 2), có Quản lý nhưng chưa có Thành viên HTX (hạng mục 3) → chưa đạt.
+	if b := cp.Items[1]; b.HtxId != htxB || b.Items[1].Met || b.Items[2].Met {
+		t.Fatalf("mức độ đầy đủ HTX B: %+v", b)
+	}
+	// Một kế hoạch không còn thành viên tham gia → hạng mục 2 chưa đạt; thành viên ngừng hết → hạng mục 3 chưa đạt.
+	e.exec(`DELETE FROM plan_member WHERE htx_id = $1 AND area_ha = 5`, htxA)
+	e.exec(`UPDATE staff_profile SET status = 'inactive' WHERE htx_id = $1`, htxA)
+	e.admin("/v1/admin/completeness", &cp)
+	if it := cp.Items[0].Items; it[1].Met || it[1].Score != "0.00" || it[2].Met || it[2].Score != "0.00" {
+		t.Fatalf("hạng mục 2, 3 sau khi bỏ thành viên: %+v", it)
+	}
+	e.exec(`UPDATE staff_profile SET status = 'active' WHERE htx_id = $1`, htxA)
+	e.exec(`UPDATE membership SET status = 'inactive' WHERE htx_id = $1 AND role = 'manager'`, htxA)
+	e.admin("/v1/admin/completeness", &cp)
+	if it := cp.Items[0].Items; it[2].Met {
+		t.Fatalf("hạng mục 3 khi không còn Quản lý HTX: %+v", it)
+	}
+	e.exec(`UPDATE membership SET status = 'active' WHERE htx_id = $1 AND role = 'manager'`, htxA)
+	e.exec(`INSERT INTO plan_member (plan_id, staff_id, htx_id, area_ha) SELECT p.id, $2, p.htx_id, p.area_ha FROM plan p
+	        WHERE p.htx_id = $1 AND NOT EXISTS (SELECT 1 FROM plan_member m WHERE m.plan_id = p.id)`, htxA, e.worker.Id)
 	e.exec(`INSERT INTO adm_unit (code, name, level, parent_code, effective_from, updated_at) VALUES
 	  ('92001', 'Xã Thử', 'commune', '92', '2025-07-01', now())`)
 	e.exec(`UPDATE htx SET commune_code = '92001', representative = 'Người đại diện' WHERE id = $1`, htxA)

@@ -102,7 +102,7 @@ func setup(t *testing.T) *env {
 	}
 	r := httpserver.NewRouter(httpserver.Options{Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))})
 	guard := access.NewGuard(pool)
-	htx.New(pool, func() time.Time { return now }, nil).Register(r, auth.RequireUser(tokens), guard.RequirePlatformAdmin())
+	htx.New(pool, func() time.Time { return now }).Register(r, auth.RequireUser(tokens), guard.RequirePlatformAdmin())
 	// Route nghiệp vụ giả để kiểm tắt module có hiệu lực ngay với người dùng HTX (BR-03, AC-01).
 	r.GET("/v1/test/sales", auth.RequireUser(tokens), guard.Require(shared.ModuleSales, shared.LevelView),
 		func(c *gin.Context) { c.Status(http.StatusNoContent) })
@@ -184,7 +184,11 @@ func (e *env) invalid(method, path string, body any) map[string]string {
 	return e.fail(method, path, e.admin, body, http.StatusBadRequest, shared.CodeValidationFailed)
 }
 
+// input dựng HtxInput; không truyền module thì bật Kế hoạch (HTX phải bật ít nhất một module).
 func input(name, regNo string, modules ...api.ModuleKey) api.HtxInput {
+	if len(modules) == 0 {
+		modules = []api.ModuleKey{api.ModuleKeyPlan}
+	}
 	hamlet := " Ấp  Tân Thạnh "
 	return api.HtxInput{
 		Name: name, RegistrationNo: regNo, Representative: "Người Đại Diện", RepresentativePhone: "0912 345 678",
@@ -203,16 +207,16 @@ func TestOnlyActivePlatformAdmin(t *testing.T) {
 	e.fail(http.MethodGet, "/v1/admin/htx", "", nil, http.StatusUnauthorized, shared.CodeUnauthenticated)
 }
 
-func TestCreateKeepsCoreModulesAndAddress(t *testing.T) {
+func TestCreateModulesAsSentAndAddress(t *testing.T) {
 	e := setup(t)
 	var d api.HtxDetail
 	e.ok(http.MethodPost, "/v1/admin/htx", http.StatusCreated, input(" HTX  Mới ", "DK-1", api.ModuleKeySales), &d)
 	if d.Name != "HTX Mới" || *d.Hamlet != "Ấp Tân Thạnh" || *d.RepresentativePhone != "0912345678" {
 		t.Errorf("chưa làm sạch dữ liệu: %+v", d)
 	}
-	want := []api.ModuleKey{api.ModuleKeyPlan, api.ModuleKeyDiary, api.ModuleKeyInventory, api.ModuleKeySales}
+	want := []api.ModuleKey{api.ModuleKeySales}
 	if !slices.Equal(d.EnabledModules, want) {
-		t.Errorf("module bật = %v, muốn %v (BR-06: lõi luôn bật)", d.EnabledModules, want)
+		t.Errorf("module bật = %v, muốn %v (không có module luôn bật)", d.EnabledModules, want)
 	}
 	if d.Address != "Ấp Tân Thạnh, Xã Thử, Tỉnh Thử" || d.UserCount != 0 || d.Status != api.RecordStatusActive {
 		t.Errorf("hồ sơ = %+v", d)
@@ -223,14 +227,16 @@ func TestCreateKeepsCoreModulesAndAddress(t *testing.T) {
 		t.Errorf("audit_log htx.create = %d, %v", n, err)
 	}
 
-	// Bỏ module lõi khi sửa: vẫn bật.
-	e.ok(http.MethodPut, "/v1/admin/htx/"+d.Id.String(), http.StatusOK, input("HTX Mới", "DK-1"), &d)
-	if !slices.Equal(d.EnabledModules, want[:3]) {
+	// Sửa: tắt được module từng là "lõi", chỉ giữ module gửi lên.
+	e.ok(http.MethodPut, "/v1/admin/htx/"+d.Id.String(), http.StatusOK, input("HTX Mới", "DK-1", api.ModuleKeyTask), &d)
+	if !slices.Equal(d.EnabledModules, []api.ModuleKey{api.ModuleKeyTask}) {
 		t.Errorf("sau khi sửa module bật = %v", d.EnabledModules)
 	}
-	// DB cũng chặn tắt module lõi.
-	if _, err := e.pool.Exec(context.Background(), `UPDATE htx_module SET enabled = false WHERE htx_id = $1 AND module = 'plan'`, d.Id); err == nil {
-		t.Error("DB cho tắt module lõi")
+	// Không bật module nào: chặn "Bật ít nhất một module".
+	none := input("HTX Mới", "DK-1")
+	none.Modules = nil
+	if got := e.invalid(http.MethodPut, "/v1/admin/htx/"+d.Id.String(), none)["modules"]; got != "Bật ít nhất một module" {
+		t.Errorf("lỗi modules = %q", got)
 	}
 }
 

@@ -15,40 +15,14 @@ import (
 // FN-02 Danh mục cây trồng, giống.
 
 // VarietyFilter là bộ lọc danh sách giống. VisibleOnly: chỉ giống và cây đang hiện (route công khai); khi đó trả
-// mọi dòng, không phân trang.
+// mọi dòng, không phân trang. CropID: chỉ giống của cây đó (cột phải màn Admin khi chọn một cây).
 type VarietyFilter struct {
 	CropGroup   *api.CropGroup
+	CropID      *uuid.UUID
 	Q           *string
 	Page        *int
 	PageSize    *int
 	VisibleOnly bool
-}
-
-func (s *service) ListCrops(ctx context.Context) (api.CropList, error) {
-	items, err := s.repo.listCrops(ctx)
-	if err != nil {
-		return api.CropList{}, err
-	}
-	return api.CropList{Items: items}, nil
-}
-
-func (s *service) CreateCrop(ctx context.Context, actor uuid.UUID, in api.CropInput) (api.Crop, error) {
-	var fe fieldErrors
-	name := cleanName(in.Name)
-	if name == "" {
-		fe.add("name", "Nhập tên cây trồng")
-	}
-	if !in.CropGroup.Valid() {
-		fe.add("cropGroup", "Chọn nhóm cây")
-	}
-	if err := fe.err(); err != nil {
-		return api.Crop{}, err
-	}
-	c, err := s.repo.createCrop(ctx, actor, name, in.CropGroup, s.now())
-	if uniqueViolation(err, "crop_name_key") {
-		return api.Crop{}, invalidField("name", fmt.Sprintf("Cây %s đã có", name))
-	}
-	return c, err
 }
 
 // varietyValues là dữ liệu giống đã kiểm.
@@ -116,11 +90,9 @@ func (s *service) checkVariety(ctx context.Context, in api.VarietyInput) (variet
 		v.growthMin, v.growthMax = &lo, &hi
 	}
 	if found {
-		switch {
-		case group == api.CropGroupRice && in.StrawTonPerHa == nil:
-			fe.add("strawTonPerHa", "Chưa nhập hệ số rơm")
-		case group != api.CropGroupRice && in.StrawTonPerHa != nil:
-			fe.add("strawTonPerHa", "Hệ số rơm chỉ dùng cho lúa")
+		switch msg := strawGroupMismatch(group, in.StrawTonPerHa); {
+		case msg != "":
+			fe.add("strawTonPerHa", msg)
 		case in.StrawTonPerHa != nil:
 			if q, ok := parseQuantity(in.StrawTonPerHa); !ok || q.Sign() <= 0 {
 				fe.add("strawTonPerHa", "Hệ số rơm (tấn/ha) phải là số lớn hơn 0")
@@ -130,6 +102,18 @@ func (s *service) checkVariety(ctx context.Context, in api.VarietyInput) (variet
 		}
 	}
 	return v, fe.err()
+}
+
+// strawGroupMismatch trả câu lỗi khi hệ số rơm không hợp nhóm cây (BR-03: lúa bắt buộc, cây khác không nhận); hợp thì
+// trả rỗng.
+func strawGroupMismatch(group api.CropGroup, straw *string) string {
+	switch {
+	case group == api.CropGroupRice && straw == nil:
+		return "Chưa nhập hệ số rơm"
+	case group != api.CropGroupRice && straw != nil:
+		return "Hệ số rơm chỉ dùng cho lúa"
+	}
+	return ""
 }
 
 func (s *service) CreateVariety(ctx context.Context, actor uuid.UUID, in api.VarietyInput) (api.Variety, error) {
@@ -172,27 +156,6 @@ func (s *service) ListVarieties(ctx context.Context, f VarietyFilter) (api.Varie
 
 // --- repository ---
 
-func (r *repository) listCrops(ctx context.Context) ([]api.Crop, error) {
-	rows, err := r.pool.Query(ctx, `
-SELECT id, name, crop_group, hidden FROM crop
-ORDER BY array_position(ARRAY['rice','vegetable','fruit'], crop_group), name`)
-	if err != nil {
-		return nil, fmt.Errorf("catalog: đọc cây trồng: %w", err)
-	}
-	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.Crop, error) {
-		var c api.Crop
-		err := row.Scan(&c.Id, &c.Name, &c.CropGroup, &c.Hidden)
-		return c, err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("catalog: đọc cây trồng: %w", err)
-	}
-	if out == nil {
-		out = []api.Crop{}
-	}
-	return out, nil
-}
-
 func (r *repository) cropGroup(ctx context.Context, id uuid.UUID) (api.CropGroup, bool, error) {
 	var g api.CropGroup
 	err := r.pool.QueryRow(ctx, `SELECT crop_group FROM crop WHERE id = $1`, id).Scan(&g)
@@ -203,23 +166,6 @@ func (r *repository) cropGroup(ctx context.Context, id uuid.UUID) (api.CropGroup
 		return "", false, fmt.Errorf("catalog: đọc cây trồng: %w", err)
 	}
 	return g, true, nil
-}
-
-func (r *repository) createCrop(ctx context.Context, actor uuid.UUID, name string, group api.CropGroup, now time.Time) (api.Crop, error) {
-	id, err := uuid.NewV7()
-	if err != nil {
-		return api.Crop{}, fmt.Errorf("catalog: tạo id: %w", err)
-	}
-	c := api.Crop{Id: id, Name: name, CropGroup: group}
-	err = r.inTx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `
-INSERT INTO crop (id, name, crop_group, created_by, created_at, updated_by, updated_at) VALUES ($1, $2, $3, $4, $5, $4, $5)`,
-			id, name, string(group), actor, now); err != nil {
-			return fmt.Errorf("catalog: tạo cây trồng: %w", err)
-		}
-		return audit(ctx, tx, actor, "crop.create", "crop", id, nil, c, now)
-	})
-	return c, err
 }
 
 const varietySelect = `
@@ -260,6 +206,9 @@ func getVariety(ctx context.Context, q pgx.Tx, id uuid.UUID) (api.Variety, error
 func (r *repository) saveVariety(ctx context.Context, actor uuid.UUID, id *uuid.UUID, v varietyValues, now time.Time) (api.Variety, error) {
 	var out api.Variety
 	err := r.inTx(ctx, func(tx pgx.Tx) error {
+		if err := lockVarietyCrop(ctx, tx, v); err != nil {
+			return err
+		}
 		var before *api.Variety
 		var vid uuid.UUID
 		if id == nil {
@@ -309,6 +258,23 @@ WHERE id = $1`,
 	return out, err
 }
 
+// lockVarietyCrop khóa dòng cây của giống (FOR SHARE, chặn đổi nhóm hoặc xóa cây đến hết transaction) rồi kiểm lại
+// nhóm cây với hệ số rơm: bước kiểm trước transaction có thể đã đọc nhóm cũ.
+func lockVarietyCrop(ctx context.Context, tx pgx.Tx, v varietyValues) error {
+	var group api.CropGroup
+	err := tx.QueryRow(ctx, `SELECT crop_group FROM crop WHERE id = $1 FOR SHARE`, v.cropID).Scan(&group)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return invalidField("cropId", "Chọn cây trồng")
+	}
+	if err != nil {
+		return fmt.Errorf("catalog: khóa cây trồng của giống: %w", err)
+	}
+	if msg := strawGroupMismatch(group, v.straw); msg != "" {
+		return invalidField("strawTonPerHa", msg)
+	}
+	return nil
+}
+
 func (r *repository) listVarieties(ctx context.Context, f VarietyFilter, pg, size int) (api.VarietyList, error) {
 	out := api.VarietyList{Items: []api.Variety{}, Page: pg, PageSize: size}
 	like := likePattern(f.Q)
@@ -317,19 +283,18 @@ func (r *repository) listVarieties(ctx context.Context, f VarietyFilter, pg, siz
 		g := string(*f.CropGroup)
 		group = &g
 	}
+	// counts chỉ theo $1, $2 (tab nhóm cây vẫn đếm đủ); total theo cả nhóm ($3) và cây ($4).
 	const where = `
 WHERE (NOT $1 OR (NOT v.hidden AND NOT c.hidden))
   AND ($2 = '' OR v.name ILIKE $2 OR c.name ILIKE $2)`
+	const narrow = `($3::text IS NULL OR c.crop_group = $3) AND ($4::uuid IS NULL OR v.crop_id = $4)`
+	args := []any{f.VisibleOnly, like, group, f.CropID}
 	if err := r.pool.QueryRow(ctx, `
-SELECT count(*), count(*) FILTER (WHERE c.crop_group = 'rice'), count(*) FILTER (WHERE c.crop_group = 'vegetable'),
-       count(*) FILTER (WHERE c.crop_group = 'fruit')
-FROM variety v JOIN crop c ON c.id = v.crop_id`+where, f.VisibleOnly, like).Scan(
-		&out.Counts.All, &out.Counts.Rice, &out.Counts.Vegetable, &out.Counts.Fruit); err != nil {
+SELECT COALESCE(sum(n), 0)::int, COALESCE(jsonb_object_agg(g, n), '{}'), COALESCE(sum(m), 0)::int
+FROM (SELECT c.crop_group AS g, count(*) AS n, count(*) FILTER (WHERE `+narrow+`) AS m
+      FROM variety v JOIN crop c ON c.id = v.crop_id`+where+`
+      GROUP BY c.crop_group) t`, args...).Scan(&out.Counts.All, &out.Counts.Groups, &out.Total); err != nil {
 		return out, fmt.Errorf("catalog: đếm giống: %w", err)
-	}
-	out.Total = out.Counts.All
-	if group != nil {
-		out.Total = map[string]int{"rice": out.Counts.Rice, "vegetable": out.Counts.Vegetable, "fruit": out.Counts.Fruit}[*group]
 	}
 	limit := size
 	if limit == 0 {
@@ -337,9 +302,9 @@ FROM variety v JOIN crop c ON c.id = v.crop_id`+where, f.VisibleOnly, like).Scan
 		out.PageSize = out.Total
 	}
 	rows, err := r.pool.Query(ctx, varietySelect+where+`
-  AND ($3::text IS NULL OR c.crop_group = $3)
+  AND `+narrow+`
 ORDER BY c.name, v.name
-LIMIT $4 OFFSET $5`, f.VisibleOnly, like, group, limit, (pg-1)*max(size, 1))
+LIMIT $5 OFFSET $6`, append(args, limit, (pg-1)*max(size, 1))...)
 	if err != nil {
 		return out, fmt.Errorf("catalog: đọc giống: %w", err)
 	}

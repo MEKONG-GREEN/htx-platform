@@ -26,7 +26,6 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/account"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/linking"
@@ -198,8 +197,7 @@ func setup(t *testing.T) *env {
 	r := httpserver.NewRouter(httpserver.Options{Logger: quiet})
 	guard, idem := access.NewGuard(pool), idempotency.NewStore(pool).Require()
 	requireUser, requireAdmin := auth.RequireUser(tokens), guard.RequirePlatformAdmin()
-	cat := catalog.New(pool, nowFn)
-	h := htx.New(pool, nowFn, cat.Service())
+	h := htx.New(pool, nowFn)
 	notes := notification.New(pool, nowFn)
 	lk := linking.New(linking.Deps{Pool: pool, Managers: h.Service(), Plans: fakePlans{}, Materials: fakeMaterials{}, Sales: fakeSales{},
 		Lots: fakeLots{}, Notify: notes.Service(), Logger: quiet, Now: nowFn, WebURL: "https://htx.test"})
@@ -436,8 +434,8 @@ func TestRequestConsentApprove(t *testing.T) {
 	}
 	e.fail(admin(http.MethodPost, "/v1/admin/links/"+l.Id.String()+"/decision", e.admin, api.LinkDecisionInput{Decision: api.LinkDecisionApprove}),
 		http.StatusConflict, shared.CodeLinkStatus)
-	// FN-07 BR-03: duyệt không tự cấp quyền xem (G7-15).
-	e.fail(get(viewPath(l.Id, api.LinkDataTypePlanCalendar), e.mA, htxA), http.StatusForbidden, shared.CodeForbidden)
+	// D09-11: duyệt xong người dùng HTX xin xem xem được ngay, không cần Admin chọn từng người.
+	e.ok(get(viewPath(l.Id, api.LinkDataTypePlanCalendar), e.mA, htxA), http.StatusOK, nil)
 	// G7-19: đang liên kết thì không xin mới.
 	if got := e.invalid(write(http.MethodPost, "/v1/links", e.mA, htxA, api.LinkInput{Id: uuid.Must(uuid.NewV7()), OwnerHtxId: htxB,
 		DataTypes: types(api.LinkDataTypeDiary), Months: 3}))["ownerHtxId"]; got != "Đã liên kết với HTX này. Mở liên kết cũ để thêm dữ liệu." {
@@ -479,7 +477,8 @@ func TestReject(t *testing.T) {
 	}
 }
 
-// FN-26 AC-02, B5, G7-12; FN-07 B4, BR-03: người được Admin chọn mới xem; chỉ tab đã duyệt; số liệu hai cột.
+// FN-26 AC-02, B5, G7-12: chỉ tab đã duyệt; số liệu hai cột. D09-11: mọi người dùng HTX xin xem đều xem được, không cần
+// Admin chọn từng người (mục "Được xem dữ liệu của HTX" FN-07 B4 tạm giữ, chỉ lưu).
 func TestViewAndGrants(t *testing.T) {
 	e := setup(t)
 	l := e.adminCreate(htxA, htxB, 6, api.LinkDataTypePlanCalendar, api.LinkDataTypeYield, api.LinkDataTypeMaterialPrice, api.LinkDataTypeQrTrace)
@@ -496,7 +495,7 @@ func TestViewAndGrants(t *testing.T) {
 		Role: api.AccountRoleStaff, ViewHtxIds: &[]uuid.UUID{htxC}}))["viewHtxIds"]; got == "" {
 		t.Fatal("chọn HTX không liên kết")
 	}
-	e.fail(get(viewPath(l.Id, api.LinkDataTypePlanCalendar), e.sA, htxA), http.StatusForbidden, shared.CodeForbidden)
+	e.ok(get(viewPath(l.Id, api.LinkDataTypePlanCalendar), e.mA, htxA), http.StatusOK, nil)
 	e.grant(staffA, htxB)
 	var acc api.Account
 	e.ok(admin(http.MethodGet, "/v1/admin/accounts/"+staffA.String(), e.admin, nil), http.StatusOK, &acc)
@@ -517,8 +516,8 @@ func TestViewAndGrants(t *testing.T) {
 		t.Fatalf("thao tác Cán bộ được chọn = %+v", got.Actions)
 	}
 	e.ok(get("/v1/links/"+l.Id.String(), e.mA, htxA), http.StatusOK, &got)
-	if got.Actions.View || !got.Actions.RequestMore {
-		t.Fatalf("thao tác Quản lý chưa được chọn = %+v", got.Actions)
+	if !got.Actions.View || !got.Actions.RequestMore {
+		t.Fatalf("thao tác Quản lý không cần chọn = %+v", got.Actions)
 	}
 
 	var v api.LinkView

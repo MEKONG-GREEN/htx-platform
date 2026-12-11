@@ -25,6 +25,9 @@ type MockProvider struct{}
 
 var _ Provider = MockProvider{}
 
+// Source là số liệu giả.
+func (MockProvider) Source() api.WeatherSource { return api.WeatherSourceMock }
+
 var mockSummaries = [...]string{"Nắng", "Nắng nhẹ", "Nhiều mây", "Mưa rào", "Mưa dông"}
 var mockWinds = [...]string{"B", "ĐB", "Đ", "ĐN", "N", "TN", "T", "TB"}
 
@@ -60,7 +63,7 @@ func dateOf(t time.Time) types.Date {
 
 // Month sinh mưa thực đo từ ngày 1 đến hôm qua (nếu thuộc tháng) và 7 ngày dự báo từ hôm nay.
 func (MockProvider) Month(_ context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error) {
-	out := MonthData{Observed: []api.WeatherObservedDay{}, Forecast: []api.WeatherForecastDay{}}
+	out := MonthData{Observed: []api.WeatherObservedDay{}, Forecast: []api.WeatherForecastDay{}, Source: api.WeatherSourceMock}
 	for d := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC); d.Month() == month && d.Before(today); d = d.AddDate(0, 0, 1) {
 		rain, _ := mockRain(loc, d)
 		out.Observed = append(out.Observed, api.WeatherObservedDay{Date: dateOf(d), RainMm: tenthsStr(rain)})
@@ -98,7 +101,7 @@ func mockDay(loc Location, d time.Time) DayData {
 	// Chia mưa: sáng 20%, chiều 50%, tối 30% (làm tròn 0,1 mm, phần dư dồn buổi tối).
 	share := []uint64{rain * 2 / 10, rain * 5 / 10, 0}
 	share[2] = rain - share[0] - share[1]
-	out := DayData{Kind: api.WeatherDayKindForecast, Summary: mockSummaries[s], TempMaxC: maxC, TempMinC: minC, RainMm: tenthsStr(rain)}
+	out := DayData{Kind: api.WeatherDayKindForecast, Summary: mockSummaries[s], TempMaxC: maxC, TempMinC: minC, RainMm: tenthsStr(rain), Source: api.WeatherSourceMock}
 	for i, p := range parts {
 		pr := seed(loc, d, uint64(2+i))
 		temp := []int{minC + 3, maxC, minC + 2}[i]

@@ -61,12 +61,13 @@ ORDER BY plan_id, position`, htxID, ids)
 	return out, nil
 }
 
-// Sowing là DDXuongGiong (FN-30 B2).
+// Sowing là DDXuongGiong (FN-30 B2). Chỉ kế hoạch cây trồng: kế hoạch vật nuôi không xuống giống, không có diện tích.
 func (s *service) Sowing(ctx context.Context, htxID uuid.UUID, f Filter) (api.SowingReport, error) {
 	sc, err := s.load(ctx, htxID, f)
 	if err != nil {
 		return api.SowingReport{}, err
 	}
+	sc.onlyCrops()
 	done, err := s.firstSteps(ctx, htxID, sc)
 	if err != nil {
 		return api.SowingReport{}, err

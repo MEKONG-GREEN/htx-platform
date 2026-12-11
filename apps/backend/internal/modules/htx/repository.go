@@ -50,7 +50,7 @@ func audit(ctx context.Context, tx pgx.Tx, actor, htxID uuid.UUID, action string
 	return auditEntity(ctx, tx, actor, htxID, action, "htx", htxID.String(), before, after, now)
 }
 
-// auditEntity ghi audit_log cho một bản ghi thuộc HTX (hồ sơ, thửa, điều khoản).
+// auditEntity ghi audit_log cho một bản ghi thuộc HTX (hồ sơ, điều khoản).
 func auditEntity(ctx context.Context, tx pgx.Tx, actor, htxID uuid.UUID, action, entity, entityID string, before, after any, now time.Time) error {
 	enc := func(v any) ([]byte, error) {
 		if v == nil {
@@ -158,6 +158,12 @@ func (r *repository) get(ctx context.Context, q querier, id uuid.UUID) (api.HtxD
 func uniqueViolation(err error, constraint string) bool {
 	var pg *pgconn.PgError
 	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == constraint
+}
+
+// foreignKeyViolation cho biết err là vi phạm khóa ngoại có tên constraint.
+func foreignKeyViolation(err error, constraint string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23503" && pg.ConstraintName == constraint
 }
 
 // save tạo (id nil) hoặc sửa HTX và cấu hình module trong một transaction, ghi audit_log. Tắt module chỉ đổi cờ
@@ -322,6 +328,23 @@ func (r *repository) idsByRegistration(ctx context.Context) (map[string]uuid.UUI
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("htx: đọc số ĐKKD: %w", err)
+	}
+	return out, nil
+}
+
+func (r *repository) registrationOptions(ctx context.Context) ([]RegistrationOption, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT registration_no, name FROM htx WHERE status = 'active' ORDER BY name, registration_no`)
+	if err != nil {
+		return nil, fmt.Errorf("htx: đọc danh sách mã HTX: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (RegistrationOption, error) {
+		var o RegistrationOption
+		err := row.Scan(&o.Code, &o.Name)
+		return o, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("htx: đọc danh sách mã HTX: %w", err)
 	}
 	return out, nil
 }

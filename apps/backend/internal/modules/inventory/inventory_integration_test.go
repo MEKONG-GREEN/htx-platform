@@ -46,8 +46,6 @@ var (
 	managerA = uuid.MustParse("0193c000-0000-7000-8000-000000000101")
 	staffA   = uuid.MustParse("0193c000-0000-7000-8000-000000000102")
 	managerB = uuid.MustParse("0193c000-0000-7000-8000-000000000201")
-	landLua  = uuid.MustParse("01938a00-0000-7000-8000-000000000001")
-	p1       = uuid.MustParse("0193d000-0000-7000-8000-000000000001")
 )
 
 // now: 10:00 ngày 08/12/2026 giờ Việt Nam.
@@ -134,10 +132,7 @@ func setup(t *testing.T) *env {
 	      SELECT gen_random_uuid(), h, u, (SELECT version FROM terms_version LIMIT 1), now()
 	      FROM (VALUES ($1::uuid, $2::uuid), ($3::uuid, $4::uuid)) AS x(h, u)`, htxA, managerA, htxB, managerB)
 	v := uuid.Must(uuid.NewV7())
-	exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, created_by, created_at) VALUES ($1, $2, '2026-11-01', $3, now())`, v, htxA, managerA)
-	exec(`INSERT INTO htx_land_area (version_id, htx_id, land_type_id, area_ha) VALUES ($1, $2, $3, 100)`, v, htxA, landLua)
-	exec(`INSERT INTO parcel (id, htx_id, seq, code, name, land_type_id, area_ha, created_by, created_at, updated_by, updated_at)
-	      VALUES ($1, $2, 1, 'T001', 'Thửa 1', $3, 60, $4, now(), $4, now())`, p1, htxA, landLua, managerA)
+	exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, total_area_ha, created_by, created_at) VALUES ($1, $2, '2026-11-01', 100, $3, now())`, v, htxA, managerA)
 
 	tokens, err := auth.NewTokens([]byte("khoa-ky-token-cho-test-du-32-ky-tu!!"), 15*time.Minute, 24*time.Hour)
 	if err != nil {
@@ -157,7 +152,7 @@ func setup(t *testing.T) *env {
 	requireUser := auth.RequireUser(tokens)
 	cat := catalog.New(pool, nowFn)
 	cat.Register(r, requireUser, guard.RequirePlatformAdmin())
-	h := htx.New(pool, nowFn, cat.Service())
+	h := htx.New(pool, nowFn)
 	prod := production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Storage: store, Now: nowFn,
 		Stocktakes: inventory.StocktakeChecker(pool)})
 	prod.Register(r, requireUser, production.Guards{
@@ -213,7 +208,7 @@ func (e *env) catalog() {
 		t.Fatal(err)
 	}
 	step := func(name string, day int) api.ProcessStep {
-		return api.ProcessStep{Name: name, DayOffset: day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
+		return api.ProcessStep{Name: name, Kind: api.ProcessStepKindOther, DayRef: api.ProcessDayRefStart, DayOffset: day, DayTo: &day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
 	}
 	fert := step("Bón phân", 5)
 	fert.Materials = []api.ProcessStepMaterial{{MaterialId: e.urea.Id, QtyPerHa: "50"}}
@@ -222,8 +217,8 @@ func (e *env) catalog() {
 		{Name: "Thu hoạch", Steps: []api.ProcessStep{step("Thu hoạch", 95)}},
 	}
 	var p api.ProcessDetail
-	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Code: "qt-lua", CropId: rice.Id, VarietyId: &e.om18.Id,
-		Stages: []string{"Làm đất", "Thu hoạch"}}, &p)
+	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Name: "qt-lua", Code: ptr("qt-lua"), CropId: &rice.Id, VarietyId: &e.om18.Id,
+		Stages: &[]string{"Làm đất", "Thu hoạch"}}, &p)
 	path := "/v1/admin/catalog/processes/" + p.Id.String()
 	admin(http.MethodPut, path+"/content", api.SaveProcessContent{BaseVersion: 1, Stages: stages}, nil)
 	admin(http.MethodPost, path+"/publish", nil, &e.qtLua)
@@ -231,9 +226,14 @@ func (e *env) catalog() {
 
 func (e *env) staff(name, phone, cccd string) api.StaffProfile {
 	e.t.Helper()
+	return e.staffIn(e.mA, htxA, name, phone, cccd)
+}
+
+func (e *env) staffIn(token string, h uuid.UUID, name, phone, cccd string) api.StaffProfile {
+	e.t.Helper()
 	var out api.StaffProfile
-	e.ok(write(http.MethodPost, "/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: name, Phone: &phone,
-		NationalId: &cccd, ParcelIds: []uuid.UUID{}}), http.StatusCreated, &out)
+	e.ok(write(http.MethodPost, "/v1/staff", token, h, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: name, Phone: &phone,
+		NationalId: &cccd}), http.StatusCreated, &out)
 	return out
 }
 
@@ -429,6 +429,12 @@ func TestReceipt(t *testing.T) {
 	if list.Total != 1 || list.Items[0].Code != "PN-2026-0002" {
 		t.Errorf("tab Được cấp: %+v", list)
 	}
+	if len(list.Items[0].Lines) != 1 || list.Items[0].Lines[0].Qty != "100" || list.Items[0].Lines[0].MaterialName != "Phân Urê" {
+		t.Errorf("số lượng ở dòng phiếu được cấp: %+v", list.Items[0].Lines)
+	}
+	if list.Counts != (api.ReceiptTabCounts{All: 2, Purchase: 1, Supplied: 1}) {
+		t.Errorf("số trên tab phiếu nhập: %+v", list.Counts)
+	}
 	e.ok(get("/v1/inventory/receipts?q=0001", e.sA, htxA), http.StatusOK, &list)
 	if list.Total != 1 || strings.Join(list.Items[0].Materials, ",") != "Phân Urê,Thuốc trừ sâu" {
 		t.Errorf("tìm phiếu: %+v", list)
@@ -562,8 +568,8 @@ func TestIssuePlanConsumption(t *testing.T) {
 	e := setup(t)
 	e.receive(line(e.urea.Id, "5000", "10000"))
 	var plan api.PlanDetail
-	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{Id: newID(), SeasonId: e.winter.Id, VarietyId: e.om18.Id,
-		ProcessId: e.qtLua.Id, Parcels: []api.PlanParcelInput{{ParcelId: p1, AreaHa: "60"}}, StartsOn: d("2026-11-20"),
+	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{Id: newID(), SeasonId: e.winter.Id, VarietyId: &e.om18.Id,
+		ProcessId: e.qtLua.Id, Members: []api.PlanMemberInput{{StaffId: e.worker.Id, AreaHa: ptr("60")}}, StartsOn: d("2026-11-20"),
 		EndsOn: d("2027-03-10"), ExpectedYield: "390"}), http.StatusCreated, &plan)
 	var opts api.PlanOptionList
 	e.ok(get("/v1/inventory/plan-options", e.sA, htxA), http.StatusOK, &opts)
@@ -614,8 +620,11 @@ func TestIssuePlanConsumption(t *testing.T) {
 	}
 	var list api.IssueList
 	e.ok(get("/v1/inventory/issues?purpose=plan", e.sA, htxA), http.StatusOK, &list)
-	if list.Total != 2 || list.Items[0].Target == "" {
+	if list.Total != 2 || list.Items[0].Target == "" || list.Items[0].Payment != nil {
 		t.Errorf("danh sách phiếu xuất: %+v", list)
+	}
+	if list.Counts != (api.IssueTabCounts{All: 2, Plan: 2}) {
+		t.Errorf("số trên tab phiếu xuất: %+v", list.Counts)
 	}
 }
 
@@ -636,6 +645,11 @@ func TestSaleDebt(t *testing.T) {
 	e.ok(write(http.MethodPost, "/v1/inventory/issues", e.mA, htxA, sale), http.StatusCreated, &out)
 	if *out.Total != "440000" || *out.Remaining != "440000" || *out.Lines[0].Amount != "250000" {
 		t.Fatalf("phiếu bán: %+v", out)
+	}
+	var sales api.IssueList
+	e.ok(get("/v1/inventory/issues?purpose=sale", e.sA, htxA), http.StatusOK, &sales)
+	if len(sales.Items) != 1 || sales.Items[0].Payment == nil || *sales.Items[0].Payment != api.PaymentStatusDebt {
+		t.Errorf("phiếu bán trong danh sách phải ghi nợ: %+v", sales.Items)
 	}
 	pay := "/v1/inventory/issues/" + out.Id.String() + "/payments"
 	if got := e.invalid(write(http.MethodPost, pay, e.mA, htxA, api.PaymentInput{Id: uuid.Must(uuid.NewV7()), Amount: "440001", PaidOn: d("2026-12-08")}))["amount"]; got != "Số tiền lớn hơn số còn nợ" {
@@ -668,7 +682,7 @@ func TestSaleDebt(t *testing.T) {
 	}
 	again := sale
 	again.Id = newID()
-	if got := e.invalid(write(http.MethodPost, "/v1/inventory/issues", e.mA, htxA, again))["staffId"]; got != "Chọn cán bộ HTX" {
+	if got := e.invalid(write(http.MethodPost, "/v1/inventory/issues", e.mA, htxA, again))["staffId"]; got != "Chọn thành viên HTX" {
 		t.Errorf("chọn cán bộ ngừng: %q", got)
 	}
 	var old api.Issue
@@ -786,6 +800,58 @@ func TestIsolation(t *testing.T) {
 	if list.Total != 1 || list.Items[0].Code != "PN-2026-0001" {
 		t.Errorf("phiếu HTX B: %+v", list)
 	}
+	e.fail(write(http.MethodPut, "/v1/inventory/receipts/"+r.Id.String(), e.mB, htxB, api.ReceiptInput{ReceivedOn: d("2026-12-08"),
+		Source: api.StockSourcePurchase, Reason: ptr("Thử"), Lines: []api.ReceiptLineInput{line(e.urea.Id, "1", "1")}}),
+		http.StatusNotFound, shared.CodeNotFound)
+	e.fail(write(http.MethodPost, "/v1/inventory/issues/"+iss.Id.String()+"/payments", e.mB, htxB,
+		api.PaymentInput{Id: uuid.Must(uuid.NewV7()), Amount: "1", PaidOn: d("2026-12-08")}), http.StatusNotFound, shared.CodeNotFound)
+	e.fail(write(http.MethodPost, "/v1/inventory/receipts/"+r.Id.String()+"/photos", e.mB, htxB, api.PhotoInput{Id: uuid.Must(uuid.NewV7())}),
+		http.StatusNotFound, shared.CodeNotFound)
+	photo := uuid.Must(uuid.NewV7())
+	e.ok(write(http.MethodPost, "/v1/inventory/receipts/"+r.Id.String()+"/photos", e.mA, htxA, api.PhotoInput{Id: photo}), http.StatusCreated, nil)
+	e.store.put("htx/" + htxA.String() + "/receipt/" + r.Id.String() + "/" + photo.String() + ".jpg")
+	e.fail(write(http.MethodPost, "/v1/inventory/receipt-photos/"+photo.String()+"/upload-url", e.mB, htxB, nil), http.StatusNotFound, shared.CodeNotFound)
+	e.fail(write(http.MethodPost, "/v1/inventory/receipt-photos/"+photo.String()+"/uploaded", e.mB, htxB, nil), http.StatusNotFound, shared.CodeNotFound)
+	// Cùng id ảnh của HTX A gửi từ phiếu HTX B: trùng id, không ghi đè ảnh của A.
+	var rb api.Receipt
+	e.ok(write(http.MethodPost, "/v1/inventory/receipts", e.mB, htxB, api.ReceiptInput{Id: newID(), ReceivedOn: d("2026-12-08"),
+		Source: api.StockSourceSupplied, Lines: []api.ReceiptLineInput{line(e.thuoc.Id, "1", "")}}), http.StatusCreated, &rb)
+	e.fail(write(http.MethodPost, "/v1/inventory/receipts/"+rb.Id.String()+"/photos", e.mB, htxB, api.PhotoInput{Id: photo}),
+		http.StatusConflict, shared.CodeConflict)
+	if n := e.count(`SELECT count(*) FROM stock_receipt_photo WHERE htx_id = $1 AND id = $2 AND receipt_id = $3 AND uploaded_at IS NULL`,
+		htxA, photo, r.Id); n != 1 {
+		t.Error("ảnh hóa đơn HTX A bị đổi")
+	}
+	// Mức tối thiểu lưu theo HTX: B đặt cho vật tư dùng chung không đổi mức của A.
+	e.ok(write(http.MethodPut, "/v1/inventory/minimums/"+e.urea.Id.String(), e.mA, htxA, api.MinStockInput{MinQty: ptr("150")}), http.StatusOK, nil)
+	e.ok(write(http.MethodPut, "/v1/inventory/minimums/"+e.urea.Id.String(), e.mB, htxB, api.MinStockInput{MinQty: ptr("7")}), http.StatusOK, nil)
+	e.ok(write(http.MethodPut, "/v1/inventory/minimums/"+e.urea.Id.String(), e.mB, htxB, api.MinStockInput{}), http.StatusOK, nil)
+	if n := e.count(`SELECT count(*) FROM stock_min_override WHERE htx_id = $1 AND material_id = $2 AND min_qty = 150`, htxA, e.urea.Id); n != 1 {
+		t.Error("HTX B đổi mức tối thiểu của HTX A")
+	}
+	if n := e.count(`SELECT count(*) FROM debt_payment WHERE issue_id = $1`, iss.Id); n != 0 {
+		t.Error("HTX B ghi thu vào phiếu HTX A")
+	}
+	var ra api.Receipt
+	e.ok(get("/v1/inventory/receipts/"+r.Id.String(), e.mA, htxA), http.StatusOK, &ra)
+	if ra.Cancelled || len(ra.Lines) != 1 || ra.Lines[0].Qty != "100" || len(ra.Photos) != 1 {
+		t.Errorf("phiếu nhập HTX A bị đổi: %+v", ra)
+	}
+	staffB := e.staffIn(e.mB, htxB, "Lê Văn Bê", "0911000009", "079000000009")
+	// Id phiếu đã có ở HTX A: HTX B tạo phiếu cùng id bị CONFLICT, phiếu A giữ nguyên.
+	e.fail(write(http.MethodPost, "/v1/inventory/receipts", e.mB, htxB, api.ReceiptInput{Id: &r.Id, ReceivedOn: d("2026-12-08"),
+		Source: api.StockSourceSupplied, Lines: []api.ReceiptLineInput{line(e.urea.Id, "3", "")}}), http.StatusConflict, shared.CodeConflict)
+	e.fail(write(http.MethodPost, "/v1/inventory/issues", e.mB, htxB, api.IssueInput{Id: &iss.Id, IssuedOn: d("2026-12-08"),
+		Purpose: api.IssuePurposeOther, StaffId: &staffB.Id, Reason: ptr("Thử"), Lines: []api.IssueLineInput{{MaterialId: e.thuoc.Id, Qty: "1"}}}),
+		http.StatusConflict, shared.CodeConflict)
+	e.fail(write(http.MethodPost, "/v1/inventory/stocktakes", e.mB, htxB, api.StocktakeCreate{Id: st.Id, CountedOn: d("2026-12-08")}),
+		http.StatusConflict, shared.CodeConflict)
+	if n := e.count(`SELECT count(*) FROM stock_receipt WHERE id = $1 AND htx_id = $2`, r.Id, htxA); n != 1 {
+		t.Error("phiếu nhập HTX A bị đổi HTX")
+	}
+	if n := e.count(`SELECT count(*) FROM stock_receipt WHERE htx_id = $1`, htxB); n != 2 {
+		t.Errorf("HTX B có %d phiếu nhập, muốn 2", n)
+	}
 }
 
 // G7-12: giá nhập mua gần nhất theo vật tư cho liên kết HTX; bỏ phiếu đã hủy, phiếu trước mốc ngày, HTX khác.
@@ -809,5 +875,99 @@ func TestRecentPrices(t *testing.T) {
 	}
 	if got, err = e.svc.RecentPrices(ctx, htxB, time.Date(2026, 9, 9, 0, 0, 0, 0, time.UTC)); err != nil || len(got) != 0 {
 		t.Fatalf("HTX B thấy giá HTX A: %+v %v", got, err)
+	}
+}
+
+// Thành tiền (số lượng × đơn giá) hay tổng phiếu vượt trần tiền thì báo lỗi ở ô số lượng, không lưu số tràn int64.
+func TestAmountOverflow(t *testing.T) {
+	e := setup(t)
+	receipt := func(lines ...api.ReceiptLineInput) req {
+		return write(http.MethodPost, "/v1/inventory/receipts", e.mA, htxA, api.ReceiptInput{Id: newID(), ReceivedOn: d("2026-12-08"),
+			Source: api.StockSourcePurchase, SupplierName: ptr("Đại lý Thử"), Lines: lines})
+	}
+	if got := e.invalid(receipt(line(e.urea.Id, "99999999999", "999999999999999"))); got["lines.0.qty"] != "Thành tiền quá lớn" {
+		t.Errorf("dòng tràn: %v", got)
+	}
+	// Mỗi dòng 6×10^14 đồng hợp lệ, tổng 1,2×10^15 vượt trần.
+	if got := e.invalid(receipt(line(e.urea.Id, "600000", "1000000000"), line(e.thuoc.Id, "600000", "1000000000"))); got["lines.1.qty"] != "Thành tiền quá lớn" ||
+		got["lines.0.qty"] != "" {
+		t.Errorf("tổng tràn: %v", got)
+	}
+	if n := e.count(`SELECT count(*) FROM stock_receipt WHERE htx_id = $1`, htxA); n != 0 {
+		t.Fatalf("đã lưu %d phiếu nhập tràn", n)
+	}
+
+	e.receive(line(e.urea.Id, "100", "10000"))
+	sale := api.IssueInput{Id: newID(), IssuedOn: d("2026-12-08"), Purpose: api.IssuePurposeSale, StaffId: &e.buyer.Id, Payment: ptr(api.PaymentStatusDebt),
+		Lines: []api.IssueLineInput{{MaterialId: e.urea.Id, Qty: "10", UnitPrice: ptr("999999999999999")}}}
+	if got := e.invalid(write(http.MethodPost, "/v1/inventory/issues", e.mA, htxA, sale)); got["lines.0.qty"] != "Thành tiền quá lớn" {
+		t.Errorf("phiếu bán tràn: %v", got)
+	}
+	if n := e.count(`SELECT count(*) FROM stock_issue WHERE htx_id = $1`, htxA); n != 0 {
+		t.Fatalf("đã lưu %d phiếu xuất tràn", n)
+	}
+}
+
+// Xuất cho kế hoạch: kế hoạch cây trồng không nhận Thức ăn, Vắc-xin/Thuốc; kế hoạch vật nuôi chỉ nhận Thức ăn,
+// Vắc-xin/Thuốc, Nhiên liệu (Diệu chốt 10/12). Nhập kho nhận mọi nhóm.
+func TestIssueMaterialGroupByPlanKind(t *testing.T) {
+	e := setup(t)
+	admin := func(path string, body, out any) {
+		t.Helper()
+		e.ok(req{method: http.MethodPost, path: path, token: e.admin, body: body}, 0, out)
+	}
+	var feed, diesel api.Material
+	admin("/v1/admin/catalog/materials", api.MaterialInput{Name: "Cám heo", Group: api.MaterialGroupFeed, Unit: "kg"}, &feed)
+	admin("/v1/admin/catalog/materials", api.MaterialInput{Name: "Dầu diesel", Group: api.MaterialGroupFuel, Unit: "lít"}, &diesel)
+	var pig api.Livestock
+	var breed api.LivestockBreed
+	admin("/v1/admin/catalog/livestock", api.LivestockInput{Name: "Heo"}, &pig)
+	admin("/v1/admin/catalog/livestock-breeds", api.LivestockBreedInput{LivestockId: pig.Id, Name: "Yorkshire", YieldUnit: api.YieldUnitKg}, &breed)
+	var proc api.ProcessDetail
+	admin("/v1/admin/catalog/processes", api.CreateProcess{Name: "qt-heo", Code: ptr("qt-heo"), LivestockId: &pig.Id, Stages: &[]string{"Nuôi"}}, &proc)
+	path := "/v1/admin/catalog/processes/" + proc.Id.String()
+	e.ok(req{method: http.MethodPut, path: path + "/content", token: e.admin, body: api.SaveProcessContent{BaseVersion: 1, Stages: []api.ProcessStage{{
+		Name: "Nuôi", Steps: []api.ProcessStep{{Name: "Cho ăn", Kind: api.ProcessStepKindOther, DayRef: api.ProcessDayRefStart,
+			Guide: "Cho ăn ngày 2 lần", Materials: []api.ProcessStepMaterial{{MaterialId: feed.Id, QtyPerHa: "1"}}}},
+	}}}}, 0, nil)
+	admin(path+"/publish", nil, &proc)
+	e.receive(line(e.urea.Id, "100", "10000"), line(feed.Id, "100", "8000"), line(diesel.Id, "100", "20000"))
+
+	kind, heads := api.PlanKindLivestock, 20
+	var pigPlan, ricePlan api.PlanDetail
+	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{Id: newID(), SeasonId: e.winter.Id, Kind: &kind, LivestockBreedId: &breed.Id,
+		ProcessId: proc.Id, Members: []api.PlanMemberInput{{StaffId: e.worker.Id, HeadCount: &heads}}, StartsOn: d("2026-11-20"),
+		EndsOn: d("2027-03-10"), ExpectedYield: "2000"}), http.StatusCreated, &pigPlan)
+	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{Id: newID(), SeasonId: e.winter.Id, VarietyId: &e.om18.Id,
+		ProcessId: e.qtLua.Id, Members: []api.PlanMemberInput{{StaffId: e.worker.Id, AreaHa: ptr("60")}}, StartsOn: d("2026-11-20"),
+		EndsOn: d("2027-03-10"), ExpectedYield: "390"}), http.StatusCreated, &ricePlan)
+	var opts api.PlanOptionList
+	e.ok(get("/v1/inventory/plan-options", e.sA, htxA), http.StatusOK, &opts)
+	stepOf := map[uuid.UUID]uuid.UUID{}
+	for _, p := range opts.Items {
+		stepOf[p.Id] = p.Steps[0].Id
+	}
+	issue := func(plan uuid.UUID, mats ...uuid.UUID) req {
+		lines := make([]api.IssueLineInput, 0, len(mats))
+		for _, m := range mats {
+			lines = append(lines, api.IssueLineInput{MaterialId: m, Qty: "1"})
+		}
+		step := stepOf[plan]
+		return write(http.MethodPost, "/v1/inventory/issues", e.mA, htxA, api.IssueInput{Id: newID(), IssuedOn: d("2026-12-08"),
+			Purpose: api.IssuePurposePlan, StaffId: &e.worker.Id, PlanId: &plan, StepId: &step, Lines: lines})
+	}
+	cropMsg, livestockMsg := "Vật tư nhóm Thức ăn, Vắc-xin/Thuốc chỉ dùng cho vật nuôi", "Vật nuôi chỉ dùng vật tư nhóm Thức ăn, Vắc-xin/Thuốc, Nhiên liệu"
+	if got := e.invalid(issue(ricePlan.Plan.Id, e.urea.Id, feed.Id)); got["lines.1.materialId"] != cropMsg || got["lines.0.materialId"] != "" {
+		t.Errorf("Thức ăn cho kế hoạch lúa: %v", got)
+	}
+	if got := e.invalid(issue(pigPlan.Plan.Id, feed.Id, e.urea.Id)); got["lines.1.materialId"] != livestockMsg || got["lines.0.materialId"] != "" {
+		t.Errorf("Phân bón cho kế hoạch vật nuôi: %v", got)
+	}
+	e.ok(issue(pigPlan.Plan.Id, feed.Id, diesel.Id), http.StatusCreated, nil)
+	e.ok(issue(ricePlan.Plan.Id, e.urea.Id, diesel.Id), http.StatusCreated, nil)
+	// Xuất khác không theo kế hoạch: mọi nhóm.
+	e.ok(e.other(feed.Id, "1"), http.StatusCreated, nil)
+	if e.stock(htxA, e.mA, feed.Id) != "98" {
+		t.Errorf("tồn Thức ăn: %s", e.stock(htxA, e.mA, feed.Id))
 	}
 }

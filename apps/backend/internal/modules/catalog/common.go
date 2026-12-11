@@ -109,6 +109,13 @@ func uniqueViolation(err error, constraint string) bool {
 	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == constraint
 }
 
+// foreignKeyViolation cho biết err là vi phạm khóa ngoại có tên constraint (dòng được tham chiếu vừa bị xóa, hoặc
+// dòng bị xóa vừa có nơi tham chiếu).
+func foreignKeyViolation(err error, constraint string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23503" && pg.ConstraintName == constraint
+}
+
 // page chuẩn hóa tham số phân trang: page từ 1, pageSize 1–100 (mặc định 20).
 func page(p, size *int) (int, int) {
 	pg, sz := 1, 20

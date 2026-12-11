@@ -21,9 +21,10 @@ type Service interface {
 	Year(ctx context.Context, htxID uuid.UUID, year *int) (api.PlanYear, error)
 	Season(ctx context.Context, htxID, seasonID uuid.UUID) (api.PlanSeasonDetail, error)
 	SaveSeason(ctx context.Context, htxID uuid.UUID, actor Actor, seasonID uuid.UUID, in api.HtxSeasonInput) (api.PlanSeasonSummary, error)
-	LandFree(ctx context.Context, htxID, seasonID, landTypeID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.LandFree, error)
-	ParcelOptions(ctx context.Context, htxID, seasonID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.PlanParcelOptionList, error)
-	ProcessOptions(ctx context.Context, varietyID uuid.UUID) (api.PlanProcessOptionList, error)
+	LandFree(ctx context.Context, htxID, seasonID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.LandFree, error)
+	MemberOptions(ctx context.Context, htxID uuid.UUID) (api.PlanMemberOptionList, error)
+	// ProcessOptions nhận đúng một trong varietyID (kế hoạch cây trồng), breedID (kế hoạch vật nuôi).
+	ProcessOptions(ctx context.Context, varietyID, breedID *uuid.UUID) (api.PlanProcessOptionList, error)
 	ProcessOption(ctx context.Context, id uuid.UUID) (api.ProcessDetail, error)
 	CopySources(ctx context.Context, htxID, seasonID uuid.UUID) (api.PlanDetailList, error)
 	CreatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, in api.PlanInput) (api.PlanDetail, error)
@@ -57,7 +58,9 @@ type Service interface {
 	MaterialPlans(ctx context.Context, htxID uuid.UUID, includeClosed bool) ([]api.PlanOption, error)
 	MaterialPlan(ctx context.Context, htxID, planID uuid.UUID) (api.PlanOption, error)
 	DiaryMaterials(ctx context.Context, htxID, planID uuid.UUID) (map[uuid.UUID]DiaryMaterial, error)
-	PlansOnParcels(ctx context.Context, htxID uuid.UUID, parcelIDs []uuid.UUID) ([]api.StaffPlan, error)
+	PlansOfMember(ctx context.Context, htxID, staffID uuid.UUID) ([]api.StaffPlan, error)
+	// PlanMembers: thành viên tham gia và diện tích của họ theo từng kế hoạch (thu gom rơm).
+	PlanMembers(ctx context.Context, htxID uuid.UUID, planIDs []uuid.UUID) (map[uuid.UUID][]api.PlanMember, error)
 	// CurrentSeason: vụ đang chạy theo hôm nay (G6-20), nil khi không có.
 	CurrentSeason(ctx context.Context, htxID uuid.UUID) (*api.SeasonWindow, error)
 	// G8 báo cáo: khung một vụ của HTX; danh sách vụ có kế hoạch cộng vụ đang chạy (mới nhất trước).

@@ -114,7 +114,7 @@ func (s *service) OpenStocktake(ctx context.Context, htxID uuid.UUID, actor Acto
 		if errors.Is(err, pgx.ErrNoRows) {
 			id = in.Id
 			var taken bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM stocktake WHERE id = $1)`, id).Scan(&taken); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM stocktake WHERE htx_id = $1 AND id = $2)`, htxID, id).Scan(&taken); err != nil {
 				return fmt.Errorf("inventory: kiểm phiếu kiểm kê: %w", err)
 			}
 			if taken {
@@ -128,7 +128,7 @@ func (s *service) OpenStocktake(ctx context.Context, htxID uuid.UUID, actor Acto
 			if _, err := tx.Exec(ctx, `
 INSERT INTO stocktake (id, htx_id, code, counted_on, status, created_by, created_at, updated_by, updated_at)
 VALUES ($1, $2, $3, $4, 'draft', $5, $6, $5, $6)`, id, htxID, code, counted, actor.ID, now); err != nil {
-				return fmt.Errorf("inventory: tạo phiếu kiểm kê: %w", err)
+				return idTaken(fmt.Errorf("inventory: tạo phiếu kiểm kê: %w", err), "stocktake_pkey")
 			}
 			if err := audit(ctx, tx, htxID, actor.ID, "stocktake.create", "stocktake", id, nil, nil, nil, now); err != nil {
 				return err

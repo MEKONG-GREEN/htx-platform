@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -101,7 +102,18 @@ type env struct {
 	mailer *fakeMailer
 }
 
+// setupOptions bật giới hạn request; mặc định tắt để test khác đăng nhập nhiều lần không bị chặn.
+type setupOptions struct {
+	rateLimits    []httpserver.RateLimit
+	accountLimits bool
+}
+
 func setup(t *testing.T) *env {
+	t.Helper()
+	return setupWith(t, setupOptions{})
+}
+
+func setupWith(t *testing.T, opts setupOptions) *env {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	url := pgtest.NewDatabase(t)
@@ -122,11 +134,12 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	r := httpserver.NewRouter(httpserver.Options{Logger: logger})
+	r := httpserver.NewRouter(httpserver.Options{Logger: logger, RateLimits: opts.rateLimits})
 	mailer := &fakeMailer{enabled: true}
 	h, err := authmodule.New(authmodule.Deps{
 		Pool: pool, Tokens: tokens, Mailer: mailer, Logger: logger, Secret: secret,
-		Dispatch: func(f func()) { f() },
+		Dispatch:         func(f func()) { f() },
+		AccountRateLimit: opts.accountLimits,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -214,6 +227,12 @@ func (r resp) errCode(t *testing.T) shared.ErrorCode {
 
 func (e *env) do(method, path, token string, htx *uuid.UUID, body any) resp {
 	e.t.Helper()
+	return e.doFrom("192.0.2.1:1234", method, path, token, htx, body)
+}
+
+// doFrom gửi request từ địa chỉ client remote (host:port).
+func (e *env) doFrom(remote, method, path, token string, htx *uuid.UUID, body any) resp {
+	e.t.Helper()
 	var rd io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
@@ -224,6 +243,7 @@ func (e *env) do(method, path, token string, htx *uuid.UUID, body any) resp {
 	}
 	req := httptest.NewRequest(method, path, rd)
 	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = remote
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -471,15 +491,20 @@ func TestTemporaryPasswordMustBeChanged(t *testing.T) {
 	e.expect(e.do(http.MethodGet, "/v1/probe/staff", login.AccessToken, &htxA, nil), http.StatusForbidden, shared.CodePasswordChangeRequired)
 
 	change := func(cur, next string) resp {
-		return e.do(http.MethodPost, "/v1/auth/password/change", login.AccessToken, nil,
-			api.ChangePasswordRequest{CurrentPassword: cur, NewPassword: next, DeviceId: ptr("may-moi")})
+		req := api.ChangePasswordRequest{NewPassword: next, DeviceId: ptr("may-moi")}
+		if cur != "" {
+			req.CurrentPassword = ptr(cur)
+		}
+		return e.do(http.MethodPost, "/v1/auth/password/change", login.AccessToken, nil, req)
 	}
 	e.expect(change(password, "ngan1"), http.StatusBadRequest, shared.CodeValidationFailed)
 	e.expect(change(password, "khongcoso"), http.StatusBadRequest, shared.CodeValidationFailed)
 	e.expect(change(password, password), http.StatusBadRequest, shared.CodeValidationFailed)
 	e.expect(change("sai-mat-khau", "MatKhauMoi9"), http.StatusUnauthorized, shared.CodeInvalidCredentials)
+	// Mật khẩu tạm: không gửi mật khẩu hiện tại vẫn đổi được, nhưng mật khẩu mới phải khác mật khẩu tạm.
+	e.expect(change("", password), http.StatusBadRequest, shared.CodeValidationFailed)
 
-	r := change(password, "MatKhauMoi9")
+	r := change("", "MatKhauMoi9")
 	e.expect(r, http.StatusOK, "")
 	var after api.LoginResponse
 	r.json(t, &after)
@@ -490,9 +515,13 @@ func TestTemporaryPasswordMustBeChanged(t *testing.T) {
 	// Phiên cũ bị thu hồi (FN-09 BR-02); mật khẩu tạm hết dùng được.
 	e.expect(e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: login.RefreshToken}), http.StatusUnauthorized, shared.CodeUnauthenticated)
 	e.expect(e.do(http.MethodPost, "/v1/auth/login", "", nil, api.LoginRequest{Phone: tempUser.phone, Password: password}), http.StatusUnauthorized, shared.CodeInvalidCredentials)
-	if e.login(tempUser.phone, "MatKhauMoi9").User.MustChangePassword {
+	again := e.login(tempUser.phone, "MatKhauMoi9")
+	if again.User.MustChangePassword {
 		t.Error("đăng nhập lại vẫn mustChangePassword")
 	}
+	// Hết mật khẩu tạm thì đổi mật khẩu phải nhập mật khẩu hiện tại.
+	e.expect(e.do(http.MethodPost, "/v1/auth/password/change", again.AccessToken, nil,
+		api.ChangePasswordRequest{NewPassword: "MatKhauKhac9"}), http.StatusBadRequest, shared.CodeValidationFailed)
 
 	var audits int
 	if err := e.pool.QueryRow(context.Background(),
@@ -685,5 +714,101 @@ func acceptTerms(t *testing.T, pool *pgxpool.Pool, htxID, userID uuid.UUID) {
 INSERT INTO terms_acceptance (id, htx_id, user_id, version, accepted_at)
 SELECT $3, $1, $2, version, now() FROM terms_version ORDER BY published_at DESC LIMIT 1`, htxID, userID, uuid.Must(uuid.NewV7())); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Đổi mật khẩu tạm không cần mật khẩu hiện tại chỉ khi vừa đăng nhập (trong 30 phút); access token cũ hơn thì phải
+// nhập mật khẩu hiện tại.
+func TestTemporaryPasswordSkipOnlyAfterFreshLogin(t *testing.T) {
+	e := setup(t)
+	login := e.login(tempUser.phone, password)
+	if _, err := e.pool.Exec(context.Background(),
+		`UPDATE "user" SET last_login_at = now() - interval '31 minutes' WHERE id = $1`, tempUser.id); err != nil {
+		t.Fatal(err)
+	}
+	r := e.do(http.MethodPost, "/v1/auth/password/change", login.AccessToken, nil,
+		api.ChangePasswordRequest{NewPassword: "MatKhauMoi9", DeviceId: ptr("may-moi")})
+	e.expect(r, http.StatusBadRequest, shared.CodeValidationFailed)
+	var b struct {
+		Details []api.FieldError `json:"details"`
+	}
+	r.json(t, &b)
+	if len(b.Details) != 1 || b.Details[0].Path != "currentPassword" || b.Details[0].Message != "Chưa nhập mật khẩu hiện tại" {
+		t.Fatalf("lỗi đổi mật khẩu khi đăng nhập đã cũ: %s", r.body)
+	}
+	// Nhập mật khẩu tạm thì vẫn đổi được.
+	e.expect(e.do(http.MethodPost, "/v1/auth/password/change", login.AccessToken, nil,
+		api.ChangePasswordRequest{CurrentPassword: ptr(password), NewPassword: "MatKhauMoi9", DeviceId: ptr("may-moi")}), http.StatusOK, "")
+
+	// Đăng nhập lại (vừa xong) với tài khoản mật khẩu tạm khác: bỏ qua mật khẩu hiện tại được.
+	if _, err := e.pool.Exec(context.Background(), `UPDATE "user" SET must_change_password = true WHERE id = $1`, tempUser.id); err != nil {
+		t.Fatal(err)
+	}
+	fresh := e.login(tempUser.phone, "MatKhauMoi9")
+	e.expect(e.do(http.MethodPost, "/v1/auth/password/change", fresh.AccessToken, nil,
+		api.ChangePasswordRequest{NewPassword: "MatKhauMoi10", DeviceId: ptr("may-moi")}), http.StatusOK, "")
+}
+
+func expectRateLimited(t *testing.T, r resp, retry string) {
+	t.Helper()
+	if r.code != http.StatusTooManyRequests || r.errCode(t) != shared.CodeRateLimited {
+		t.Fatalf("muốn 429 RATE_LIMITED, có %d %s", r.code, r.body)
+	}
+	if retry == "" {
+		t.Error("thiếu Retry-After")
+	}
+}
+
+// H6: dội đăng nhập từ một IP (mỗi lần băm Argon2id ~19 MiB) bị chặn sau giới hạn, kèm Retry-After.
+func TestLoginRateLimitedPerIP(t *testing.T) {
+	e := setupWith(t, setupOptions{rateLimits: httpserver.DefaultRateLimits()})
+	const ip = "198.51.100.7:5000"
+	login := func(remote string) (resp, string) {
+		req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", strings.NewReader(`{"phone":"0999999999","password":"x"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = remote
+		w := httptest.NewRecorder()
+		e.router.ServeHTTP(w, req)
+		return resp{code: w.Code, body: w.Body.Bytes()}, w.Header().Get("Retry-After")
+	}
+	for i := range httpserver.LoginPerIPPerMinute {
+		if r, _ := login(ip); r.code != http.StatusUnauthorized {
+			t.Fatalf("lần %d: %d %s", i+1, r.code, r.body)
+		}
+	}
+	r, retry := login(ip)
+	expectRateLimited(t, r, retry)
+	if r, _ := login("198.51.100.8:5000"); r.code != http.StatusUnauthorized {
+		t.Errorf("IP khác bị chặn: %d", r.code)
+	}
+}
+
+// H6: giới hạn theo tài khoản (SĐT chuẩn hóa) chặn dò mật khẩu từ nhiều IP.
+func TestLoginAndForgotRateLimitedPerAccount(t *testing.T) {
+	e := setupWith(t, setupOptions{accountLimits: true})
+	ip := func(i int) string { return "203.0.113." + strconv.Itoa(i+1) + ":4000" }
+	for i := range authmodule.LoginPerAccountPerMinute {
+		r := e.doFrom(ip(i), http.MethodPost, "/v1/auth/login", "", nil, api.LoginRequest{Phone: managerA.phone, Password: password})
+		e.expect(r, http.StatusOK, "")
+	}
+	// Viết SĐT kiểu khác vẫn là cùng tài khoản.
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", strings.NewReader(`{"phone":"0900 000.101","password":"`+password+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = ip(50)
+	w := httptest.NewRecorder()
+	e.router.ServeHTTP(w, req)
+	expectRateLimited(t, resp{code: w.Code, body: w.Body.Bytes()}, w.Header().Get("Retry-After"))
+	// Tài khoản khác không bị ảnh hưởng.
+	r := e.doFrom(ip(51), http.MethodPost, "/v1/auth/login", "", nil, api.LoginRequest{Phone: staffA.phone, Password: password})
+	e.expect(r, http.StatusOK, "")
+
+	for i := range authmodule.ForgotPasswordPerAccount {
+		r := e.doFrom(ip(i), http.MethodPost, "/v1/auth/password/forgot", "", nil, api.ForgotPasswordRequest{Login: staffA.email})
+		e.expect(r, http.StatusAccepted, "")
+	}
+	r = e.doFrom(ip(60), http.MethodPost, "/v1/auth/password/forgot", "", nil,
+		api.ForgotPasswordRequest{Login: strings.ToUpper(staffA.email)})
+	if r.code != http.StatusTooManyRequests || r.errCode(t) != shared.CodeRateLimited {
+		t.Fatalf("quên mật khẩu lần %d: %d %s", authmodule.ForgotPasswordPerAccount+1, r.code, r.body)
 	}
 }

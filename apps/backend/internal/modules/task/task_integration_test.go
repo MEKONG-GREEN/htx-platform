@@ -31,7 +31,6 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/staff"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/task"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/access"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
@@ -75,15 +74,13 @@ func (f *fakeStore) Exists(_ context.Context, key string) (bool, error) {
 }
 
 type env struct {
-	t                          *testing.T
-	pool                       *pgxpool.Pool
-	router                     http.Handler
-	clock                      *time.Time
-	svc                        task.Service
-	store                      *fakeStore
-	mA, sA, wA, tA, mB         string
-	worker, mate, noAcc, giver api.StaffProfile
-	team, empty                api.Team
+	t                  *testing.T
+	pool               *pgxpool.Pool
+	router             http.Handler
+	clock              *time.Time
+	svc                task.Service
+	store              *fakeStore
+	mA, sA, wA, tA, mB string
 }
 
 func setup(t *testing.T) *env {
@@ -152,16 +149,12 @@ func setup(t *testing.T) *env {
 	guard, idem := access.NewGuard(pool), idempotency.NewStore(pool).Require()
 	requireUser := auth.RequireUser(tokens)
 	cat := catalog.New(pool, nowFn)
-	h := htx.New(pool, nowFn, cat.Service())
+	h := htx.New(pool, nowFn)
 	prod := production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Now: nowFn,
 		Stocktakes: inventory.StocktakeChecker(pool)})
-	st := staff.New(staff.Deps{Pool: pool, Htx: h.Service(), Plans: prod.Service(), Now: nowFn})
-	st.Register(r, requireUser, staff.Guards{
-		View: guard.Require(shared.ModuleStaff, shared.LevelView), Edit: guard.Require(shared.ModuleStaff, shared.LevelEdit), Idempotency: idem,
-	})
 	notes := notification.New(pool, nowFn)
 	store := &fakeStore{objs: map[string]bool{}}
-	th := task.New(task.Deps{Pool: pool, Staff: st.Service(), Plans: prod.Service(), Notify: notes.Service(), Storage: store, Now: nowFn,
+	th := task.New(task.Deps{Pool: pool, Plans: prod.Service(), Notify: notes.Service(), Storage: store, Now: nowFn,
 		Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))})
 	th.Register(r, requireUser, task.Guards{
 		View: guard.Require(shared.ModuleTask, shared.LevelView), Edit: guard.Require(shared.ModuleTask, shared.LevelEdit),
@@ -170,26 +163,7 @@ func setup(t *testing.T) *env {
 	})
 	e := &env{t: t, pool: pool, router: r, clock: &clock, svc: th.Service(), store: store,
 		mA: sign(managerA), sA: sign(staffA), wA: sign(workerA), tA: sign(mateA), mB: sign(managerB)}
-	e.worker = e.staffProfile("Nguyễn Văn Làm", "0911000001", "079000000001")
-	e.mate = e.staffProfile("Trần Thị Tổ", "0911000002", "079000000002")
-	e.noAcc = e.staffProfile("Lê Văn Chưa", "0911000003", "079000000003")
-	e.giver = e.staffProfile("Phạm Văn Giao", "0911000004", "079000000004")
-	exec(`UPDATE staff_profile SET user_id = $1 WHERE id = $2`, workerA, e.worker.Id)
-	exec(`UPDATE staff_profile SET user_id = $1 WHERE id = $2`, mateA, e.mate.Id)
-	exec(`UPDATE staff_profile SET user_id = $1 WHERE id = $2`, staffA, e.giver.Id)
-	e.ok(write(http.MethodPost, "/v1/staff/teams", e.mA, htxA, api.TeamInput{Id: ptr(uuid.Must(uuid.NewV7())), Name: "Tổ kỹ thuật",
-		MemberIds: []uuid.UUID{e.worker.Id, e.mate.Id}}), http.StatusCreated, &e.team)
-	e.ok(write(http.MethodPost, "/v1/staff/teams", e.mA, htxA, api.TeamInput{Id: ptr(uuid.Must(uuid.NewV7())), Name: "Tổ chưa có tài khoản",
-		MemberIds: []uuid.UUID{e.noAcc.Id}}), http.StatusCreated, &e.empty)
 	return e
-}
-
-func (e *env) staffProfile(name, phone, cccd string) api.StaffProfile {
-	e.t.Helper()
-	var out api.StaffProfile
-	e.ok(write(http.MethodPost, "/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: name, Phone: &phone,
-		NationalId: &cccd, ParcelIds: []uuid.UUID{}}), http.StatusCreated, &out)
-	return out
 }
 
 type req struct {
@@ -282,8 +256,8 @@ func d(s string) openapi_types.Date {
 
 func ptr[T any](v T) *T { return &v }
 
-func (e *env) input(staffID, teamID *uuid.UUID, due string, kind api.TaskResultKind) api.TaskInput {
-	return api.TaskInput{Id: uuid.Must(uuid.NewV7()), Title: "Thăm đồng ấp 3, chụp sâu cuốn lá", StaffId: staffID, TeamId: teamID, DueOn: d(due),
+func (e *env) input(assignee *uuid.UUID, due string, kind api.TaskResultKind) api.TaskInput {
+	return api.TaskInput{Id: uuid.Must(uuid.NewV7()), Title: "Thăm đồng ấp 3, chụp sâu cuốn lá", AssigneeId: assignee, DueOn: d(due),
 		Priority: api.TaskPriorityNormal, ResultKind: kind}
 }
 
@@ -312,37 +286,28 @@ func (e *env) notes(user uuid.UUID, typ api.NotificationType) int {
 	return n
 }
 
-// FN-25 B2, ngoại lệ, AC-02, BR-03, G7-02: câu lỗi theo GiaoViecLoi; chỉ giao cho cán bộ có tài khoản hoặc tổ có người
-// có tài khoản; lựa chọn của form chỉ có người nhận hợp lệ.
+// FN-25 B2, ngoại lệ, AC-02: câu lỗi theo GiaoViecLoi; chỉ giao cho tài khoản Cán bộ HTX đang hoạt động của HTX
+// (G7-01 đổi 09/12); lựa chọn của form chỉ có Cán bộ HTX, không có Quản lý HTX, tổ hay thành viên.
 func TestAssignValidation(t *testing.T) {
 	e := setup(t)
-	in := e.input(nil, nil, "2026-12-07", api.TaskResultKindPhoto)
+	in := e.input(nil, "2026-12-07", api.TaskResultKindPhoto)
 	in.Title = " "
 	got := e.invalid(write(http.MethodPost, "/v1/tasks", e.mA, htxA, in))
-	if got["staffId"] != "Chưa chọn người nhận việc" || got["dueOn"] != "Hạn đã qua. Chọn từ hôm nay (08/12)." || got["title"] != "Nhập tên việc" {
+	if got["assigneeId"] != "Chưa chọn người nhận việc" || got["dueOn"] != "Hạn đã qua. Chọn từ hôm nay (08/12)." || got["title"] != "Nhập tên việc" {
 		t.Fatalf("lỗi form = %v", got)
 	}
-	if got := e.invalid(write(http.MethodPost, "/v1/tasks", e.mA, htxA, e.input(&e.noAcc.Id, nil, "2026-12-09", api.TaskResultKindNone)))["staffId"]; got != "Cán bộ này chưa có tài khoản nên không nhận được việc trong app" {
-		t.Fatalf("cán bộ chưa có tài khoản = %q", got)
-	}
-	if got := e.invalid(write(http.MethodPost, "/v1/tasks", e.mA, htxA, e.input(nil, &e.empty.Id, "2026-12-09", api.TaskResultKindNone)))["staffId"]; got != "Tổ này chưa có ai có tài khoản" {
-		t.Fatalf("tổ chưa có tài khoản = %q", got)
+	for _, who := range []uuid.UUID{managerA, managerB, uuid.Must(uuid.NewV7())} {
+		if got := e.invalid(write(http.MethodPost, "/v1/tasks", e.mA, htxA, e.input(&who, "2026-12-09", api.TaskResultKindNone)))["assigneeId"]; got != "Chọn một Cán bộ HTX đang hoạt động của HTX" {
+			t.Fatalf("người nhận không phải Cán bộ HTX của HTX = %q", got)
+		}
 	}
 	// Hạn hôm nay được.
-	e.create(e.mA, e.input(&e.worker.Id, nil, "2026-12-08", api.TaskResultKindNone))
+	e.create(e.mA, e.input(ptr(workerA), "2026-12-08", api.TaskResultKindNone))
 
 	var opts api.TaskOptions
 	e.ok(get("/v1/tasks/options", e.mA, htxA), http.StatusOK, &opts)
-	if len(opts.Staff) != 3 || len(opts.Teams) != 1 || opts.Teams[0].Name != "Tổ kỹ thuật" || opts.Teams[0].MemberCount != 2 {
+	if len(opts.Assignees) != 3 || opts.Assignees[0].FullName != "Cán bộ Giao" || opts.Assignees[1].Id != workerA {
 		t.Fatalf("lựa chọn = %+v", opts)
-	}
-	for _, s := range opts.Staff {
-		if s.Id == e.noAcc.Id {
-			t.Fatal("cán bộ chưa có tài khoản có trong lựa chọn")
-		}
-		if s.Id == e.worker.Id && s.Teams != "Tổ kỹ thuật" {
-			t.Fatalf("tổ của cán bộ = %q", s.Teams)
-		}
 	}
 }
 
@@ -350,10 +315,10 @@ func TestAssignValidation(t *testing.T) {
 // làm lại có lý do; duyệt; dòng thời gian.
 func TestTaskLifecycle(t *testing.T) {
 	e := setup(t)
-	in := e.input(&e.worker.Id, nil, "2026-12-09", api.TaskResultKindPhoto)
+	in := e.input(ptr(workerA), "2026-12-09", api.TaskResultKindPhoto)
 	in.Priority, in.Requirement = api.TaskPriorityUrgent, ptr("Chụp sâu cuốn lá, ước mật độ")
 	created := e.create(e.mA, in)
-	if created.Status != api.TaskStatusNew || created.RecipientName != "Nguyễn Văn Làm" || created.IsTeam || created.CreatedByName != "Quản lý A" {
+	if created.Status != api.TaskStatusNew || created.RecipientName != "Cán bộ Làm" || created.CreatedByName != "Quản lý A" {
 		t.Fatalf("việc mới = %+v", created)
 	}
 	// AC-01: người nhận (không có quyền module Công việc) thấy việc ở "Việc của bạn" và có thông báo ngay.
@@ -367,7 +332,7 @@ func TestTaskLifecycle(t *testing.T) {
 	}
 	// Không có quyền module: không xem danh sách HTX, không giao việc; người không liên quan không xem được việc.
 	e.fail(get("/v1/tasks", e.wA, htxA), http.StatusForbidden, shared.CodeForbidden)
-	e.fail(write(http.MethodPost, "/v1/tasks", e.wA, htxA, e.input(&e.mate.Id, nil, "2026-12-09", api.TaskResultKindNone)), http.StatusForbidden, shared.CodeForbidden)
+	e.fail(write(http.MethodPost, "/v1/tasks", e.wA, htxA, e.input(ptr(mateA), "2026-12-09", api.TaskResultKindNone)), http.StatusForbidden, shared.CodeForbidden)
 	e.fail(get("/v1/tasks/"+in.Id.String(), e.tA, htxA), http.StatusNotFound, shared.CodeNotFound)
 	e.fail(write(http.MethodPost, "/v1/tasks/"+in.Id.String()+"/receive", e.tA, htxA, nil), http.StatusNotFound, shared.CodeNotFound)
 
@@ -445,51 +410,21 @@ func TestTaskLifecycle(t *testing.T) {
 	}
 }
 
-// BR-03: giao cho tổ thì mọi thành viên có tài khoản thấy việc, một người gửi kết quả là đủ.
-func TestTeamTask(t *testing.T) {
-	e := setup(t)
-	in := e.input(nil, &e.team.Id, "2026-12-10", api.TaskResultKindNumber)
-	created := e.create(e.mA, in)
-	if !created.IsTeam || created.RecipientName != "Tổ kỹ thuật" {
-		t.Fatalf("việc của tổ = %+v", created)
-	}
-	for _, tok := range []string{e.wA, e.tA} {
-		var mine api.TaskList
-		e.ok(get("/v1/tasks/mine", tok, htxA), http.StatusOK, &mine)
-		if len(mine.Items) != 1 {
-			t.Fatalf("thành viên tổ thấy %d việc", len(mine.Items))
-		}
-	}
-	if e.notes(workerA, api.NotificationTypeTaskAssigned) != 1 || e.notes(mateA, api.NotificationTypeTaskAssigned) != 1 {
-		t.Fatal("thành viên tổ chưa nhận thông báo")
-	}
-	// G7-07: Ghi số liệu thì cần số liệu.
-	if got := e.invalid(write(http.MethodPost, "/v1/tasks/"+in.Id.String()+"/submit", e.tA, htxA, api.TaskResultInput{}))["value"]; got != "Nhập số liệu kết quả" {
-		t.Fatalf("thiếu số liệu = %q", got)
-	}
-	sent := e.act(e.tA, "/v1/tasks/"+in.Id.String()+"/submit", api.TaskResultInput{Value: ptr("3,5 tấn")})
-	if sent.Status != api.TaskStatusSubmitted || *sent.SubmittedByName != "Cán bộ Tổ" || *sent.ResultValue != "3,5 tấn" {
-		t.Fatalf("tổ gửi kết quả = %+v", sent)
-	}
-	// Người kia trong tổ không gửi lại được nữa.
-	e.fail(write(http.MethodPost, "/v1/tasks/"+in.Id.String()+"/submit", e.wA, htxA, api.TaskResultInput{Value: ptr("4")}), http.StatusConflict, shared.CodeTaskStatus)
-}
-
 // Ma trận quyền IX.2, G7-04: Cán bộ HTX quyền Nhập giao việc, duyệt việc mình giao, không sửa việc người khác giao;
 // chip Tiến độ "Xong" là Đã duyệt; hủy thì người nhận được báo.
 func TestEditCancelProgress(t *testing.T) {
 	e := setup(t)
-	mine := e.create(e.sA, e.input(&e.worker.Id, nil, "2026-12-09", api.TaskResultKindNone))
-	other := e.create(e.mA, e.input(&e.worker.Id, nil, "2026-12-09", api.TaskResultKindNone))
-	foreign := e.input(&e.worker.Id, nil, "2026-12-09", api.TaskResultKindNone)
+	mine := e.create(e.sA, e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone))
+	other := e.create(e.mA, e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone))
+	foreign := e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone)
 	foreign.Id = other.Id
 	e.fail(write(http.MethodPut, "/v1/tasks/"+other.Id.String(), e.sA, htxA, foreign), http.StatusForbidden, shared.CodeForbidden)
 	// Đổi người nhận: người mới nhận thông báo.
-	upd := e.input(&e.mate.Id, nil, "2026-12-11", api.TaskResultKindNone)
+	upd := e.input(ptr(mateA), "2026-12-11", api.TaskResultKindNone)
 	upd.Id, upd.Progress = mine.Id, ptr(api.TaskProgressInProgress)
 	var edited api.Task
 	e.ok(write(http.MethodPut, "/v1/tasks/"+mine.Id.String(), e.sA, htxA, upd), http.StatusOK, &edited)
-	if edited.Status != api.TaskStatusInProgress || edited.RecipientName != "Trần Thị Tổ" || e.notes(mateA, api.NotificationTypeTaskAssigned) != 1 {
+	if edited.Status != api.TaskStatusInProgress || edited.RecipientName != "Cán bộ Tổ" || e.notes(mateA, api.NotificationTypeTaskAssigned) != 1 {
 		t.Fatalf("sửa việc = %+v", edited)
 	}
 	upd.Progress = ptr(api.TaskProgressDone)
@@ -508,8 +443,8 @@ func TestEditCancelProgress(t *testing.T) {
 // giao; chạy lại không gửi trùng.
 func TestOverdueAndReminders(t *testing.T) {
 	e := setup(t)
-	tomorrow := e.create(e.mA, e.input(&e.worker.Id, nil, "2026-12-09", api.TaskResultKindNone))
-	e.create(e.mA, e.input(&e.worker.Id, nil, "2026-12-20", api.TaskResultKindNone))
+	tomorrow := e.create(e.mA, e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone))
+	e.create(e.mA, e.input(ptr(workerA), "2026-12-20", api.TaskResultKindNone))
 	ctx := context.Background()
 	if err := e.svc.Reminders(ctx); err != nil {
 		t.Fatal(err)
@@ -545,15 +480,68 @@ func TestOverdueAndReminders(t *testing.T) {
 // Người của HTX khác không đọc, không ghi được việc của HTX A.
 func TestOtherHtxIsolation(t *testing.T) {
 	e := setup(t)
-	in := e.create(e.mA, e.input(&e.worker.Id, nil, "2026-12-09", api.TaskResultKindNone))
+	in := e.create(e.mA, e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone))
 	e.fail(get("/v1/tasks/"+in.Id.String(), e.mB, htxB), http.StatusNotFound, shared.CodeNotFound)
 	e.fail(get("/v1/tasks/"+in.Id.String(), e.mB, htxA), http.StatusForbidden, shared.CodeForbidden)
 	e.fail(get("/v1/tasks", e.mB, htxA), http.StatusForbidden, shared.CodeForbidden)
 	e.fail(write(http.MethodPost, "/v1/tasks/"+in.Id.String()+"/cancel", e.mB, htxB, nil), http.StatusNotFound, shared.CodeNotFound)
-	e.fail(write(http.MethodPost, "/v1/tasks", e.mB, htxB, e.input(&e.worker.Id, nil, "2026-12-09", api.TaskResultKindNone)), http.StatusBadRequest, shared.CodeValidationFailed)
+	e.fail(write(http.MethodPost, "/v1/tasks", e.mB, htxB, e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone)), http.StatusBadRequest, shared.CodeValidationFailed)
 	var list api.TaskList
 	e.ok(get("/v1/tasks", e.mB, htxB), http.StatusOK, &list)
 	if len(list.Items) != 0 || list.Counts.Active != 0 {
 		t.Fatalf("HTX B thấy việc HTX A: %+v", list)
+	}
+}
+
+// Id việc đã có ở HTX khác: HTX B tạo việc trùng id nhận 409, việc của HTX A giữ nguyên; cùng HTX vẫn báo trùng.
+func TestCreateWithIDFromOtherHtx(t *testing.T) {
+	e := setup(t)
+	orig := e.create(e.mA, e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone))
+	workerB := uuid.Must(uuid.NewV7())
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO "user" (id, full_name, phone, password_hash, is_platform_admin, status, updated_at)
+	      VALUES ($1, 'Cán bộ B', '0900000202', 'x', false, 'active', now())`, workerB); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO membership (id, user_id, htx_id, role) VALUES ($1, $2, $3, 'staff')`,
+		uuid.Must(uuid.NewV7()), workerB, htxB); err != nil {
+		t.Fatal(err)
+	}
+	in := e.input(ptr(workerB), "2026-12-10", api.TaskResultKindPhoto)
+	in.Id, in.Title = orig.Id, "Việc của HTX B"
+	e.fail(write(http.MethodPost, "/v1/tasks", e.mB, htxB, in), http.StatusConflict, shared.CodeConflict)
+	var after api.Task
+	e.ok(get("/v1/tasks/"+orig.Id.String(), e.mA, htxA), http.StatusOK, &after)
+	if after.Title != orig.Title || after.DueOn != orig.DueOn || after.Status != orig.Status {
+		t.Errorf("việc HTX A bị đổi: trước %+v, sau %+v", orig, after)
+	}
+	var n int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM task WHERE htx_id = $1`, htxB).Scan(&n); err != nil || n != 0 {
+		t.Errorf("HTX B có %d việc (%v)", n, err)
+	}
+	same := e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone)
+	same.Id = orig.Id
+	e.fail(write(http.MethodPost, "/v1/tasks", e.mA, htxA, same), http.StatusConflict, shared.CodeConflict)
+}
+
+// Sửa việc giữ nguyên người nhận đã ngừng hoạt động vẫn lưu được; đổi sang người không hoạt động thì bị chặn.
+func TestEditKeepsInactiveAssignee(t *testing.T) {
+	e := setup(t)
+	task := e.create(e.mA, e.input(ptr(workerA), "2026-12-09", api.TaskResultKindNone))
+	if _, err := e.pool.Exec(context.Background(), `UPDATE membership SET status = 'inactive' WHERE user_id = $1 AND htx_id = $2`, workerA, htxA); err != nil {
+		t.Fatal(err)
+	}
+	upd := e.input(ptr(workerA), "2026-12-12", api.TaskResultKindNone)
+	upd.Id, upd.Progress = task.Id, ptr(api.TaskProgressInProgress)
+	var edited api.Task
+	e.ok(write(http.MethodPut, "/v1/tasks/"+task.Id.String(), e.mA, htxA, upd), http.StatusOK, &edited)
+	if edited.Status != api.TaskStatusInProgress || edited.RecipientName != "Cán bộ Làm" || edited.DueOn.String() != "2026-12-12" {
+		t.Fatalf("sửa việc giữ người nhận đã ngừng = %+v", edited)
+	}
+	other := e.create(e.mA, e.input(ptr(mateA), "2026-12-09", api.TaskResultKindNone))
+	moved := e.input(ptr(workerA), "2026-12-12", api.TaskResultKindNone)
+	moved.Id = other.Id
+	if got := e.invalid(write(http.MethodPut, "/v1/tasks/"+other.Id.String(), e.mA, htxA, moved))["assigneeId"]; got != "Chọn một Cán bộ HTX đang hoạt động của HTX" {
+		t.Errorf("đổi sang người đã ngừng: %q", got)
 	}
 }

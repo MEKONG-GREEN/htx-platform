@@ -120,8 +120,14 @@ func (s *service) validateReceipt(ctx context.Context, in api.ReceiptInput, old 
 			}
 		}
 		if line.qty != nil {
-			line.amount = amount(line.qty, line.price)
-			v.total += line.amount
+			a, ok := amount(line.qty, line.price)
+			if ok {
+				v.total, ok = addAmount(v.total, a)
+			}
+			if !ok {
+				fe.Add(p+"qty", amountTooLarge)
+			}
+			line.amount = a
 		}
 		v.lines = append(v.lines, line)
 	}
@@ -169,18 +175,15 @@ VALUES ($1, $2, $3, 'supplier', $4, $5, $6, $5, $6)`, id, htxID, code, *v.suppli
 }
 
 func insertReceiptLines(ctx context.Context, tx pgx.Tx, htxID, actor, receiptID uuid.UUID, v receiptValues, now time.Time) error {
+	b := &pgx.Batch{}
 	for _, l := range v.lines {
-		if _, err := tx.Exec(ctx, `
+		b.Queue(`
 INSERT INTO stock_receipt_line (id, receipt_id, htx_id, position, material_id, material_name, unit, qty, unit_price, amount, lot_no, expiry_month)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9, $10, $11, $12)`, uuid.Must(uuid.NewV7()), receiptID, htxID, l.position,
-			l.materialID, l.material.Name, l.material.Unit, l.qty.FloatString(3), l.price, l.amount, l.lot, l.expiry); err != nil {
-			return fmt.Errorf("inventory: ghi dòng phiếu nhập: %w", err)
-		}
-		if err := move(ctx, tx, htxID, actor, l.materialID, l.qty, "receipt", receiptID, v.receivedOn, now); err != nil {
-			return err
-		}
+			l.materialID, l.material.Name, l.material.Unit, l.qty.FloatString(3), l.price, l.amount, l.lot, l.expiry)
+		queueMove(b, htxID, actor, l.materialID, l.qty, "receipt", receiptID, v.receivedOn, now)
 	}
-	return nil
+	return sendBatch(ctx, tx, b, "ghi dòng phiếu nhập")
 }
 
 func receiptAudit(v receiptValues) map[string]any {
@@ -206,7 +209,7 @@ func (s *service) CreateReceipt(ctx context.Context, htxID uuid.UUID, actor Acto
 	now := s.now()
 	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM stock_receipt WHERE id = $1)`, id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM stock_receipt WHERE htx_id = $1 AND id = $2)`, htxID, id).Scan(&exists); err != nil {
 			return fmt.Errorf("inventory: kiểm phiếu nhập: %w", err)
 		}
 		if exists {
@@ -223,7 +226,7 @@ func (s *service) CreateReceipt(ctx context.Context, htxID uuid.UUID, actor Acto
 INSERT INTO stock_receipt (id, htx_id, code, received_on, source, supplier_id, supplier_name, total, note, created_by, created_at, updated_by, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $10, $11)`, id, htxID, code, v.receivedOn, string(v.source), v.supplierID,
 			v.supplierName, v.total, v.note, actor.ID, now); err != nil {
-			return fmt.Errorf("inventory: lưu phiếu nhập: %w", err)
+			return idTaken(fmt.Errorf("inventory: lưu phiếu nhập: %w", err), "stock_receipt_pkey")
 		}
 		if err := insertReceiptLines(ctx, tx, htxID, actor.ID, id, v, now); err != nil {
 			return err
@@ -417,9 +420,18 @@ WHERE r.htx_id = $1 AND ($2 = '' OR r.code ILIKE $2 OR r.supplier_name ILIKE $2)
 	if err := s.repo.pool.QueryRow(ctx, `SELECT count(*) FROM stock_receipt r`+where, args...).Scan(&out.Total); err != nil {
 		return out, fmt.Errorf("inventory: đếm phiếu nhập: %w", err)
 	}
+	// Số trên chip tab: theo ô tìm kiếm, không theo tab đang chọn.
+	if err := s.repo.pool.QueryRow(ctx, `
+SELECT count(*), count(*) FILTER (WHERE r.source = 'purchase'), count(*) FILTER (WHERE r.source IN ('supplied', 'support'))
+FROM stock_receipt r WHERE r.htx_id = $1 AND ($2 = '' OR r.code ILIKE $2 OR r.supplier_name ILIKE $2)`,
+		htxID, httpx.LikePattern(f.Q)).Scan(&out.Counts.All, &out.Counts.Purchase, &out.Counts.Supplied); err != nil {
+		return out, fmt.Errorf("inventory: đếm phiếu nhập theo tab: %w", err)
+	}
 	rows, err := s.repo.pool.Query(ctx, `
 SELECT r.id, r.code, r.received_on, r.source, r.supplier_name, r.total, r.cancelled_at IS NOT NULL,
-       ARRAY(SELECT l.material_name FROM stock_receipt_line l WHERE l.receipt_id = r.id ORDER BY l.position)
+       ARRAY(SELECT l.material_name FROM stock_receipt_line l WHERE l.receipt_id = r.id ORDER BY l.position),
+       ARRAY(SELECT l.qty::text FROM stock_receipt_line l WHERE l.receipt_id = r.id ORDER BY l.position),
+       ARRAY(SELECT l.unit FROM stock_receipt_line l WHERE l.receipt_id = r.id ORDER BY l.position)
 FROM stock_receipt r`+where+`
 ORDER BY r.received_on DESC, r.code DESC LIMIT $4 OFFSET $5`, append(args, size, (page-1)*size)...)
 	if err != nil {
@@ -431,10 +443,20 @@ ORDER BY r.received_on DESC, r.code DESC LIMIT $4 OFFSET $5`, append(args, size,
 			received time.Time
 			source   string
 			total    int64
+			qtys     []string
+			units    []string
 		)
-		err := row.Scan(&it.Id, &it.Code, &received, &source, &it.SupplierName, &total, &it.Cancelled, &it.Materials)
+		if err := row.Scan(&it.Id, &it.Code, &received, &source, &it.SupplierName, &total, &it.Cancelled, &it.Materials, &qtys, &units); err != nil {
+			return it, err
+		}
 		it.ReceivedOn, it.Source, it.Total = date(received), api.StockSource(source), money(total)
-		return it, err
+		it.Lines = make([]api.ReceiptSummaryLine, 0, len(it.Materials))
+		for i, name := range it.Materials {
+			if i < len(qtys) && i < len(units) {
+				it.Lines = append(it.Lines, api.ReceiptSummaryLine{MaterialName: name, Qty: fmtQty(rat(qtys[i])), Unit: units[i]})
+			}
+		}
+		return it, nil
 	})
 	if err != nil {
 		return out, fmt.Errorf("inventory: đọc phiếu nhập: %w", err)
@@ -519,7 +541,7 @@ func (s *service) AddReceiptPhoto(ctx context.Context, htxID uuid.UUID, actor Ac
 	err := s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var n int
 		err := tx.QueryRow(ctx, `
-SELECT (SELECT count(*) FROM stock_receipt_photo WHERE receipt_id = r.id) FROM stock_receipt r WHERE r.htx_id = $1 AND r.id = $2`,
+SELECT (SELECT count(*) FROM stock_receipt_photo WHERE htx_id = r.htx_id AND receipt_id = r.id) FROM stock_receipt r WHERE r.htx_id = $1 AND r.id = $2`,
 			htxID, receiptID).Scan(&n)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.New(shared.CodeNotFound)
@@ -528,7 +550,7 @@ SELECT (SELECT count(*) FROM stock_receipt_photo WHERE receipt_id = r.id) FROM s
 			return fmt.Errorf("inventory: đọc phiếu nhập: %w", err)
 		}
 		var owner uuid.UUID
-		err = tx.QueryRow(ctx, `SELECT receipt_id FROM stock_receipt_photo WHERE id = $1`, in.Id).Scan(&owner)
+		err = tx.QueryRow(ctx, `SELECT receipt_id FROM stock_receipt_photo WHERE htx_id = $1 AND id = $2`, htxID, in.Id).Scan(&owner)
 		if err == nil {
 			if owner != receiptID {
 				return apperr.New(shared.CodeConflict)
@@ -544,7 +566,7 @@ SELECT (SELECT count(*) FROM stock_receipt_photo WHERE receipt_id = r.id) FROM s
 		if _, err := tx.Exec(ctx, `
 INSERT INTO stock_receipt_photo (id, htx_id, receipt_id, object_key, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
 			in.Id, htxID, receiptID, receiptPhotoKey(htxID, receiptID, in.Id), actor.ID, now); err != nil {
-			return fmt.Errorf("inventory: lưu ảnh hóa đơn: %w", err)
+			return idTaken(fmt.Errorf("inventory: lưu ảnh hóa đơn: %w", err), "stock_receipt_photo_pkey")
 		}
 		return audit(ctx, tx, htxID, actor.ID, "receipt.photo", "stock_receipt", receiptID, nil, nil, map[string]uuid.UUID{"photoId": in.Id}, now)
 	})

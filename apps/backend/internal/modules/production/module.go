@@ -5,7 +5,7 @@
 //
 // Gộp một gói vì lưu kế hoạch sinh bước nhật ký trong cùng transaction (FN-14 BR-05) và chốt vụ khóa nhật ký, sản
 // lượng của kế hoạch (BR-06). Danh mục (mùa vụ, giống, quy trình, vật tư, loại máy) đọc qua catalog.Service; diện
-// tích đất và thửa của HTX đọc qua htx.Service. Mọi truy vấn lọc theo htxID đã qua access.Guard.
+// tích đất của HTX đọc qua htx.Service. Mọi truy vấn lọc theo htxID đã qua access.Guard.
 package production
 
 import (
@@ -23,16 +23,16 @@ import (
 type Catalog interface {
 	ListSeasons(ctx context.Context, year *int) (api.SeasonList, error)
 	ListVarieties(ctx context.Context, f catalog.VarietyFilter) (api.VarietyList, error)
+	ListLivestockBreeds(ctx context.Context, f catalog.LivestockBreedFilter) (api.LivestockBreedList, error)
 	ListProcesses(ctx context.Context, f catalog.ProcessFilter) (api.ProcessList, error)
 	GetProcess(ctx context.Context, id uuid.UUID, publishedOnly bool) (api.ProcessDetail, error)
 	ListMaterials(ctx context.Context, f catalog.MaterialFilter) (api.MaterialList, error)
 	ListMachineTypes(ctx context.Context, f catalog.MachineTypeFilter) (api.MachineTypeList, error)
 }
 
-// Htx là phần hồ sơ HTX module cần (diện tích theo loại đất, thửa); htx.Service thỏa.
+// Htx là phần hồ sơ HTX module cần (tổng diện tích); htx.Service thỏa.
 type Htx interface {
 	Profile(ctx context.Context, htxID uuid.UUID, canEdit bool) (api.HtxProfile, error)
-	ListParcels(ctx context.Context, htxID uuid.UUID, status *api.RecordStatus) (api.ParcelList, error)
 }
 
 // Storage là kho ảnh (S3/MinIO). Link ký sẵn để app tải ảnh lên, xem ảnh trực tiếp, API không nhận tệp.

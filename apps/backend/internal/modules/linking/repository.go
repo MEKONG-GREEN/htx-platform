@@ -88,7 +88,8 @@ type row struct {
 	viewerModule, ownerModule bool
 }
 
-// cols đọc dòng liên kết; $1 là hôm nay (giờ VN), $2 là người xem (uuid.Nil với Admin) để tính granted.
+// cols đọc dòng liên kết; $1 là hôm nay (giờ VN), $2 là người xem (uuid.Nil với Admin) để tính granted
+// (tạm giữ theo BRD FN-07 B4, không còn chặn xem: D09-11).
 const cols = `
 SELECT l.id, l.viewer_htx_id, vh.name, vp.name, l.owner_htx_id, oh.name, op.name, l.parent_id, l.requested_types, l.data_types,
        l.months, l.reason, l.status, l.eff, l.by_admin, l.requested_at, ru.full_name, l.owner_decided_at, l.admin_decided_at,

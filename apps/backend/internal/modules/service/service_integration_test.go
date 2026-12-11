@@ -27,7 +27,6 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/service"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/staff"
@@ -128,14 +127,13 @@ func setup(t *testing.T) *env {
 	requireUser := auth.RequireUser(tokens)
 	cat := catalog.New(pool, nowFn)
 	cat.Register(r, requireUser, guard.RequirePlatformAdmin())
-	h := htx.New(pool, nowFn, cat.Service())
+	h := htx.New(pool, nowFn)
 	prod := production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Now: nowFn,
 		Stocktakes: inventory.StocktakeChecker(pool)})
 	st := staff.New(staff.Deps{Pool: pool, Htx: h.Service(), Plans: prod.Service(), Now: nowFn})
 	st.Register(r, requireUser, staff.Guards{
 		View: guard.Require(shared.ModuleStaff, shared.LevelView), Edit: guard.Require(shared.ModuleStaff, shared.LevelEdit), Idempotency: idem,
 	})
-	notes := notification.New(pool, nowFn)
 	debts := &debtProxy{}
 	inv := inventory.New(inventory.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Staff: st.Service(), Plans: prod.Service(),
 		Services: debts, Now: nowFn})
@@ -143,7 +141,7 @@ func setup(t *testing.T) *env {
 		View: guard.Require(shared.ModuleInventory, shared.LevelView), Edit: guard.Require(shared.ModuleInventory, shared.LevelEdit), Idempotency: idem,
 	})
 	svc := service.New(service.Deps{Pool: pool, Catalog: service.FromCatalog(cat.Service()), Staff: st.Service(), Stock: inv.Service(),
-		Seasons: prod.Service(), Notify: notes.Service(), Now: nowFn})
+		Seasons: prod.Service(), Now: nowFn})
 	debts.target = svc.Service()
 	svc.Register(r, requireUser, service.Guards{
 		View: guard.Require(shared.ModuleService, shared.LevelView), Edit: guard.Require(shared.ModuleService, shared.LevelEdit), Idempotency: idem,
@@ -151,7 +149,7 @@ func setup(t *testing.T) *env {
 	e := &env{t: t, pool: pool, router: r, admin: sign(adminID, true), mA: sign(managerA, false), sA: sign(staffA, false), mB: sign(managerB, false)}
 	machine := func(name string, stage api.FarmingStage) api.MachineType {
 		var m api.MachineType
-		e.ok(req{method: http.MethodPost, path: "/v1/admin/catalog/machine-types", token: e.admin, body: api.MachineTypeInput{Name: name,
+		e.ok(req{method: http.MethodPost, path: "/v1/admin/catalog/machine-types", token: e.admin, body: api.MachineTypeInput{Domain: api.MachineDomainCrop, Name: name,
 			FarmingStage: stage, AllCrops: true, CropGroups: []api.CropGroup{}, WorkUnit: api.WorkUnitHa}}, 0, &m)
 		return m
 	}
@@ -162,8 +160,6 @@ func setup(t *testing.T) *env {
 		Group: api.MaterialGroupPesticide, Unit: "chai"}}, 0, &e.thuoc)
 	e.worker = e.staffProfile("Nguyễn Văn Máy", "0911000001", "079000000001")
 	e.other = e.staffProfile("Lê Thị Ruộng", "0911000002", "079000000002")
-	// Cán bộ "Nguyễn Văn Máy" có tài khoản app (nhận thông báo).
-	exec(`UPDATE staff_profile SET user_id = $1 WHERE id = $2`, staffA, e.worker.Id)
 	e.ok(write(http.MethodPost, "/v1/staff/teams", e.mA, htxA, api.TeamInput{Id: ptr(uuid.Must(uuid.NewV7())), Name: "Tổ Ấp 3",
 		MemberIds: []uuid.UUID{e.worker.Id, e.other.Id}}), http.StatusCreated, &e.team)
 	// Nhập 10 chai thuốc vào kho HTX A.
@@ -178,7 +174,7 @@ func (e *env) staffProfile(name, phone, cccd string) api.StaffProfile {
 	e.t.Helper()
 	var out api.StaffProfile
 	e.ok(write(http.MethodPost, "/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: name, Phone: &phone,
-		NationalId: &cccd, ParcelIds: []uuid.UUID{}}), http.StatusCreated, &out)
+		NationalId: &cccd}), http.StatusCreated, &out)
 	return out
 }
 
@@ -387,6 +383,15 @@ func TestMaterialSale(t *testing.T) {
 	if issue.Purpose != api.IssuePurposeSale || *issue.Total != "240000" || issue.StaffId != e.worker.Id || *issue.Payment != api.PaymentStatusDebt {
 		t.Fatalf("phiếu xuất = %+v", issue)
 	}
+	// Phiếu xuất do dịch vụ lập không hủy ở màn kho: tồn, phiếu xuất và dịch vụ giữ nguyên.
+	e.fail(write(http.MethodPost, "/v1/inventory/issues/"+sold.IssueId.String()+"/cancel", e.mA, htxA, api.CancelInput{Reason: "Hủy ở kho"}),
+		http.StatusConflict, shared.CodeIssueFromService)
+	e.ok(get("/v1/inventory/issues/"+sold.IssueId.String(), e.mA, htxA), http.StatusOK, &issue)
+	var kept api.ServiceTicket
+	e.ok(get("/v1/services/"+sold.Id.String(), e.mA, htxA), http.StatusOK, &kept)
+	if e.stock() != "6" || issue.Cancelled || kept.Cancelled {
+		t.Fatalf("sau hủy ở kho bị chặn: tồn %s, phiếu xuất hủy %v, dịch vụ hủy %v", e.stock(), issue.Cancelled, kept.Cancelled)
+	}
 	// Bán vật tư cho tổ: không cho (phiếu xuất theo cán bộ).
 	team := sale("1")
 	team.StaffId, team.TeamId, team.Payment = nil, &e.team.Id, api.PaymentStatusPaid
@@ -467,14 +472,13 @@ func TestDebtAndTeam(t *testing.T) {
 		t.Fatalf("công nợ sau hủy = %+v", debt)
 	}
 
-	// Thông báo cho cán bộ có tài khoản.
-	var title, body string
-	if err := e.pool.QueryRow(context.Background(), `SELECT title, body FROM notification WHERE user_id = $1 AND type = 'service_charge'`,
-		staffA).Scan(&title, &body); err != nil {
+	// Thành viên HTX không dùng app: không gửi thông báo tiền dịch vụ (09/12).
+	var notes int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM notification WHERE type = 'service_charge'`).Scan(&notes); err != nil {
 		t.Fatal(err)
 	}
-	if title != "Gặt lúa · "+svc.Code || body != "Ngày làm 05/12/2026 · 1.800.000 đ · ghi nợ" {
-		t.Fatalf("thông báo = %q %q", title, body)
+	if notes != 0 {
+		t.Fatalf("thông báo tiền dịch vụ = %d", notes)
 	}
 
 	// Tổ: Ghi nợ bị chặn, Đã thu được; tổ có 2 thành viên.
@@ -489,15 +493,30 @@ func TestDebtAndTeam(t *testing.T) {
 		t.Fatalf("dịch vụ tổ = %+v", out)
 	}
 
-	// Kiểm form: thiếu người nhận, loại máy, ngày công, tên loại tự tạo.
+	// Kiểm form: thiếu người nhận, ngày công, tên loại tự tạo; loại máy không bắt buộc (D09-10).
 	bad := api.ServiceInput{Id: uuid.Must(uuid.NewV7()), Kind: api.ServiceKindCustom, WorkOn: d("2026-12-08"), UnitPrice: "1", Payment: api.PaymentStatusPaid}
 	got := e.invalid(write(http.MethodPost, "/v1/services", e.mA, htxA, bad))
-	for _, f := range []string{"staffId", "customName", "workDays", "machineTypeId", "machineSource"} {
+	for _, f := range []string{"staffId", "customName", "workDays"} {
 		if got[f] == "" {
 			t.Errorf("thiếu lỗi %s: %v", f, got)
 		}
 	}
-	if got["staffId"] != "Chưa chọn cán bộ HTX nhận dịch vụ" {
+	if got["machineTypeId"] != "" || got["machineSource"] != "" {
+		t.Errorf("loại máy không bắt buộc: %v", got)
+	}
+	// Có loại máy mà thiếu nguồn máy thì vẫn báo lỗi nguồn.
+	half := e.machineIn(api.ServiceKindPlow, e.plow, api.MachineSourceOwn, "2026-12-11", "1", "1000000")
+	half.MachineSource = nil
+	if got := e.invalid(write(http.MethodPost, "/v1/services", e.mA, htxA, half)); got["machineSource"] == "" {
+		t.Errorf("thiếu nguồn máy: %v", got)
+	}
+	// Thuê máy cày không chọn loại máy vẫn lưu được.
+	noMachine := e.machineIn(api.ServiceKindPlow, e.plow, api.MachineSourceOwn, "2026-12-11", "2", "900000")
+	noMachine.MachineTypeId, noMachine.MachineSource = nil, nil
+	if out := e.create(noMachine); out.MachineTypeId != nil || out.Amount != "1800000" {
+		t.Errorf("thuê máy không chọn loại máy = %+v", out)
+	}
+	if got["staffId"] != "Chưa chọn thành viên HTX nhận dịch vụ" {
 		t.Errorf("câu lỗi người nhận = %q", got["staffId"])
 	}
 }
@@ -601,8 +620,54 @@ func TestPermissionAndIsolation(t *testing.T) {
 	if got := e.invalid(write(http.MethodPost, "/v1/services", e.mB, htxB, other)); got["staffId"] == "" {
 		t.Fatalf("cán bộ HTX khác = %v", got)
 	}
+	// Id phiếu, id khoản thu đã có ở HTX A: HTX B gửi cùng id bị CONFLICT, dữ liệu A giữ nguyên.
+	var staffB api.StaffProfile
+	e.ok(write(http.MethodPost, "/v1/staff", e.mB, htxB, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: "Trần Văn Bê",
+		Phone: ptr("0911000009"), NationalId: ptr("079000000009")}), http.StatusCreated, &staffB)
+	dup := e.machineIn(api.ServiceKindPlow, e.plow, api.MachineSourceRented, "2026-12-04", "1", "1")
+	dup.Id, dup.StaffId = svc.Id, &staffB.Id
+	e.fail(write(http.MethodPost, "/v1/services", e.mB, htxB, dup), http.StatusConflict, shared.CodeConflict)
+	payA := uuid.Must(uuid.NewV7())
+	e.ok(write(http.MethodPost, "/v1/services/"+svc.Id.String()+"/payments", e.mA, htxA,
+		api.PaymentInput{Id: payA, Amount: "1000", PaidOn: d("2026-12-08")}), http.StatusCreated, nil)
+	dup.Id = uuid.Must(uuid.NewV7())
+	var svcB api.ServiceTicket
+	e.ok(write(http.MethodPost, "/v1/services", e.mB, htxB, dup), http.StatusCreated, &svcB)
+	e.fail(write(http.MethodPost, "/v1/services/"+svcB.Id.String()+"/payments", e.mB, htxB,
+		api.PaymentInput{Id: payA, Amount: "1", PaidOn: d("2026-12-08")}), http.StatusConflict, shared.CodeConflict)
+	var a api.ServiceTicket
+	e.ok(get("/v1/services/"+svc.Id.String(), e.mA, htxA), http.StatusOK, &a)
+	if a.Cancelled || a.Paid != "1000" || a.StaffId == nil || *a.StaffId != e.worker.Id {
+		t.Fatalf("phiếu HTX A bị đổi: %+v", a)
+	}
 	// Không có Idempotency-Key: bị chặn.
 	q := write(http.MethodPost, "/v1/services", e.mA, htxA, e.machineIn(api.ServiceKindPlow, e.plow, api.MachineSourceRented, "2026-12-03", "1", "1"))
 	q.key = ""
 	e.fail(q, http.StatusBadRequest, shared.CodeIdempotencyKeyRequired)
+}
+
+// Thành tiền (ngày công hay số lượng × đơn giá) vượt trần tiền thì báo lỗi ở ô tương ứng, không lưu số tràn int64.
+func TestAmountOverflow(t *testing.T) {
+	e := setup(t)
+	huge := "999999999999999"
+	got := e.invalid(write(http.MethodPost, "/v1/services", e.mA, htxA,
+		e.machineIn(api.ServiceKindPlow, e.plow, api.MachineSourceRented, "2026-12-08", "99999999999", huge)))
+	if got["workDays"] != "Thành tiền quá lớn" {
+		t.Errorf("ngày công tràn: %v", got)
+	}
+	qty := "5"
+	got = e.invalid(write(http.MethodPost, "/v1/services", e.mA, htxA, api.ServiceInput{Id: uuid.Must(uuid.NewV7()),
+		Kind: api.ServiceKindMaterial, StaffId: &e.worker.Id, WorkOn: d("2026-12-08"), MaterialId: &e.thuoc.Id, Qty: &qty, UnitPrice: huge,
+		Payment: api.PaymentStatusDebt}))
+	if got["qty"] != "Thành tiền quá lớn" {
+		t.Errorf("bán vật tư tràn: %v", got)
+	}
+	var n int
+	if err := e.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM service_ticket) + (SELECT count(*) FROM stock_issue)`).
+		Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 || e.stock() != "10" {
+		t.Fatalf("đã lưu %d phiếu tràn, tồn %s", n, e.stock())
+	}
 }

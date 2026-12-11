@@ -3,6 +3,7 @@ package report
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math/big"
 	"slices"
 
@@ -88,8 +89,75 @@ func orZero(r *big.Rat) *big.Rat {
 
 var unitOrder = []api.YieldUnit{api.YieldUnitTon, api.YieldUnitKg, api.YieldUnitFruit, api.YieldUnitBunch}
 
+// headsOut đọc tổng số con xuất chuồng các đợt chưa xóa của mỗi kế hoạch vật nuôi.
+func (s *service) headsOut(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]*big.Rat, error) {
+	out := map[uuid.UUID]*big.Rat{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+SELECT plan_id, sum(head_count) FROM harvest_batch
+WHERE htx_id = $1 AND plan_id = ANY($2) AND deleted_at IS NULL AND head_count IS NOT NULL GROUP BY plan_id`, htxID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("report: đọc số con xuất chuồng: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			id uuid.UUID
+			n  int64
+		)
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, fmt.Errorf("report: đọc số con xuất chuồng: %w", err)
+		}
+		out[id] = big.NewRat(n, 1)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("report: đọc số con xuất chuồng: %w", err)
+	}
+	return out, nil
+}
+
+// yieldKey là khóa gom năng suất: cây trồng theo đơn vị; vật nuôi theo tên vật nuôi và đơn vị.
+type yieldKey struct {
+	staff uuid.UUID
+	kind  api.PlanKind
+	name  string
+	unit  api.YieldUnit
+}
+
+// yieldAcc cộng sản lượng với diện tích (cây trồng) hoặc số con xuất chuồng (vật nuôi).
+type yieldAcc struct{ qty, base *big.Rat }
+
+func (a *yieldAcc) row(k yieldKey) api.YieldRow {
+	r := api.YieldRow{Kind: k.kind, Unit: k.unit, Quantity: fmtQty(a.qty)}
+	base, per := fmtQty(a.base), fmtQty(div(a.qty, a.base))
+	if k.kind == api.PlanKindLivestock {
+		name := k.name
+		r.Name, r.HeadOut, r.PerHead = &name, &base, &per
+		return r
+	}
+	r.AreaHa, r.PerHa = &base, &per
+	return r
+}
+
+// yieldLess xếp dòng: cây trồng trước theo đơn vị, rồi vật nuôi theo tên, đơn vị.
+func yieldLess(a, b yieldKey) int {
+	if a.kind != b.kind {
+		if a.kind == api.PlanKindCrop {
+			return -1
+		}
+		return 1
+	}
+	if c := compareText(a.name, b.name); c != 0 {
+		return c
+	}
+	return slices.Index(unitOrder, a.unit) - slices.Index(unitOrder, b.unit)
+}
+
 // Yield là DDNangSuat (FN-30 B4): năng suất = sản lượng / diện tích kế hoạch theo đơn vị của giống (BR-04), chỉ kế
-// hoạch đã có đợt thu; không so mức quy ước (G8-02).
+// hoạch đã có đợt thu; không so mức quy ước (G8-02). Kế hoạch vật nuôi không có diện tích: tính khối lượng mỗi con
+// xuất chuồng, mỗi vật nuôi một dòng; vật tư trên 1 ha và năng suất qua các vụ chỉ tính kế hoạch cây trồng.
 func (s *service) Yield(ctx context.Context, htxID uuid.UUID, f Filter) (api.YieldReport, error) {
 	sc, err := s.load(ctx, htxID, f)
 	if err != nil {
@@ -101,35 +169,37 @@ func (s *service) Yield(ctx context.Context, htxID uuid.UUID, f Filter) (api.Yie
 	if err != nil {
 		return out, err
 	}
-	type acc struct{ qty, area *big.Rat }
-	type key struct {
-		staff uuid.UUID
-		unit  api.YieldUnit
+	heads, err := s.headsOut(ctx, htxID, sc.planIDs())
+	if err != nil {
+		return out, err
 	}
-	rows, totals := map[key]*acc{}, map[api.YieldUnit]*acc{}
+	rows, totals := map[yieldKey]*yieldAcc{}, map[yieldKey]*yieldAcc{}
+	acc := func(m map[yieldKey]*yieldAcc, k yieldKey) *yieldAcc {
+		a := m[k]
+		if a == nil {
+			a = &yieldAcc{qty: zero(), base: zero()}
+			m[k] = a
+		}
+		return a
+	}
 	for _, p := range sc.Plans {
 		q, ok := hv[p.ID]
 		if !ok {
 			continue
 		}
-		t := totals[p.Unit]
-		if t == nil {
-			t = &acc{qty: zero(), area: zero()}
-			totals[p.Unit] = t
+		k := yieldKey{kind: api.PlanKindCrop, unit: p.Unit}
+		base := p.Area
+		if p.Kind == api.PlanKindLivestock {
+			k.kind, k.name, base = api.PlanKindLivestock, p.CropName, orZero(heads[p.ID])
 		}
+		t := acc(totals, k)
 		for _, pt := range sc.portions(p.ID) {
-			k := key{staffKey(pt.Staff), p.Unit}
-			a := rows[k]
-			if a == nil {
-				a = &acc{qty: zero(), area: zero()}
-				rows[k] = a
-			}
-			a.qty, a.area = add(a.qty, mul(q, pt.Frac)), add(a.area, mul(p.Area, pt.Frac))
-			t.qty, t.area = add(t.qty, mul(q, pt.Frac)), add(t.area, mul(p.Area, pt.Frac))
+			sk := k
+			sk.staff = staffKey(pt.Staff)
+			a := acc(rows, sk)
+			a.qty, a.base = add(a.qty, mul(q, pt.Frac)), add(a.base, mul(base, pt.Frac))
+			t.qty, t.base = add(t.qty, mul(q, pt.Frac)), add(t.base, mul(base, pt.Frac))
 		}
-	}
-	row := func(u api.YieldUnit, a *acc) api.YieldRow {
-		return api.YieldRow{Unit: u, Quantity: fmtQty(a.qty), AreaHa: fmtQty(a.area), PerHa: fmtQty(div(a.qty, a.area))}
 	}
 	staffKeys := map[uuid.UUID]bool{}
 	for k := range rows {
@@ -139,28 +209,49 @@ func (s *service) Yield(ctx context.Context, htxID uuid.UUID, f Filter) (api.Yie
 	for k := range staffKeys {
 		keys = append(keys, k)
 	}
-	for _, k := range sc.staffOrder(keys) {
-		for _, u := range unitOrder {
-			if a := rows[key{k, u}]; a != nil {
-				r := row(u, a)
-				ref := sc.ref(k)
-				r.Staff = &ref
-				out.Items = append(out.Items, r)
+	for _, st := range sc.staffOrder(keys) {
+		var mine []yieldKey
+		for k := range rows {
+			if k.staff == st {
+				mine = append(mine, k)
 			}
 		}
-	}
-	for _, u := range unitOrder {
-		if a := totals[u]; a != nil {
-			out.Totals = append(out.Totals, row(u, a))
+		slices.SortFunc(mine, yieldLess)
+		for _, k := range mine {
+			r := rows[k].row(k)
+			ref := sc.ref(st)
+			r.Staff = &ref
+			out.Items = append(out.Items, r)
 		}
 	}
+	tkeys := make([]yieldKey, 0, len(totals))
+	for k := range totals {
+		tkeys = append(tkeys, k)
+	}
+	slices.SortFunc(tkeys, yieldLess)
+	for _, k := range tkeys {
+		out.Totals = append(out.Totals, totals[k].row(k))
+	}
 
+	if out.Materials, err = s.materialsPerHa(ctx, htxID, sc); err != nil {
+		return out, err
+	}
+	out.History, err = s.yieldHistory(ctx, htxID, sc.Season, f.VarietyID)
+	return out, err
+}
+
+// materialsPerHa là vật tư giống, phân (kg) trên 1 ha của kế hoạch cây trồng, theo thành viên và cả HTX.
+func (s *service) materialsPerHa(ctx context.Context, htxID uuid.UUID, all scope) ([]api.MaterialPerHa, error) {
+	sc := all
+	sc.Shares = maps.Clone(all.Shares)
+	sc.onlyCrops()
+	out := []api.MaterialPerHa{}
 	seed, fert, err := s.kgMaterials(ctx, htxID, sc.planIDs())
 	if err != nil {
 		return out, err
 	}
 	type mat struct{ seed, fert, area *big.Rat }
-	ms, all := map[uuid.UUID]*mat{}, &mat{seed: zero(), fert: zero(), area: zero()}
+	ms, sum := map[uuid.UUID]*mat{}, &mat{seed: zero(), fert: zero(), area: zero()}
 	for _, p := range sc.Plans {
 		for _, pt := range sc.portions(p.ID) {
 			k := staffKey(pt.Staff)
@@ -171,7 +262,7 @@ func (s *service) Yield(ctx context.Context, htxID uuid.UUID, f Filter) (api.Yie
 			}
 			sd, fe, ar := mul(orZero(seed[p.ID]), pt.Frac), mul(orZero(fert[p.ID]), pt.Frac), mul(p.Area, pt.Frac)
 			m.seed, m.fert, m.area = add(m.seed, sd), add(m.fert, fe), add(m.area, ar)
-			all.seed, all.fert, all.area = add(all.seed, sd), add(all.fert, fe), add(all.area, ar)
+			sum.seed, sum.fert, sum.area = add(sum.seed, sd), add(sum.fert, fe), add(sum.area, ar)
 		}
 	}
 	mkeys := make([]uuid.UUID, 0, len(ms))
@@ -180,19 +271,18 @@ func (s *service) Yield(ctx context.Context, htxID uuid.UUID, f Filter) (api.Yie
 	}
 	for _, k := range sc.staffOrder(mkeys) {
 		m := ms[k]
-		out.Materials = append(out.Materials, api.MaterialPerHa{Staff: sc.ref(k), SeedKgPerHa: fmtQty(div(m.seed, m.area)),
+		out = append(out, api.MaterialPerHa{Staff: sc.ref(k), SeedKgPerHa: fmtQty(div(m.seed, m.area)),
 			FertilizerKgPerHa: fmtQty(div(m.fert, m.area))})
 	}
 	if len(sc.Plans) > 0 {
-		out.Materials = append(out.Materials, api.MaterialPerHa{Staff: api.ReportStaffRef{}, SeedKgPerHa: fmtQty(div(all.seed, all.area)),
-			FertilizerKgPerHa: fmtQty(div(all.fert, all.area))})
+		out = append(out, api.MaterialPerHa{Staff: api.ReportStaffRef{}, SeedKgPerHa: fmtQty(div(sum.seed, sum.area)),
+			FertilizerKgPerHa: fmtQty(div(sum.fert, sum.area))})
 	}
-
-	out.History, err = s.yieldHistory(ctx, htxID, sc.Season, f.VarietyID)
-	return out, err
+	return out, nil
 }
 
-// yieldHistory là năng suất của 5 vụ gần nhất có sản lượng, tới vụ đang xem, cũ trước.
+// yieldHistory là năng suất của 5 vụ gần nhất có sản lượng, tới vụ đang xem, cũ trước; chỉ kế hoạch cây trồng (năng
+// suất theo ha).
 func (s *service) yieldHistory(ctx context.Context, htxID uuid.UUID, cur api.SeasonWindow, variety *uuid.UUID) ([]api.YieldHistory, error) {
 	list, err := s.seasons.ReportSeasons(ctx, htxID)
 	if err != nil {
@@ -202,7 +292,7 @@ func (s *service) yieldHistory(ctx context.Context, htxID uuid.UUID, cur api.Sea
 SELECT p.season_id, p.yield_unit, sum(h.q)::text, sum(p.area_ha)::text
 FROM plan p JOIN (SELECT plan_id, sum(quantity) q FROM harvest_batch WHERE htx_id = $1 AND deleted_at IS NULL GROUP BY plan_id) h
   ON h.plan_id = p.id
-WHERE p.htx_id = $1 AND ($2::uuid IS NULL OR p.variety_id = $2)
+WHERE p.htx_id = $1 AND p.kind = 'crop' AND ($2::uuid IS NULL OR p.variety_id = $2)
 GROUP BY p.season_id, p.yield_unit`, htxID, variety)
 	if err != nil {
 		return nil, fmt.Errorf("report: đọc năng suất các vụ: %w", err)

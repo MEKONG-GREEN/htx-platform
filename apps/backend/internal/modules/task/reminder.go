@@ -46,10 +46,10 @@ func (s *service) Reminders(ctx context.Context) error {
 }
 
 type marked struct {
-	id, createdBy   uuid.UUID
-	title           string
-	staffID, teamID *uuid.UUID
-	dueOn           time.Time
+	id, createdBy uuid.UUID
+	title         string
+	assigneeID    uuid.UUID
+	dueOn         time.Time
 }
 
 func (s *service) mark(ctx context.Context, htxID uuid.UUID, sql string, args ...any) ([]marked, error) {
@@ -61,7 +61,7 @@ func (s *service) mark(ctx context.Context, htxID uuid.UUID, sql string, args ..
 	var out []marked
 	for rows.Next() {
 		var m marked
-		if err := rows.Scan(&m.id, &m.title, &m.staffID, &m.teamID, &m.dueOn, &m.createdBy); err != nil {
+		if err := rows.Scan(&m.id, &m.title, &m.assigneeID, &m.dueOn, &m.createdBy); err != nil {
 			return nil, fmt.Errorf("task: đánh dấu nhắc việc: %w", err)
 		}
 		out = append(out, m)
@@ -78,31 +78,28 @@ func (s *service) remindHtx(ctx context.Context, htxID uuid.UUID, now, today tim
 		var err error
 		due, err = s.mark(ctx, htxID, `
 UPDATE task SET due_reminded_at = $2 WHERE htx_id = $1 AND status = ANY($3) AND due_on = $4 AND due_reminded_at IS NULL
-RETURNING id, title, staff_id, team_id, due_on, created_by`, now, openStatuses, today.AddDate(0, 0, 1))
+RETURNING id, title, assignee_id, due_on, created_by`, now, openStatuses, today.AddDate(0, 0, 1))
 		if err != nil {
 			return err
 		}
 	}
 	late, err := s.mark(ctx, htxID, `
 UPDATE task SET overdue_notified_at = $2 WHERE htx_id = $1 AND status = ANY($3) AND due_on < $4 AND overdue_notified_at IS NULL
-RETURNING id, title, staff_id, team_id, due_on, created_by`, now, openStatuses, today)
+RETURNING id, title, assignee_id, due_on, created_by`, now, openStatuses, today)
 	if err != nil {
 		return err
 	}
 	if len(due) == 0 && len(late) == 0 {
 		return nil
 	}
-	p, err := s.people(ctx, htxID)
-	if err != nil {
-		return err
-	}
+	var p people
 	for _, m := range due {
-		t := row{staffID: m.staffID, teamID: m.teamID}
+		t := row{assigneeID: m.assigneeID}
 		s.notifyUsers(ctx, htxID, p.recipients(t), uuid.Nil, notification.Draft{Type: api.NotificationTypeTaskDue,
 			Title: "Việc đến hạn ngày mai: " + m.title, Body: "Hạn " + m.dueOn.Format("02/01/2006"), Link: link(m.id)})
 	}
 	for _, m := range late {
-		t := row{staffID: m.staffID, teamID: m.teamID}
+		t := row{assigneeID: m.assigneeID}
 		s.notifyUsers(ctx, htxID, append(p.recipients(t), m.createdBy), uuid.Nil, notification.Draft{Type: api.NotificationTypeTaskOverdue,
 			Title: "Việc quá hạn: " + m.title, Body: "Hạn " + m.dueOn.Format("02/01/2006") + " chưa xong", Link: link(m.id)})
 	}

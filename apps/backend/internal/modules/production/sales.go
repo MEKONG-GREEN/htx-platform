@@ -16,7 +16,11 @@ import (
 
 // SalesPlan là kế hoạch kèm sản lượng để bán.
 type SalesPlan struct {
-	ID          uuid.UUID
+	ID uuid.UUID
+	// Kind là cây trồng hoặc vật nuôi; kế hoạch vật nuôi có HeadCount (số con), CropName là tên vật nuôi, VarietyName là
+	// tên giống, AreaHa là 0.
+	Kind        api.PlanKind
+	HeadCount   *int
 	CropName    string
 	CropGroup   api.CropGroup
 	VarietyID   uuid.UUID
@@ -32,22 +36,20 @@ type SalesPlan struct {
 	Harvested *string
 	// FirstHarvest, LastHarvest là ngày thu hoạch đầu, cuối (tem QR, trang truy xuất).
 	FirstHarvest, LastHarvest *time.Time
-	ParcelIDs                 []uuid.UUID
 }
 
 const salesPlanCols = `
-SELECT p.id, p.crop_name, p.crop_group, p.variety_id, p.variety_name, p.season_kind, p.season_year, p.process_code, p.yield_unit,
+SELECT p.id, p.kind, p.head_count, p.crop_name, p.crop_group, COALESCE(p.variety_id, p.livestock_breed_id), p.variety_name, p.season_kind, p.season_year, p.process_code, p.yield_unit,
        p.area_ha::text, p.status, p.expected_yield::text,
        (SELECT sum(b.quantity)::text FROM harvest_batch b WHERE b.htx_id = p.htx_id AND b.plan_id = p.id AND b.deleted_at IS NULL),
        (SELECT min(b.harvested_on) FROM harvest_batch b WHERE b.htx_id = p.htx_id AND b.plan_id = p.id AND b.deleted_at IS NULL),
-       (SELECT max(b.harvested_on) FROM harvest_batch b WHERE b.htx_id = p.htx_id AND b.plan_id = p.id AND b.deleted_at IS NULL),
-       COALESCE((SELECT array_agg(pp.parcel_id ORDER BY pp.parcel_id) FROM plan_parcel pp WHERE pp.htx_id = p.htx_id AND pp.plan_id = p.id), '{}')
+       (SELECT max(b.harvested_on) FROM harvest_batch b WHERE b.htx_id = p.htx_id AND b.plan_id = p.id AND b.deleted_at IS NULL)
 FROM plan p`
 
 func scanSalesPlan(row pgx.Row) (SalesPlan, error) {
 	var p SalesPlan
-	err := row.Scan(&p.ID, &p.CropName, &p.CropGroup, &p.VarietyID, &p.VarietyName, &p.SeasonKind, &p.SeasonYear, &p.ProcessCode,
-		&p.YieldUnit, &p.AreaHa, &p.Status, &p.Expected, &p.Harvested, &p.FirstHarvest, &p.LastHarvest, &p.ParcelIDs)
+	err := row.Scan(&p.ID, &p.Kind, &p.HeadCount, &p.CropName, &p.CropGroup, &p.VarietyID, &p.VarietyName, &p.SeasonKind, &p.SeasonYear, &p.ProcessCode,
+		&p.YieldUnit, &p.AreaHa, &p.Status, &p.Expected, &p.Harvested, &p.FirstHarvest, &p.LastHarvest)
 	if err != nil {
 		return p, err
 	}

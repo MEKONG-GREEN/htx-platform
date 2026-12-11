@@ -42,6 +42,22 @@ func TestLoadAPIDefaultsForDevelopment(t *testing.T) {
 	if !slices.Equal(c.CORSOrigins, []string{"http://localhost:3000"}) {
 		t.Errorf("CORSOrigins = %v", c.CORSOrigins)
 	}
+	if c.TrustedProxies != nil {
+		t.Errorf("không có API_TRUSTED_PROXIES thì không tin proxy nào, có %v", c.TrustedProxies)
+	}
+}
+
+func TestLoadAPIReadsTrustedProxies(t *testing.T) {
+	c, err := config.LoadAPI(env(map[string]string{
+		"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+		"API_TRUSTED_PROXIES": " 10.0.0.0/8, 192.168.1.10 ,, ::1 ",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(c.TrustedProxies, []string{"10.0.0.0/8", "192.168.1.10", "::1"}) {
+		t.Errorf("TrustedProxies = %v", c.TrustedProxies)
+	}
 }
 
 func TestLoadAPIReadsValues(t *testing.T) {
@@ -59,6 +75,7 @@ func TestLoadAPIReadsValues(t *testing.T) {
 		"SMTP_PORT":                    "1025",
 		"SMTP_FROM":                    "HTX <no-reply@example.vn>",
 		"PUBLIC_WEB_URL":               "https://htx.example.vn/",
+		"API_TRUSTED_PROXIES":          "10.0.0.5",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -153,6 +170,14 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 			want: []string{"WEATHER_PROVIDER"},
 		},
 		{
+			name: "Open-Meteo miễn phí ở production",
+			env: map[string]string{
+				"APP_ENV": "production", "API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+				"API_CORS_ORIGINS": "https://a.example.vn", "WEATHER_PROVIDER": "openmeteo",
+			},
+			want: []string{"WEATHER_PROVIDER"},
+		},
+		{
 			name: "nguồn thời tiết lạ",
 			env:  map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret, "WEATHER_PROVIDER": "abc"},
 			want: []string{"WEATHER_PROVIDER"},
@@ -167,6 +192,50 @@ func TestLoadAPIFailsClosed(t *testing.T) {
 			env: map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret, "S3_ENDPOINT": "http://localhost:9000/x",
 				"S3_BUCKET": "b", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "s"},
 			want: []string{"S3_ENDPOINT"},
+		},
+		{
+			name: "proxy tin cậy không phải IP/CIDR",
+			env: map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+				"API_TRUSTED_PROXIES": "10.0.0.0/8, proxy.example.vn"},
+			want: []string{"API_TRUSTED_PROXIES", "proxy.example.vn"},
+		},
+		{
+			name: "production thiếu proxy tin cậy",
+			env: map[string]string{
+				"APP_ENV": "production", "API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+				"API_CORS_ORIGINS": "https://a.example.vn", "PUBLIC_WEB_URL": "https://htx.example.vn",
+			},
+			want: []string{"API_TRUSTED_PROXIES", "production"},
+		},
+		{
+			name: "production proxy tin cậy 0.0.0.0/0",
+			env:  prodEnv(map[string]string{"API_TRUSTED_PROXIES": "10.0.0.5, 0.0.0.0/0"}),
+			want: []string{"API_TRUSTED_PROXIES", "0.0.0.0/0", "quá rộng"},
+		},
+		{
+			name: "production proxy tin cậy ::/0",
+			env:  prodEnv(map[string]string{"API_TRUSTED_PROXIES": "::/0"}),
+			want: []string{"API_TRUSTED_PROXIES", "::/0", "quá rộng"},
+		},
+		{
+			name: "production proxy tin cậy IPv4 rộng hơn /8",
+			env:  prodEnv(map[string]string{"API_TRUSTED_PROXIES": "10.0.0.0/7"}),
+			want: []string{"10.0.0.0/7", "quá rộng"},
+		},
+		{
+			name: "production proxy tin cậy IPv6 rộng hơn /16",
+			env:  prodEnv(map[string]string{"API_TRUSTED_PROXIES": "2001::/15"}),
+			want: []string{"2001::/15", "quá rộng"},
+		},
+		{
+			name: "production proxy tin cậy IPv4 dạng IPv6 rộng",
+			env:  prodEnv(map[string]string{"API_TRUSTED_PROXIES": "::ffff:0.0.0.0/96"}),
+			want: []string{"::ffff:0.0.0.0/96", "quá rộng"},
+		},
+		{
+			name: "proxy tin cậy CIDR sai",
+			env:  map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret, "API_TRUSTED_PROXIES": "10.0.0.0/99"},
+			want: []string{"API_TRUSTED_PROXIES"},
 		},
 		{
 			name: "URL DB sai scheme",
@@ -216,5 +285,53 @@ func TestLoadBaseAcceptsPinoLevels(t *testing.T) {
 		if err != nil || b.LogLevel != want {
 			t.Errorf("%s → %v, %v; muốn %v", in, b.LogLevel, err, want)
 		}
+	}
+}
+
+// Khóa mẫu công khai của .env.example: production từ chối, development vẫn nhận.
+func TestLoadAPIRejectsSampleJWTSecretInProduction(t *testing.T) {
+	const sample = "dev-only-secret-change-me-dev-only-secret"
+	for _, s := range []string{sample, "DEV-ONLY-khoa-khac-nhung-van-du-32-ky-tu"} {
+		_, err := config.LoadAPI(env(prodEnv(map[string]string{"API_TRUSTED_PROXIES": "10.0.0.5", "API_JWT_SECRET": s})))
+		if err == nil || !strings.Contains(err.Error(), "API_JWT_SECRET") {
+			t.Fatalf("production nhận khóa mẫu: %v", err)
+		}
+		if strings.Contains(err.Error(), s) {
+			t.Errorf("lỗi lộ khóa: %q", err)
+		}
+	}
+	if _, err := config.LoadAPI(env(map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": sample})); err != nil {
+		t.Fatalf("development phải nhận khóa mẫu: %v", err)
+	}
+	c, err := config.LoadAPI(env(prodEnv(map[string]string{"API_TRUSTED_PROXIES": "10.0.0.5", "API_JWT_SECRET": "q8Zr3Kx7Lw2Np9Tv4Hs6Jd1Fb5Gm0Yc8Ue3Ra7Wx"})))
+	if err != nil || len(c.Auth.JWTSecret) != 40 {
+		t.Fatalf("production phải nhận khóa ngẫu nhiên 40 ký tự: %v", err)
+	}
+}
+
+// prodEnv là cấu hình production đủ biến bắt buộc, ghi đè bằng extra.
+func prodEnv(extra map[string]string) map[string]string {
+	m := map[string]string{
+		"APP_ENV": "production", "API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,
+		"API_CORS_ORIGINS": "https://a.example.vn", "PUBLIC_WEB_URL": "https://htx.example.vn",
+	}
+	for k, v := range extra {
+		m[k] = v
+	}
+	return m
+}
+
+// Production nhận dải proxy hẹp đúng ngưỡng (/8, /16); development vẫn nhận dải rộng (máy dev, docker).
+func TestLoadAPITrustedProxyRanges(t *testing.T) {
+	c, err := config.LoadAPI(env(prodEnv(map[string]string{"API_TRUSTED_PROXIES": "10.0.0.0/8, 2001:db8::/16, 192.168.1.10, ::1"})))
+	if err != nil {
+		t.Fatalf("production dải đúng ngưỡng: %v", err)
+	}
+	if len(c.TrustedProxies) != 4 {
+		t.Errorf("proxy tin cậy: %v", c.TrustedProxies)
+	}
+	c, err = config.LoadAPI(env(map[string]string{"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret, "API_TRUSTED_PROXIES": "0.0.0.0/0"}))
+	if err != nil || len(c.TrustedProxies) != 1 {
+		t.Errorf("development nhận 0.0.0.0/0: %v %v", c.TrustedProxies, err)
 	}
 }

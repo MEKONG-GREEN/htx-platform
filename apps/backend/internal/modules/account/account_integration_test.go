@@ -127,7 +127,7 @@ func setup(t *testing.T) *env {
 	r := httpserver.NewRouter(httpserver.Options{Logger: logger})
 	requireUser, requireAdmin := auth.RequireUser(tokens), access.NewGuard(pool).RequirePlatformAdmin()
 	clock := func() time.Time { return now }
-	h := htx.New(pool, clock, nil)
+	h := htx.New(pool, clock)
 	h.Register(r, requireUser, requireAdmin)
 	mailer := &fakeMailer{}
 	account.New(account.Deps{Pool: pool, Htx: h.Service(), Mailer: mailer, Logger: logger, Now: clock}).
@@ -318,7 +318,7 @@ func TestCreateWithOtpOffReturnsPasswordOnce(t *testing.T) {
 	in.Password = ptr("matkhau123")
 	var out api.AccountCreated
 	e.ok(http.MethodPost, "/v1/admin/accounts", http.StatusCreated, in, &out)
-	if out.EmailSent || out.Password == nil || *out.Password != "matkhau123" || out.Account.MustChangePassword ||
+	if out.EmailSent || out.Password == nil || *out.Password != "matkhau123" || !out.Account.MustChangePassword ||
 		*out.Account.Activation != api.ActivationAdminSet || len(e.mailer.sent) != 0 {
 		t.Fatalf("công tắc Tắt: %+v, email %d", out, len(e.mailer.sent))
 	}
@@ -449,7 +449,7 @@ func TestResetPasswordsAndResend(t *testing.T) {
 	if _, err := e.pool.Exec(ctx, `UPDATE "user" SET failed_login_count = 3, locked_until = now() + interval '5 minutes' WHERE id = $1`, staffID); err != nil {
 		t.Fatal(err)
 	}
-	// Công tắc Tắt: mật khẩu chung Admin nhập, trả một lần, không bắt đổi.
+	// Công tắc Tắt: mật khẩu chung, trả một lần; là mật khẩu tạm nên lần đầu phải đổi.
 	e.setOtp(false)
 	var res api.PasswordResults
 	e.ok(http.MethodPost, "/v1/admin/accounts/reset-password", http.StatusOK,
@@ -460,6 +460,10 @@ func TestResetPasswordsAndResend(t *testing.T) {
 	var failed int
 	if err := e.pool.QueryRow(ctx, `SELECT failed_login_count FROM "user" WHERE id = $1 AND locked_until IS NULL`, staffID).Scan(&failed); err != nil || failed != 0 {
 		t.Errorf("chưa xóa đếm sai: %d %v", failed, err)
+	}
+	var mustChange bool
+	if err := e.pool.QueryRow(ctx, `SELECT must_change_password FROM "user" WHERE id = $1`, staffID).Scan(&mustChange); err != nil || !mustChange {
+		t.Errorf("đặt lại khi Tắt chưa bắt đổi mật khẩu: %v %v", mustChange, err)
 	}
 	e.fail(http.MethodPost, "/v1/admin/accounts/"+staffID.String()+"/resend-activation", e.admin, nil, http.StatusForbidden, shared.CodeOtpDisabled)
 	e.fail(http.MethodPost, "/v1/admin/accounts/reset-password", e.admin,

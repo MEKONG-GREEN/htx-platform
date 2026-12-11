@@ -263,8 +263,8 @@ func (s *service) prepare(ctx context.Context, in api.AccountInput, otpOn bool) 
 	var fe httpx.FieldErrors
 	p := checkProfile(&fe, in.FullName, in.Email, in.Role, in.Position, otpOn)
 	phone := platformauth.NormalizePhone(in.Phone)
-	if !platformauth.ValidPhone(phone) {
-		fe.Add("phone", "Số điện thoại phải đủ 10 số")
+	if !platformauth.ValidMobile(phone) {
+		fe.Add("phone", "Số điện thoại không hợp lệ: 10 số, đầu số di động 03, 05, 07, 08, 09")
 	}
 	var (
 		info *htx.Info

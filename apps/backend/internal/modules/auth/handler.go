@@ -10,12 +10,17 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	platformauth "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpserver"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/ratelimit"
 )
 
 // Handler nhận request HTTP và gọi Service.
 type Handler struct {
 	svc    Service
 	tokens *platformauth.Tokens
+	// Giới hạn theo tài khoản; nil là không giới hạn (Deps.AccountRateLimit tắt).
+	loginLimiter  *ratelimit.Limiter
+	forgotLimiter *ratelimit.Limiter
 }
 
 // NewHandler tạo handler.
@@ -53,6 +58,33 @@ func bind(c *gin.Context, v any) bool {
 	return true
 }
 
+// accountKey là khóa giới hạn theo tài khoản: SĐT hoặc email đã chuẩn hóa. Dữ liệu sai trả "" (service sẽ báo
+// VALIDATION_FAILED, không băm mật khẩu).
+func accountKey(login string) string {
+	id, ok := parseLogin(login)
+	switch {
+	case !ok:
+		return ""
+	case id.email != "":
+		return "email:" + id.email
+	default:
+		return "phone:" + id.phone
+	}
+}
+
+// allowAccount trừ một lượt của tài khoản; hết lượt thì trả 429 kèm Retry-After.
+func allowAccount(c *gin.Context, l *ratelimit.Limiter, login string) bool {
+	key := accountKey(login)
+	if l == nil || key == "" {
+		return true
+	}
+	if ok, retry := l.Allow(key); !ok {
+		httpserver.TooManyRequests(c, retry)
+		return false
+	}
+	return true
+}
+
 func currentUser(c *gin.Context) (platformauth.Principal, bool) {
 	p, ok := platformauth.CurrentUser(c)
 	if !ok {
@@ -63,7 +95,7 @@ func currentUser(c *gin.Context) (platformauth.Principal, bool) {
 
 func (h *Handler) login(c *gin.Context) {
 	var req api.LoginRequest
-	if !bind(c, &req) {
+	if !bind(c, &req) || !allowAccount(c, h.loginLimiter, req.Phone) {
 		return
 	}
 	res, err := h.svc.Login(c.Request.Context(), req)
@@ -135,7 +167,7 @@ func (h *Handler) changePassword(c *gin.Context) {
 
 func (h *Handler) forgotPassword(c *gin.Context) {
 	var req api.ForgotPasswordRequest
-	if !bind(c, &req) {
+	if !bind(c, &req) || !allowAccount(c, h.forgotLimiter, req.Login) {
 		return
 	}
 	if err := h.svc.ForgotPassword(c.Request.Context(), req.Login); err != nil {

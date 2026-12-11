@@ -1,7 +1,9 @@
 // Package qr là module Xác thực QR (BRD v1.8 FN-22; kế hoạch G6 và câu G6-12 Diệu duyệt 08/12/2026):
 //
-//   - Mã QR theo hợp đồng đã ký đủ 2 bên (AC-01, CONTRACT_NOT_SIGNED). Mã dạng HTX-{chữ đầu tên HTX}-HD{số}; tạo lại thì
-//     thêm -2, -3 và mã cũ hết hiệu lực ngay (BR-01). Mã duy nhất toàn hệ thống vì trang công khai không biết HTX.
+//   - Mã QR theo hợp đồng đã ký đủ 2 bên (AC-01, CONTRACT_NOT_SIGNED). Mã dạng HTX-{chữ đầu tên HTX}-HD{số}-{13 ký tự
+//     ngẫu nhiên Crockford base32} để trang công khai không dò được theo số hợp đồng; tạo lại thì sinh phần ngẫu nhiên
+//     mới và mã cũ hết hiệu lực ngay (BR-01). Mã cũ không có phần ngẫu nhiên vẫn tra được. Mã duy nhất toàn hệ thống vì
+//     trang công khai không biết HTX.
 //   - Trang truy xuất công khai /t/{mã}, không đăng nhập (AC-02): chỉ nhật ký đã xác nhận của kế hoạch gắn với hợp đồng,
 //     đọc lúc quét nên bước, ảnh mới hiện ngay (BR-02, BR-04); đếm lượt quét (BR-03). Không trả giá bán, công nợ, thông tin
 //     cá nhân cán bộ HTX.
@@ -35,7 +37,6 @@ type Plans interface {
 // Htx là phần HTX module cần; htx.Service thỏa.
 type Htx interface {
 	Profile(ctx context.Context, htxID uuid.UUID, canEdit bool) (api.HtxProfile, error)
-	ListParcels(ctx context.Context, htxID uuid.UUID, status *api.RecordStatus) (api.ParcelList, error)
 }
 
 // Storage cho link xem ảnh nhật ký có hạn. Nil là chưa có kho ảnh (trang công khai không có ảnh).

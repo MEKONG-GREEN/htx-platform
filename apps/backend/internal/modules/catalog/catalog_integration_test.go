@@ -211,12 +211,147 @@ func TestOnlyActivePlatformAdminWrites(t *testing.T) {
 	if got := e.auditCount("crop.create"); got != 1 {
 		t.Errorf("audit crop.create = %d", got)
 	}
-	// Q-17: chỉ 3 nhóm cây Lúa, Hoa màu, Cây ăn trái (WebGiong); API và DB đều chặn nhóm khác.
-	if errs := e.invalid(http.MethodPost, "/v1/admin/catalog/crops", map[string]string{"name": "Mía", "cropGroup": "industrial"}); errs["cropGroup"] == "" {
+	// Q-17 (đổi 09/12): nhóm cây phải có trong danh mục nhóm; API và DB đều chặn nhóm lạ.
+	if errs := e.invalid(http.MethodPost, "/v1/admin/catalog/crops", map[string]string{"name": "Mía", "cropGroup": "industrial"}); errs["cropGroup"] != "Chọn nhóm cây" {
 		t.Errorf("nhóm cây industrial vẫn nhận: %v", errs)
 	}
 	if _, err := e.pool.Exec(context.Background(), `UPDATE crop SET crop_group = 'industrial'`); err == nil {
 		t.Error("DB nhận nhóm cây industrial")
+	}
+	for _, tok := range []string{e.manager, e.staff} {
+		e.fail(http.MethodPost, "/v1/admin/catalog/crop-groups", tok, api.CropGroupInput{Name: "Thủy sản"}, http.StatusForbidden, shared.CodeForbidden)
+	}
+}
+
+// FN-02 B1, Q-17 đổi 09/12: Admin thêm nhóm cây; ba nhóm gốc đứng đầu, nhóm mới nối cuối và dùng được cho cây trồng, loại máy.
+func TestCropGroups(t *testing.T) {
+	e := setup(t)
+	var groups api.CropGroupList
+	e.ok(http.MethodGet, "/v1/admin/catalog/crop-groups", http.StatusOK, nil, &groups)
+	if len(groups.Items) != 3 || groups.Items[0].Code != api.CropGroupRice || !groups.Items[2].Builtin || groups.Items[2].Name != "Cây ăn trái" {
+		t.Fatalf("nhóm gốc: %+v", groups)
+	}
+	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/crop-groups", api.CropGroupInput{Name: "  "})["name"]; got != "Nhập tên nhóm cây" {
+		t.Errorf("tên rỗng: %q", got)
+	}
+	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/crop-groups", api.CropGroupInput{Name: "hoa  MÀU"})["name"]; got != "Nhóm hoa MÀU đã có" {
+		t.Errorf("trùng tên: %q", got)
+	}
+	var fish api.CropGroupItem
+	e.ok(http.MethodPost, "/v1/admin/catalog/crop-groups", http.StatusCreated, api.CropGroupInput{Name: " Thủy sản "}, &fish)
+	if fish.Name != "Thủy sản" || fish.Builtin || fish.Code == "" {
+		t.Fatalf("nhóm mới: %+v", fish)
+	}
+	if got := e.auditCount("crop_group.create"); got != 1 {
+		t.Errorf("audit crop_group.create = %d", got)
+	}
+	r := e.do(http.MethodGet, "/v1/catalog/crop-groups", e.staff, nil)
+	if err := json.Unmarshal(r.body, &groups); err != nil || len(groups.Items) != 4 || groups.Items[3].Code != fish.Code {
+		t.Fatalf("danh mục công khai: %d %s", r.code, r.body)
+	}
+
+	var shrimp api.Crop
+	e.ok(http.MethodPost, "/v1/admin/catalog/crops", http.StatusCreated, api.CropInput{Name: "Tôm", CropGroup: fish.Code}, &shrimp)
+	if shrimp.CropGroupName != "Thủy sản" {
+		t.Errorf("tên nhóm của cây: %+v", shrimp)
+	}
+	e.ok(http.MethodPost, "/v1/admin/catalog/crops", http.StatusCreated, api.CropInput{Name: "Lúa", CropGroup: api.CropGroupRice}, nil)
+	var crops api.CropList
+	e.ok(http.MethodGet, "/v1/admin/catalog/crops", http.StatusOK, nil, &crops)
+	if len(crops.Items) != 2 || crops.Items[0].Name != "Lúa" || crops.Items[0].CropGroupName != "Lúa" || crops.Items[1].Name != "Tôm" {
+		t.Errorf("thứ tự theo nhóm: %+v", crops.Items)
+	}
+
+	machine := api.MachineTypeInput{Domain: api.MachineDomainCrop, Name: "Máy cho ăn", FarmingStage: api.FarmingStageCareSpraying, WorkUnit: api.WorkUnitMachineHour, CropGroups: []api.CropGroup{fish.Code, "lạ"}}
+	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/machine-types", machine)["cropGroups"]; got != "Nhóm cây không hợp lệ" {
+		t.Errorf("loại máy nhóm lạ: %q", got)
+	}
+	machine.CropGroups = []api.CropGroup{fish.Code}
+	var m api.MachineType
+	e.ok(http.MethodPost, "/v1/admin/catalog/machine-types", http.StatusCreated, machine, &m)
+
+	// Đổi tên: mọi nhóm, kể cả nhóm gốc (mã giữ nguyên); trùng tên nhóm khác bị chặn.
+	var rice api.CropGroupItem
+	e.ok(http.MethodPut, "/v1/admin/catalog/crop-groups/rice", http.StatusOK, api.CropGroupInput{Name: "Lúa gạo"}, &rice)
+	if rice.Code != api.CropGroupRice || rice.Name != "Lúa gạo" || !rice.Builtin || rice.CropCount != 1 {
+		t.Errorf("đổi tên nhóm gốc: %+v", rice)
+	}
+	if got := e.auditCount("crop_group.update"); got != 1 {
+		t.Errorf("audit crop_group.update = %d", got)
+	}
+	if got := e.invalid(http.MethodPut, "/v1/admin/catalog/crop-groups/"+fish.Code, api.CropGroupInput{Name: "hoa màu"})["name"]; got != "Nhóm hoa màu đã có" {
+		t.Errorf("đổi tên trùng: %q", got)
+	}
+	e.fail(http.MethodPut, "/v1/admin/catalog/crop-groups/khong-co", e.admin, api.CropGroupInput{Name: "X"}, http.StatusNotFound, shared.CodeNotFound)
+
+	// Xóa: nhóm gốc không xóa; nhóm còn cây hoặc loại máy không xóa; nhóm trống xóa được.
+	for _, code := range []string{api.CropGroupFruit, fish.Code} {
+		e.fail(http.MethodDelete, "/v1/admin/catalog/crop-groups/"+code, e.admin, nil, http.StatusConflict, shared.CodeConflict)
+	}
+	e.ok(http.MethodDelete, "/v1/admin/catalog/crops/"+shrimp.Id.String(), http.StatusNoContent, nil, nil)
+	e.fail(http.MethodDelete, "/v1/admin/catalog/crop-groups/"+fish.Code, e.admin, nil, http.StatusConflict, shared.CodeConflict)
+	machine.AllCrops, machine.CropGroups = true, nil
+	e.ok(http.MethodPut, "/v1/admin/catalog/machine-types/"+m.Id.String(), http.StatusOK, machine, nil)
+	e.ok(http.MethodDelete, "/v1/admin/catalog/crop-groups/"+fish.Code, http.StatusNoContent, nil, nil)
+	e.ok(http.MethodGet, "/v1/admin/catalog/crop-groups", http.StatusOK, nil, &groups)
+	if len(groups.Items) != 3 || e.auditCount("crop_group.delete") != 1 {
+		t.Errorf("sau khi xóa: %+v", groups)
+	}
+}
+
+// FN-02: sửa cây trồng (tên, nhóm khi chưa có giống), ẩn/hiện, xóa khi chưa dùng ở đâu.
+func TestCropEdit(t *testing.T) {
+	e := setup(t)
+	var mango, durian api.Crop
+	e.ok(http.MethodPost, "/v1/admin/catalog/crops", http.StatusCreated, api.CropInput{Name: "Xoài", CropGroup: api.CropGroupFruit}, &mango)
+	e.ok(http.MethodPost, "/v1/admin/catalog/crops", http.StatusCreated, api.CropInput{Name: "Sầu riêng", CropGroup: api.CropGroupVegetable}, &durian)
+	if mango.VarietyCount != 0 || mango.InUse {
+		t.Errorf("cây mới: %+v", mango)
+	}
+
+	var got api.Crop
+	e.ok(http.MethodPut, "/v1/admin/catalog/crops/"+durian.Id.String(), http.StatusOK, api.CropInput{Name: " Sầu  riêng Ri6 ", CropGroup: api.CropGroupFruit}, &got)
+	if got.Name != "Sầu riêng Ri6" || got.CropGroup != api.CropGroupFruit || got.CropGroupName != "Cây ăn trái" {
+		t.Errorf("sửa cây: %+v", got)
+	}
+	if e.auditCount("crop.update") != 1 {
+		t.Error("thiếu audit crop.update")
+	}
+	if msg := e.invalid(http.MethodPut, "/v1/admin/catalog/crops/"+durian.Id.String(), api.CropInput{Name: "xoài", CropGroup: api.CropGroupFruit})["name"]; msg != "Cây xoài đã có" {
+		t.Errorf("trùng tên: %q", msg)
+	}
+	e.fail(http.MethodPut, "/v1/admin/catalog/crops/"+uuid.New().String(), e.admin, api.CropInput{Name: "X", CropGroup: api.CropGroupFruit}, http.StatusNotFound, shared.CodeNotFound)
+
+	e.ok(http.MethodPost, "/v1/admin/catalog/varieties", http.StatusCreated, api.VarietyInput{
+		CropId: mango.Id, Name: "Cát Hòa Lộc", Lifecycle: api.CropLifecyclePerennial,
+		SeasonKinds: []api.SeasonKind{api.SeasonKindWholeYear}, YieldUnit: api.YieldUnitKg, HarvestMode: api.HarvestModeMultiple,
+	}, nil)
+	if msg := e.invalid(http.MethodPut, "/v1/admin/catalog/crops/"+mango.Id.String(), api.CropInput{Name: "Xoài", CropGroup: api.CropGroupRice})["cropGroup"]; msg != "Cây đã có 1 giống, không đổi nhóm được" {
+		t.Errorf("đổi nhóm khi có giống: %q", msg)
+	}
+	e.ok(http.MethodPut, "/v1/admin/catalog/crops/"+mango.Id.String(), http.StatusOK, api.CropInput{Name: "Xoài cát", CropGroup: api.CropGroupFruit}, &got)
+	if got.Name != "Xoài cát" || got.VarietyCount != 1 || !got.InUse {
+		t.Errorf("đổi tên khi có giống: %+v", got)
+	}
+	e.fail(http.MethodDelete, "/v1/admin/catalog/crops/"+mango.Id.String(), e.admin, nil, http.StatusConflict, shared.CodeConflict)
+
+	e.ok(http.MethodPut, "/v1/admin/catalog/crops/"+mango.Id.String()+"/visibility", http.StatusOK, api.Visibility{Hidden: true}, &got)
+	if !got.Hidden || e.auditCount("crop.hide") != 1 {
+		t.Errorf("ẩn cây: %+v", got)
+	}
+	var public api.CropList
+	r := e.do(http.MethodGet, "/v1/catalog/crops", e.staff, nil)
+	if err := json.Unmarshal(r.body, &public); err != nil || len(public.Items) != 1 || public.Items[0].Id != durian.Id {
+		t.Errorf("cây ẩn vẫn hiện cho HTX: %s", r.body)
+	}
+
+	e.ok(http.MethodDelete, "/v1/admin/catalog/crops/"+durian.Id.String(), http.StatusNoContent, nil, nil)
+	if e.auditCount("crop.delete") != 1 {
+		t.Error("thiếu audit crop.delete")
+	}
+	for _, tok := range []string{e.manager, e.staff} {
+		e.fail(http.MethodDelete, "/v1/admin/catalog/crops/"+mango.Id.String(), tok, nil, http.StatusForbidden, shared.CodeForbidden)
+		e.fail(http.MethodPut, "/v1/admin/catalog/crops/"+mango.Id.String(), tok, api.CropInput{Name: "X", CropGroup: api.CropGroupFruit}, http.StatusForbidden, shared.CodeForbidden)
 	}
 }
 
@@ -315,6 +450,14 @@ func TestVarieties(t *testing.T) {
 	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/crops", api.CropInput{Name: " lúa ", CropGroup: api.CropGroupRice})["name"]; got != "Cây lúa đã có" {
 		t.Errorf("trùng cây: %q", got)
 	}
+	// HTX đọc danh mục cây trồng (khai diện tích sản xuất), sắp theo nhóm cây.
+	var crops api.CropList
+	if err := json.Unmarshal(e.do(http.MethodGet, "/v1/catalog/crops", e.staff, nil).body, &crops); err != nil {
+		t.Fatal(err)
+	}
+	if len(crops.Items) != 2 || crops.Items[0].Id != rice.Id || crops.Items[1].Id != mango.Id {
+		t.Errorf("danh mục cây trồng cho HTX: %+v", crops.Items)
+	}
 
 	in := api.VarietyInput{
 		CropId: rice.Id, Name: "OM18", Lifecycle: api.CropLifecycleShort,
@@ -348,10 +491,30 @@ func TestVarieties(t *testing.T) {
 
 	var list api.VarietyList
 	e.ok(http.MethodGet, "/v1/admin/catalog/varieties?cropGroup=rice", http.StatusOK, nil, &list)
-	if list.Total != 1 || list.Counts.All != 2 || list.Counts.Fruit != 1 || list.Items[0].Name != "OM18" {
+	if list.Total != 1 || list.Counts.All != 2 || list.Counts.Groups[api.CropGroupFruit] != 1 || list.Items[0].Name != "OM18" {
 		t.Errorf("lọc theo nhóm: %+v", list)
 	}
-	e.invalid(http.MethodGet, "/v1/admin/catalog/varieties?cropGroup=lua", nil)
+	e.ok(http.MethodGet, "/v1/admin/catalog/varieties?cropGroup=lua", http.StatusOK, nil, &list)
+	if list.Total != 0 || len(list.Items) != 0 || list.Counts.All != 2 {
+		t.Errorf("nhóm lạ: %+v", list)
+	}
+	// Lọc theo cây (cột phải màn Admin): total, items chỉ của cây đó; counts vẫn đếm mọi nhóm.
+	e.ok(http.MethodGet, "/v1/admin/catalog/varieties?cropId="+mango.Id.String(), http.StatusOK, nil, &list)
+	if list.Total != 1 || len(list.Items) != 1 || list.Items[0].Name != "Cát Hòa Lộc" || list.Counts.All != 2 ||
+		list.Counts.Groups[api.CropGroupRice] != 1 {
+		t.Errorf("lọc theo cây: %+v", list)
+	}
+	e.ok(http.MethodGet, "/v1/admin/catalog/varieties?cropGroup=rice&cropId="+mango.Id.String(), http.StatusOK, nil, &list)
+	if list.Total != 0 || len(list.Items) != 0 || list.Counts.All != 2 {
+		t.Errorf("cây khác nhóm: %+v", list)
+	}
+	e.ok(http.MethodGet, "/v1/admin/catalog/varieties?q=OM&cropId="+rice.Id.String(), http.StatusOK, nil, &list)
+	if list.Total != 1 || len(list.Items) != 1 || list.Items[0].Id != om18.Id {
+		t.Errorf("lọc theo cây và tên: %+v", list)
+	}
+	if got := e.invalid(http.MethodGet, "/v1/admin/catalog/varieties?cropId=abc", nil)["cropId"]; got != "Giá trị không hợp lệ" {
+		t.Errorf("cropId sai dạng: %q", got)
+	}
 
 	e.ok(http.MethodPut, "/v1/admin/catalog/varieties/"+om18.Id.String()+"/visibility", http.StatusOK, api.Visibility{Hidden: true}, nil)
 	r := e.do(http.MethodGet, "/v1/catalog/varieties", e.staff, nil)
@@ -384,16 +547,16 @@ func TestMaterialsAndMachineTypes(t *testing.T) {
 		t.Errorf("giá lẻ: %v", got)
 	}
 
-	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/machine-types", api.MachineTypeInput{
+	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/machine-types", api.MachineTypeInput{Domain: api.MachineDomainCrop,
 		Name: "Máy gặt", FarmingStage: api.FarmingStageHarvest, WorkUnit: api.WorkUnitHa, CropGroups: []api.CropGroup{},
 	})["cropGroups"]; got != "Chọn ít nhất một nhóm cây hoặc Mọi cây" {
 		t.Errorf("thiếu nhóm cây: %q", got)
 	}
-	e.ok(http.MethodPost, "/v1/admin/catalog/machine-types", http.StatusCreated, api.MachineTypeInput{
+	e.ok(http.MethodPost, "/v1/admin/catalog/machine-types", http.StatusCreated, api.MachineTypeInput{Domain: api.MachineDomainCrop,
 		Name: "Máy gặt đập liên hợp", FarmingStage: api.FarmingStageHarvest, WorkUnit: api.WorkUnitHa,
 		CropGroups: []api.CropGroup{api.CropGroupRice},
 	}, nil)
-	e.ok(http.MethodPost, "/v1/admin/catalog/machine-types", http.StatusCreated, api.MachineTypeInput{
+	e.ok(http.MethodPost, "/v1/admin/catalog/machine-types", http.StatusCreated, api.MachineTypeInput{Domain: api.MachineDomainCrop,
 		Name: "Drone phun thuốc", FarmingStage: api.FarmingStageCareSpraying, WorkUnit: api.WorkUnitHa,
 		AllCrops: true, CropGroups: []api.CropGroup{},
 	}, nil)
@@ -471,13 +634,13 @@ func (e *env) process(t *testing.T) (api.ProcessDetail, api.Material, api.Machin
 	e.ok(http.MethodPost, "/v1/admin/catalog/materials", http.StatusCreated,
 		api.MaterialInput{Name: "Phân Urê", Group: api.MaterialGroupFertilizer, Unit: "kg"}, &m)
 	var mt api.MachineType
-	e.ok(http.MethodPost, "/v1/admin/catalog/machine-types", http.StatusCreated, api.MachineTypeInput{
+	e.ok(http.MethodPost, "/v1/admin/catalog/machine-types", http.StatusCreated, api.MachineTypeInput{Domain: api.MachineDomainCrop,
 		Name: "Drone phun thuốc", FarmingStage: api.FarmingStageCareSpraying, WorkUnit: api.WorkUnitHa, AllCrops: true,
 		CropGroups: []api.CropGroup{},
 	}, &mt)
 	var p api.ProcessDetail
 	e.ok(http.MethodPost, "/v1/admin/catalog/processes", http.StatusCreated, api.CreateProcess{
-		Code: "qt-lua-dx", CropId: rice.Id, Stages: []string{"Làm đất", "Chăm sóc"},
+		Name: "qt-lua-dx", Code: ptr("qt-lua-dx"), CropId: &rice.Id, Stages: &[]string{"Làm đất", "Chăm sóc"},
 	}, &p)
 	return p, m, mt
 }
@@ -486,7 +649,7 @@ func step(name string, day int, materials ...api.ProcessStepMaterial) api.Proces
 	if materials == nil {
 		materials = []api.ProcessStepMaterial{}
 	}
-	return api.ProcessStep{Name: name, DayOffset: day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: materials}
+	return api.ProcessStep{Name: name, Kind: api.ProcessStepKindOther, DayRef: api.ProcessDayRefStart, DayOffset: day, DayTo: &day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: materials}
 }
 
 // FN-05: quy trình có phiên bản; sửa bản đã phát hành tạo bản mới, bản cũ giữ nguyên (BR-01); HTX chỉ thấy quy
@@ -508,8 +671,9 @@ func TestProcessVersions(t *testing.T) {
 	}}}}
 	errs := e.invalid(http.MethodPut, path+"/content", bad)
 	for k, want := range map[string]string{
-		"stages[0].steps[0].name":                    "Nhập tên bước",
-		"stages[0].steps[0].dayOffset":               "Ngày thứ phải từ 0 trở lên",
+		"stages[0].steps[0].name":                    "Nhập tên việc",
+		"stages[0].steps[0].kind":                    "Chọn loại việc",
+		"stages[0].steps[0].dayRef":                  "Chọn cách tính ngày",
 		"stages[0].steps[0].guide":                   "Cần hướng dẫn để HTX làm đúng",
 		"stages[0].steps[0].materials[0].qtyPerHa":   "Định mức/ha phải là số lớn hơn 0",
 		"stages[0].steps[0].materials[0].materialId": "Chọn vật tư trong danh mục",
@@ -553,14 +717,29 @@ func TestProcessVersions(t *testing.T) {
 		t.Errorf("DB cho sửa bản đã phát hành: %v", err)
 	}
 
-	// Lưu dựa trên bản cũ thì CONFLICT; lưu đúng thì thành bản 2, đã phát hành, bản 1 giữ nguyên.
-	content.Stages[0].Steps[0].DayOffset = 2
+	// Lưu dựa trên bản cũ thì CONFLICT; lưu đúng thì thành bản nháp 2 (Thư viện SOP: sửa tạo bản mới, HTX chỉ thấy
+	// khi "Phát hành bản mới"), bản 1 giữ nguyên.
+	content.Stages[0].Steps[0].DayOffset, content.Stages[0].Steps[0].DayTo = 2, ptr(2)
 	e.fail(http.MethodPut, path+"/content", e.admin, api.SaveProcessContent{BaseVersion: 0, Stages: content.Stages},
 		http.StatusConflict, shared.CodeConflict)
 	var v2 api.ProcessDetail
 	e.ok(http.MethodPut, path+"/content", http.StatusOK, content, &v2)
-	if v2.Version != 2 || !v2.Published || len(v2.Versions) != 2 || v2.Stages[0].Steps[0].DayOffset != 2 {
-		t.Errorf("bản 2: %+v", v2)
+	if v2.Version != 2 || v2.Published || len(v2.Versions) != 2 || v2.Stages[0].Steps[0].DayOffset != 2 {
+		t.Errorf("bản nháp 2: %+v", v2)
+	}
+	r := e.do(http.MethodGet, "/v1/catalog/processes/"+p.Id.String(), e.staff, nil)
+	var public api.ProcessDetail
+	if err := json.Unmarshal(r.body, &public); err != nil || public.Version != 1 {
+		t.Errorf("HTX phải còn thấy bản 1 khi bản 2 là nháp: %s %v", r.body, err)
+	}
+	content.BaseVersion = 2
+	e.ok(http.MethodPut, path+"/content", http.StatusOK, content, &v2)
+	if v2.Version != 2 || len(v2.Versions) != 2 {
+		t.Errorf("lưu tiếp bản nháp 2 không tạo bản mới: %+v", v2)
+	}
+	e.ok(http.MethodPost, path+"/publish", http.StatusOK, nil, &v2)
+	if !v2.Published || v2.Status != api.ProcessStatusActive {
+		t.Errorf("phát hành bản 2: %+v", v2)
 	}
 	var oldDay int
 	if err := e.pool.QueryRow(context.Background(), `
@@ -569,8 +748,7 @@ WHERE v.process_id = $1 AND v.version = 1 AND s.position = 1`, p.Id).Scan(&oldDa
 		t.Errorf("bản 1 bị đổi: %d %v", oldDay, err)
 	}
 
-	r := e.do(http.MethodGet, "/v1/catalog/processes/"+p.Id.String(), e.staff, nil)
-	var public api.ProcessDetail
+	r = e.do(http.MethodGet, "/v1/catalog/processes/"+p.Id.String(), e.staff, nil)
 	if err := json.Unmarshal(r.body, &public); err != nil || public.Version != 2 {
 		t.Errorf("HTX đọc quy trình: %s %v", r.body, err)
 	}
@@ -588,8 +766,221 @@ WHERE v.process_id = $1 AND v.version = 1 AND s.position = 1`, p.Id).Scan(&oldDa
 		}
 	}
 	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{
-		Code: "QT-LUA-DX", CropId: p.CropId, Stages: []string{"Làm đất"},
+		Name: "QT-LUA-DX", Code: ptr("QT-LUA-DX"), CropId: p.CropId, Stages: &[]string{"Làm đất"},
 	})["code"]; got != "Mã quy trình QT-LUA-DX đã có" {
 		t.Errorf("trùng mã: %q", got)
+	}
+}
+
+// Thư viện SOP: tạo SOP bằng tên quy trình (mã tự đặt), một giai đoạn sẵn; khoảng ngày giai đoạn, cách tính ngày của
+// bước; "Hủy" bỏ bản nháp hoặc xóa SOP chưa phát hành.
+func TestProcessSop(t *testing.T) {
+	e := setup(t)
+	p, _, _ := e.process(t)
+	var sop api.ProcessDetail
+	e.ok(http.MethodPost, "/v1/admin/catalog/processes", http.StatusCreated, api.CreateProcess{
+		Name: "  Lúa -  Quy trình  chuẩn ", AnchorName: ptr("Ngày xuống giống"), CropId: p.CropId,
+	}, &sop)
+	if sop.Name != "Lúa - Quy trình chuẩn" || sop.AnchorName != "Ngày xuống giống" || !strings.HasPrefix(sop.Code, "QT-") ||
+		len(sop.Stages) != 1 || sop.Stages[0].Name != "Giai đoạn 1" {
+		t.Fatalf("tạo SOP: %+v", sop)
+	}
+	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Name: " ", CropId: p.CropId})["name"]; got != "Nhập tên quy trình" {
+		t.Errorf("thiếu tên: %q", got)
+	}
+	path := "/v1/admin/catalog/processes/" + sop.Id.String()
+
+	stepOf := func(name string, kind api.ProcessStepKind, ref api.ProcessDayRef, from int, to *int) api.ProcessStep {
+		return api.ProcessStep{Name: name, Kind: kind, DayRef: ref, DayOffset: from, DayTo: to, Guide: "Làm đúng kỹ thuật",
+			Materials: []api.ProcessStepMaterial{}}
+	}
+	// "Theo giai đoạn" cần giai đoạn có khoảng ngày; "Đến" của giai đoạn cần "Từ".
+	bad := api.SaveProcessContent{BaseVersion: 1, Stages: []api.ProcessStage{
+		{Name: "Làm đất", DayTo: ptr(3), Steps: []api.ProcessStep{stepOf("Cày", api.ProcessStepKindLandPrep, api.ProcessDayRefStage, 0, nil)}},
+	}}
+	errs := e.invalid(http.MethodPut, path+"/content", bad)
+	if errs["stages[0].dayFrom"] == "" || errs["stages[0].steps[0].dayRef"] == "" {
+		t.Errorf("lỗi khoảng ngày: %v", errs)
+	}
+
+	content := api.SaveProcessContent{BaseVersion: 1, Name: ptr("Lúa OM18"), AnchorName: ptr("Ngày sạ"), Stages: []api.ProcessStage{
+		{Name: "Làm đất", DayFrom: ptr(-15), DayTo: ptr(-1), Steps: []api.ProcessStep{
+			stepOf("Cày ải", api.ProcessStepKindLandPrep, api.ProcessDayRefStage, 99, ptr(100)),
+			stepOf("Ngâm ủ giống", api.ProcessStepKindPlanting, api.ProcessDayRefStart, -3, ptr(-1)),
+		}},
+		{Name: "Thu hoạch", Steps: []api.ProcessStep{
+			stepOf("Thu hoạch", api.ProcessStepKindHarvest, api.ProcessDayRefExpectedHarvest, -2, ptr(3)),
+			stepOf("Xử lý rơm", api.ProcessStepKindOther, api.ProcessDayRefActualHarvest, 0, ptr(7)),
+			stepOf("Ghi chép", api.ProcessStepKindMonitor, api.ProcessDayRefNone, 5, ptr(9)),
+		}},
+	}}
+	var d api.ProcessDetail
+	e.ok(http.MethodPut, path+"/content", http.StatusOK, content, &d)
+	if d.Name != "Lúa OM18" || d.AnchorName != "Ngày sạ" {
+		t.Errorf("đổi tên, mốc gốc: %+v", d)
+	}
+	st := d.Stages[0]
+	if st.DayFrom == nil || *st.DayFrom != -15 || st.DayTo == nil || *st.DayTo != -1 {
+		t.Errorf("khoảng ngày giai đoạn: %+v", st)
+	}
+	if s := st.Steps[0]; s.DayRef != api.ProcessDayRefStage || s.DayOffset != -15 || s.DayTo == nil || *s.DayTo != -1 ||
+		s.Kind != api.ProcessStepKindLandPrep {
+		t.Errorf("bước theo giai đoạn lấy khoảng của giai đoạn: %+v", s)
+	}
+	if s := d.Stages[1].Steps[2]; s.DayOffset != 0 || s.DayTo != nil {
+		t.Errorf("bước không ngày: %+v", s)
+	}
+
+	// Phát hành rồi sửa: bản nháp 2; "Hủy" bỏ bản nháp, giữ bản 1.
+	e.ok(http.MethodPost, path+"/publish", http.StatusOK, nil, nil)
+	e.ok(http.MethodPut, path+"/content", http.StatusOK, content, &d)
+	if d.Version != 2 || d.Published {
+		t.Fatalf("bản nháp 2: %+v", d)
+	}
+	e.fail(http.MethodDelete, path+"/draft", e.manager, nil, http.StatusForbidden, shared.CodeForbidden)
+	e.ok(http.MethodDelete, path+"/draft", http.StatusNoContent, nil, nil)
+	e.ok(http.MethodGet, path, http.StatusOK, nil, &d)
+	if d.Version != 1 || !d.Published || len(d.Versions) != 1 {
+		t.Errorf("hủy bản nháp: %+v", d)
+	}
+	e.fail(http.MethodDelete, path+"/draft", e.admin, nil, http.StatusConflict, shared.CodeConflict)
+
+	// SOP mới tạo chưa phát hành: "Hủy" xóa hẳn.
+	e.ok(http.MethodDelete, "/v1/admin/catalog/processes/"+p.Id.String()+"/draft", http.StatusNoContent, nil, nil)
+	e.fail(http.MethodGet, "/v1/admin/catalog/processes/"+p.Id.String(), e.admin, nil, http.StatusNotFound, shared.CodeNotFound)
+	if e.auditCount("process.delete") == 0 || e.auditCount("process.discard_draft") == 0 {
+		t.Error("thiếu audit hủy bản nháp")
+	}
+}
+
+// whileLocked chạy call trong lúc tx đang giữ khóa, chờ câu SQL của call (nhận ra qua đoạn chữ match trong câu lệnh)
+// bị chặn vì khóa rồi commit tx và trả kết quả của call.
+func (e *env) whileLocked(tx interface{ Commit(context.Context) error }, match string, call func() resp) resp {
+	e.t.Helper()
+	done := make(chan resp, 1)
+	go func() { done <- call() }()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var waiting int
+		if err := e.pool.QueryRow(context.Background(), `
+SELECT count(*) FROM pg_stat_activity
+WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid() AND strpos(query, $1) > 0`,
+			match).Scan(&waiting); err != nil {
+			e.t.Fatal(err)
+		}
+		if waiting > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			e.t.Fatal("lệnh không chờ khóa")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := tx.Commit(context.Background()); err != nil {
+		e.t.Fatal(err)
+	}
+	return <-done
+}
+
+func (e *env) expectCode(r resp, status int, code shared.ErrorCode) {
+	e.t.Helper()
+	var b struct {
+		Code shared.ErrorCode `json:"code"`
+	}
+	if r.code != status || json.Unmarshal(r.body, &b) != nil || b.Code != code {
+		e.t.Fatalf("status %d, muốn %d %s: %s", r.code, status, code, r.body)
+	}
+}
+
+// Nhóm cây bị xóa (hoặc được dùng) đồng thời: trả CONFLICT hoặc lỗi nhập, không lỗi hệ thống 500.
+func TestCropGroupDeleteRace(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	newGroup := func(name string) string {
+		var g api.CropGroupItem
+		e.ok(http.MethodPost, "/v1/admin/catalog/crop-groups", http.StatusCreated, api.CropGroupInput{Name: name}, &g)
+		return g.Code
+	}
+
+	// Thêm cây vào nhóm đang bị xóa: khóa ngoại báo vi phạm → CONFLICT.
+	g1 := newGroup("Thủy sản")
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	if _, err := tx.Exec(ctx, `DELETE FROM crop_group WHERE code = $1`, g1); err != nil {
+		t.Fatal(err)
+	}
+	r := e.whileLocked(tx, "INSERT INTO crop", func() resp {
+		return e.do(http.MethodPost, "/v1/admin/catalog/crops", e.admin, api.CropInput{Name: "Tôm", CropGroup: g1})
+	})
+	e.expectCode(r, http.StatusConflict, shared.CodeConflict)
+
+	// Lưu loại máy với nhóm đang bị xóa: kiểm lại trong transaction → lỗi nhập cropGroups.
+	g2 := newGroup("Nấm")
+	tx2, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx2.Rollback(context.Background()) })
+	if _, err := tx2.Exec(ctx, `DELETE FROM crop_group WHERE code = $1`, g2); err != nil {
+		t.Fatal(err)
+	}
+	r = e.whileLocked(tx2, "FROM crop_group WHERE code = ANY", func() resp {
+		return e.do(http.MethodPost, "/v1/admin/catalog/machine-types", e.admin, api.MachineTypeInput{Domain: api.MachineDomainCrop, Name: "Máy sấy nấm",
+			FarmingStage: api.FarmingStageCareSpraying, WorkUnit: api.WorkUnitMachineHour, CropGroups: []api.CropGroup{g2}})
+	})
+	e.expectCode(r, http.StatusBadRequest, shared.CodeValidationFailed)
+	var n int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM machine_type WHERE $1 = ANY(crop_groups)`, g2).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("loại máy trỏ nhóm đã xóa: %d, %v", n, err)
+	}
+
+	// Xóa nhóm trong lúc có cây đang thêm vào nhóm: CONFLICT, nhóm còn nguyên.
+	g3 := newGroup("Dược liệu")
+	tx3, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx3.Rollback(context.Background()) })
+	if _, err := tx3.Exec(ctx, `
+INSERT INTO crop (id, name, crop_group, created_by, created_at, updated_by, updated_at) VALUES ($1, 'Sâm', $2, $3, now(), $3, now())`,
+		uuid.Must(uuid.NewV7()), g3, adminID); err != nil {
+		t.Fatal(err)
+	}
+	r = e.whileLocked(tx3, "FOR UPDATE OF g", func() resp {
+		return e.do(http.MethodDelete, "/v1/admin/catalog/crop-groups/"+g3, e.admin, nil)
+	})
+	e.expectCode(r, http.StatusConflict, shared.CodeConflict)
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM crop_group WHERE code = $1`, g3).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("nhóm còn cây bị xóa: %d, %v", n, err)
+	}
+}
+
+// Xóa cây trong lúc có giống đang thêm vào cây: đếm lại sau khi khóa → CONFLICT (không 500), cây còn nguyên.
+func TestCropDeleteRace(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	var c api.Crop
+	e.ok(http.MethodPost, "/v1/admin/catalog/crops", http.StatusCreated, api.CropInput{Name: "Đậu xanh", CropGroup: api.CropGroupVegetable}, &c)
+
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	if _, err := tx.Exec(ctx, `
+INSERT INTO variety (id, crop_id, name, lifecycle, season_kinds, yield_unit, harvest_mode, created_by, updated_by)
+VALUES ($1, $2, 'ĐX 208', 'short', '{}', 'kg', 'single', $3, $3)`, uuid.Must(uuid.NewV7()), c.Id, adminID); err != nil {
+		t.Fatal(err)
+	}
+	r := e.whileLocked(tx, "FOR UPDATE OF c", func() resp {
+		return e.do(http.MethodDelete, "/v1/admin/catalog/crops/"+c.Id.String(), e.admin, nil)
+	})
+	e.expectCode(r, http.StatusConflict, shared.CodeConflict)
+	var n int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM crop WHERE id = $1`, c.Id).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("cây đang có giống bị xóa: %d, %v", n, err)
 	}
 }

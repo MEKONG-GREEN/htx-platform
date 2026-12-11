@@ -30,3 +30,33 @@ func TestPhoneAndEmail(t *testing.T) {
 		t.Errorf("NormalizeEmail = %q %v", e, ok)
 	}
 }
+
+// Tạo tài khoản, hộ xã viên chỉ nhận SĐT di động thật đầu số; số toàn 0 hay đầu số lạ bị từ chối.
+func TestValidMobile(t *testing.T) {
+	for _, p := range []string{"0939117871", "0321234567", "0521234567", "0701234567", "0861234567", "0991234567"} {
+		if !ValidMobile(p) {
+			t.Errorf("%s phải hợp lệ", p)
+		}
+	}
+	for _, p := range []string{"0000000000", "0123456789", "0211234567", "0411234567", "0611234567", "0311234567", "0801234567", "093911787", "09391178710"} {
+		if ValidMobile(p) {
+			t.Errorf("%s phải bị từ chối", p)
+		}
+	}
+	if !ValidPhone("0000000000") {
+		t.Error("đăng nhập vẫn nhận mọi SĐT 10 số bắt đầu bằng 0")
+	}
+}
+
+func TestNormalizeEmailRejectsBadDomain(t *testing.T) {
+	for _, e := range []string{"a@b", "a@b.c", "a@.vn", "a@b..vn", "a@-b.vn", "@b.vn", "a b@c.vn", "a@b@c.vn", "abc", "0", "a@b.1"} {
+		if got, ok := NormalizeEmail(e); ok {
+			t.Errorf("NormalizeEmail(%q) = %q, phải bị từ chối", e, got)
+		}
+	}
+	for _, e := range []string{"an.nguyen@htx-tanphu.vn", "x+1@mail.co", "a_b@sub.domain.com"} {
+		if _, ok := NormalizeEmail(e); !ok {
+			t.Errorf("NormalizeEmail(%q) phải hợp lệ", e)
+		}
+	}
+}

@@ -8,7 +8,6 @@ import (
 const valid = `{
   "$comment": "x",
   "modules": ["plan", "diary"],
-  "coreModules": ["plan"],
   "permissionLevels": ["none", "view", "edit"],
   "roles": ["manager", "staff"],
   "positions": ["director", "member"],
@@ -48,7 +47,6 @@ func TestParseValid(t *testing.T) {
 func TestParseRejects(t *testing.T) {
 	tests := map[string]struct{ from, to, want string }{
 		"module lạ trong quyền":   {`"member": {"diary": "view"}`, `"member": {"kho": "view"}`, `module "kho"`},
-		"module lõi lạ":           {`"coreModules": ["plan"]`, `"coreModules": ["kho"]`, `coreModules: module "kho"`},
 		"mức quyền lạ":            {`"member": {"diary": "view"}`, `"member": {"diary": "admin"}`, `mức quyền "admin"`},
 		"thiếu quyền của chức vụ": {`, "member": {"diary": "view"}`, ``, `thiếu chức vụ "member"`},
 		"status không phải lỗi":   {`"status": 404`, `"status": 200`, "status 200"},

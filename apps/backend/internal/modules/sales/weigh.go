@@ -136,7 +136,7 @@ func (s *service) CreateBatch(ctx context.Context, htxID uuid.UUID, actor Actor,
 	now := s.now()
 	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM weigh_batch WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM weigh_batch WHERE htx_id = $1 AND id = $2)`, htxID, in.Id).Scan(&exists); err != nil {
 			return fmt.Errorf("sales: kiểm id phiếu cân: %w", err)
 		}
 		if exists {
@@ -162,6 +162,9 @@ INSERT INTO weigh_batch (id, htx_id, code, collection_point, total_rolls, min_sa
   weighed_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`, in.Id, htxID, code, point, total, minSamples,
 			param.UnitWeightMinKg, param.UnitWeightMaxKg, suggested, today, actor.ID, now); err != nil {
+			if idTaken(err, "weigh_batch_pkey") {
+				return apperr.New(shared.CodeConflict).Wrap(err)
+			}
 			return fmt.Errorf("sales: lưu phiếu cân: %w", err)
 		}
 		for _, tid := range in.TicketIds {
@@ -239,14 +242,14 @@ func (s *service) Batch(ctx context.Context, htxID, id uuid.UUID) (api.WeighBatc
 	}
 	out := b.WeighBatch
 	rows, err := s.repo.pool.Query(ctx, `
-SELECT t.id, t.code, t.parcel_name, t.staff_name, t.expected_rolls FROM weigh_batch_ticket bt JOIN collection_ticket t ON t.id = bt.ticket_id
+SELECT t.id, t.code, t.staff_name, t.expected_rolls FROM weigh_batch_ticket bt JOIN collection_ticket t ON t.id = bt.ticket_id
 WHERE bt.htx_id = $1 AND bt.batch_id = $2 ORDER BY t.code`, htxID, id)
 	if err != nil {
 		return out, fmt.Errorf("sales: đọc phiếu của lô: %w", err)
 	}
 	out.Tickets, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.WeighBatchTicket, error) {
 		var t api.WeighBatchTicket
-		err := row.Scan(&t.Id, &t.Code, &t.ParcelName, &t.StaffName, &t.ExpectedRolls)
+		err := row.Scan(&t.Id, &t.Code, &t.StaffName, &t.ExpectedRolls)
 		return t, err
 	})
 	if err != nil {
@@ -356,7 +359,7 @@ func (s *service) AddSample(ctx context.Context, htxID uuid.UUID, actor Actor, b
 		}
 		code = b.Code
 		var owner uuid.UUID
-		err = tx.QueryRow(ctx, `SELECT batch_id FROM weigh_sample WHERE id = $1`, in.Id).Scan(&owner)
+		err = tx.QueryRow(ctx, `SELECT batch_id FROM weigh_sample WHERE htx_id = $1 AND id = $2`, htxID, in.Id).Scan(&owner)
 		if err == nil {
 			if owner != batchID {
 				return apperr.New(shared.CodeConflict)
@@ -380,6 +383,9 @@ func (s *service) AddSample(ctx context.Context, htxID uuid.UUID, actor Actor, b
 INSERT INTO weigh_sample (id, htx_id, batch_id, roll_no, weight_kg, tight, passed, photo_key, created_by, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, in.Id, htxID, batchID, in.RollNo, in.WeightKg, in.Tight, passed,
 			sampleKey(htxID, batchID, in.Id), actor.ID, now); err != nil {
+			if idTaken(err, "weigh_sample_pkey") {
+				return apperr.New(shared.CodeConflict).Wrap(err)
+			}
 			return fmt.Errorf("sales: lưu cuộn mẫu: %w", err)
 		}
 		var n int
@@ -430,7 +436,7 @@ func (s *service) AddBatchPhoto(ctx context.Context, htxID uuid.UUID, actor Acto
 			return err
 		}
 		var owner uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT batch_id FROM weigh_batch_photo WHERE id = $1`, in.Id).Scan(&owner)
+		err := tx.QueryRow(ctx, `SELECT batch_id FROM weigh_batch_photo WHERE htx_id = $1 AND id = $2`, htxID, in.Id).Scan(&owner)
 		if err == nil {
 			if owner != batchID {
 				return apperr.New(shared.CodeConflict)
@@ -450,6 +456,9 @@ func (s *service) AddBatchPhoto(ctx context.Context, htxID uuid.UUID, actor Acto
 		if _, err := tx.Exec(ctx, `
 INSERT INTO weigh_batch_photo (id, htx_id, batch_id, object_key, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
 			in.Id, htxID, batchID, batchPhotoKey(htxID, batchID, in.Id), actor.ID, now); err != nil {
+			if idTaken(err, "weigh_batch_photo_pkey") {
+				return apperr.New(shared.CodeConflict).Wrap(err)
+			}
 			return fmt.Errorf("sales: lưu ảnh hiện trường: %w", err)
 		}
 		return audit(ctx, tx, htxID, &actor.ID, "weigh.photo", "weigh_batch", batchID, nil, nil, map[string]uuid.UUID{"photoId": in.Id}, now)

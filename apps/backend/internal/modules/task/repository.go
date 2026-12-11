@@ -50,7 +50,7 @@ type row struct {
 	id, createdBy                uuid.UUID
 	title, recipient             string
 	requirement                  *string
-	staffID, teamID              *uuid.UUID
+	assigneeID                   uuid.UUID
 	dueOn                        time.Time
 	priority, resultKind, status string
 	planID, stepID               *uuid.UUID
@@ -62,12 +62,12 @@ type row struct {
 	createdAt                    time.Time
 }
 
-const cols = `id, title, requirement, staff_id, team_id, recipient_name, due_on, priority, result_kind, plan_id, step_id, step_label,
+const cols = `id, title, requirement, assignee_id, recipient_name, due_on, priority, result_kind, plan_id, step_id, step_label,
   status, result_value, result_note, submitted_by, submitted_at, rework_reason, created_by, created_at`
 
 func scan(r pgx.Row) (row, error) {
 	var t row
-	err := r.Scan(&t.id, &t.title, &t.requirement, &t.staffID, &t.teamID, &t.recipient, &t.dueOn, &t.priority, &t.resultKind, &t.planID,
+	err := r.Scan(&t.id, &t.title, &t.requirement, &t.assigneeID, &t.recipient, &t.dueOn, &t.priority, &t.resultKind, &t.planID,
 		&t.stepID, &t.stepLabel, &t.status, &t.resultValue, &t.resultNote, &t.submittedBy, &t.submittedAt, &t.reworkReason, &t.createdBy,
 		&t.createdAt)
 	return t, err
@@ -157,6 +157,33 @@ func photos(ctx context.Context, q querier, htxID, taskID uuid.UUID) ([]photoRow
 	return out, nil
 }
 
+// staffAccounts trả tài khoản Cán bộ HTX đang hoạt động của HTX (người nhận việc, G7-01 đổi 09/12), theo tên.
+func staffAccounts(ctx context.Context, q querier, htxID uuid.UUID) (map[uuid.UUID]string, []uuid.UUID, error) {
+	rows, err := q.Query(ctx, `
+SELECT u.id, u.full_name FROM membership m JOIN "user" u ON u.id = m.user_id
+WHERE m.htx_id = $1 AND m.role = 'staff' AND m.status = 'active' AND u.status = 'active' ORDER BY u.full_name, u.id`, htxID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("task: đọc tài khoản Cán bộ HTX: %w", err)
+	}
+	defer rows.Close()
+	names, order := map[uuid.UUID]string{}, []uuid.UUID{}
+	for rows.Next() {
+		var (
+			id   uuid.UUID
+			name string
+		)
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, nil, fmt.Errorf("task: đọc tài khoản Cán bộ HTX: %w", err)
+		}
+		names[id] = name
+		order = append(order, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("task: đọc tài khoản Cán bộ HTX: %w", err)
+	}
+	return names, order, nil
+}
+
 // userNames trả họ tên tài khoản (người giao, người gửi kết quả).
 func userNames(ctx context.Context, q querier, ids []uuid.UUID) (map[uuid.UUID]string, error) {
 	out := map[uuid.UUID]string{}
@@ -192,3 +219,9 @@ var vn = time.FixedZone("ICT", 7*3600)
 func vnToday(now time.Time) time.Time { return day(now.In(vn)) }
 
 func date(t time.Time) openapi_types.Date { return openapi_types.Date{Time: day(t)} }
+
+// idTaken báo INSERT trùng khóa chính constraint (id đã có ở HTX khác, vì bước kiểm trước đó chỉ xem HTX mình).
+func idTaken(err error, constraint string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == constraint
+}

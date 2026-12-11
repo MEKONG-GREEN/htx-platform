@@ -31,7 +31,6 @@ func (h *Handler) RegisterProfile(r gin.IRouter, requireUser gin.HandlerFunc, g 
 	v.GET("/profile", h.profile)
 	v.GET("/terms", h.terms)
 	v.GET("/land-areas/history", h.landHistory)
-	v.GET("/parcels", h.listParcels)
 
 	r.POST("/v1/htx/terms", requireUser, g.AcceptTerms, g.Idempotency, htxWrite(http.StatusOK, false,
 		func(c *gin.Context, htxID, actor, _ uuid.UUID, in api.AcceptTermsInput) (api.Terms, error) {
@@ -41,15 +40,6 @@ func (h *Handler) RegisterProfile(r gin.IRouter, requireUser gin.HandlerFunc, g 
 	e := r.Group("/v1/htx", requireUser, g.Edit, g.Idempotency)
 	e.PUT("/profile", htxWrite(http.StatusOK, false, func(c *gin.Context, htxID, actor, _ uuid.UUID, in api.HtxProfileInput) (api.HtxProfile, error) {
 		return h.svc.SaveProfile(c.Request.Context(), htxID, actor, in)
-	}))
-	e.POST("/parcels", htxWrite(http.StatusCreated, false, func(c *gin.Context, htxID, actor, _ uuid.UUID, in api.CreateParcel) (api.Parcel, error) {
-		return h.svc.CreateParcel(c.Request.Context(), htxID, actor, in)
-	}))
-	e.PUT("/parcels/:id", htxWrite(http.StatusOK, true, func(c *gin.Context, htxID, actor, id uuid.UUID, in api.ParcelInput) (api.Parcel, error) {
-		return h.svc.UpdateParcel(c.Request.Context(), htxID, actor, id, in)
-	}))
-	e.PUT("/parcels/:id/status", htxWrite(http.StatusOK, true, func(c *gin.Context, htxID, actor, id uuid.UUID, in api.StatusInput) (api.Parcel, error) {
-		return h.svc.SetParcelStatus(c.Request.Context(), htxID, actor, id, in.Status)
 	}))
 }
 
@@ -98,19 +88,5 @@ func (h *Handler) landHistory(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.LandAreaHistory(c.Request.Context(), htxID)
-	httpx.Respond(c, http.StatusOK, res, err)
-}
-
-func (h *Handler) listParcels(c *gin.Context) {
-	htxID, ok := currentHtx(c)
-	if !ok {
-		return
-	}
-	q := httpx.Query{C: c}
-	status := httpx.Enum[api.RecordStatus](&q, "status")
-	if !q.Done() {
-		return
-	}
-	res, err := h.svc.ListParcels(c.Request.Context(), htxID, status)
 	httpx.Respond(c, http.StatusOK, res, err)
 }

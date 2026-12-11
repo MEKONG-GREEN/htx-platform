@@ -54,10 +54,6 @@ var (
 	managerA = uuid.MustParse("0193c000-0000-7000-8000-000000000101")
 	staffA   = uuid.MustParse("0193c000-0000-7000-8000-000000000102")
 	managerB = uuid.MustParse("0193c000-0000-7000-8000-000000000201")
-	landLua  = uuid.MustParse("01938a00-0000-7000-8000-000000000001")
-	p1       = uuid.MustParse("0193d000-0000-7000-8000-000000000001")
-	p2       = uuid.MustParse("0193d000-0000-7000-8000-000000000002")
-	pB       = uuid.MustParse("0193d000-0000-7000-8000-0000000000b1")
 )
 
 const buyerEmail = "mua@example.test"
@@ -96,6 +92,8 @@ type fakeStore struct {
 	objs map[string]bool
 	data map[string][]byte
 	down bool // giả lập kho tệp không ghi được
+	// getDown giả lập kho không ký được link xem ảnh; existsDown giả lập kho không trả lời kiểm tệp.
+	getDown, existsDown bool
 }
 
 func (f *fakeStore) Put(_ context.Context, key string, data []byte, _ string) error {
@@ -145,12 +143,20 @@ func (f *fakeStore) PresignPut(_ context.Context, key string, _ time.Duration) (
 }
 
 func (f *fakeStore) PresignGet(_ context.Context, key string, _ time.Duration) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.getDown {
+		return "", errors.New("kho tệp không phản hồi")
+	}
 	return "https://kho.test/get/" + key, nil
 }
 
 func (f *fakeStore) Exists(_ context.Context, key string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.existsDown {
+		return false, errors.New("kho tệp không phản hồi")
+	}
 	return f.objs[key], nil
 }
 
@@ -186,8 +192,9 @@ type env struct {
 	qtLua  api.ProcessDetail
 	straw  api.Byproduct
 	plan   api.PlanDetail
-	worker api.StaffProfile
-	svc    sales.Service
+	// worker, partner tham gia kế hoạch lúa; outsider không.
+	worker, partner, outsider api.StaffProfile
+	svc                       sales.Service
 }
 
 func setup(t *testing.T) *env {
@@ -237,19 +244,13 @@ func setup(t *testing.T) *env {
 	      FROM (VALUES ($1::uuid, $2::uuid), ($3::uuid, $4::uuid)) AS x(h, u)`, htxA, managerA, htxB, managerB)
 	land := func(h, by uuid.UUID, area string) {
 		v := uuid.Must(uuid.NewV7())
-		exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, created_by, created_at) VALUES ($1, $2, '2026-11-01', $3, now())`, v, h, by)
-		exec(`INSERT INTO htx_land_area (version_id, htx_id, land_type_id, area_ha) VALUES ($1, $2, $3, $4::numeric)`, v, h, landLua, area)
+		exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, total_area_ha, created_by, created_at)
+		      VALUES ($1, $2, '2026-11-01', $3::numeric, $4, now())`, v, h, area, by)
 	}
 	land(htxA, managerA, "100")
 	land(htxB, managerB, "20")
-	parcel := func(id, h uuid.UUID, seq int, area string, by uuid.UUID) {
-		exec(`INSERT INTO parcel (id, htx_id, seq, code, name, land_type_id, area_ha, lat, lng, created_by, created_at, updated_by, updated_at)
-		      VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, 10.5, 105.3, $8, now(), $8, now())`, id, h, seq, fmt.Sprintf("T%03d", seq),
-			fmt.Sprintf("Thửa %d", seq), landLua, area, by)
-	}
-	parcel(p1, htxA, 1, "10", managerA)
-	parcel(p2, htxA, 2, "5", managerA)
-	parcel(pB, htxB, 1, "20", managerB)
+	// GPS trên trang truy xuất là trụ sở HTX (đổi 09/12, bỏ thửa).
+	exec(`UPDATE htx SET hq_lat = 10.5, hq_lng = 105.3 WHERE id = $1`, htxA)
 
 	secret := []byte("khoa-ky-token-cho-test-du-32-ky-tu!!")
 	tokens, err := auth.NewTokens(secret, 15*time.Minute, 24*time.Hour)
@@ -275,7 +276,7 @@ func setup(t *testing.T) *env {
 	requireUser, requireAdmin := auth.RequireUser(tokens), guard.RequirePlatformAdmin()
 	cat := catalog.New(pool, nowFn)
 	cat.Register(r, requireUser, requireAdmin)
-	h := htx.New(pool, nowFn, cat.Service())
+	h := htx.New(pool, nowFn)
 	prod := production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Storage: store, Now: nowFn,
 		Stocktakes: inventory.StocktakeChecker(pool)})
 	prod.Register(r, requireUser, production.Guards{
@@ -289,7 +290,7 @@ func setup(t *testing.T) *env {
 	})
 	notes := notification.New(pool, nowFn)
 	qrh := qr.New(qr.Deps{Pool: pool, Plans: prod.Service(), Htx: h.Service(), Storage: store, WebURL: "https://web.test", Now: nowFn})
-	sh := sales.New(sales.Deps{Pool: pool, Plans: prod.Service(), Catalog: cat.Service(), Htx: h.Service(), Staff: st.Service(),
+	sh := sales.New(sales.Deps{Pool: pool, Plans: prod.Service(), Catalog: cat.Service(), Htx: h.Service(),
 		Notify: notes.Service(), Mailer: mailer, Storage: store, Qr: qrh.Service(), Logger: logger, Secret: secret,
 		WebURL: "https://web.test", Now: nowFn, Dispatch: func(f func()) { f() }})
 	qrh.SetContracts(sh.Service())
@@ -333,11 +334,11 @@ func (e *env) catalog() {
 		SeasonKinds: []api.SeasonKind{api.SeasonKindWinterSpring}, YieldUnit: api.YieldUnitTon, StrawTonPerHa: ptr("6"),
 	}, &e.om18)
 	step := func(name string, day int) api.ProcessStep {
-		return api.ProcessStep{Name: name, DayOffset: day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
+		return api.ProcessStep{Name: name, Kind: api.ProcessStepKindOther, DayRef: api.ProcessDayRefStart, DayOffset: day, DayTo: &day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
 	}
 	var p api.ProcessDetail
-	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Code: "qt-lua-om18", CropId: rice.Id, VarietyId: &e.om18.Id,
-		Stages: []string{"Làm đất", "Thu hoạch"}}, &p)
+	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Name: "qt-lua-om18", Code: ptr("qt-lua-om18"), CropId: &rice.Id, VarietyId: &e.om18.Id,
+		Stages: &[]string{"Làm đất", "Thu hoạch"}}, &p)
 	path := "/v1/admin/catalog/processes/" + p.Id.String()
 	admin(http.MethodPut, path+"/content", api.SaveProcessContent{BaseVersion: 1, Stages: []api.ProcessStage{
 		{Name: "Làm đất", Steps: []api.ProcessStep{step("Sạ giống", 0)}},
@@ -350,15 +351,38 @@ func (e *env) catalog() {
 	}, nil)
 }
 
-// production: kế hoạch lúa OM18 Đông Xuân trên thửa 1 (10 ha, dự kiến 60 tấn), thửa 1 giao cho một Cán bộ HTX.
+// production: hai Thành viên HTX; kế hoạch lúa OM18 Đông Xuân 10 ha (dự kiến 60 tấn) gồm thành viên Thử 7,5 ha và Mẫu
+// 2,5 ha; thành viên Ngoài không tham gia.
 func (e *env) production() {
+	member := func(name, phone, cccd string) api.StaffProfile {
+		var out api.StaffProfile
+		e.ok(write(http.MethodPost, "/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: name,
+			Phone: &phone, NationalId: &cccd}), http.StatusCreated, &out)
+		return out
+	}
+	e.worker = member("Nguyễn Văn Thử", "0911000001", "079000000001")
+	e.partner = member("Trần Thị Mẫu", "0911000002", "079000000002")
+	e.outsider = member("Lê Văn Ngoài", "0911000003", "079000000003")
 	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{
-		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: e.om18.Id, ProcessId: e.qtLua.Id,
-		Parcels: []api.PlanParcelInput{{ParcelId: p1, AreaHa: "10"}}, StartsOn: d("2026-11-20"), EndsOn: d("2027-03-10"), ExpectedYield: "60",
+		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: &e.om18.Id, ProcessId: e.qtLua.Id,
+		Members:  []api.PlanMemberInput{{StaffId: e.worker.Id, AreaHa: ptr("7.5")}, {StaffId: e.partner.Id, AreaHa: ptr("2.5")}},
+		StartsOn: d("2026-11-20"), EndsOn: d("2027-03-10"), ExpectedYield: "60",
 	}), http.StatusCreated, &e.plan)
-	phone, cccd := "0911000001", "079000000001"
-	e.ok(write(http.MethodPost, "/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: "Nguyễn Văn Thử",
-		Phone: &phone, NationalId: &cccd, ParcelIds: []uuid.UUID{p1}}), http.StatusCreated, &e.worker)
+}
+
+// planB tạo kế hoạch lúa OM18 của HTX B (2 ha, dự kiến 12 tấn) với một thành viên của HTX B.
+func (e *env) planB() api.PlanDetail {
+	e.t.Helper()
+	var m api.StaffProfile
+	e.ok(write(http.MethodPost, "/v1/staff", e.mB, htxB, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: "Phạm Văn Bê",
+		Phone: ptr("0922000001"), NationalId: ptr("079000000021")}), http.StatusCreated, &m)
+	var p api.PlanDetail
+	e.ok(write(http.MethodPost, "/v1/plans", e.mB, htxB, api.PlanInput{
+		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: &e.om18.Id, ProcessId: e.qtLua.Id,
+		Members:  []api.PlanMemberInput{{StaffId: m.Id, AreaHa: ptr("2")}},
+		StartsOn: d("2026-11-20"), EndsOn: d("2027-03-10"), ExpectedYield: "12",
+	}), http.StatusCreated, &p)
+	return p
 }
 
 // harvest thêm một đợt thu của kế hoạch (dữ liệu nền; FN-16 đã có test riêng).
@@ -794,7 +818,10 @@ func TestContract(t *testing.T) {
 
 	// Cách ly: người của HTX khác không đọc, không ghi được.
 	e.fail(get("/v1/sales/contracts/"+c1.Id.String(), e.mB, htxB), http.StatusNotFound, shared.CodeNotFound)
-	e.fail(write(http.MethodPut, "/v1/sales/contracts/"+c1.Id.String(), e.mB, htxB, upd), http.StatusBadRequest, shared.CodeValidationFailed)
+	// Thân request hợp lệ với HTX B (kế hoạch, bên mua của B) để chắc 404 đến từ cách ly, không phải từ kiểm dữ liệu.
+	updB := e.contractInput("5", api.ContractProductMain)
+	updB.PlanId = e.planB().Plan.Id
+	e.fail(write(http.MethodPut, "/v1/sales/contracts/"+c1.Id.String(), e.mB, htxB, updB), http.StatusNotFound, shared.CodeNotFound)
 	for _, action := range []string{"sign", "resend", "complete"} {
 		body := any(nil)
 		if action == "sign" {
@@ -809,6 +836,27 @@ func TestContract(t *testing.T) {
 		t.Errorf("HTX B thấy dữ liệu HTX A: %d hợp đồng, %d đối tác", list.Total, len(partners.Items))
 	}
 	e.fail(get("/v1/sales/contracts", e.mA, htxB), http.StatusForbidden, shared.CodeForbidden)
+}
+
+// Id đã dùng ở HTX khác: HTX B tạo hợp đồng, phiếu thu gom trùng id của HTX A nhận 409, dữ liệu HTX A giữ nguyên.
+func TestCreateWithIDFromOtherHtx(t *testing.T) {
+	e := setup(t)
+	c := e.createContract(e.sA, "20")
+	in := e.contractInput("5", api.ContractProductMain)
+	in.Id, in.PlanId = c.Id, e.planB().Plan.Id
+	e.fail(write(http.MethodPost, "/v1/sales/contracts", e.mB, htxB, in), http.StatusConflict, shared.CodeConflict)
+	var after api.Contract
+	e.ok(get("/v1/sales/contracts/"+c.Id.String(), e.sA, htxA), http.StatusOK, &after)
+	if after.Qty != c.Qty || after.Code != c.Code || after.Status != c.Status {
+		t.Errorf("hợp đồng HTX A bị đổi: trước %+v, sau %+v", c, after)
+	}
+	if n := e.count(`SELECT count(*) FROM sales_contract WHERE htx_id = $1`, htxB); n != 0 {
+		t.Errorf("HTX B có %d hợp đồng", n)
+	}
+	// Cùng HTX vẫn báo trùng như cũ.
+	in = e.contractInput("5", api.ContractProductMain)
+	in.Id = c.Id
+	e.fail(write(http.MethodPost, "/v1/sales/contracts", e.sA, htxA, in), http.StatusConflict, shared.CodeConflict)
 }
 
 // --- FN-22 ---
@@ -834,7 +882,8 @@ func TestQr(t *testing.T) {
 
 	var label api.QrLabel
 	e.ok(write(http.MethodPost, "/v1/qr/contracts/"+c.Id.String(), e.sA, htxA, nil), http.StatusCreated, &label)
-	if label.Code != "HTX-TA-HD0001" || label.Url != "https://web.test/t/HTX-TA-HD0001" || label.ScanCount != 0 || label.RegistrationNo != "DK-A" ||
+	first := label.Code
+	if !qrCodeRe("HTX-TA-HD0001").MatchString(first) || label.Url != "https://web.test/t/"+first || label.ScanCount != 0 || label.RegistrationNo != "DK-A" ||
 		label.Lat == nil || label.PlanName != "Lúa OM18" {
 		t.Fatalf("tem: %+v", label)
 	}
@@ -845,7 +894,7 @@ func TestQr(t *testing.T) {
 	}
 
 	// AC-02: trang công khai không cần đăng nhập, đếm lượt quét, không trả giá, thông tin cán bộ.
-	r := e.ok(public(http.MethodGet, "/v1/public/trace/HTX-TA-HD0001", nil), http.StatusOK, nil)
+	r := e.ok(public(http.MethodGet, "/v1/public/trace/"+first, nil), http.StatusOK, nil)
 	var trace api.PublicTrace
 	if err := json.Unmarshal(r.body, &trace); err != nil {
 		t.Fatal(err)
@@ -864,12 +913,14 @@ func TestQr(t *testing.T) {
 	}
 	// BR-01: tạo lại → mã mới, mã cũ hết hiệu lực ngay.
 	e.ok(write(http.MethodPost, "/v1/qr/contracts/"+c.Id.String(), e.sA, htxA, nil), http.StatusCreated, &label)
-	if label.Code != "HTX-TA-HD0001-2" {
-		t.Errorf("mã tạo lại: %s", label.Code)
+	if !qrCodeRe("HTX-TA-HD0001").MatchString(label.Code) || label.Code == first {
+		t.Errorf("mã tạo lại: %s (cũ %s)", label.Code, first)
 	}
-	e.fail(public(http.MethodGet, "/v1/public/trace/HTX-TA-HD0001", nil), http.StatusGone, shared.CodeQrExpired)
-	e.ok(public(http.MethodGet, "/v1/public/trace/HTX-TA-HD0001-2", nil), http.StatusOK, nil)
+	e.fail(public(http.MethodGet, "/v1/public/trace/"+first, nil), http.StatusGone, shared.CodeQrExpired)
+	e.ok(public(http.MethodGet, "/v1/public/trace/"+label.Code, nil), http.StatusOK, nil)
 	e.fail(public(http.MethodGet, "/v1/public/trace/KHONG-CO", nil), http.StatusNotFound, shared.CodeNotFound)
+	// Mã không suy ra được từ số hợp đồng: bỏ phần ngẫu nhiên thì không tra được.
+	e.fail(public(http.MethodGet, "/v1/public/trace/HTX-TA-HD0001", nil), http.StatusNotFound, shared.CodeNotFound)
 
 	// Cách ly.
 	e.fail(get("/v1/qr/contracts/"+c.Id.String(), e.mB, htxB), http.StatusNotFound, shared.CodeNotFound)
@@ -896,7 +947,7 @@ func (e *env) createTicket(rolls int) api.CollectionTicket {
 	e.t.Helper()
 	var tk api.CollectionTicket
 	e.ok(write(http.MethodPost, "/v1/sales/collections", e.sA, htxA, api.CollectionInput{Id: uuid.Must(uuid.NewV7()), PlanId: e.plan.Plan.Id,
-		ParcelId: p1, ExpectedRolls: rolls, AppointmentOn: d("2026-12-10"), Vehicle: api.CollectionVehicleHtx}), http.StatusCreated, &tk)
+		StaffId: e.worker.Id, ExpectedRolls: rolls, AppointmentOn: d("2026-12-10"), Vehicle: api.CollectionVehicleHtx}), http.StatusCreated, &tk)
 	return tk
 }
 
@@ -922,28 +973,72 @@ func (e *env) sample(batch uuid.UUID, roll int, kg string, tight bool) api.Weigh
 
 func TestCollection(t *testing.T) {
 	e := setup(t)
-	// Điều kiện tiên quyết: thửa đã gặt.
+	// Điều kiện tiên quyết: kế hoạch lúa đã gặt.
 	var opts api.CollectionOptions
 	e.ok(get("/v1/sales/collection-options", e.sA, htxA), http.StatusOK, &opts)
-	if !opts.StrawReady || len(opts.Parcels) != 0 {
+	if !opts.StrawReady || len(opts.Members) != 0 {
 		t.Fatalf("chưa gặt: %+v", opts)
 	}
 	e.harvest("55")
 	e.ok(get("/v1/sales/collection-options", e.sA, htxA), http.StatusOK, &opts)
-	// BR-03: 10 ha × 6 tấn/ha × 1000 ÷ 20 kg = 3000 cuộn, 60 tấn.
-	if len(opts.Parcels) != 1 || opts.Parcels[0].ForecastRolls == nil || *opts.Parcels[0].ForecastRolls != 3000 ||
-		*opts.Parcels[0].ForecastTon != "60" || opts.Parcels[0].StaffName != "Nguyễn Văn Thử" {
-		t.Fatalf("thửa có rơm: %+v", opts.Parcels)
+	// Mỗi thành viên của kế hoạch một dòng; BR-03 tính theo diện tích của thành viên:
+	// 7,5 ha × 6 tấn/ha × 1000 ÷ 20 kg = 2250 cuộn, 45 tấn; 2,5 ha → 750 cuộn, 15 tấn.
+	if len(opts.Members) != 2 {
+		t.Fatalf("thành viên có rơm: %+v", opts.Members)
 	}
-	// Ngoại lệ: thiếu ngày hẹn, vượt dự báo.
+	byStaff := map[uuid.UUID]api.CollectionMemberOption{}
+	for _, m := range opts.Members {
+		if m.PlanId != e.plan.Plan.Id || m.PlanName != "Lúa OM18" || m.SeasonKind != api.SeasonKindWinterSpring || m.SeasonYear != 2026 ||
+			m.HarvestedOn == nil {
+			t.Errorf("dòng thành viên: %+v", m)
+		}
+		byStaff[m.StaffId] = m
+	}
+	w, p := byStaff[e.worker.Id], byStaff[e.partner.Id]
+	if w.StaffName != "Nguyễn Văn Thử" || w.AreaHa != "7.5" || w.ForecastRolls == nil || *w.ForecastRolls != 2250 || *w.ForecastTon != "45" {
+		t.Errorf("dự báo thành viên Thử: %+v", w)
+	}
+	if p.StaffName != "Trần Thị Mẫu" || p.AreaHa != "2.5" || p.ForecastRolls == nil || *p.ForecastRolls != 750 || *p.ForecastTon != "15" {
+		t.Errorf("dự báo thành viên Mẫu: %+v", p)
+	}
+	// Ngoại lệ: thiếu ngày hẹn, vượt dự báo của thành viên.
 	errs := e.invalid(write(http.MethodPost, "/v1/sales/collections", e.sA, htxA, api.CollectionInput{Id: uuid.Must(uuid.NewV7()),
-		PlanId: e.plan.Plan.Id, ParcelId: p1, ExpectedRolls: 3001, Vehicle: api.CollectionVehicleRented}))
-	if errs["appointmentOn"] != "Chọn ngày hẹn thu" || errs["expectedRolls"] != "Vượt dự báo của thửa (khoảng 3.000 cuộn với 10 ha). Kiểm tra lại." {
+		PlanId: e.plan.Plan.Id, StaffId: e.worker.Id, ExpectedRolls: 2251, Vehicle: api.CollectionVehicleRented}))
+	if errs["appointmentOn"] != "Chọn ngày hẹn thu" || errs["expectedRolls"] != "Vượt dự báo của thành viên (khoảng 2.250 cuộn với 7,5 ha). Kiểm tra lại." {
 		t.Errorf("ngoại lệ tạo phiếu: %v", errs)
+	}
+	// Thành viên không tham gia kế hoạch, thành viên không có, hoặc kế hoạch khác: không chọn được.
+	for _, c := range []struct {
+		plan, staff uuid.UUID
+	}{
+		{e.plan.Plan.Id, e.outsider.Id},
+		{e.plan.Plan.Id, uuid.Must(uuid.NewV7())},
+		{uuid.Must(uuid.NewV7()), e.worker.Id},
+	} {
+		errs := e.invalid(write(http.MethodPost, "/v1/sales/collections", e.sA, htxA, api.CollectionInput{Id: uuid.Must(uuid.NewV7()),
+			PlanId: c.plan, StaffId: c.staff, ExpectedRolls: 10, AppointmentOn: d("2026-12-10"), Vehicle: api.CollectionVehicleHtx}))
+		if errs["staffId"] != "Chọn thành viên có rơm của kế hoạch" {
+			t.Errorf("thành viên %s ngoài kế hoạch %s: %v", c.staff, c.plan, errs)
+		}
+	}
+	// HTX B không thấy thành viên có rơm của HTX A, không tạo phiếu bằng thành viên HTX A.
+	var optsB api.CollectionOptions
+	e.ok(get("/v1/sales/collection-options", e.mB, htxB), http.StatusOK, &optsB)
+	if len(optsB.Members) != 0 {
+		t.Errorf("HTX B thấy thành viên HTX A: %+v", optsB.Members)
+	}
+	errs = e.invalid(write(http.MethodPost, "/v1/sales/collections", e.mB, htxB, api.CollectionInput{Id: uuid.Must(uuid.NewV7()),
+		PlanId: e.plan.Plan.Id, StaffId: e.worker.Id, ExpectedRolls: 10, AppointmentOn: d("2026-12-10"), Vehicle: api.CollectionVehicleHtx}))
+	if errs["staffId"] != "Chọn thành viên có rơm của kế hoạch" {
+		t.Errorf("HTX B dùng thành viên HTX A: %v", errs)
 	}
 	tk := e.createTicket(600)
 	if tk.Code != "CT-TG-2026-0001" || tk.Status != api.CollectionStatusWaitingWeigh || len(tk.Steps) != 6 || tk.DoneCount != 0 {
 		t.Fatalf("phiếu: %+v", tk)
+	}
+	if n := e.count(`SELECT count(*) FROM collection_ticket WHERE id = $1 AND htx_id = $2 AND staff_id = $3 AND staff_name = 'Nguyễn Văn Thử'`,
+		tk.Id, htxA, e.worker.Id); n != 1 {
+		t.Errorf("phiếu lưu thành viên: %d", n)
 	}
 
 	// AC-01: bước Nhập kho khóa tới khi lô được duyệt Đạt; bước Cân mẫu không tự xác nhận.
@@ -1225,4 +1320,69 @@ func atoi(t *testing.T, s string) int64 {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// Hợp đồng đã ghi thu tiền không sửa được (sửa sẽ về Chờ ký, xóa chữ ký); đang chờ duyệt hủy thì không ghi thu thêm.
+func TestContractPaidLocked(t *testing.T) {
+	e := setup(t)
+	c := e.createContract(e.mA, "10")
+	if _, err := e.pool.Exec(context.Background(), `
+UPDATE sales_contract SET status = 'signed', seller_signed_at = now(), buyer_signed_at = now(), effective_on = '2026-12-01'
+WHERE id = $1`, c.Id); err != nil {
+		t.Fatal(err)
+	}
+	path := "/v1/sales/contracts/" + c.Id.String()
+	pay := func() api.PaymentInput {
+		return api.PaymentInput{Id: uuid.Must(uuid.NewV7()), Amount: "1000", PaidOn: d("2026-12-05")}
+	}
+	e.ok(write(http.MethodPost, path+"/payments", e.mA, htxA, pay()), http.StatusCreated, nil)
+
+	if f := e.fail(write(http.MethodPut, path, e.mA, htxA, e.contractInput("12", api.ContractProductMain)), http.StatusBadRequest, shared.CodeValidationFailed); f["payment"] == "" {
+		t.Fatalf("thiếu lỗi ô payment: %v", f)
+	}
+	var got api.Contract
+	e.ok(get(path, e.mA, htxA), http.StatusOK, &got)
+	if got.Status != api.ContractStatusSigned || got.Qty != "10" || got.SellerSignedAt == nil || got.BuyerSignedAt == nil || got.Paid != "1000" {
+		t.Fatalf("hợp đồng đã thu bị sửa: %+v", got)
+	}
+	if n := e.count(`SELECT count(*) FROM audit_log WHERE action = 'contract.update' AND entity_id = $1`, c.Id); n != 0 {
+		t.Fatalf("audit_log sửa %d", n)
+	}
+
+	// Đang chờ duyệt hủy: không ghi thu thêm.
+	if _, err := e.pool.Exec(context.Background(), `UPDATE sales_contract SET cancel_requested_at = now(), cancel_reason = 'thử' WHERE id = $1`,
+		c.Id); err != nil {
+		t.Fatal(err)
+	}
+	if f := e.fail(write(http.MethodPost, path+"/payments", e.mA, htxA, pay()), http.StatusBadRequest, shared.CodeValidationFailed); f["amount"] == "" {
+		t.Fatalf("thiếu lỗi ô amount: %v", f)
+	}
+	if n := e.count(`SELECT count(*) FROM contract_payment WHERE contract_id = $1`, c.Id); n != 1 {
+		t.Fatalf("số khoản thu %d", n)
+	}
+}
+
+// qrCodeRe: mã QR = phần đọc được + "-" + 13 ký tự ngẫu nhiên Crockford base32 (≥ 64 bit).
+func qrCodeRe(prefix string) *regexp.Regexp {
+	return regexp.MustCompile(`^` + regexp.QuoteMeta(prefix) + `-[0-9A-HJKMNP-TV-Z]{13}$`)
+}
+
+// Mã QR của hai hợp đồng số liền nhau không đoán được từ nhau (trang /t/ công khai không bị dò lần lượt).
+func TestQrCodeUnpredictable(t *testing.T) {
+	e := setup(t)
+	codes := []string{}
+	for i, want := range []string{"HTX-TA-HD0001", "HTX-TA-HD0002"} {
+		c := e.createContract(e.sA, "10")
+		e.sellerSign(c.Id)
+		e.buyerSign(e.lastLink(), e.otp(e.lastLink()))
+		var label api.QrLabel
+		e.ok(write(http.MethodPost, "/v1/qr/contracts/"+c.Id.String(), e.sA, htxA, nil), http.StatusCreated, &label)
+		if !qrCodeRe(want).MatchString(label.Code) {
+			t.Fatalf("mã %d: %q", i, label.Code)
+		}
+		codes = append(codes, label.Code)
+	}
+	if codes[0][len("HTX-TA-HD0001-"):] == codes[1][len("HTX-TA-HD0002-"):] {
+		t.Fatalf("phần ngẫu nhiên trùng nhau: %v", codes)
+	}
 }

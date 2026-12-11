@@ -84,7 +84,6 @@ type service struct {
 	plans    Plans
 	cat      Catalog
 	htx      Htx
-	staff    Staff
 	notify   Notifier
 	mailer   mail.Sender
 	store    Storage

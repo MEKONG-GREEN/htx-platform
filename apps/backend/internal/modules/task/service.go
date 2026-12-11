@@ -57,7 +57,6 @@ type Service interface {
 
 type service struct {
 	repo   *repository
-	staff  Staff
 	plans  Plans
 	notify Notifier
 	store  Storage
@@ -82,112 +81,31 @@ func overdue(t row, today time.Time) bool {
 
 // --- người nhận ---
 
-// people là cán bộ có tài khoản và tổ của HTX, đọc qua module Cán bộ HTX.
+// people là tài khoản Cán bộ HTX đang hoạt động của HTX: người nhận việc được chọn (G7-01 đổi 09/12: Thành viên HTX
+// là nông hộ, không đăng nhập; bỏ giao cho tổ).
 type people struct {
-	staffName  map[uuid.UUID]string
-	staffUser  map[uuid.UUID]uuid.UUID
-	teams      map[uuid.UUID]api.Team
-	teamOrder  []uuid.UUID
-	staffOrder []uuid.UUID
+	name  map[uuid.UUID]string
+	order []uuid.UUID
 }
 
 func (s *service) people(ctx context.Context, htxID uuid.UUID) (people, error) {
-	p := people{staffName: map[uuid.UUID]string{}, teams: map[uuid.UUID]api.Team{}}
-	opts, err := s.staff.Options(ctx, htxID)
+	names, order, err := staffAccounts(ctx, s.repo.pool, htxID)
 	if err != nil {
-		return p, err
+		return people{}, err
 	}
-	teams, err := s.staff.Teams(ctx, htxID)
-	if err != nil {
-		return p, err
-	}
-	ids := make([]uuid.UUID, 0, len(opts.Items))
-	for _, o := range opts.Items {
-		p.staffName[o.Id] = o.FullName
-		p.staffOrder = append(p.staffOrder, o.Id)
-		ids = append(ids, o.Id)
-	}
-	for _, t := range teams.Items {
-		p.teams[t.Id] = t
-		p.teamOrder = append(p.teamOrder, t.Id)
-		for _, m := range members(t) {
-			if !slices.Contains(ids, m) {
-				ids = append(ids, m)
-			}
-		}
-	}
-	if p.staffUser, err = s.staff.UserIDs(ctx, htxID, ids); err != nil {
-		return p, err
-	}
-	return p, nil
-}
-
-// members là tổ trưởng và thành viên của tổ.
-func members(t api.Team) []uuid.UUID {
-	out := make([]uuid.UUID, 0, len(t.Members)+1)
-	if t.Leader != nil {
-		out = append(out, t.Leader.Id)
-	}
-	for _, m := range t.Members {
-		if !slices.Contains(out, m.Id) {
-			out = append(out, m.Id)
-		}
-	}
-	return out
-}
-
-// active trả cán bộ đang hoạt động (có trong Options).
-func (p people) active(id uuid.UUID) bool { _, ok := p.staffName[id]; return ok }
-
-// teamUsers trả tài khoản của thành viên đang hoạt động của tổ.
-func (p people) teamUsers(teamID uuid.UUID) []uuid.UUID {
-	var out []uuid.UUID
-	for _, m := range members(p.teams[teamID]) {
-		if u, ok := p.staffUser[m]; ok && p.active(m) && !slices.Contains(out, u) {
-			out = append(out, u)
-		}
-	}
-	return out
+	return people{name: names, order: order}, nil
 }
 
 // recipients trả tài khoản người nhận việc.
-func (p people) recipients(t row) []uuid.UUID {
-	if t.staffID != nil {
-		if u, ok := p.staffUser[*t.staffID]; ok {
-			return []uuid.UUID{u}
-		}
-		return nil
-	}
-	if t.teamID != nil {
-		return p.teamUsers(*t.teamID)
-	}
-	return nil
-}
+func (people) recipients(t row) []uuid.UUID { return []uuid.UUID{t.assigneeID} }
 
-// isRecipient: người dùng là cán bộ được giao hoặc thành viên tổ được giao.
-func (p people) isRecipient(t row, user uuid.UUID) bool {
-	return slices.Contains(p.recipients(t), user)
-}
-
-// mine trả hồ sơ cán bộ và các tổ của người dùng.
-func (p people) mine(user uuid.UUID) (staffIDs, teamIDs []uuid.UUID) {
-	for sid, u := range p.staffUser {
-		if u == user && p.active(sid) {
-			staffIDs = append(staffIDs, sid)
-		}
-	}
-	for _, tid := range p.teamOrder {
-		if slices.Contains(p.teamUsers(tid), user) {
-			teamIDs = append(teamIDs, tid)
-		}
-	}
-	return staffIDs, teamIDs
-}
+// isRecipient: người dùng là Cán bộ HTX được giao.
+func (people) isRecipient(t row, user uuid.UUID) bool { return t.assigneeID == user }
 
 // --- đọc ---
 
 func summary(t row, today time.Time) api.TaskSummary {
-	return api.TaskSummary{Id: t.id, Title: t.title, RecipientName: t.recipient, IsTeam: t.teamID != nil, DueOn: date(t.dueOn),
+	return api.TaskSummary{Id: t.id, Title: t.title, RecipientName: t.recipient, DueOn: date(t.dueOn),
 		Priority: api.TaskPriority(t.priority), ResultKind: api.TaskResultKind(t.resultKind), Status: api.TaskStatus(t.status),
 		Overdue: overdue(t, today)}
 }
@@ -244,19 +162,11 @@ func (s *service) List(ctx context.Context, htxID uuid.UUID, f Filter) (api.Task
 	return out, nil
 }
 
-// Mine: "Việc của bạn" trên trang chủ: việc giao cho mình hoặc tổ của mình chưa duyệt, chưa hủy.
+// Mine: "Việc của bạn" trên trang chủ: việc giao cho mình chưa duyệt, chưa hủy.
 func (s *service) Mine(ctx context.Context, htxID uuid.UUID, actor Actor) (api.TaskList, error) {
-	p, err := s.people(ctx, htxID)
-	if err != nil {
-		return api.TaskList{}, err
-	}
-	staffIDs, teamIDs := p.mine(actor.ID)
 	out := api.TaskList{Items: []api.TaskSummary{}}
-	if len(staffIDs) == 0 && len(teamIDs) == 0 {
-		return out, nil
-	}
-	rows, err := list(ctx, s.repo.pool, htxID, ` AND (staff_id = ANY($2) OR team_id = ANY($3)) AND status <> ALL($4) ORDER BY due_on, created_at LIMIT $5`,
-		staffIDs, teamIDs, []string{string(api.TaskStatusApproved), string(api.TaskStatusCancelled)}, listLimit)
+	rows, err := list(ctx, s.repo.pool, htxID, ` AND assignee_id = $2 AND status <> ALL($3) ORDER BY due_on, created_at LIMIT $4`,
+		actor.ID, []string{string(api.TaskStatusApproved), string(api.TaskStatusCancelled)}, listLimit)
 	if err != nil {
 		return api.TaskList{}, err
 	}
@@ -282,29 +192,15 @@ var seasonNames = map[api.SeasonKind]string{
 
 func planName(p api.PlanOption) string { return strings.TrimSpace(p.CropName + " " + p.VarietyName) }
 
-// Options: cán bộ có tài khoản, tổ có thành viên có tài khoản (G7-02), kế hoạch chưa đóng và các bước (G7-05).
+// Options: tài khoản Cán bộ HTX đang hoạt động (G7-01 đổi 09/12), kế hoạch chưa đóng và các bước (G7-05).
 func (s *service) Options(ctx context.Context, htxID uuid.UUID) (api.TaskOptions, error) {
 	p, err := s.people(ctx, htxID)
 	if err != nil {
 		return api.TaskOptions{}, err
 	}
-	out := api.TaskOptions{Staff: []api.TaskStaffOption{}, Teams: []api.TaskTeamOption{}, Plans: []api.TaskPlanOption{}}
-	for _, id := range p.staffOrder {
-		if _, ok := p.staffUser[id]; !ok {
-			continue
-		}
-		var names []string
-		for _, tid := range p.teamOrder {
-			if slices.Contains(members(p.teams[tid]), id) {
-				names = append(names, p.teams[tid].Name)
-			}
-		}
-		out.Staff = append(out.Staff, api.TaskStaffOption{Id: id, FullName: p.staffName[id], Teams: strings.Join(names, ", ")})
-	}
-	for _, tid := range p.teamOrder {
-		if n := len(p.teamUsers(tid)); n > 0 {
-			out.Teams = append(out.Teams, api.TaskTeamOption{Id: tid, Name: p.teams[tid].Name, MemberCount: n})
-		}
+	out := api.TaskOptions{Assignees: []api.TaskAssigneeOption{}, Plans: []api.TaskPlanOption{}}
+	for _, id := range p.order {
+		out.Assignees = append(out.Assignees, api.TaskAssigneeOption{Id: id, FullName: p.name[id]})
 	}
 	plans, err := s.plans.MaterialPlans(ctx, htxID, false)
 	if err != nil {
@@ -350,8 +246,8 @@ func (s *service) view(ctx context.Context, htxID uuid.UUID, actor Actor, p peop
 	if err != nil {
 		return api.Task{}, err
 	}
-	out := api.Task{Id: t.id, Title: t.title, Requirement: t.requirement, StaffId: t.staffID, TeamId: t.teamID, RecipientName: t.recipient,
-		IsTeam: t.teamID != nil, DueOn: date(t.dueOn), Priority: api.TaskPriority(t.priority), ResultKind: api.TaskResultKind(t.resultKind),
+	out := api.Task{Id: t.id, Title: t.title, Requirement: t.requirement, AssigneeId: t.assigneeID, RecipientName: t.recipient,
+		DueOn: date(t.dueOn), Priority: api.TaskPriority(t.priority), ResultKind: api.TaskResultKind(t.resultKind),
 		PlanId: t.planID, StepId: t.stepID, StepLabel: t.stepLabel, Status: api.TaskStatus(t.status), Overdue: overdue(t, vnToday(s.now())),
 		ResultValue: t.resultValue, ResultNote: t.resultNote, SubmittedAt: t.submittedAt, ReworkReason: t.reworkReason,
 		CreatedByName: names[t.createdBy], CreatedAt: t.createdAt}
@@ -403,7 +299,7 @@ func (s *service) photoView(ctx context.Context, p photoRow) (api.TaskPhoto, err
 type values struct {
 	title, recipient string
 	requirement      *string
-	staffID, teamID  *uuid.UUID
+	assigneeID       uuid.UUID
 	dueOn            time.Time
 	priority         api.TaskPriority
 	resultKind       api.TaskResultKind
@@ -411,9 +307,10 @@ type values struct {
 	stepLabel        *string
 }
 
-// validate kiểm form GiaoViec / SuaGiaoViec (B2, ngoại lệ; câu lỗi theo GiaoViecLoi). keepDue: hạn cũ khi sửa, giữ
-// nguyên hạn cũ thì không chặn hạn đã qua.
-func (s *service) validate(ctx context.Context, htxID uuid.UUID, p people, in api.TaskInput, keepDue *time.Time) (values, error) {
+// validate kiểm form GiaoViec / SuaGiaoViec (B2, ngoại lệ; câu lỗi theo GiaoViecLoi). cur là việc đang sửa (nil khi
+// giao mới): giữ nguyên hạn cũ thì không chặn hạn đã qua; giữ nguyên người nhận thì nhận cả khi người đó nay không còn
+// hoạt động; người nhận mới phải là Cán bộ HTX đang hoạt động của HTX.
+func (s *service) validate(ctx context.Context, htxID uuid.UUID, p people, in api.TaskInput, cur *row) (values, error) {
 	var fe httpx.FieldErrors
 	v := values{title: httpx.CleanText(in.Title), requirement: httpx.OptionalText(in.Requirement), dueOn: day(in.DueOn.Time),
 		priority: in.Priority, resultKind: in.ResultKind}
@@ -427,35 +324,20 @@ func (s *service) validate(ctx context.Context, htxID uuid.UUID, p people, in ap
 		fe.Add("requirement", "Yêu cầu tối đa 500 ký tự")
 	}
 	const noRecipient = "Chưa chọn người nhận việc"
-	switch {
-	case (in.StaffId == nil) == (in.TeamId == nil):
-		fe.Add("staffId", noRecipient)
-	case in.StaffId != nil:
-		_, hasUser := p.staffUser[*in.StaffId]
-		switch {
-		case !p.active(*in.StaffId):
-			fe.Add("staffId", noRecipient)
-		case !hasUser:
-			fe.Add("staffId", "Cán bộ này chưa có tài khoản nên không nhận được việc trong app")
-		default:
-			v.staffID, v.recipient = in.StaffId, p.staffName[*in.StaffId]
-		}
-	default:
-		team, ok := p.teams[*in.TeamId]
-		switch {
-		case !ok:
-			fe.Add("staffId", noRecipient)
-		case len(p.teamUsers(team.Id)) == 0:
-			fe.Add("staffId", "Tổ này chưa có ai có tài khoản")
-		default:
-			v.teamID, v.recipient = in.TeamId, team.Name
-		}
+	if in.AssigneeId == nil {
+		fe.Add("assigneeId", noRecipient)
+	} else if name, ok := p.name[*in.AssigneeId]; ok {
+		v.assigneeID, v.recipient = *in.AssigneeId, name
+	} else if cur != nil && cur.assigneeID == *in.AssigneeId {
+		v.assigneeID, v.recipient = cur.assigneeID, cur.recipient
+	} else {
+		fe.Add("assigneeId", "Chọn một Cán bộ HTX đang hoạt động của HTX")
 	}
 	today := vnToday(s.now())
 	switch {
 	case in.DueOn.IsZero():
 		fe.Add("dueOn", "Chọn hạn xong")
-	case v.dueOn.Before(today) && (keepDue == nil || !day(*keepDue).Equal(v.dueOn)):
+	case v.dueOn.Before(today) && (cur == nil || !day(cur.dueOn).Equal(v.dueOn)):
 		fe.Add("dueOn", "Hạn đã qua. Chọn từ hôm nay ("+today.Format("02/01")+").")
 	}
 	if !in.Priority.Valid() {
@@ -509,18 +391,21 @@ func (s *service) Create(ctx context.Context, htxID uuid.UUID, actor Actor, in a
 	now := s.now()
 	err = s.repo.inTx(ctx, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM task WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM task WHERE htx_id = $1 AND id = $2)`, htxID, in.Id).Scan(&exists); err != nil {
 			return fmt.Errorf("task: kiểm việc: %w", err)
 		}
 		if exists {
 			return apperr.New(shared.CodeConflict)
 		}
 		if _, err := tx.Exec(ctx, `
-INSERT INTO task (id, htx_id, title, requirement, staff_id, team_id, recipient_name, due_on, priority, result_kind, plan_id, step_id,
+INSERT INTO task (id, htx_id, title, requirement, assignee_id, recipient_name, due_on, priority, result_kind, plan_id, step_id,
   step_label, status, created_by, created_at, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'new', $14, $15, $14, $15)`,
-			in.Id, htxID, v.title, v.requirement, v.staffID, v.teamID, v.recipient, v.dueOn, string(v.priority), string(v.resultKind), v.planID,
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'new', $13, $14, $13, $14)`,
+			in.Id, htxID, v.title, v.requirement, v.assigneeID, v.recipient, v.dueOn, string(v.priority), string(v.resultKind), v.planID,
 			v.stepID, v.stepLabel, actor.ID, now); err != nil {
+			if idTaken(err, "task_pkey") {
+				return apperr.New(shared.CodeConflict).Wrap(err)
+			}
 			return fmt.Errorf("task: lưu việc: %w", err)
 		}
 		return addEvent(ctx, tx, htxID, in.Id, api.TaskEventKindAssigned, nil, actor.ID, now)
@@ -572,7 +457,7 @@ func (s *service) Update(ctx context.Context, htxID uuid.UUID, actor Actor, id u
 	if err != nil {
 		return api.Task{}, err
 	}
-	v, err := s.validate(ctx, htxID, p, in, &cur.dueOn)
+	v, err := s.validate(ctx, htxID, p, in, &cur)
 	if err != nil {
 		return api.Task{}, err
 	}
@@ -592,10 +477,10 @@ func (s *service) Update(ctx context.Context, htxID uuid.UUID, actor Actor, id u
 			status = string(progressStatus[*in.Progress])
 		}
 		if _, err := tx.Exec(ctx, `
-UPDATE task SET title = $3, requirement = $4, staff_id = $5, team_id = $6, recipient_name = $7, due_on = $8, priority = $9,
-  result_kind = $10, plan_id = $11, step_id = $12, step_label = $13, status = $14, updated_by = $15, updated_at = $16,
-  due_reminded_at = CASE WHEN due_on = $8 THEN due_reminded_at END, overdue_notified_at = CASE WHEN due_on = $8 THEN overdue_notified_at END
-WHERE htx_id = $1 AND id = $2`, htxID, id, v.title, v.requirement, v.staffID, v.teamID, v.recipient, v.dueOn, string(v.priority),
+UPDATE task SET title = $3, requirement = $4, assignee_id = $5, recipient_name = $6, due_on = $7, priority = $8,
+  result_kind = $9, plan_id = $10, step_id = $11, step_label = $12, status = $13, updated_by = $14, updated_at = $15,
+  due_reminded_at = CASE WHEN due_on = $7 THEN due_reminded_at END, overdue_notified_at = CASE WHEN due_on = $7 THEN overdue_notified_at END
+WHERE htx_id = $1 AND id = $2`, htxID, id, v.title, v.requirement, v.assigneeID, v.recipient, v.dueOn, string(v.priority),
 			string(v.resultKind), v.planID, v.stepID, v.stepLabel, status, actor.ID, now); err != nil {
 			return fmt.Errorf("task: sửa việc: %w", err)
 		}
@@ -797,7 +682,7 @@ func (s *service) AddPhoto(ctx context.Context, htxID uuid.UUID, actor Actor, id
 			return err
 		}
 		var owner uuid.UUID
-		err = tx.QueryRow(ctx, `SELECT task_id FROM task_photo WHERE id = $1`, in.Id).Scan(&owner)
+		err = tx.QueryRow(ctx, `SELECT task_id FROM task_photo WHERE htx_id = $1 AND id = $2`, htxID, in.Id).Scan(&owner)
 		if err == nil {
 			if owner != id {
 				return apperr.New(shared.CodeConflict)
@@ -819,6 +704,9 @@ func (s *service) AddPhoto(ctx context.Context, htxID uuid.UUID, actor Actor, id
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO task_photo (id, htx_id, task_id, object_key, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
 			in.Id, htxID, id, photoKey(htxID, id, in.Id), actor.ID, now); err != nil {
+			if idTaken(err, "task_photo_pkey") {
+				return apperr.New(shared.CodeConflict).Wrap(err)
+			}
 			return fmt.Errorf("task: lưu ảnh: %w", err)
 		}
 		return nil

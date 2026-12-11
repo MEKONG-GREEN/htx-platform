@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -38,12 +39,29 @@ func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerF
 	a.PUT("/seasons/:id", h.updateSeason)
 	a.POST("/seasons/:id/close", h.closeSeason)
 
-	a.GET("/crops", h.listCrops)
+	a.GET("/crop-groups", h.listCropGroups)
+	a.POST("/crop-groups", h.createCropGroup)
+	a.PUT("/crop-groups/:code", h.updateCropGroup)
+	a.DELETE("/crop-groups/:code", h.deleteCropGroup)
+	a.GET("/crops", h.listCrops(false))
 	a.POST("/crops", h.createCrop)
+	a.PUT("/crops/:id", h.updateCrop)
+	a.DELETE("/crops/:id", h.deleteCrop)
+	a.PUT("/crops/:id/visibility", h.cropVisibility)
 	a.GET("/varieties", h.listVarieties(false))
 	a.POST("/varieties", h.createVariety)
 	a.PUT("/varieties/:id", h.updateVariety)
 	a.PUT("/varieties/:id/visibility", h.varietyVisibility)
+	a.GET("/livestock", h.listLivestock(false))
+	a.POST("/livestock", h.createLivestock)
+	a.PUT("/livestock/:id", h.updateLivestock)
+	a.DELETE("/livestock/:id", h.deleteLivestock)
+	a.PUT("/livestock/:id/visibility", h.livestockVisibility)
+	a.GET("/livestock-breeds", h.listLivestockBreeds(false))
+	a.POST("/livestock-breeds", h.createLivestockBreed)
+	a.PUT("/livestock-breeds/:id", h.updateLivestockBreed)
+	a.DELETE("/livestock-breeds/:id", h.deleteLivestockBreed)
+	a.PUT("/livestock-breeds/:id/visibility", h.livestockBreedVisibility)
 
 	a.GET("/materials", h.listMaterials(false))
 	a.POST("/materials", h.createMaterial)
@@ -62,10 +80,6 @@ func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerF
 	a.POST("/byproducts/:id/params", h.saveByproductParams)
 	a.GET("/byproduct-prices", h.listByproductPrices)
 	a.POST("/byproduct-prices", h.createByproductPrice)
-	a.GET("/land-types", h.listLandTypes(false))
-	a.POST("/land-types", h.createLandType)
-	a.PUT("/land-types/:id", h.updateLandType)
-	a.PUT("/land-types/:id/visibility", h.landTypeVisibility)
 	a.GET("/provinces", h.listProvinces)
 	a.GET("/provinces/:code/communes", h.listCommunes)
 
@@ -73,17 +87,21 @@ func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerF
 	a.POST("/processes", h.createProcess)
 	a.GET("/processes/:id", h.getProcess(false))
 	a.PUT("/processes/:id/content", h.saveProcessContent)
+	a.DELETE("/processes/:id/draft", h.discardProcessDraft)
 	a.POST("/processes/:id/publish", h.publishProcess)
 	a.POST("/processes/:id/close", h.closeProcess)
 
 	// Mọi tài khoản đã đăng nhập đọc danh mục đang dùng (ADR 0010).
 	p := r.Group("/v1/catalog", requireUser)
 	p.GET("/seasons", h.publicSeasons)
+	p.GET("/crop-groups", h.listCropGroups)
+	p.GET("/crops", h.listCrops(true))
 	p.GET("/varieties", h.listVarieties(true))
+	p.GET("/livestock", h.listLivestock(true))
+	p.GET("/livestock-breeds", h.listLivestockBreeds(true))
 	p.GET("/materials", h.listMaterials(true))
 	p.GET("/machine-types", h.listMachineTypes(true))
 	p.GET("/byproducts", h.listByproducts(true))
-	p.GET("/land-types", h.listLandTypes(true))
 	p.GET("/provinces", h.listProvinces)
 	p.GET("/provinces/:code/communes", h.listCommunes)
 	p.GET("/processes", h.listProcesses(true))
@@ -280,9 +298,70 @@ func (h *Handler) closeSeason(c *gin.Context) {
 
 // --- FN-02 Cây trồng, giống ---
 
-func (h *Handler) listCrops(c *gin.Context) {
-	res, err := h.svc.ListCrops(c.Request.Context())
+func (h *Handler) listCrops(visibleOnly bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := h.svc.ListCrops(c.Request.Context(), visibleOnly)
+		respond(c, http.StatusOK, res, err)
+	}
+}
+
+func (h *Handler) listCropGroups(c *gin.Context) {
+	res, err := h.svc.ListCropGroups(c.Request.Context())
 	respond(c, http.StatusOK, res, err)
+}
+
+func (h *Handler) createCropGroup(c *gin.Context) {
+	write(http.StatusCreated, false, func(c *gin.Context, user, _ uuid.UUID, in api.CropGroupInput) (api.CropGroupItem, error) {
+		return h.svc.CreateCropGroup(c.Request.Context(), user, in)
+	})(c)
+}
+
+func (h *Handler) updateCropGroup(c *gin.Context) {
+	write(http.StatusOK, false, func(c *gin.Context, user, _ uuid.UUID, in api.CropGroupInput) (api.CropGroupItem, error) {
+		return h.svc.UpdateCropGroup(c.Request.Context(), user, c.Param("code"), in)
+	})(c)
+}
+
+// deleteCropGroup xóa nhóm Admin thêm còn trống, trả 204.
+func (h *Handler) deleteCropGroup(c *gin.Context) {
+	user, ok := actor(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteCropGroup(c.Request.Context(), user, c.Param("code")); err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) updateCrop(c *gin.Context) {
+	write(http.StatusOK, true, func(c *gin.Context, user, id uuid.UUID, in api.CropInput) (api.Crop, error) {
+		return h.svc.UpdateCrop(c.Request.Context(), user, id, in)
+	})(c)
+}
+
+func (h *Handler) cropVisibility(c *gin.Context) {
+	write(http.StatusOK, true, func(c *gin.Context, user, id uuid.UUID, in api.Visibility) (api.Crop, error) {
+		return h.svc.SetCropHidden(c.Request.Context(), user, id, in.Hidden)
+	})(c)
+}
+
+// deleteCrop xóa cây chưa dùng ở đâu, trả 204.
+func (h *Handler) deleteCrop(c *gin.Context) {
+	user, ok := actor(c)
+	if !ok {
+		return
+	}
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteCrop(c.Request.Context(), user, id); err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *Handler) createCrop(c *gin.Context) {
@@ -294,9 +373,10 @@ func (h *Handler) createCrop(c *gin.Context) {
 func (h *Handler) listVarieties(public bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		q := query{c: c}
-		f := VarietyFilter{CropGroup: enumQuery[api.CropGroup](&q, "cropGroup"), VisibleOnly: public}
+		f := VarietyFilter{CropGroup: q.str("cropGroup"), VisibleOnly: public}
 		if !public {
 			f.Q, f.Page, f.PageSize = q.str("q"), q.int("page", 1, 1<<20), q.int("pageSize", 1, 100)
+			f.CropID = q.uuid("cropId")
 		}
 		if !q.done() {
 			return
@@ -322,6 +402,93 @@ func (h *Handler) varietyVisibility(c *gin.Context) {
 	write(http.StatusOK, true, func(c *gin.Context, user, id uuid.UUID, in api.Visibility) (api.Variety, error) {
 		return h.svc.SetVarietyHidden(c.Request.Context(), user, id, in.Hidden)
 	})(c)
+}
+
+// --- Vật nuôi, giống vật nuôi ---
+
+func (h *Handler) listLivestock(visibleOnly bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := h.svc.ListLivestock(c.Request.Context(), visibleOnly)
+		respond(c, http.StatusOK, res, err)
+	}
+}
+
+func (h *Handler) createLivestock(c *gin.Context) {
+	write(http.StatusCreated, false, func(c *gin.Context, user, _ uuid.UUID, in api.LivestockInput) (api.Livestock, error) {
+		return h.svc.CreateLivestock(c.Request.Context(), user, in)
+	})(c)
+}
+
+func (h *Handler) updateLivestock(c *gin.Context) {
+	write(http.StatusOK, true, func(c *gin.Context, user, id uuid.UUID, in api.LivestockInput) (api.Livestock, error) {
+		return h.svc.UpdateLivestock(c.Request.Context(), user, id, in)
+	})(c)
+}
+
+func (h *Handler) livestockVisibility(c *gin.Context) {
+	write(http.StatusOK, true, func(c *gin.Context, user, id uuid.UUID, in api.Visibility) (api.Livestock, error) {
+		return h.svc.SetLivestockHidden(c.Request.Context(), user, id, in.Hidden)
+	})(c)
+}
+
+// deleteLivestock xóa vật nuôi chưa dùng ở đâu, trả 204.
+func (h *Handler) deleteLivestock(c *gin.Context) {
+	remove(c, h.svc.DeleteLivestock)
+}
+
+func (h *Handler) listLivestockBreeds(public bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		q := query{c: c}
+		f := LivestockBreedFilter{LivestockID: q.uuid("livestockId"), VisibleOnly: public}
+		if !public {
+			f.Q, f.Page, f.PageSize = q.str("q"), q.int("page", 1, 1<<20), q.int("pageSize", 1, 100)
+		}
+		if !q.done() {
+			return
+		}
+		res, err := h.svc.ListLivestockBreeds(c.Request.Context(), f)
+		respond(c, http.StatusOK, res, err)
+	}
+}
+
+func (h *Handler) createLivestockBreed(c *gin.Context) {
+	write(http.StatusCreated, false, func(c *gin.Context, user, _ uuid.UUID, in api.LivestockBreedInput) (api.LivestockBreed, error) {
+		return h.svc.CreateLivestockBreed(c.Request.Context(), user, in)
+	})(c)
+}
+
+func (h *Handler) updateLivestockBreed(c *gin.Context) {
+	write(http.StatusOK, true, func(c *gin.Context, user, id uuid.UUID, in api.LivestockBreedInput) (api.LivestockBreed, error) {
+		return h.svc.UpdateLivestockBreed(c.Request.Context(), user, id, in)
+	})(c)
+}
+
+func (h *Handler) livestockBreedVisibility(c *gin.Context) {
+	write(http.StatusOK, true, func(c *gin.Context, user, id uuid.UUID, in api.Visibility) (api.LivestockBreed, error) {
+		return h.svc.SetLivestockBreedHidden(c.Request.Context(), user, id, in.Hidden)
+	})(c)
+}
+
+// deleteLivestockBreed xóa giống vật nuôi chưa dùng ở đâu, trả 204.
+func (h *Handler) deleteLivestockBreed(c *gin.Context) {
+	remove(c, h.svc.DeleteLivestockBreed)
+}
+
+// remove chạy một thao tác xóa trên :id, trả 204.
+func remove(c *gin.Context, fn func(ctx context.Context, actor, id uuid.UUID) error) {
+	user, ok := actor(c)
+	if !ok {
+		return
+	}
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	if err := fn(c.Request.Context(), user, id); err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 // --- FN-03 Vật tư, loại máy ---
@@ -363,9 +530,9 @@ func (h *Handler) materialVisibility(c *gin.Context) {
 func (h *Handler) listMachineTypes(public bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		q := query{c: c}
-		f := MachineTypeFilter{VisibleOnly: public}
+		f := MachineTypeFilter{VisibleOnly: public, Domain: enumQuery[api.MachineDomain](&q, "domain")}
 		if public {
-			f.CropGroup = enumQuery[api.CropGroup](&q, "cropGroup")
+			f.CropGroup = q.str("cropGroup")
 		} else {
 			f.Q, f.Page, f.PageSize = q.str("q"), q.int("page", 1, 1<<20), q.int("pageSize", 1, 100)
 		}
@@ -470,8 +637,9 @@ func (h *Handler) listProcesses(public bool) gin.HandlerFunc {
 		q := query{c: c}
 		f := ProcessFilter{Public: public}
 		if public {
-			f.CropID = q.uuid("cropId")
+			f.CropID, f.LivestockID = q.uuid("cropId"), q.uuid("livestockId")
 		} else {
+			f.Domain = enumQuery[api.ProcessDomain](&q, "domain")
 			f.Status = enumQuery[api.ProcessStatus](&q, "status")
 			f.Q, f.Page, f.PageSize = q.str("q"), q.int("page", 1, 1<<20), q.int("pageSize", 1, 100)
 		}
@@ -504,6 +672,23 @@ func (h *Handler) saveProcessContent(c *gin.Context) {
 	write(http.StatusOK, true, func(c *gin.Context, user, id uuid.UUID, in api.SaveProcessContent) (api.ProcessDetail, error) {
 		return h.svc.SaveProcessContent(c.Request.Context(), user, id, in)
 	})(c)
+}
+
+// discardProcessDraft hủy bản nháp, trả 204.
+func (h *Handler) discardProcessDraft(c *gin.Context) {
+	user, ok := actor(c)
+	if !ok {
+		return
+	}
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.DiscardProcessDraft(c.Request.Context(), user, id); err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *Handler) publishProcess(c *gin.Context) {

@@ -30,14 +30,15 @@ SELECT h.id, h.name,
        count(DISTINCT d.plan_id),
        count(*) FILTER (WHERE d.due_on <= $6 AND d.status = 'confirmed'),
        count(*) FILTER (WHERE d.due_on <= $6),
-       count(*) FILTER (WHERE d.status = 'confirmed' AND d.done_on <= d.due_on),
+       count(*) FILTER (WHERE d.status = 'confirmed' AND (d.due_until IS NULL OR d.done_on <= d.due_until)),
        count(*) FILTER (WHERE d.status = 'confirmed'),
        count(*) FILTER (WHERE d.status = 'confirmed' AND ($4::date IS NULL OR d.done_on >= $4) AND ($5::date IS NULL OR d.done_on <= $5)
                           AND (d.deviation OR (d.photo_required AND NOT EXISTS (
                                SELECT 1 FROM diary_photo f WHERE f.htx_id = d.htx_id AND f.step_id = d.id))))
 FROM diary_step d JOIN plan p ON p.id = d.plan_id AND p.htx_id = d.htx_id JOIN htx h ON h.id = d.htx_id
 WHERE ($1::uuid IS NULL OR d.htx_id = $1) AND ($2::uuid IS NULL OR p.season_id = $2) AND ($3::uuid IS NULL OR d.plan_id = $3)
-GROUP BY h.id, h.name ORDER BY h.name`, q.HtxID, q.seasonID(), q.PlanID, q.From, q.To, q.today)
+  AND ($7::uuid IS NULL OR p.crop_id = $7) AND ($8::uuid IS NULL OR p.livestock_id = $8)
+GROUP BY h.id, h.name ORDER BY h.name`, q.HtxID, q.seasonID(), q.PlanID, q.From, q.To, q.today, q.CropID, q.LivestockID)
 	if err != nil {
 		return out, fmt.Errorf("admindata: nhóm nhật ký: %w", err)
 	}

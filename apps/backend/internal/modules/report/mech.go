@@ -11,8 +11,11 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 )
 
-// harvestStage là khâu của máy dùng ở đợt thu (FN-16 B2).
-const harvestStage = "Thu hoạch"
+// harvestStage là khâu của máy dùng ở đợt thu (FN-16 B2); đợt xuất chuồng của kế hoạch vật nuôi là outStage.
+const (
+	harvestStage = "Thu hoạch"
+	outStage     = "Xuất chuồng"
+)
 
 var workUnitOrder = []api.WorkUnit{api.WorkUnitHa, api.WorkUnitMachineHour, api.WorkUnitTon}
 
@@ -31,14 +34,14 @@ func (s *service) Mechanization(ctx context.Context, htxID uuid.UUID, f Filter) 
 	}
 	rows, err := s.pool.Query(ctx, `
 SELECT mu.machine_type_id, mu.machine_type_name, mu.source, mu.work_unit, mu.workload::text, p.crop_name,
-       COALESCE(ds.stage_name, $3)
+       COALESCE(ds.stage_name, CASE WHEN p.kind = 'livestock' THEN $4 ELSE $3 END)
 FROM machine_usage mu
 LEFT JOIN diary_step ds ON ds.id = mu.diary_step_id AND ds.htx_id = mu.htx_id
 LEFT JOIN harvest_batch hb ON hb.id = mu.harvest_batch_id AND hb.htx_id = mu.htx_id
 JOIN plan p ON p.id = COALESCE(ds.plan_id, hb.plan_id) AND p.htx_id = mu.htx_id
 WHERE mu.htx_id = $1 AND p.id = ANY($2)
   AND ((ds.id IS NOT NULL AND ds.status = 'confirmed') OR (hb.id IS NOT NULL AND hb.deleted_at IS NULL))
-ORDER BY mu.machine_type_name`, htxID, ids, harvestStage)
+ORDER BY mu.machine_type_name`, htxID, ids, harvestStage, outStage)
 	if err != nil {
 		return out, fmt.Errorf("report: đọc máy móc sử dụng: %w", err)
 	}

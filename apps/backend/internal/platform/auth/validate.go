@@ -15,6 +15,13 @@ import (
 
 var phoneRe = regexp.MustCompile(`^0\d{9}$`)
 
+// mobileRe là đầu số di động Việt Nam đang cấp: 03x (032-039), 05x (052, 055, 056, 058, 059), 07x (070, 076-079),
+// 08x (081-089), 09x. Số toàn 0, đầu 01x, 02x, 04x, 06x... không phải SĐT di động.
+var mobileRe = regexp.MustCompile(`^0(3[2-9]|5[25689]|7[06-9]|8[1-9]|9\d)\d{7}$`)
+
+// emailDomainRe: tên miền email có ít nhất một dấu chấm, mỗi nhãn chữ/số/gạch ngang, đuôi ít nhất 2 chữ cái.
+var emailDomainRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$`)
+
 // NormalizePhone bỏ dấu cách, chấm, gạch ngang và đổi +84 thành 0, giống normalizePhone của packages/shared.
 func NormalizePhone(in string) string {
 	s := strings.Map(func(r rune) rune {
@@ -34,11 +41,21 @@ func ValidPhone(phone string) bool {
 	return phoneRe.MatchString(phone)
 }
 
+// ValidMobile cho biết SĐT đã chuẩn hóa là số di động Việt Nam có thật đầu số (dùng khi tạo, sửa tài khoản và hộ
+// xã viên). Đăng nhập vẫn chỉ kiểm ValidPhone để tài khoản đã có không bị khóa ngoài.
+func ValidMobile(phone string) bool {
+	return mobileRe.MatchString(phone)
+}
+
 // NormalizeEmail trả email chữ thường; email lưu DB cũng ở dạng này (ràng buộc user_email_lowercase).
 func NormalizeEmail(in string) (string, bool) {
 	e := strings.ToLower(strings.TrimSpace(in))
 	a, err := mail.ParseAddress(e)
-	if err != nil || a.Address != e || len(e) > 254 {
+	if err != nil || a.Address != e || len(e) > 254 || strings.Count(e, "@") != 1 {
+		return "", false
+	}
+	local, domain, _ := strings.Cut(e, "@")
+	if local == "" || len(local) > 64 || strings.ContainsAny(local, `" \`) || !emailDomainRe.MatchString(domain) {
 		return "", false
 	}
 	return e, true

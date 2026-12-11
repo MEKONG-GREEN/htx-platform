@@ -26,25 +26,25 @@ type service struct {
 	pool    *pgxpool.Pool
 	seasons Seasons
 	straw   Straw
-	staff   Staff
-	notify  Notifier
 	now     func() time.Time
 }
 
-// planRow là kế hoạch trong phạm vi báo cáo.
+// planRow là kế hoạch trong phạm vi báo cáo. Kế hoạch vật nuôi: CropName là tên vật nuôi, Variety là tên giống,
+// Area là 0, Heads là số con.
 type planRow struct {
 	ID        uuid.UUID
+	Kind      api.PlanKind
+	Heads     int64
 	CropName  string
 	Variety   string
 	VarietyID uuid.UUID
 	Unit      api.YieldUnit
 	Area      *big.Rat
 	Starts    time.Time
-	Intercrop bool
 }
 
-// share là phần của một Cán bộ HTX trong kế hoạch: diện tích các thửa người đó phụ trách (BR-05). Staff nil là thửa
-// chưa có người phụ trách.
+// share là phần của một Thành viên HTX trong kế hoạch: diện tích của người đó trong kế hoạch (BR-05; bỏ thửa 09/12);
+// kế hoạch vật nuôi tính theo số con của người đó. Staff nil là phần chưa có thành viên.
 type share struct {
 	Staff *uuid.UUID
 	Area  *big.Rat
@@ -55,7 +55,7 @@ type scope struct {
 	Season api.SeasonWindow
 	Today  time.Time
 	Plans  []planRow
-	// Shares theo kế hoạch; tỷ lệ = diện tích thửa / tổng diện tích thửa của kế hoạch.
+	// Shares theo kế hoạch; tỷ lệ = diện tích của thành viên / tổng diện tích thành viên của kế hoạch.
 	Shares map[uuid.UUID][]share
 	Names  map[uuid.UUID]string
 }
@@ -85,8 +85,9 @@ func (s *service) load(ctx context.Context, htxID uuid.UUID, f Filter) (scope, e
 	}
 	sc := scope{Season: se, Today: vnToday(s.now()), Shares: map[uuid.UUID][]share{}, Names: map[uuid.UUID]string{}}
 	rows, err := s.pool.Query(ctx, `
-SELECT id, crop_name, variety_name, variety_id, yield_unit, area_ha::text, starts_on, intercrop
-FROM plan WHERE htx_id = $1 AND season_id = $2 AND ($3::uuid IS NULL OR variety_id = $3)
+SELECT id, kind, COALESCE(head_count, 0), crop_name, variety_name, COALESCE(variety_id, livestock_breed_id), yield_unit,
+       area_ha::text, starts_on
+FROM plan WHERE htx_id = $1 AND season_id = $2 AND ($3::uuid IS NULL OR COALESCE(variety_id, livestock_breed_id) = $3)
 ORDER BY starts_on, crop_name, variety_name, id`, htxID, se.SeasonId, f.VarietyID)
 	if err != nil {
 		return sc, fmt.Errorf("report: đọc kế hoạch: %w", err)
@@ -96,7 +97,7 @@ ORDER BY starts_on, crop_name, variety_name, id`, htxID, se.SeasonId, f.VarietyI
 			p    planRow
 			area string
 		)
-		if err := rows.Scan(&p.ID, &p.CropName, &p.Variety, &p.VarietyID, &p.Unit, &area, &p.Starts, &p.Intercrop); err != nil {
+		if err := rows.Scan(&p.ID, &p.Kind, &p.Heads, &p.CropName, &p.Variety, &p.VarietyID, &p.Unit, &area, &p.Starts); err != nil {
 			rows.Close()
 			return sc, fmt.Errorf("report: đọc kế hoạch: %w", err)
 		}
@@ -144,18 +145,13 @@ func (s *service) loadShares(ctx context.Context, htxID uuid.UUID, sc *scope) er
 		return nil
 	}
 	rows, err := s.pool.Query(ctx, `
-SELECT pp.plan_id, a.staff_id, sp.full_name, pp.area_ha::text
-FROM plan_parcel pp
-JOIN plan p ON p.id = pp.plan_id AND p.htx_id = pp.htx_id
-LEFT JOIN LATERAL (
-  SELECT staff_id FROM parcel_assignment a
-  WHERE a.htx_id = pp.htx_id AND a.parcel_id = pp.parcel_id AND a.from_on <= p.ends_on AND (a.to_on IS NULL OR a.to_on > p.starts_on)
-  ORDER BY a.from_on DESC LIMIT 1) a ON true
-LEFT JOIN staff_profile sp ON sp.id = a.staff_id AND sp.htx_id = pp.htx_id
-WHERE pp.htx_id = $1 AND pp.plan_id = ANY($2)
-ORDER BY pp.plan_id, sp.full_name NULLS LAST`, htxID, ids)
+SELECT m.plan_id, m.staff_id, sp.full_name, COALESCE(m.head_count::text, m.area_ha::text)
+FROM plan_member m
+JOIN staff_profile sp ON sp.id = m.staff_id AND sp.htx_id = m.htx_id
+WHERE m.htx_id = $1 AND m.plan_id = ANY($2)
+ORDER BY m.plan_id, sp.full_name`, htxID, ids)
 	if err != nil {
-		return fmt.Errorf("report: đọc thửa kế hoạch: %w", err)
+		return fmt.Errorf("report: đọc thành viên kế hoạch: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -166,7 +162,7 @@ ORDER BY pp.plan_id, sp.full_name NULLS LAST`, htxID, ids)
 			area  string
 		)
 		if err := rows.Scan(&plan, &staff, &name, &area); err != nil {
-			return fmt.Errorf("report: đọc thửa kế hoạch: %w", err)
+			return fmt.Errorf("report: đọc thành viên kế hoạch: %w", err)
 		}
 		if staff != nil && name != nil {
 			sc.Names[*staff] = *name
@@ -174,7 +170,7 @@ ORDER BY pp.plan_id, sp.full_name NULLS LAST`, htxID, ids)
 		sc.Shares[plan] = mergeShare(sc.Shares[plan], staff, rat(area))
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("report: đọc thửa kế hoạch: %w", err)
+		return fmt.Errorf("report: đọc thành viên kế hoạch: %w", err)
 	}
 	return nil
 }
@@ -196,6 +192,19 @@ func sameStaff(a, b *uuid.UUID) bool {
 	return *a == *b
 }
 
+// onlyCrops bỏ kế hoạch vật nuôi khỏi phạm vi (báo cáo theo diện tích: xuống giống, vật tư trên 1 ha).
+func (sc *scope) onlyCrops() {
+	kept := make([]planRow, 0, len(sc.Plans))
+	for _, p := range sc.Plans {
+		if p.Kind == api.PlanKindLivestock {
+			delete(sc.Shares, p.ID)
+			continue
+		}
+		kept = append(kept, p)
+	}
+	sc.Plans = kept
+}
+
 func (sc *scope) planIDs() []uuid.UUID {
 	out := make([]uuid.UUID, 0, len(sc.Plans))
 	for _, p := range sc.Plans {
@@ -204,8 +213,8 @@ func (sc *scope) planIDs() []uuid.UUID {
 	return out
 }
 
-// portion là các phần (cán bộ, tỷ lệ) của một kế hoạch, bỏ phần không thuộc người được lọc. Kế hoạch chưa có thửa
-// thì cả kế hoạch là phần chưa có người phụ trách.
+// portion là các phần (thành viên, tỷ lệ) của một kế hoạch, bỏ phần không thuộc người được lọc. Kế hoạch chưa có thành
+// viên thì cả kế hoạch là phần chưa có thành viên.
 type portion struct {
 	Staff *uuid.UUID
 	Frac  *big.Rat

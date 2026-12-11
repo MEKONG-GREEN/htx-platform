@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,7 +14,6 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/inventory"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/doccode"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
@@ -45,7 +43,7 @@ type Service interface {
 	MachineReport(ctx context.Context, htxID uuid.UUID, year *int) (api.MachineReport, error)
 	MachineReportXLSX(ctx context.Context, htxID uuid.UUID, year *int) ([]byte, int, error)
 
-	// StaffDebts cho module kho: dịch vụ thuê máy Ghi nợ còn nợ của cán bộ (BR-03).
+	// StaffDebts cho module kho: dịch vụ thuê máy Ghi nợ còn nợ của thành viên (BR-03).
 	StaffDebts(ctx context.Context, htxID, staffID uuid.UUID) ([]api.DebtItem, error)
 }
 
@@ -55,7 +53,6 @@ type service struct {
 	staff   Staff
 	stock   Stock
 	seasons Seasons
-	notify  Notifier
 	now     func() time.Time
 }
 
@@ -109,8 +106,8 @@ func (s *service) validate(ctx context.Context, htxID uuid.UUID, in api.ServiceI
 	if in.WorkOn.IsZero() {
 		fe.Add("workOn", "Chọn ngày làm")
 	}
-	// Người nhận: một Cán bộ HTX đang làm việc hoặc một tổ (G6-03); bán vật tư chỉ cho cán bộ (phiếu xuất theo cán bộ).
-	const recipientMsg = "Chưa chọn cán bộ HTX nhận dịch vụ"
+	// Người nhận: một Thành viên HTX đang làm việc hoặc một tổ (G6-03); bán vật tư chỉ cho thành viên (phiếu xuất theo thành viên).
+	const recipientMsg = "Chưa chọn thành viên HTX nhận dịch vụ"
 	switch {
 	case in.StaffId != nil && in.TeamId != nil, in.StaffId == nil && in.TeamId == nil:
 		fe.Add("staffId", recipientMsg)
@@ -125,7 +122,7 @@ func (s *service) validate(ctx context.Context, htxID uuid.UUID, in api.ServiceI
 		}
 	default:
 		if in.Kind == api.ServiceKindMaterial {
-			fe.Add("staffId", "Bán vật tư chọn một cán bộ HTX, không chọn tổ")
+			fe.Add("staffId", "Bán vật tư chọn một thành viên HTX, không chọn tổ")
 			break
 		}
 		teams, err := s.staff.Teams(ctx, htxID)
@@ -144,7 +141,7 @@ func (s *service) validate(ctx context.Context, htxID uuid.UUID, in api.ServiceI
 	if !in.Payment.Valid() {
 		fe.Add("payment", "Chọn Đã thu hoặc Ghi nợ")
 	} else if v.team != nil && in.Payment != api.PaymentStatusPaid {
-		fe.Add("payment", "Dịch vụ cho tổ chỉ chọn Đã thu vì công nợ tính theo từng cán bộ")
+		fe.Add("payment", "Dịch vụ cho tổ chỉ chọn Đã thu vì công nợ tính theo từng thành viên")
 	}
 	price, ok := parseMoney(in.UnitPrice)
 	if !ok {
@@ -173,7 +170,9 @@ func (s *service) validate(ctx context.Context, htxID uuid.UUID, in api.ServiceI
 			v.qty = q
 		}
 		if v.qty != nil && ok {
-			v.amount = amount(v.qty, price)
+			if v.amount, ok = amount(v.qty, price); !ok {
+				fe.Add("qty", amountTooLarge)
+			}
 		}
 	} else if in.Kind.Valid() {
 		if in.WorkDays == nil {
@@ -184,12 +183,13 @@ func (s *service) validate(ctx context.Context, htxID uuid.UUID, in api.ServiceI
 			v.workDays = d
 		}
 		if v.workDays != nil && ok {
-			v.amount = amount(v.workDays, price)
+			if v.amount, ok = amount(v.workDays, price); !ok {
+				fe.Add("workDays", amountTooLarge)
+			}
 		}
-		// Loại máy và nguồn máy cho lịch máy, báo cáo máy (G6-01).
-		if in.MachineTypeId == nil {
-			fe.Add("machineTypeId", "Chọn loại máy")
-		} else {
+		// Loại máy và nguồn máy không bắt buộc (màn Tạo dịch vụ theo thiết kế không có hai ô này, D09-10); phiếu cũ hoặc
+		// client gửi loại máy thì vẫn kiểm và dùng cho lịch máy, báo cáo máy (G6-01). Có loại máy thì phải có nguồn.
+		if in.MachineTypeId != nil {
 			types, err := s.cat.MachineTypes(ctx)
 			if err != nil {
 				return v, err
@@ -202,11 +202,13 @@ func (s *service) validate(ctx context.Context, htxID uuid.UUID, in api.ServiceI
 			if v.machineType == nil {
 				fe.Add("machineTypeId", "Chọn loại máy")
 			}
-		}
-		if in.MachineSource == nil || (*in.MachineSource != api.MachineSourceOwn && *in.MachineSource != api.MachineSourceRented) {
-			fe.Add("machineSource", "Chọn máy của HTX hoặc thuê ngoài")
-		} else {
-			v.machineSource = in.MachineSource
+			if in.MachineSource == nil || (*in.MachineSource != api.MachineSourceOwn && *in.MachineSource != api.MachineSourceRented) {
+				fe.Add("machineSource", "Chọn máy của HTX hoặc thuê ngoài")
+			} else {
+				v.machineSource = in.MachineSource
+			}
+		} else if in.MachineSource != nil {
+			fe.Add("machineTypeId", "Chọn loại máy")
 		}
 	}
 	return v, fe.Err()
@@ -231,7 +233,7 @@ func scheduleErr(v values) error {
 	return httpx.InvalidField("workOn", v.machineType.Name+" đã có lịch ngày này. Chọn ngày khác.")
 }
 
-// sell lập phiếu xuất "Bán cho cán bộ" của dịch vụ bán vật tư (G6-05); trả id phiếu xuất.
+// sell lập phiếu xuất "Bán cho thành viên" của dịch vụ bán vật tư (G6-05); trả id phiếu xuất.
 func sell(ctx context.Context, tx pgx.Tx, htxID, actor uuid.UUID, code string, v values, now time.Time) (*uuid.UUID, error) {
 	if v.kind != api.ServiceKindMaterial {
 		return nil, nil
@@ -299,6 +301,16 @@ func (v values) args() []any {
 		qty, v.unitPrice, v.amount, string(v.payment), v.note}
 }
 
+// idTaken đổi lỗi trùng khóa chính pkey (id do máy gửi đã thuộc HTX khác) thành CONFLICT; lỗi khác giữ nguyên.
+// Kiểm trùng id trước khi ghi chỉ xem trong HTX của mình, nên id của HTX khác dừng ở đây.
+func idTaken(err error, pkey string) error {
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "23505" && pe.ConstraintName == pkey {
+		return apperr.New(shared.CodeConflict).Wrap(err)
+	}
+	return err
+}
+
 // uniqueSchedule đổi lỗi trùng chỉ mục lịch máy (hai yêu cầu cùng lúc) thành câu lỗi của form.
 func uniqueSchedule(err error, v values) error {
 	var pe *pgconn.PgError
@@ -320,7 +332,7 @@ func (s *service) Create(ctx context.Context, htxID uuid.UUID, actor Actor, in a
 	now := s.now()
 	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM service_ticket WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM service_ticket WHERE htx_id = $1 AND id = $2)`, htxID, in.Id).Scan(&exists); err != nil {
 			return fmt.Errorf("service: kiểm phiếu: %w", err)
 		}
 		if exists {
@@ -345,54 +357,15 @@ INSERT INTO service_ticket (id, htx_id, code, kind, custom_name, staff_id, team_
   created_by, created_at, updated_by, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::numeric, $11, $12, $13, $14, $15, $16, $17::numeric, $18, $19, $20, $21, $22,
   $23, $24, $23, $24)`, args...); err != nil {
-			return uniqueSchedule(fmt.Errorf("service: lưu phiếu: %w", err), v)
+			return idTaken(uniqueSchedule(fmt.Errorf("service: lưu phiếu: %w", err), v), "service_ticket_pkey")
 		}
 		return audit(ctx, tx, htxID, actor.ID, "service.create", in.Id, nil, nil, v.row(), now)
 	})
 	if err != nil {
 		return api.ServiceTicket{}, err
 	}
-	out, err := s.Get(ctx, htxID, in.Id)
-	if err != nil {
-		return out, err
-	}
-	// "Hộ nhận thông báo kèm số tiền" (DichVuXong): cán bộ có tài khoản app.
-	s.notifyCharge(ctx, htxID, v, out)
-	return out, nil
-}
-
-func (s *service) notifyCharge(ctx context.Context, htxID uuid.UUID, v values, t api.ServiceTicket) {
-	if s.notify == nil || v.staff == nil {
-		return
-	}
-	users, err := s.staff.UserIDs(ctx, htxID, []uuid.UUID{v.staff.Id})
-	if err != nil || users[v.staff.Id] == uuid.Nil {
-		return
-	}
-	name := kindLabels[t.Kind]
-	if t.CustomName != nil {
-		name = *t.CustomName
-	}
-	pay := "đã thu"
-	if t.Payment == api.PaymentStatusDebt {
-		pay = "ghi nợ"
-	}
-	// Thông báo không chặn việc lưu phiếu; lỗi bỏ qua vì phiếu đã lưu (chưa có outbox, như G2).
-	_, _ = s.notify.Create(ctx, htxID, notification.Draft{UserID: users[v.staff.Id], Type: api.NotificationTypeServiceCharge,
-		Title: name + " · " + t.Code,
-		Body:  "Ngày làm " + t.WorkOn.Format("02/01/2006") + " · " + viMoney(t.Amount) + " đ · " + pay})
-}
-
-// viMoney định dạng tiền kiểu Việt Nam: 2400000 → 2.400.000.
-func viMoney(s string) string {
-	var b strings.Builder
-	for i, r := range s {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			b.WriteByte('.')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
+	// "Hộ nhận thông báo kèm số tiền" (DichVuXong) bỏ (09/12): Thành viên HTX không dùng app.
+	return s.Get(ctx, htxID, in.Id)
 }
 
 type current struct {
@@ -541,7 +514,7 @@ func (s *service) AddPayment(ctx context.Context, htxID uuid.UUID, actor Actor, 
 	now := s.now()
 	err := s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM service_payment WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM service_payment WHERE htx_id = $1 AND id = $2)`, htxID, in.Id).Scan(&exists); err != nil {
 			return fmt.Errorf("service: kiểm khoản thu: %w", err)
 		}
 		if exists {
@@ -564,7 +537,7 @@ func (s *service) AddPayment(ctx context.Context, htxID uuid.UUID, actor Actor, 
 		if _, err := tx.Exec(ctx, `
 INSERT INTO service_payment (id, htx_id, service_id, amount, paid_on, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 			in.Id, htxID, id, amt, day(in.PaidOn.Time), actor.ID, now); err != nil {
-			return fmt.Errorf("service: ghi đã thu: %w", err)
+			return idTaken(fmt.Errorf("service: ghi đã thu: %w", err), "service_payment_pkey")
 		}
 		return audit(ctx, tx, htxID, actor.ID, "service.payment", id, nil, nil,
 			map[string]any{"paymentId": in.Id, "amount": amt, "paidOn": day(in.PaidOn.Time).Format(time.DateOnly)}, now)

@@ -10,62 +10,119 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 )
 
 // SQL ghi kế hoạch (FN-14). Mọi hàm chạy trong transaction của service.
 
-func (r *repository) insertPlan(ctx context.Context, tx pgx.Tx, htxID, actor, id uuid.UUID, v planValues, snap snapshot, now time.Time) error {
+// headCountOf trả số con của kế hoạch vật nuôi, nil với kế hoạch cây trồng.
+func headCountOf(v planValues) *int {
+	if v.kind != api.PlanKindLivestock {
+		return nil
+	}
+	n := v.heads
+	return &n
+}
+
+func (r *repository) insertPlan(ctx context.Context, tx pgx.Tx, htxID, actor, id uuid.UUID, v planValues, snap map[string]string, now time.Time) error {
 	s, err := json.Marshal(snap)
 	if err != nil {
 		return fmt.Errorf("production: bản chụp diện tích: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
 INSERT INTO plan (id, htx_id, season_id, season_kind, season_year, crop_id, crop_name, crop_group, variety_id, variety_name,
-  yield_unit, harvest_mode, process_id, process_version, process_code, land_type_id, land_type_name, area_ha, starts_on,
-  ends_on, occupied_from, occupied_to, expected_yield, intercrop, land_snapshot, copied_from_id, created_by, created_at,
-  updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::numeric, $19, $20, $21, $22,
-  $23::numeric, $24, $25, $26, $27, $28, $27, $28)`,
+  yield_unit, harvest_mode, process_id, process_version, process_code, area_ha, starts_on,
+  ends_on, occupied_from, occupied_to, expected_yield, land_snapshot, copied_from_id, created_by, created_at,
+  updated_by, updated_at, kind, livestock_id, livestock_breed_id, head_count)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::numeric, $17, $18, $19, $20,
+  $21::numeric, $22, $23, $24, $25, $24, $25, $26, $27, $28, $29)`,
 		id, htxID, v.season.Id, v.season.Kind, v.season.Year, v.cropID, v.cropName, v.cropGroup, v.varietyID, v.varietyName,
-		v.yieldUnit, v.harvestMode, v.process.Id, v.process.Version, v.process.Code, v.landType, v.landTypeName, fmtQty(v.area),
-		v.starts, v.ends, v.occFrom, v.occTo, fmtQty(v.expected), v.intercrop, s, v.copiedFrom, actor, now); err != nil {
+		v.yieldUnit, v.harvestMode, v.process.Id, v.process.Version, v.process.Code, fmtQty(v.area),
+		v.starts, v.ends, v.occFrom, v.occTo, fmtQty(v.expected), s, v.copiedFrom, actor, now,
+		v.kind, v.livestockID, v.breedID, headCountOf(v)); err != nil {
+		if idTaken(err, "plan_pkey") {
+			return apperr.New(shared.CodeConflict).Wrap(err)
+		}
 		return fmt.Errorf("production: lưu kế hoạch: %w", err)
 	}
 	return nil
 }
 
+// planExists cho biết id kế hoạch đã có trong HTX.
+func (r *repository) planExists(ctx context.Context, q querier, htxID, id uuid.UUID) (bool, error) {
+	var exists bool
+	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM plan WHERE htx_id = $1 AND id = $2)`, htxID, id).Scan(&exists); err != nil {
+		return false, fmt.Errorf("production: kiểm id kế hoạch: %w", err)
+	}
+	return exists, nil
+}
+
 func (r *repository) updatePlan(ctx context.Context, tx pgx.Tx, htxID, actor, id uuid.UUID, v planValues, now time.Time) error {
 	if _, err := tx.Exec(ctx, `
 UPDATE plan SET crop_id = $3, crop_name = $4, crop_group = $5, variety_id = $6, variety_name = $7, yield_unit = $8,
-  harvest_mode = $9, process_id = $10, process_version = $11, process_code = $12, land_type_id = $13, land_type_name = $14,
-  area_ha = $15::numeric, starts_on = $16, ends_on = $17, occupied_from = $18, occupied_to = $19,
-  expected_yield = $20::numeric, intercrop = $21, updated_by = $22, updated_at = $23
+  harvest_mode = $9, process_id = $10, process_version = $11, process_code = $12,
+  area_ha = $13::numeric, starts_on = $14, ends_on = $15, occupied_from = $16, occupied_to = $17,
+  expected_yield = $18::numeric, updated_by = $19, updated_at = $20, kind = $21, livestock_id = $22,
+  livestock_breed_id = $23, head_count = $24
 WHERE htx_id = $1 AND id = $2`,
 		htxID, id, v.cropID, v.cropName, v.cropGroup, v.varietyID, v.varietyName, v.yieldUnit, v.harvestMode, v.process.Id,
-		v.process.Version, v.process.Code, v.landType, v.landTypeName, fmtQty(v.area), v.starts, v.ends, v.occFrom, v.occTo,
-		fmtQty(v.expected), v.intercrop, actor, now); err != nil {
+		v.process.Version, v.process.Code, fmtQty(v.area), v.starts, v.ends, v.occFrom, v.occTo,
+		fmtQty(v.expected), actor, now, v.kind, v.livestockID, v.breedID, headCountOf(v)); err != nil {
 		return fmt.Errorf("production: sửa kế hoạch: %w", err)
 	}
 	return nil
 }
 
-func (r *repository) replaceParcels(ctx context.Context, tx pgx.Tx, htxID, planID uuid.UUID, parcels []api.PlanParcelInput) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM plan_parcel WHERE htx_id = $1 AND plan_id = $2`, htxID, planID); err != nil {
-		return fmt.Errorf("production: xóa thửa của kế hoạch: %w", err)
+func (r *repository) replaceMembers(ctx context.Context, tx pgx.Tx, htxID, planID uuid.UUID, members []api.PlanMemberInput) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM plan_member WHERE htx_id = $1 AND plan_id = $2`, htxID, planID); err != nil {
+		return fmt.Errorf("production: xóa thành viên của kế hoạch: %w", err)
 	}
-	for _, p := range parcels {
-		if _, err := tx.Exec(ctx, `INSERT INTO plan_parcel (plan_id, parcel_id, htx_id, area_ha) VALUES ($1, $2, $3, $4::numeric)`,
-			planID, p.ParcelId, htxID, p.AreaHa); err != nil {
-			return fmt.Errorf("production: lưu thửa của kế hoạch: %w", err)
+	if len(members) == 0 {
+		return nil
+	}
+	staff := make([]uuid.UUID, len(members))
+	areas := make([]string, len(members))
+	heads := make([]*int, len(members))
+	for i, m := range members {
+		staff[i], heads[i] = m.StaffId, m.HeadCount
+		areas[i] = "0" // thành viên của kế hoạch vật nuôi nhập số con, diện tích 0
+		if m.AreaHa != nil {
+			areas[i] = *m.AreaHa
 		}
+	}
+	if _, err := tx.Exec(ctx, `
+INSERT INTO plan_member (plan_id, staff_id, htx_id, area_ha, head_count)
+SELECT $2, u.staff_id, $1, u.area::numeric, u.heads
+FROM unnest($3::uuid[], $4::text[], $5::int[]) AS u(staff_id, area, heads)`,
+		htxID, planID, staff, areas, heads); err != nil {
+		return fmt.Errorf("production: lưu thành viên của kế hoạch: %w", err)
 	}
 	return nil
 }
 
-// generateSteps sinh N bước nhật ký theo bản quy trình (BR-05): ngày dự kiến = ngày bắt đầu + ngày thứ; bước cuối là
-// bước Thu hoạch (G4-16).
+// harvestPosition trả số thứ tự của bước Thu hoạch: bước cuối có loại việc Thu hoạch; quy trình không có bước nào loại
+// Thu hoạch thì là bước cuối (G4-16).
+func harvestPosition(p api.ProcessDetail) int {
+	pos, last := 0, 0
+	for _, st := range p.Stages {
+		for _, step := range st.Steps {
+			pos++
+			if step.Kind == api.ProcessStepKindHarvest {
+				last = pos
+			}
+		}
+	}
+	if last == 0 {
+		return pos
+	}
+	return last
+}
+
+// generateSteps sinh N bước nhật ký theo bản quy trình (BR-05), chụp lại cách tính ngày của bước; ngày dự kiến tính ở
+// recomputeDueDates.
 func (r *repository) generateSteps(ctx context.Context, tx pgx.Tx, htxID, planID uuid.UUID, p api.ProcessDetail, starts, now time.Time) error {
-	total := stepCount(p)
+	harvest := harvestPosition(p)
 	pos := 0
 	for _, st := range p.Stages {
 		for _, step := range st.Steps {
@@ -86,17 +143,17 @@ func (r *repository) generateSteps(ctx context.Context, tx pgx.Tx, htxID, planID
 				return fmt.Errorf("production: vật tư gợi ý: %w", err)
 			}
 			if _, err := tx.Exec(ctx, `
-INSERT INTO diary_step (id, htx_id, plan_id, position, stage_name, name, guide, day_offset, due_on, photo_required,
-  machine_type_id, machine_type_name, suggested_materials, is_harvest, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-				uuid.Must(uuid.NewV7()), htxID, planID, pos, st.Name, step.Name, step.Guide, step.DayOffset,
-				starts.AddDate(0, 0, step.DayOffset), step.PhotoRequired, step.MachineTypeId, step.MachineTypeName, js,
-				pos == total, now); err != nil {
+INSERT INTO diary_step (id, htx_id, plan_id, position, stage_name, name, guide, day_ref, day_offset, day_to, due_on,
+  photo_required, machine_type_id, machine_type_name, suggested_materials, is_harvest, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+				uuid.Must(uuid.NewV7()), htxID, planID, pos, st.Name, step.Name, step.Guide, step.DayRef, step.DayOffset,
+				step.DayTo, starts, step.PhotoRequired, step.MachineTypeId, step.MachineTypeName, js, pos == harvest,
+				now); err != nil {
 				return fmt.Errorf("production: sinh bước nhật ký: %w", err)
 			}
 		}
 	}
-	return nil
+	return r.recomputeDueDates(ctx, tx, htxID, planID)
 }
 
 func (r *repository) deleteSteps(ctx context.Context, tx pgx.Tx, htxID, planID uuid.UUID) error {
@@ -106,10 +163,26 @@ func (r *repository) deleteSteps(ctx context.Context, tx pgx.Tx, htxID, planID u
 	return nil
 }
 
-// shiftDueDates tính lại ngày dự kiến khi đổi ngày bắt đầu (AC-03: kế hoạch đã có nhật ký chỉ sửa thời gian).
-func (r *repository) shiftDueDates(ctx context.Context, tx pgx.Tx, htxID, planID uuid.UUID, starts time.Time) error {
-	if _, err := tx.Exec(ctx, `UPDATE diary_step SET due_on = $3::date + day_offset WHERE htx_id = $1 AND plan_id = $2`,
-		htxID, planID, starts); err != nil {
+// recomputeDueDates tính ngày làm được (due_on) và hạn cuối (due_until) của các bước nhật ký theo cách tính ngày đã
+// chụp từ quy trình: start, stage tính từ ngày bắt đầu kế hoạch (mốc gốc); expected_harvest từ ngày kết thúc kế hoạch
+// (ngày thu hoạch dự kiến); actual_harvest từ ngày làm bước Thu hoạch, chưa thu thì tạm theo ngày dự kiến và không báo
+// trễ; none làm được từ ngày bắt đầu, không báo trễ. Gọi khi sinh bước, đổi thời gian kế hoạch, xong hoặc mở lại thu
+// hoạch (AC-03: kế hoạch đã có nhật ký chỉ sửa thời gian).
+func (r *repository) recomputeDueDates(ctx context.Context, tx pgx.Tx, htxID, planID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `
+WITH base AS (
+  SELECT d.id, d.day_offset, d.day_to,
+         CASE d.day_ref WHEN 'expected_harvest' THEN p.ends_on
+                        WHEN 'actual_harvest' THEN COALESCE(h.done_on, p.ends_on)
+                        ELSE p.starts_on END AS anchor,
+         d.day_ref = 'none' OR (d.day_ref = 'actual_harvest' AND h.done_on IS NULL) AS open
+  FROM diary_step d JOIN plan p ON p.id = d.plan_id AND p.htx_id = d.htx_id
+  LEFT JOIN diary_step h ON h.htx_id = d.htx_id AND h.plan_id = d.plan_id AND h.is_harvest
+  WHERE d.htx_id = $1 AND d.plan_id = $2
+)
+UPDATE diary_step d SET due_on = b.anchor + b.day_offset,
+  due_until = CASE WHEN b.open OR b.day_to IS NULL THEN NULL ELSE b.anchor + b.day_to END
+FROM base b WHERE d.id = b.id AND d.htx_id = $1`, htxID, planID); err != nil {
 		return fmt.Errorf("production: tính lại ngày dự kiến: %w", err)
 	}
 	return nil

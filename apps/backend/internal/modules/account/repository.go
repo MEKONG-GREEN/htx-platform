@@ -278,7 +278,7 @@ func insertPerms(ctx context.Context, tx pgx.Tx, membershipID uuid.UUID, perms m
 }
 
 // create thêm tài khoản, membership và quyền trong một transaction (FN-07 B5, FN-08 B2). Công tắc OTP Bật: kích
-// hoạt qua email, lần đầu phải đổi mật khẩu; Tắt: Admin đặt mật khẩu, không bắt đổi (BR-05).
+// hoạt qua email, lần đầu phải đổi mật khẩu; Tắt: hệ thống cấp mật khẩu tạm, Admin giao trực tiếp; cả hai lần đầu phải đổi.
 func (r *repository) create(ctx context.Context, actor uuid.UUID, a newAccount, now time.Time) (api.Account, error) {
 	var out api.Account
 	activation := "admin_set"
@@ -295,8 +295,9 @@ func (r *repository) create(ctx context.Context, actor uuid.UUID, a newAccount, 
 		if _, err := tx.Exec(ctx, `
 INSERT INTO "user" (id, full_name, phone, email, password_hash, is_platform_admin, must_change_password, activation,
                     created_by, updated_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $10)`,
-			a.id, a.fullName, a.phone, a.email, a.hash, a.role == api.AccountRoleAdmin, a.otpOn, activation, actor, now); err != nil {
+VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8, $8, $9, $9)`,
+			// Mật khẩu do hệ thống cấp luôn là mật khẩu tạm: lần đầu đăng nhập phải đổi, kể cả khi công tắc OTP Tắt.
+			a.id, a.fullName, a.phone, a.email, a.hash, a.role == api.AccountRoleAdmin, activation, actor, now); err != nil {
 			if c := conflictErr(err); c != nil {
 				return c
 			}
@@ -485,7 +486,7 @@ type passwordReset struct {
 	password, hash string
 }
 
-// resetPasswords đổi hash, cách kích hoạt, cờ bắt đổi mật khẩu, xóa đếm sai và thu hồi phiên của từng tài khoản
+// resetPasswords đổi hash, cách kích hoạt, bật cờ bắt đổi mật khẩu (mật khẩu tạm), xóa đếm sai và thu hồi phiên của từng tài khoản
 // trong một transaction; audit_log không chứa mật khẩu.
 func (r *repository) resetPasswords(ctx context.Context, actor uuid.UUID, resets []passwordReset, otpOn bool, now time.Time) error {
 	activation := "admin_set"
@@ -495,16 +496,16 @@ func (r *repository) resetPasswords(ctx context.Context, actor uuid.UUID, resets
 	return r.inTx(ctx, func(tx pgx.Tx) error {
 		for _, p := range resets {
 			if _, err := tx.Exec(ctx, `
-UPDATE "user" SET password_hash = $2, must_change_password = $3, activation = $4, failed_login_count = 0,
-                  locked_until = NULL, updated_by = $5, updated_at = $6
-WHERE id = $1`, p.target.id, p.hash, otpOn, activation, actor, now); err != nil {
+UPDATE "user" SET password_hash = $2, must_change_password = true, activation = $3, failed_login_count = 0,
+                  locked_until = NULL, updated_by = $4, updated_at = $5
+WHERE id = $1`, p.target.id, p.hash, activation, actor, now); err != nil {
 				return fmt.Errorf("account: đặt lại mật khẩu: %w", err)
 			}
 			if err := revokeSessions(ctx, tx, p.target.id, now); err != nil {
 				return err
 			}
 			if err := audit(ctx, tx, actor, p.target.htxID, "user.reset_password", p.target.id, nil,
-				map[string]any{"activation": activation, "mustChangePassword": otpOn}, now); err != nil {
+				map[string]any{"activation": activation, "mustChangePassword": true}, now); err != nil {
 				return err
 			}
 		}

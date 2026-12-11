@@ -61,41 +61,31 @@ func occupancy(kind api.SeasonKind, frameFrom, frameTo, starts, ends time.Time) 
 	return starts, ends
 }
 
-// landAreas trả diện tích loại đất HTX đã khai (FN-12, bản hiện hành), tên loại đất và tổng diện tích.
-func (s *service) landAreas(ctx context.Context, htxID uuid.UUID) (map[uuid.UUID]api.LandArea, string, error) {
+// totalArea trả tổng diện tích canh tác HTX đã khai (FN-12, bản hiện hành); chưa khai là "0".
+func (s *service) totalArea(ctx context.Context, htxID uuid.UUID) (string, error) {
 	p, err := s.htx.Profile(ctx, htxID, false)
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
-	out := make(map[uuid.UUID]api.LandArea, len(p.LandAreas))
-	for _, a := range p.LandAreas {
-		out[a.LandTypeId] = a
-	}
-	return out, p.TotalAreaHa, nil
+	return p.TotalAreaHa, nil
 }
 
-func (s *service) landFree(ctx context.Context, q querier, htxID, landType uuid.UUID, landTypeName string, from, to time.Time, exclude *uuid.UUID) (api.LandFree, error) {
-	areas, _, err := s.landAreas(ctx, htxID)
+// landFree là đất còn trống (BR-02): tổng diện tích đã khai trừ các kế hoạch chồng thời gian.
+func (s *service) landFree(ctx context.Context, q querier, htxID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.LandFree, error) {
+	total, err := s.totalArea(ctx, htxID)
 	if err != nil {
 		return api.LandFree{}, err
 	}
-	declared := new(big.Rat)
-	if a, ok := areas[landType]; ok {
-		declared = rat(a.AreaHa)
-		landTypeName = a.LandTypeName
-	}
-	used, err := s.repo.usedArea(ctx, q, htxID, landType, from, to, exclude)
+	declared := rat(total)
+	used, err := s.repo.usedArea(ctx, q, htxID, from, to, exclude)
 	if err != nil {
 		return api.LandFree{}, err
 	}
 	free := new(big.Rat).Sub(declared, rat(used))
-	return api.LandFree{
-		LandTypeId: landType, LandTypeName: landTypeName,
-		DeclaredHa: fmtQty(declared), UsedHa: fmtQty(rat(used)), FreeHa: fmtQty(free),
-	}, nil
+	return api.LandFree{DeclaredHa: fmtQty(declared), UsedHa: fmtQty(rat(used)), FreeHa: fmtQty(free)}, nil
 }
 
-func (s *service) LandFree(ctx context.Context, htxID, seasonID, landTypeID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.LandFree, error) {
+func (s *service) LandFree(ctx context.Context, htxID, seasonID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.LandFree, error) {
 	se, err := s.season(ctx, seasonID)
 	if err != nil {
 		return api.LandFree{}, err
@@ -106,38 +96,12 @@ func (s *service) LandFree(ctx context.Context, htxID, seasonID, landTypeID uuid
 	}
 	ff, ft := frame(se, frames)
 	of, ot := occupancy(se.Kind, ff, ft, day(from), day(to))
-	return s.landFree(ctx, s.repo.pool, htxID, landTypeID, "", of, ot, exclude)
+	return s.landFree(ctx, s.repo.pool, htxID, of, ot, exclude)
 }
 
-func (s *service) ParcelOptions(ctx context.Context, htxID, seasonID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (api.PlanParcelOptionList, error) {
-	se, err := s.season(ctx, seasonID)
-	if err != nil {
-		return api.PlanParcelOptionList{}, err
-	}
-	frames, err := s.repo.htxSeasons(ctx, s.repo.pool, htxID)
-	if err != nil {
-		return api.PlanParcelOptionList{}, err
-	}
-	ff, ft := frame(se, frames)
-	of, ot := occupancy(se.Kind, ff, ft, day(from), day(to))
-	active := api.RecordStatusActive
-	parcels, err := s.htx.ListParcels(ctx, htxID, &active)
-	if err != nil {
-		return api.PlanParcelOptionList{}, err
-	}
-	busy, err := s.repo.busyParcels(ctx, s.repo.pool, htxID, of, ot, exclude, false)
-	if err != nil {
-		return api.PlanParcelOptionList{}, err
-	}
-	out := api.PlanParcelOptionList{Items: make([]api.PlanParcelOption, 0, len(parcels.Items))}
-	for _, p := range parcels.Items {
-		o := api.PlanParcelOption{Id: p.Id, Code: p.Code, Name: p.Name, LandTypeId: p.LandTypeId, LandTypeName: p.LandTypeName, AreaHa: p.AreaHa}
-		if b, ok := busy[p.Id]; ok {
-			o.BusyWith = &b
-		}
-		out.Items = append(out.Items, o)
-	}
-	return out, nil
+func (s *service) MemberOptions(ctx context.Context, htxID uuid.UUID) (api.PlanMemberOptionList, error) {
+	items, err := s.repo.activeMembers(ctx, s.repo.pool, htxID)
+	return api.PlanMemberOptionList{Items: items}, err
 }
 
 // variety tìm giống đang dùng trong danh mục.
@@ -154,15 +118,6 @@ func (s *service) variety(ctx context.Context, id uuid.UUID) (api.Variety, bool,
 	return api.Variety{}, false, nil
 }
 
-// activeProcesses trả quy trình Đang dùng của cây (FN-14 B4, tiền điều kiện FN-05).
-func (s *service) activeProcesses(ctx context.Context, cropID uuid.UUID) ([]api.ProcessSummary, error) {
-	l, err := s.cat.ListProcesses(ctx, catalog.ProcessFilter{Public: true, CropID: &cropID})
-	if err != nil {
-		return nil, err
-	}
-	return l.Items, nil
-}
-
 func stepCount(d api.ProcessDetail) int {
 	n := 0
 	for _, st := range d.Stages {
@@ -171,30 +126,50 @@ func stepCount(d api.ProcessDetail) int {
 	return n
 }
 
-func (s *service) ProcessOptions(ctx context.Context, varietyID uuid.UUID) (api.PlanProcessOptionList, error) {
-	v, ok, err := s.variety(ctx, varietyID)
+// optionSubject đọc loài và giống để chọn quy trình: giống cây (kế hoạch cây trồng) hoặc giống vật nuôi.
+func (s *service) optionSubject(ctx context.Context, varietyID, breedID *uuid.UUID) (api.PlanKind, uuid.UUID, uuid.UUID, error) {
+	switch {
+	case varietyID != nil && breedID == nil:
+		v, ok, err := s.variety(ctx, *varietyID)
+		if err != nil {
+			return "", uuid.Nil, uuid.Nil, err
+		}
+		if !ok {
+			return "", uuid.Nil, uuid.Nil, httpx.InvalidField("varietyId", "Chọn giống")
+		}
+		return api.PlanKindCrop, v.CropId, v.Id, nil
+	case breedID != nil && varietyID == nil:
+		b, ok, err := s.breed(ctx, *breedID)
+		if err != nil {
+			return "", uuid.Nil, uuid.Nil, err
+		}
+		if !ok {
+			return "", uuid.Nil, uuid.Nil, httpx.InvalidField("livestockBreedId", "Chọn giống")
+		}
+		return api.PlanKindLivestock, b.LivestockId, b.Id, nil
+	}
+	return "", uuid.Nil, uuid.Nil, httpx.InvalidField("varietyId", "Chọn giống cây hoặc giống vật nuôi")
+}
+
+func (s *service) ProcessOptions(ctx context.Context, varietyID, breedID *uuid.UUID) (api.PlanProcessOptionList, error) {
+	kind, subjectID, breed, err := s.optionSubject(ctx, varietyID, breedID)
 	if err != nil {
 		return api.PlanProcessOptionList{}, err
 	}
-	if !ok {
-		return api.PlanProcessOptionList{}, httpx.InvalidField("varietyId", "Chọn giống")
-	}
-	list, err := s.activeProcesses(ctx, v.CropId)
+	list, err := s.subjectProcesses(ctx, kind, subjectID, breed)
 	if err != nil {
 		return api.PlanProcessOptionList{}, err
 	}
 	out := api.PlanProcessOptionList{Items: []api.PlanProcessOption{}}
 	for _, p := range list {
-		if p.VarietyId != nil && *p.VarietyId != varietyID {
-			continue // quy trình riêng của giống khác
-		}
 		d, err := s.cat.GetProcess(ctx, p.Id, true)
 		if err != nil {
 			return out, err
 		}
+		own, ownName := processBreed(kind, p)
 		o := api.PlanProcessOption{
-			Id: p.Id, Code: p.Code, Version: d.Version, VarietyId: p.VarietyId, VarietyName: p.VarietyName,
-			StageCount: len(d.Stages), StepCount: stepCount(d), PublishedAt: publishedAt(d), Suggested: p.VarietyId != nil,
+			Id: p.Id, Code: p.Code, Name: p.Name, Version: d.Version, VarietyId: own, VarietyName: ownName,
+			StageCount: len(d.Stages), StepCount: stepCount(d), PublishedAt: publishedAt(d), Suggested: own != nil,
 		}
 		names := []string{}
 		for _, st := range d.Stages {
@@ -242,22 +217,22 @@ func (s *service) ProcessOption(ctx context.Context, id uuid.UUID) (api.ProcessD
 type planValues struct {
 	season             api.Season
 	frameFrom, frameTo time.Time
-	cropID             uuid.UUID
-	cropName           string
-	cropGroup          string
-	varietyID          uuid.UUID
-	varietyName        string
+	kind               api.PlanKind
+	cropID, varietyID  *uuid.UUID // kế hoạch cây trồng
+	livestockID        *uuid.UUID // kế hoạch vật nuôi
+	breedID            *uuid.UUID
+	cropName           string // tên cây hoặc tên vật nuôi
+	cropGroup          string // rỗng với vật nuôi
+	varietyName        string // tên giống cây hoặc giống vật nuôi
 	yieldUnit          api.YieldUnit
 	harvestMode        api.HarvestMode
 	process            api.ProcessDetail
-	landType           uuid.UUID
-	landTypeName       string
-	parcels            []api.PlanParcelInput
-	area               *big.Rat
+	members            []api.PlanMemberInput
+	area               *big.Rat // tổng diện tích thành viên; 0 với vật nuôi
+	heads              int      // tổng số con thành viên (vật nuôi)
 	starts, ends       time.Time
 	occFrom, occTo     time.Time
 	expected           *big.Rat
-	intercrop          bool
 	copiedFrom         *uuid.UUID
 }
 
@@ -265,7 +240,7 @@ type planValues struct {
 // của kế hoạch giữ được dù Admin đã ẩn.
 func (s *service) checkPlan(ctx context.Context, htxID uuid.UUID, in api.PlanInput, cur *planRow) (planValues, error) {
 	var fe httpx.FieldErrors
-	v := planValues{starts: day(in.StartsOn.Time), ends: day(in.EndsOn.Time), intercrop: in.Intercrop, copiedFrom: in.CopiedFromId}
+	v := planValues{starts: day(in.StartsOn.Time), ends: day(in.EndsOn.Time), copiedFrom: in.CopiedFromId}
 	se, err := s.season(ctx, in.SeasonId)
 	if isCode(err, shared.CodeNotFound) {
 		fe.Add("seasonId", "Chọn mùa vụ")
@@ -282,19 +257,9 @@ func (s *service) checkPlan(ctx context.Context, htxID uuid.UUID, in api.PlanInp
 	}
 	v.frameFrom, v.frameTo = frame(se, frames)
 
-	switch va, ok, err := s.variety(ctx, in.VarietyId); {
-	case err != nil:
+	if err := s.checkSubject(ctx, &fe, &v, in, cur); err != nil {
 		return v, err
-	case ok:
-		v.cropID, v.cropName, v.cropGroup = va.CropId, va.CropName, string(va.CropGroup)
-		v.varietyID, v.varietyName, v.yieldUnit, v.harvestMode = va.Id, va.Name, va.YieldUnit, va.HarvestMode
-	case cur != nil && cur.VarietyId == in.VarietyId:
-		v.cropID, v.cropName, v.cropGroup = cur.CropId, cur.CropName, cur.CropGroup
-		v.varietyID, v.varietyName, v.yieldUnit, v.harvestMode = cur.VarietyId, cur.VarietyName, cur.YieldUnit, cur.HarvestMode
-	default:
-		fe.Add("varietyId", "Chọn giống")
 	}
-
 	if err := s.checkProcess(ctx, &fe, &v, in.ProcessId, cur); err != nil {
 		return v, err
 	}
@@ -307,26 +272,25 @@ func (s *service) checkPlan(ctx context.Context, htxID uuid.UUID, in api.PlanInp
 	} else {
 		fe.Add("expectedYield", "Nhập sản lượng dự kiến lớn hơn 0")
 	}
-	if err := s.checkParcels(ctx, &fe, &v, htxID, in.Parcels); err != nil {
+	if err := s.checkMembers(ctx, &fe, &v, htxID, in.Members, cur); err != nil {
 		return v, err
 	}
 	return v, fe.Err()
 }
 
 func (s *service) checkProcess(ctx context.Context, fe *httpx.FieldErrors, v *planValues, processID uuid.UUID, cur *planRow) error {
-	if processID == uuid.Nil || v.cropID == uuid.Nil {
+	subjectID, breedID, has := v.subject()
+	if processID == uuid.Nil || !has {
 		if processID == uuid.Nil {
 			fe.Add("processId", "Chưa chọn quy trình")
 		}
 		return nil
 	}
-	list, err := s.activeProcesses(ctx, v.cropID)
+	list, err := s.subjectProcesses(ctx, v.kind, subjectID, breedID)
 	if err != nil {
 		return err
 	}
-	ok := slices.ContainsFunc(list, func(p api.ProcessSummary) bool {
-		return p.Id == processID && (p.VarietyId == nil || *p.VarietyId == v.varietyID)
-	})
+	ok := slices.ContainsFunc(list, func(p api.ProcessSummary) bool { return p.Id == processID })
 	if !ok && (cur == nil || cur.ProcessId != processID) {
 		fe.Add("processId", "Chưa chọn quy trình")
 		return nil
@@ -346,89 +310,65 @@ func (s *service) checkProcess(ctx context.Context, fe *httpx.FieldErrors, v *pl
 	return nil
 }
 
-// checkParcels kiểm thửa (G4-01): thửa đang dùng của HTX, không trùng, diện tích trồng không vượt diện tích thửa,
-// cùng một loại đất (G4-02: loại đất của kế hoạch lấy từ thửa).
-func (s *service) checkParcels(ctx context.Context, fe *httpx.FieldErrors, v *planValues, htxID uuid.UUID, in []api.PlanParcelInput) error {
+// checkMembers kiểm thành viên tham gia (đổi 09/12, bỏ thửa): Thành viên HTX đang tham gia của HTX, không trùng, diện
+// tích lớn hơn 0; diện tích kế hoạch là tổng. cur là kế hoạch đang sửa: thành viên đã có trong kế hoạch giữ được dù
+// nay đã ngừng tham gia; chỉ thành viên thêm mới phải đang tham gia.
+func (s *service) checkMembers(ctx context.Context, fe *httpx.FieldErrors, v *planValues, htxID uuid.UUID,
+	in []api.PlanMemberInput, cur *planRow) error {
 	if len(in) == 0 {
-		fe.Add("parcels", "Chọn ít nhất một thửa")
+		fe.Add("members", "Chọn ít nhất một thành viên tham gia")
 		return nil
 	}
-	active := api.RecordStatusActive
-	list, err := s.htx.ListParcels(ctx, htxID, &active)
+	list, err := s.repo.activeMembers(ctx, s.repo.pool, htxID)
 	if err != nil {
 		return err
 	}
-	byID := make(map[uuid.UUID]api.Parcel, len(list.Items))
-	for _, p := range list.Items {
-		byID[p.Id] = p
+	active := make(map[uuid.UUID]bool, len(list))
+	for _, m := range list {
+		active[m.Id] = true
+	}
+	if cur != nil {
+		existing, err := s.repo.planMembers(ctx, s.repo.pool, htxID, []uuid.UUID{cur.Id})
+		if err != nil {
+			return err
+		}
+		for _, m := range existing[cur.Id] {
+			active[m.StaffId] = true
+		}
 	}
 	v.area = new(big.Rat)
 	seen := map[uuid.UUID]bool{}
-	for i, pp := range in {
-		path := fmt.Sprintf("parcels[%d]", i)
-		p, ok := byID[pp.ParcelId]
-		if !ok || seen[pp.ParcelId] {
-			fe.Add(path+".parcelId", "Chọn thửa")
+	for i, m := range in {
+		path := fmt.Sprintf("members[%d]", i)
+		if !active[m.StaffId] || seen[m.StaffId] {
+			fe.Add(path+".staffId", "Chọn thành viên HTX đang tham gia")
 			continue
 		}
-		seen[pp.ParcelId] = true
-		if v.landType == uuid.Nil {
-			v.landType, v.landTypeName = p.LandTypeId, p.LandTypeName
-		} else if p.LandTypeId != v.landType {
-			fe.Add(path+".parcelId", "Các thửa trong một kế hoạch phải cùng loại đất")
-			continue
+		seen[m.StaffId] = true
+		if x, ok := memberAmount(fe, v, path, m); ok {
+			v.members = append(v.members, x)
 		}
-		a, ok := parsePositive(pp.AreaHa)
-		if !ok {
-			fe.Add(path+".areaHa", "Nhập diện tích lớn hơn 0")
-			continue
-		}
-		if a.Cmp(rat(p.AreaHa)) > 0 {
-			fe.Add(path+".areaHa", fmt.Sprintf("Diện tích trồng không vượt diện tích thửa (%s ha)", viNum(p.AreaHa)))
-			continue
-		}
-		v.area.Add(v.area, a)
-		v.parcels = append(v.parcels, api.PlanParcelInput{ParcelId: pp.ParcelId, AreaHa: fmtQty(a)})
 	}
+	checkHeadTotal(fe, *v)
 	return nil
 }
 
-// checkLand kiểm trong transaction đã khóa HTX: đất còn trống (BR-02, AC-01) và thửa chồng thời gian (BR-03, AC-05).
+// checkLand kiểm trong transaction đã khóa HTX: đất còn trống (BR-02, AC-01).
 func (s *service) checkLand(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, v planValues, exclude *uuid.UUID) (api.LandFree, error) {
-	free, err := s.landFree(ctx, tx, htxID, v.landType, v.landTypeName, v.occFrom, v.occTo, exclude)
+	free, err := s.landFree(ctx, tx, htxID, v.occFrom, v.occTo, exclude)
 	if err != nil {
 		return free, err
 	}
 	var fe httpx.FieldErrors
-	if !v.intercrop && v.area.Cmp(rat(free.FreeHa)) > 0 {
+	if v.area.Cmp(rat(free.FreeHa)) > 0 {
 		left := rat(free.FreeHa)
 		if left.Sign() < 0 {
 			left = new(big.Rat)
 		}
-		fe.Add("parcels", fmt.Sprintf("Diện tích vượt đất %s còn trống (%s ha). Giảm diện tích hoặc sửa khai báo HTX.",
-			strings.ToLower(free.LandTypeName), viNum(fmtQty(left))))
-	}
-	if !v.intercrop {
-		busy, err := s.repo.busyParcels(ctx, tx, htxID, v.occFrom, v.occTo, exclude, true)
-		if err != nil {
-			return free, err
-		}
-		for i, pp := range v.parcels {
-			if label, ok := busy[pp.ParcelId]; ok {
-				fe.Add(fmt.Sprintf("parcels[%d].parcelId", i),
-					fmt.Sprintf("Thửa đã thuộc kế hoạch %s cùng thời gian. Chọn thửa khác hoặc đánh dấu Xen canh.", label))
-			}
-		}
+		fe.Add("members", fmt.Sprintf("Diện tích vượt đất còn trống (%s ha). Giảm diện tích hoặc sửa khai báo HTX.",
+			viNum(fmtQty(left))))
 	}
 	return free, fe.Err()
-}
-
-type snapshot struct {
-	LandTypeID uuid.UUID `json:"landTypeId"`
-	DeclaredHa string    `json:"declaredHa"`
-	UsedHa     string    `json:"usedHa"`
-	FreeHa     string    `json:"freeHa"`
-	AreaHa     string    `json:"areaHa"`
 }
 
 func (s *service) CreatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, in api.PlanInput) (api.PlanDetail, error) {
@@ -444,15 +384,25 @@ func (s *service) CreatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, 
 		if err := lockHtx(ctx, tx, htxID); err != nil {
 			return err
 		}
-		free, err := s.checkLand(ctx, tx, htxID, v, nil)
-		if err != nil {
+		// Id đã dùng (gửi lại với Idempotency-Key khác): báo trùng, không kiểm đất (kế hoạch cũ đang chiếm đất).
+		if exists, err := s.repo.planExists(ctx, tx, htxID, *in.Id); err != nil {
 			return err
+		} else if exists {
+			return apperr.New(shared.CodeConflict)
 		}
-		snap := snapshot{LandTypeID: v.landType, DeclaredHa: free.DeclaredHa, UsedHa: free.UsedHa, FreeHa: free.FreeHa, AreaHa: fmtQty(v.area)}
+		// Kế hoạch vật nuôi không chiếm đất: không kiểm đất còn trống, không chụp diện tích.
+		snap := map[string]string{}
+		if v.kind == api.PlanKindCrop {
+			free, err := s.checkLand(ctx, tx, htxID, v, nil)
+			if err != nil {
+				return err
+			}
+			snap = map[string]string{"declaredHa": free.DeclaredHa, "usedHa": free.UsedHa, "freeHa": free.FreeHa, "areaHa": fmtQty(v.area)}
+		}
 		if err := s.repo.insertPlan(ctx, tx, htxID, actor.ID, *in.Id, v, snap, now); err != nil {
 			return err
 		}
-		if err := s.repo.replaceParcels(ctx, tx, htxID, *in.Id, v.parcels); err != nil {
+		if err := s.repo.replaceMembers(ctx, tx, htxID, *in.Id, v.members); err != nil {
 			return err
 		}
 		if err := s.repo.generateSteps(ctx, tx, htxID, *in.Id, v.process, v.starts, now); err != nil {
@@ -472,32 +422,25 @@ func (s *service) GetPlan(ctx context.Context, htxID, id uuid.UUID) (api.PlanDet
 	if err != nil {
 		return api.PlanDetail{}, err
 	}
-	return s.detail(ctx, htxID, p, nil)
+	return s.detail(ctx, htxID, p)
 }
 
-// detail dựng PlanDetail; parcels nil thì đọc danh sách thửa của HTX.
-func (s *service) detail(ctx context.Context, htxID uuid.UUID, p planRow, parcels map[uuid.UUID]api.Parcel) (api.PlanDetail, error) {
-	if parcels == nil {
-		var err error
-		if parcels, err = s.parcelMap(ctx, htxID); err != nil {
-			return api.PlanDetail{}, err
-		}
-	}
-	pp, err := s.repo.planParcels(ctx, s.repo.pool, htxID, p.Id)
+// detail dựng PlanDetail kèm thành viên tham gia.
+func (s *service) detail(ctx context.Context, htxID uuid.UUID, p planRow) (api.PlanDetail, error) {
+	members, err := s.repo.planMembers(ctx, s.repo.pool, htxID, []uuid.UUID{p.Id})
 	if err != nil {
 		return api.PlanDetail{}, err
 	}
-	free, err := s.landFree(ctx, s.repo.pool, htxID, p.LandTypeId, p.LandTypeName, p.occupiedFrom, p.occupiedTo, nil)
+	free, err := s.landFree(ctx, s.repo.pool, htxID, p.occupiedFrom, p.occupiedTo, nil)
 	if err != nil {
 		return api.PlanDetail{}, err
 	}
 	out := api.PlanDetail{
-		Plan: p.PlanSummary, Parcels: make([]api.PlanParcel, 0, len(pp)), LandFree: free, HasDiary: hasDiary(p),
+		Plan: p.PlanSummary, Members: members[p.Id], LandFree: free, HasDiary: hasDiary(p),
 		HarvestFinished: p.harvestFinishedAt != nil, ClosedAt: p.closedAt, SkippedSteps: p.skippedSteps,
 	}
-	for _, x := range pp {
-		par := parcels[x.ParcelId]
-		out.Parcels = append(out.Parcels, api.PlanParcel{ParcelId: x.ParcelId, Code: par.Code, Name: par.Name, AreaHa: x.AreaHa})
+	if out.Members == nil {
+		out.Members = []api.PlanMember{}
 	}
 	next, err := s.repo.nextStep(ctx, s.repo.pool, htxID, p.Id)
 	if err != nil {
@@ -518,11 +461,11 @@ func (s *service) UpdatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, 
 	}
 	if hasDiary(cur) {
 		// AC-03: đã có nhật ký thì chỉ sửa thời gian; giữ nguyên mọi trường khác của kế hoạch.
-		parcels, err := s.repo.planParcels(ctx, s.repo.pool, htxID, id)
+		members, err := s.repo.planMembers(ctx, s.repo.pool, htxID, []uuid.UUID{id})
 		if err != nil {
 			return api.PlanDetail{}, err
 		}
-		if err := onlyDatesChanged(cur, parcels, in); err != nil {
+		if err := onlyDatesChanged(cur, members[id], in); err != nil {
 			return api.PlanDetail{}, err
 		}
 	}
@@ -548,13 +491,15 @@ func (s *service) UpdatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, 
 		if hasDiary(locked) != hasDiary(cur) {
 			return apperr.New(shared.CodeConflict)
 		}
-		if _, err := s.checkLand(ctx, tx, htxID, v, &id); err != nil {
-			return err
+		if v.kind == api.PlanKindCrop {
+			if _, err := s.checkLand(ctx, tx, htxID, v, &id); err != nil {
+				return err
+			}
 		}
 		if err := s.repo.updatePlan(ctx, tx, htxID, actor.ID, id, v, now); err != nil {
 			return err
 		}
-		if err := s.repo.replaceParcels(ctx, tx, htxID, id, v.parcels); err != nil {
+		if err := s.repo.replaceMembers(ctx, tx, htxID, id, v.members); err != nil {
 			return err
 		}
 		if !hasDiary(cur) && (cur.ProcessId != v.process.Id || cur.ProcessVersion != v.process.Version) {
@@ -565,7 +510,7 @@ func (s *service) UpdatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, 
 			if err := s.repo.generateSteps(ctx, tx, htxID, id, v.process, v.starts, now); err != nil {
 				return err
 			}
-		} else if err := s.repo.shiftDueDates(ctx, tx, htxID, id, v.starts); err != nil {
+		} else if err := s.repo.recomputeDueDates(ctx, tx, htxID, id); err != nil {
 			return err
 		}
 		return audit(ctx, tx, htxID, actor.ID, "plan.update", "plan", id, cur.PlanSummary, in, now)
@@ -577,37 +522,26 @@ func (s *service) UpdatePlan(ctx context.Context, htxID uuid.UUID, actor Actor, 
 }
 
 // onlyDatesChanged báo lỗi ở trường khác thời gian khi kế hoạch đã có nhật ký (FN-14 luồng ngoại lệ, AC-03).
-func onlyDatesChanged(cur planRow, parcels []api.PlanParcelInput, in api.PlanInput) error {
+func onlyDatesChanged(cur planRow, members []api.PlanMember, in api.PlanInput) error {
 	const msg = "Kế hoạch đã có nhật ký thì chỉ sửa được thời gian"
 	var fe httpx.FieldErrors
-	if in.VarietyId != cur.VarietyId {
+	if kindOf(in) != cur.Kind {
+		fe.Add("kind", msg)
+	}
+	if !eqID(in.VarietyId, cur.VarietyId) {
 		fe.Add("varietyId", msg)
+	}
+	if !eqID(in.LivestockBreedId, cur.LivestockBreedId) {
+		fe.Add("livestockBreedId", msg)
 	}
 	if in.ProcessId != cur.ProcessId {
 		fe.Add("processId", msg)
 	}
-	if in.Intercrop != cur.Intercrop {
-		fe.Add("intercrop", msg)
-	}
 	if e, ok := parsePositive(in.ExpectedYield); !ok || e.Cmp(rat(cur.ExpectedYield)) != 0 {
 		fe.Add("expectedYield", msg)
 	}
-	same := len(parcels) == len(in.Parcels)
-	if same {
-		want := map[uuid.UUID]string{}
-		for _, p := range parcels {
-			want[p.ParcelId] = p.AreaHa
-		}
-		for _, p := range in.Parcels {
-			a, ok := parsePositive(p.AreaHa)
-			w, found := want[p.ParcelId]
-			if !ok || !found || a.Cmp(rat(w)) != 0 {
-				same = false
-			}
-		}
-	}
-	if !same {
-		fe.Add("parcels", msg)
+	if !sameMembers(cur.Kind, members, in.Members) {
+		fe.Add("members", msg)
 	}
 	return fe.Err()
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/htx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auditlog"
 	platformauth "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
@@ -35,10 +36,24 @@ const (
 	sheetGuide    = "Hướng dẫn"
 	sheetResult   = "Kết quả"
 	sheetErrors   = "Dòng lỗi"
+	sheetHtxList  = "Danh sách HTX"
 )
 
+// htxSep ngăn số ĐKKD với tên HTX trong danh sách chọn Mã HTX ("<số ĐKKD> - <tên HTX>"); khi đọc file chỉ lấy phần
+// trước dấu này, nên gõ tay chỉ số ĐKKD vẫn được.
+const htxSep = " - "
+
+// htxCode lấy số ĐKKD từ ô Mã HTX: nhận cả "<số ĐKKD>" lẫn "<số ĐKKD> - <tên HTX>" chọn từ danh sách.
+func htxCode(cell string) string {
+	if i := strings.Index(cell, htxSep); i > 0 {
+		return strings.TrimSpace(cell[:i])
+	}
+	return cell
+}
+
 // bulkHeader là các cột của file mẫu theo đúng thứ tự FN-08 B4.
-var bulkHeader = []string{"Họ tên", "SĐT", "Email", "Vai trò", "Mã HTX (số ĐKKD)", "Chức vụ", "Mật khẩu"}
+// Không có cột mật khẩu: mật khẩu tạm luôn do hệ thống tạo. File cũ còn cột Mật khẩu vẫn đọc được, cột đó bị bỏ qua.
+var bulkHeader = []string{"Họ tên", "SĐT", "Email", "Vai trò", "Mã HTX (số ĐKKD)", "Chức vụ"}
 
 const (
 	colName = iota
@@ -47,7 +62,6 @@ const (
 	colRole
 	colHtx
 	colPosition
-	colPassword
 	numCols
 )
 
@@ -90,8 +104,15 @@ func positionByLabel(label string) (api.Position, bool) {
 	return "", false
 }
 
-// BulkTemplate trả file Excel mẫu: sheet nhập liệu có danh sách chọn Vai trò, Chức vụ và sheet hướng dẫn.
-func (s *service) BulkTemplate(context.Context) ([]byte, error) {
+// BulkTemplate trả file Excel mẫu: sheet nhập liệu có dòng tiêu đề cố định, hướng dẫn hiện khi chọn từng ô, danh
+// sách chọn Vai trò, Mã HTX, Chức vụ; sheet Hướng dẫn (các bước, cách nhập từng cột, dòng ví dụ) và sheet Danh sách
+// HTX (nguồn của danh sách chọn Mã HTX, vì danh sách dài quá giới hạn 255 ký tự của ô kiểm Excel). Không có cột mật
+// khẩu: mật khẩu tạm do hệ thống tạo (FN-08 B4).
+func (s *service) BulkTemplate(ctx context.Context) ([]byte, error) {
+	htxs, err := s.htx.RegistrationOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
 	f := excelize.NewFile()
 	defer func() { _ = f.Close() }()
 	if err := f.SetSheetName("Sheet1", sheetAccounts); err != nil {
@@ -100,13 +121,8 @@ func (s *service) BulkTemplate(context.Context) ([]byte, error) {
 	if err := writeRow(f, sheetAccounts, 1, bulkHeader); err != nil {
 		return nil, err
 	}
-	text, err := f.NewStyle(&excelize.Style{NumFmt: 49})
-	if err != nil {
-		return nil, fmt.Errorf("account: file mẫu: %w", err)
-	}
-	// SĐT để dạng chữ để Excel không bỏ số 0 đầu.
-	if err := f.SetColStyle(sheetAccounts, "B", text); err != nil {
-		return nil, fmt.Errorf("account: file mẫu: %w", err)
+	if err := formatAccountsSheet(f); err != nil {
+		return nil, err
 	}
 	roles := make([]string, 0, 3)
 	for _, r := range []string{"manager", "staff", "admin"} {
@@ -116,39 +132,178 @@ func (s *service) BulkTemplate(context.Context) ([]byte, error) {
 	for _, p := range shared.Positions() {
 		positions = append(positions, shared.PositionLabels()[p])
 	}
-	for col, list := range map[string][]string{"D": roles, "F": positions} {
-		dv := excelize.NewDataValidation(true)
-		dv.Sqref = fmt.Sprintf("%s2:%s%d", col, col, MaxBulkRows+1)
-		if err := dv.SetDropList(list); err != nil {
-			return nil, fmt.Errorf("account: file mẫu: %w", err)
-		}
-		if err := f.AddDataValidation(sheetAccounts, dv); err != nil {
-			return nil, fmt.Errorf("account: file mẫu: %w", err)
-		}
+	if err := addInputHints(f, roles, positions); err != nil {
+		return nil, err
 	}
-	if _, err := f.NewSheet(sheetGuide); err != nil {
-		return nil, fmt.Errorf("account: file mẫu: %w", err)
+	if err := addHtxList(f, htxs); err != nil {
+		return nil, err
 	}
-	guide := [][]string{
-		{"Cột", "Cách nhập"},
-		{"Họ tên", "Bắt buộc"},
-		{"SĐT", "Bắt buộc, 10 số; là tên đăng nhập app. Mỗi SĐT một tài khoản"},
-		{"Email", "Bắt buộc khi công tắc OTP Bật (nhận mật khẩu tạm)"},
-		{"Vai trò", strings.Join(roles, " / ")},
-		{"Mã HTX (số ĐKKD)", "Bắt buộc với Quản lý HTX, Cán bộ HTX; để trống với Admin"},
-		{"Chức vụ", "Chỉ với Cán bộ HTX: " + strings.Join(positions, " / ") + ". Quyền module gán theo chức vụ, sửa sau ở trang HTX"},
-		{"Mật khẩu", "Chỉ dùng khi công tắc OTP Tắt; để trống thì hệ thống tạo ngẫu nhiên. Ít nhất 8 ký tự, có chữ và số"},
-		{"Giới hạn", fmt.Sprintf("Tối đa %d dòng mỗi file", MaxBulkRows)},
-	}
-	for i, line := range guide {
-		if err := writeRow(f, sheetGuide, i+1, line); err != nil {
-			return nil, err
-		}
+	if err := addGuide(f, roles, positions, htxs); err != nil {
+		return nil, err
 	}
 	return save(f)
 }
 
-// readBulk đọc file tải lên; sai mẫu, rỗng hoặc quá 500 dòng thì từ chối cả file.
+// formatAccountsSheet: SĐT để dạng chữ cho Excel không bỏ số 0 đầu, cột đủ rộng, tiêu đề đậm và cố định khi cuộn.
+func formatAccountsSheet(f *excelize.File) error {
+	text, err := f.NewStyle(&excelize.Style{NumFmt: 49})
+	if err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	if err := f.SetColStyle(sheetAccounts, "B", text); err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	head, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+	if err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	last, err := excelize.ColumnNumberToName(numCols)
+	if err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	if err := f.SetCellStyle(sheetAccounts, "A1", last+"1", head); err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	for col, width := range map[string]float64{"A": 24, "B": 14, "C": 28, "D": 14, "E": 36, "F": 18} {
+		if err := f.SetColWidth(sheetAccounts, col, col, width); err != nil {
+			return fmt.Errorf("account: file mẫu: %w", err)
+		}
+	}
+	panes := &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}
+	if err := f.SetPanes(sheetAccounts, panes); err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	return nil
+}
+
+// inputHint là ô kiểm của một cột nhập liệu: lời hướng dẫn hiện khi chọn ô và luật Excel tự chặn khi nhập sai.
+type inputHint struct {
+	col, title, msg string
+	set             func(*excelize.DataValidation) error
+}
+
+func textLength(minLen, maxLen int) func(*excelize.DataValidation) error {
+	op := excelize.DataValidationOperatorBetween
+	if minLen == maxLen {
+		op = excelize.DataValidationOperatorEqual
+	}
+	return func(dv *excelize.DataValidation) error {
+		return dv.SetRange(minLen, maxLen, excelize.DataValidationTypeTextLength, op)
+	}
+}
+
+func dropList(list []string) func(*excelize.DataValidation) error {
+	return func(dv *excelize.DataValidation) error { return dv.SetDropList(list) }
+}
+
+// addInputHints gắn ô kiểm cho các cột Họ tên, SĐT, Email, Vai trò, Chức vụ: Excel hiện lời hướng dẫn khi chọn ô và
+// báo khi nhập sai (SĐT không đủ 10 ký tự, Vai trò, Chức vụ ngoài danh sách). Server vẫn kiểm lại mọi dòng.
+func addInputHints(f *excelize.File, roles, positions []string) error {
+	hints := []inputHint{
+		{"A", "Họ tên", "Bắt buộc. Họ và tên đầy đủ, tối đa 200 ký tự.", textLength(1, 200)},
+		{"B", "SĐT", "Bắt buộc. 10 số, đầu số di động 03, 05, 07, 08, 09 (vd 0912345678). Là tên đăng nhập app; mỗi SĐT một tài khoản.", textLength(10, 10)},
+		{"C", "Email", "Bắt buộc khi công tắc OTP Bật (nhận mật khẩu tạm). Dạng ten@tenmien.vn.", textLength(0, 254)},
+		{"D", "Vai trò", "Bắt buộc. Chọn trong danh sách: " + strings.Join(roles, ", ") + ".", dropList(roles)},
+		{"F", "Chức vụ", "Chỉ với Cán bộ HTX, chọn trong danh sách. Quản lý HTX, Admin để trống.", dropList(positions)},
+	}
+	for _, h := range hints {
+		dv := excelize.NewDataValidation(true)
+		dv.Sqref = fmt.Sprintf("%s2:%s%d", h.col, h.col, MaxBulkRows+1)
+		if err := h.set(dv); err != nil {
+			return fmt.Errorf("account: file mẫu: %w", err)
+		}
+		dv.SetInput(h.title, h.msg)
+		dv.SetError(excelize.DataValidationErrorStyleStop, h.title, "Giá trị chưa đúng. "+h.msg)
+		if err := f.AddDataValidation(sheetAccounts, dv); err != nil {
+			return fmt.Errorf("account: file mẫu: %w", err)
+		}
+	}
+	return nil
+}
+
+// addHtxList ghi sheet Danh sách HTX và gắn danh sách chọn cột Mã HTX trỏ vào đó. Chưa có HTX nào thì cột Mã HTX
+// chỉ có lời hướng dẫn.
+func addHtxList(f *excelize.File, htxs []htx.RegistrationOption) error {
+	dv := excelize.NewDataValidation(true)
+	dv.Sqref = fmt.Sprintf("E2:E%d", MaxBulkRows+1)
+	dv.SetInput("Mã HTX", "Bắt buộc với Quản lý HTX, Cán bộ HTX; Admin để trống. Chọn trong danh sách (sheet "+sheetHtxList+") hoặc gõ số ĐKKD.")
+	if len(htxs) == 0 {
+		if err := textLength(0, 200)(dv); err != nil {
+			return fmt.Errorf("account: file mẫu: %w", err)
+		}
+		if err := f.AddDataValidation(sheetAccounts, dv); err != nil {
+			return fmt.Errorf("account: file mẫu: %w", err)
+		}
+		return nil
+	}
+	if _, err := f.NewSheet(sheetHtxList); err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	if err := writeRow(f, sheetHtxList, 1, []string{"Mã HTX - Tên HTX", "Số ĐKKD", "Tên HTX"}); err != nil {
+		return err
+	}
+	for i, h := range htxs {
+		if err := writeRow(f, sheetHtxList, i+2, []string{h.Code + htxSep + h.Name, h.Code, h.Name}); err != nil {
+			return err
+		}
+	}
+	if err := f.SetColWidth(sheetHtxList, "A", "A", 48); err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	dv.SetSqrefDropList(fmt.Sprintf("'%s'!$A$2:$A$%d", sheetHtxList, len(htxs)+1))
+	// Cho gõ tay số ĐKKD (không có trong danh sách chọn): chỉ nhắc, không chặn.
+	dv.SetError(excelize.DataValidationErrorStyleInformation, "Mã HTX", "Không có trong danh sách. Nếu là số ĐKKD đúng thì bấm OK để giữ.")
+	if err := f.AddDataValidation(sheetAccounts, dv); err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	return nil
+}
+
+// addGuide ghi sheet Hướng dẫn: các bước, cách nhập từng cột và dòng ví dụ.
+func addGuide(f *excelize.File, roles, positions []string, htxs []htx.RegistrationOption) error {
+	if _, err := f.NewSheet(sheetGuide); err != nil {
+		return fmt.Errorf("account: file mẫu: %w", err)
+	}
+	exampleHtx := "1800123456" + htxSep + "HTX Ví Dụ"
+	if len(htxs) > 0 {
+		exampleHtx = htxs[0].Code + htxSep + htxs[0].Name
+	}
+	manager := shared.AccountRoleLabels()["manager"]
+	staff := shared.AccountRoleLabels()["staff"]
+	guide := [][]string{
+		{"Các bước"},
+		{"1", "Nhập mỗi tài khoản một dòng ở sheet " + sheetAccounts + ", bắt đầu từ dòng 2. Không sửa, không xóa dòng tiêu đề."},
+		{"2", "Chọn một ô để xem hướng dẫn nhập của cột đó. Vai trò, Mã HTX, Chức vụ chọn bằng mũi tên trong ô."},
+		{"3", "Lưu file (.xlsx), tải lên ở trang Tạo tài khoản hàng loạt rồi bấm Kiểm tra. Hệ thống báo từng dòng lỗi và lý do; sửa rồi tải lại, hoặc chỉ tạo các dòng hợp lệ."},
+		{"4", "Mật khẩu tạm do hệ thống tạo. Công tắc OTP Bật: gửi qua email. Tắt: nằm trong file kết quả, chỉ tải được một lần. Lần đầu đăng nhập phải đổi mật khẩu."},
+		{},
+		{"Cột", "Cách nhập"},
+		{"Họ tên", "Bắt buộc, tối đa 200 ký tự"},
+		{"SĐT", "Bắt buộc, 10 số, đầu số di động 03, 05, 07, 08, 09. Là tên đăng nhập app; không trùng trong file và với tài khoản đã có"},
+		{"Email", "Bắt buộc khi công tắc OTP Bật (nhận mật khẩu tạm); dạng ten@tenmien.vn, không trùng"},
+		{"Vai trò", "Bắt buộc: " + strings.Join(roles, " / ")},
+		{"Mã HTX (số ĐKKD)", "Bắt buộc với " + manager + ", " + staff + "; để trống với Admin. Chọn trong danh sách (sheet " + sheetHtxList + ") hoặc gõ số ĐKKD"},
+		{"Chức vụ", "Chỉ với " + staff + ": " + strings.Join(positions, " / ") + ". Quyền module gán theo chức vụ, sửa sau ở trang HTX"},
+		{"Giới hạn", fmt.Sprintf("Tối đa %d dòng mỗi file", MaxBulkRows)},
+		{},
+		{"Ví dụ"},
+		bulkHeader,
+		{"Nguyễn Văn An", "0912345678", "an.nguyen@gmail.com", manager, exampleHtx, ""},
+		{"Trần Thị Bình", "0387654321", "", staff, exampleHtx, positions[0]},
+	}
+	for i, line := range guide {
+		if err := writeRow(f, sheetGuide, i+1, line); err != nil {
+			return err
+		}
+	}
+	for col, width := range map[string]float64{"A": 20, "B": 100} {
+		if err := f.SetColWidth(sheetGuide, col, col, width); err != nil {
+			return fmt.Errorf("account: file mẫu: %w", err)
+		}
+	}
+	return nil
+}
+
 func readBulk(file io.Reader) ([]bulkRow, error) {
 	f, err := excelize.OpenReader(io.LimitReader(file, MaxBulkFileBytes+1))
 	if err != nil {
@@ -223,16 +378,13 @@ func (s *service) checkBulk(ctx context.Context, rows []bulkRow, otpOn bool) ([]
 		if e := r.get(colEmail); e != "" {
 			in.Email = &e
 		}
-		if pw := r.get(colPassword); pw != "" {
-			in.Password = &pw
-		}
 		var problems []string
 		role, ok := roleByLabel(r.get(colRole))
 		if !ok {
 			problems = append(problems, "Chọn một vai trò")
 		}
 		in.Role = role
-		if code := r.get(colHtx); code != "" && role != api.AccountRoleAdmin {
+		if code := htxCode(r.get(colHtx)); code != "" && role != api.AccountRoleAdmin {
 			if id, ok := htxIDs[strings.ToLower(code)]; ok {
 				in.HtxId = &id
 			} else {
@@ -391,12 +543,12 @@ func (s *service) BulkCreate(ctx context.Context, actor uuid.UUID, file io.Reade
 		}
 	}
 	if len(failed) > 0 {
-		header := append([]string{"Dòng"}, bulkHeader[:colPassword]...)
+		header := append([]string{"Dòng"}, bulkHeader...)
 		header = append(header, "Lý do")
 		data := make([][]string, 0, len(failed))
 		for _, l := range failed {
 			line := []string{strconv.Itoa(l.row.num)}
-			for c := 0; c < colPassword; c++ {
+			for c := range numCols {
 				line = append(line, l.row.get(c))
 			}
 			data = append(data, append(line, l.msg))

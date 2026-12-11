@@ -54,7 +54,7 @@ WHERE htx_id = $1 AND plan_id = ANY($2) AND due_on <= $3 ORDER BY due_on, positi
 }
 
 // Diary là DDNhatKy (FN-30 B3): bước đến hạn (hạn ≤ hôm nay); Đúng hạn = xác nhận với ngày làm ≤ hạn, Xong trễ = ngày
-// làm sau hạn, Chưa ghi = chưa xác nhận. Một bước tính cho mọi cán bộ phụ trách thửa của kế hoạch.
+// làm sau hạn, Chưa ghi = chưa xác nhận. Một bước tính cho mọi thành viên tham gia kế hoạch.
 func (s *service) Diary(ctx context.Context, htxID uuid.UUID, f Filter) (api.DiaryReport, error) {
 	sc, err := s.load(ctx, htxID, f)
 	if err != nil {

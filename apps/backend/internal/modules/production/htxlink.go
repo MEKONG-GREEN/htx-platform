@@ -15,7 +15,8 @@ import (
 // LinkFacts là số liệu một HTX trong một mùa.
 type LinkFacts struct {
 	// Lịch vụ: ngày bắt đầu sớm nhất, diện tích lúa, giống có diện tích lớn nhất, % diện tích đã tới ngày bắt đầu,
-	// bước đang chờ của kế hoạch có diện tích lớn nhất.
+	// bước đang chờ của kế hoạch có diện tích lớn nhất. Giống chính, bước đang chờ chỉ xét kế hoạch cây trồng (kế hoạch
+	// vật nuôi không có diện tích); sản lượng gồm cả vật nuôi, theo tên vật nuôi.
 	StartsOn    *time.Time
 	RiceAreaHa  string
 	MainVariety *string
@@ -51,11 +52,11 @@ FROM plan WHERE htx_id = $1 AND season_id = $2`, htxID, seasonID, today).Scan(&f
 	f.RiceAreaHa = fmtQty(rat(rice))
 	if err := q.QueryRow(ctx, `
 SELECT
-  (SELECT variety_name FROM plan WHERE htx_id = $1 AND season_id = $2
+  (SELECT variety_name FROM plan WHERE htx_id = $1 AND season_id = $2 AND kind = 'crop'
    GROUP BY variety_name ORDER BY sum(area_ha) DESC, variety_name LIMIT 1),
   (SELECT d.name FROM diary_step d
    WHERE d.htx_id = $1 AND d.status = 'pending' AND d.plan_id = (
-     SELECT id FROM plan WHERE htx_id = $1 AND season_id = $2 ORDER BY area_ha DESC, starts_on, id LIMIT 1)
+     SELECT id FROM plan WHERE htx_id = $1 AND season_id = $2 AND kind = 'crop' ORDER BY area_ha DESC, starts_on, id LIMIT 1)
    ORDER BY d.position LIMIT 1)`, htxID, seasonID).Scan(&f.MainVariety, &f.CurrentStep); err != nil {
 		return f, fmt.Errorf("production: giống chính, bước hiện tại: %w", err)
 	}

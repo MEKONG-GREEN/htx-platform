@@ -2,6 +2,7 @@ package qr
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -192,16 +193,9 @@ UPDATE qr_code SET revoked_at = $3 WHERE htx_id = $1 AND contract_id = $2 AND re
 		Scan(&old); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return api.QrLabel{}, fmt.Errorf("qr: thu hồi mã cũ: %w", err)
 	}
-	code := base
-	for n := 2; ; n++ {
-		var taken bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM qr_code WHERE code = $1)`, code).Scan(&taken); err != nil {
-			return api.QrLabel{}, fmt.Errorf("qr: kiểm mã: %w", err)
-		}
-		if !taken {
-			break
-		}
-		code = fmt.Sprintf("%s-%d", base, n)
+	code, err := freeCode(ctx, tx, base)
+	if err != nil {
+		return api.QrLabel{}, err
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -224,8 +218,51 @@ VALUES ($1, $2, 'qr.create', 'sales_contract', $3, $4, $5, $6)`, htxID, actor, c
 	return s.Label(ctx, htxID, contractID)
 }
 
-// origin là nguồn gốc in trên tem và trang công khai: kế hoạch, vùng trồng, thu hoạch.
+// codeAlphabet là Crockford base32: chữ hoa, bỏ I, L, O, U để in tem và đọc lại không nhầm.
+const codeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+// suffixLen ký tự × 5 bit = 65 bit ngẫu nhiên: mã công khai không dò được từ số hợp đồng tăng dần.
+const suffixLen = 13
+
+// maxCodeTries: trùng 65 bit ngẫu nhiên gần như không xảy ra; vài lần thử là đủ.
+const maxCodeTries = 5
+
+// randomSuffix sinh phần ngẫu nhiên của mã QR từ crypto/rand (256 chia hết cho 32 nên mỗi ký tự phân bố đều).
+func randomSuffix() (string, error) {
+	b := make([]byte, suffixLen)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("qr: sinh mã ngẫu nhiên: %w", err)
+	}
+	for i := range b {
+		b[i] = codeAlphabet[b[i]&31]
+	}
+	return string(b), nil
+}
+
+// freeCode trả mã chưa dùng: phần đọc được + "-" + phần ngẫu nhiên (HTX-AB-HD20260001-7K3Q9X2M4PZRT).
+func freeCode(ctx context.Context, tx pgx.Tx, base string) (string, error) {
+	for range maxCodeTries {
+		suffix, err := randomSuffix()
+		if err != nil {
+			return "", err
+		}
+		code := base + "-" + suffix
+		var taken bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM qr_code WHERE code = $1)`, code).Scan(&taken); err != nil {
+			return "", fmt.Errorf("qr: kiểm mã: %w", err)
+		}
+		if !taken {
+			return code, nil
+		}
+	}
+	return "", errors.New("qr: không sinh được mã chưa dùng")
+}
+
+// origin là nguồn gốc in trên tem và trang công khai: kế hoạch, vùng trồng, thu hoạch. Kế hoạch vật nuôi: planName là
+// tên vật nuôi và giống, headCount là số con, from/to là ngày xuất chuồng.
 type origin struct {
+	kind                  api.PlanKind
+	headCount             *int
 	planName, processCode string
 	seasonKind            api.SeasonKind
 	seasonYear            int
@@ -247,6 +284,7 @@ func (s *service) origin(ctx context.Context, htxID, planID uuid.UUID) (origin, 
 		return o, err
 	}
 	o.planName, o.processCode, o.seasonKind, o.seasonYear, o.areaHa = p.CropName+" "+p.VarietyName, p.ProcessCode, p.SeasonKind, p.SeasonYear, p.AreaHa
+	o.kind, o.headCount = p.Kind, p.HeadCount
 	o.htxName, o.registration = profile.Name, profile.RegistrationNo
 	if profile.Address != "" {
 		a := profile.Address
@@ -260,24 +298,8 @@ func (s *service) origin(ctx context.Context, htxID, planID uuid.UUID) (origin, 
 		d := openapi_types.Date{Time: *p.LastHarvest}
 		o.to = &d
 	}
-	// GPS vùng trồng: thửa đầu tiên của kế hoạch có tọa độ, rồi trụ sở HTX.
-	parcels, err := s.htx.ListParcels(ctx, htxID, nil)
-	if err != nil {
-		return o, err
-	}
-	in := map[uuid.UUID]bool{}
-	for _, id := range p.ParcelIDs {
-		in[id] = true
-	}
-	for _, pc := range parcels.Items {
-		if in[pc.Id] && pc.Lat != nil && pc.Lng != nil {
-			o.lat, o.lng = pc.Lat, pc.Lng
-			break
-		}
-	}
-	if o.lat == nil {
-		o.lat, o.lng = profile.HqLat, profile.HqLng
-	}
+	// GPS vùng trồng: trụ sở HTX (hệ thống không quản lý thửa, đổi 09/12).
+	o.lat, o.lng = profile.HqLat, profile.HqLng
 	return o, nil
 }
 
@@ -303,7 +325,7 @@ func (s *service) Label(ctx context.Context, htxID, contractID uuid.UUID) (api.Q
 		ContractId: c.Id, ContractCode: c.Code, ProductName: c.ProductName, Qty: c.Qty, Unit: c.Unit, BuyerName: c.BuyerName,
 		DistributorName: c.DistributorName, PlanName: o.planName, ProcessCode: o.processCode, SeasonKind: o.seasonKind, SeasonYear: o.seasonYear,
 		HarvestFrom: o.from, HarvestTo: o.to, HtxName: o.htxName, RegistrationNo: o.registration, Address: o.address, AreaHa: o.areaHa,
-		Lat: o.lat, Lng: o.lng}, nil
+		Lat: o.lat, Lng: o.lng, Kind: o.kind, HeadCount: o.headCount}, nil
 }
 
 // Trace: TruyXuatCongKhai. Mỗi lần gọi đếm một lượt quét (BR-03). Mã đã bị thay hoặc hợp đồng đã hủy: QR_EXPIRED.
@@ -346,7 +368,8 @@ func (s *service) Trace(ctx context.Context, code string) (api.PublicTrace, erro
 	reg := o.registration
 	out := api.PublicTrace{Code: code, ProductName: c.ProductName, HtxName: o.htxName, RegistrationNo: &reg, Address: o.address,
 		AreaHa: o.areaHa, Lat: o.lat, Lng: o.lng, PlanName: o.planName, SeasonKind: o.seasonKind, SeasonYear: o.seasonYear,
-		BuyerName: c.BuyerName, DistributorName: c.DistributorName, HarvestFrom: o.from, HarvestTo: o.to, Steps: make([]api.TraceStep, 0, len(steps))}
+		BuyerName: c.BuyerName, DistributorName: c.DistributorName, HarvestFrom: o.from, HarvestTo: o.to, Steps: make([]api.TraceStep, 0, len(steps)),
+		Kind: o.kind, HeadCount: o.headCount}
 	for _, st := range steps {
 		t := api.TraceStep{Name: st.Name, DoneOn: openapi_types.Date{Time: st.DoneOn}, Materials: st.Materials, Note: st.Note, Photos: []string{}}
 		if t.Materials == nil {

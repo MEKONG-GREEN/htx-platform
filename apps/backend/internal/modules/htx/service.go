@@ -47,6 +47,9 @@ type Service interface {
 	ManagerIDs(ctx context.Context, htxID uuid.UUID) ([]uuid.UUID, error)
 	// IDsByRegistration trả id HTX theo số ĐKKD đã chuẩn hóa chữ thường (mã HTX trong file Excel, FN-08 B4).
 	IDsByRegistration(ctx context.Context) (map[string]uuid.UUID, error)
+	// RegistrationOptions trả số ĐKKD và tên các HTX đang hoạt động, xếp theo tên (danh sách chọn Mã HTX trong file
+	// Excel mẫu, FN-08 B4).
+	RegistrationOptions(ctx context.Context) ([]RegistrationOption, error)
 
 	// Phần HTX tự khai (FN-12). htxID đã qua access.Guard; actor là Quản lý HTX ở hàm ghi.
 	Profile(ctx context.Context, htxID uuid.UUID, canEdit bool) (api.HtxProfile, error)
@@ -55,16 +58,11 @@ type Service interface {
 	LandAreaHistory(ctx context.Context, htxID uuid.UUID) (api.LandAreaHistory, error)
 	Terms(ctx context.Context, htxID uuid.UUID) (api.Terms, error)
 	AcceptTerms(ctx context.Context, htxID, actor uuid.UUID, in api.AcceptTermsInput) (api.Terms, error)
-	ListParcels(ctx context.Context, htxID uuid.UUID, status *api.RecordStatus) (api.ParcelList, error)
-	CreateParcel(ctx context.Context, htxID, actor uuid.UUID, in api.CreateParcel) (api.Parcel, error)
-	UpdateParcel(ctx context.Context, htxID, actor, id uuid.UUID, in api.ParcelInput) (api.Parcel, error)
-	SetParcelStatus(ctx context.Context, htxID, actor, id uuid.UUID, status api.RecordStatus) (api.Parcel, error)
 }
 
 type service struct {
-	repo      *repository
-	now       func() time.Time
-	landTypes LandTypeLister
+	repo *repository
+	now  func() time.Time
 }
 
 var _ Service = (*service)(nil)
@@ -141,9 +139,9 @@ func check(in api.HtxInput) (values, error) {
 		}
 		v.modules[shared.ModuleKey(m)] = true
 	}
-	// BR-06: module lõi luôn bật.
-	for _, m := range shared.CoreModules() {
-		v.modules[m] = true
+	// Thiết kế WebThemHTX/WebSuaHTX: không có module luôn bật, nhưng HTX phải bật ít nhất một module.
+	if len(in.Modules) == 0 {
+		fe.Add("modules", "Bật ít nhất một module")
 	}
 	return v, fe.Err()
 }
@@ -237,6 +235,16 @@ func (s *service) Info(ctx context.Context, id uuid.UUID) (*Info, error) {
 
 func (s *service) IDsByRegistration(ctx context.Context) (map[string]uuid.UUID, error) {
 	return s.repo.idsByRegistration(ctx)
+}
+
+// RegistrationOption là một HTX trong danh sách chọn Mã HTX.
+type RegistrationOption struct {
+	Code string
+	Name string
+}
+
+func (s *service) RegistrationOptions(ctx context.Context) ([]RegistrationOption, error) {
+	return s.repo.registrationOptions(ctx)
 }
 
 // sortModules sắp module theo thứ tự hiển thị của shared.json.

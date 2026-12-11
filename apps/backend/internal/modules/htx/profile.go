@@ -16,13 +16,8 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
 )
 
-// Phần HTX tự khai (BRD v1.8 FN-12): điều khoản, hồ sơ, diện tích theo loại đất, thửa. Route ở /v1/htx, HTX lấy
+// Phần HTX tự khai (BRD v1.8 FN-12): điều khoản, hồ sơ, diện tích sản xuất theo nhóm cây. Route ở /v1/htx, HTX lấy
 // từ header X-Htx-Id đã qua access.Guard; mọi truy vấn lọc theo htxID.
-
-// LandTypeLister đọc danh mục loại đất (Q-07) qua interface của module catalog (ADR 0010); catalog.Service thỏa.
-type LandTypeLister interface {
-	ListLandTypes(ctx context.Context, visibleOnly bool) (api.LandTypeList, error)
-}
 
 // ProfileStatus là trạng thái khai báo HTX cho trang chủ (FN-28), bước tiếp theo trên app và vị trí trụ sở cho
 // thời tiết (FN-29). HqLat, HqLng là chuỗi số thập phân, nil khi chưa có vị trí.
@@ -38,6 +33,8 @@ var (
 	areaRe = regexp.MustCompile(`^\d{1,9}(\.\d{1,3})?$`)
 	// coordRe: vĩ độ, kinh độ dạng chuỗi, tối đa 6 chữ số lẻ.
 	coordRe = regexp.MustCompile(`^-?\d{1,3}(\.\d{1,6})?$`)
+	// maxTotalArea: tổng diện tích lớn nhất cột htx_land_version.total_area_ha (NUMERIC(12,3)) lưu được.
+	maxTotalArea, _ = new(big.Rat).SetString("999999999.999")
 )
 
 // parseArea đọc diện tích lớn hơn 0; ok = false khi sai dạng hoặc bằng 0.
@@ -98,35 +95,19 @@ type profileValues struct {
 	hamlet, street               *string
 	households                   *int
 	lat, lng                     *string
-	areas                        []landAreaValue
+	// areas là diện tích theo cây trồng (theo thứ tự gửi lên); area là tổng của chúng.
+	areas []landUse
+	area  *big.Rat
 }
 
-type landAreaValue struct {
-	typeID uuid.UUID
-	area   *big.Rat
+// landUse là một dòng diện tích sản xuất đã kiểm dạng; cây có trong danh mục kiểm sau (checkCrops).
+type landUse struct {
+	crop uuid.UUID
+	area *big.Rat
 }
 
-// landTypeNames trả tên mọi loại đất (kể cả loại ẩn) và tập loại đang hiện.
-func (s *service) landTypeNames(ctx context.Context) (map[uuid.UUID]string, map[uuid.UUID]bool, error) {
-	if s.landTypes == nil {
-		return nil, nil, fmt.Errorf("htx: chưa nối danh mục loại đất")
-	}
-	list, err := s.landTypes.ListLandTypes(ctx, false)
-	if err != nil {
-		return nil, nil, err
-	}
-	names := make(map[uuid.UUID]string, len(list.Items))
-	visible := make(map[uuid.UUID]bool, len(list.Items))
-	for _, l := range list.Items {
-		names[l.Id] = l.Name
-		visible[l.Id] = !l.Hidden
-	}
-	return names, visible, nil
-}
-
-// checkProfile kiểm "Lưu khai báo" (FN-12 B2, B3, ngoại lệ). current là loại đất đang có trong hồ sơ: loại đã bị
-// Admin ẩn vẫn giữ được, chỉ không thêm mới được.
-func checkProfile(in api.HtxProfileInput, names map[uuid.UUID]string, visible map[uuid.UUID]bool, current map[uuid.UUID]bool) (profileValues, error) {
+// checkProfile kiểm "Lưu khai báo" (FN-12 B2, B3, ngoại lệ).
+func checkProfile(in api.HtxProfileInput) (profileValues, error) {
 	var fe httpx.FieldErrors
 	v := profileValues{
 		regNo:          httpx.CleanText(in.RegistrationNo),
@@ -171,50 +152,57 @@ func checkProfile(in api.HtxProfileInput, names map[uuid.UUID]string, visible ma
 	}
 	v.lat, v.lng = parseGPS(&fe, "hqLat", "hqLng", in.HqLat, in.HqLng)
 
-	seen := map[uuid.UUID]bool{}
-	for i, a := range in.LandAreas {
-		path := fmt.Sprintf("landAreas.%d", i)
-		name, known := names[a.LandTypeId]
-		switch {
-		case !known || (!visible[a.LandTypeId] && !current[a.LandTypeId]):
-			fe.Add(path+".landTypeId", "Chọn loại đất")
-			continue
-		case seen[a.LandTypeId]:
-			fe.Add(path+".landTypeId", fmt.Sprintf("Loại %s đã có", strings.ToLower(name)))
-			continue
-		}
-		seen[a.LandTypeId] = true
-		area, ok := parseArea(a.AreaHa)
-		if !ok {
-			// Ngoại lệ FN-12: loại đất đã thêm nhưng chưa nhập diện tích thì chặn (KhaiBaoHTXLoi).
-			msg := fmt.Sprintf("Chưa nhập diện tích %s", strings.ToLower(name))
-			if strings.TrimSpace(a.AreaHa) != "" {
-				msg = "Diện tích phải là số lớn hơn 0, tối đa 3 chữ số lẻ"
-			}
-			fe.Add(path+".areaHa", msg)
-			continue
-		}
-		v.areas = append(v.areas, landAreaValue{typeID: a.LandTypeId, area: area})
-	}
+	v.areas, v.area = checkAreas(&fe, in.Areas)
 	return v, fe.Err()
 }
 
-// sameAreas so diện tích mới với phiên bản hiện hành; giống thì không lưu phiên bản mới.
-func sameAreas(cur []api.LandArea, next []landAreaValue) bool {
-	if len(cur) != len(next) {
+// checkAreas kiểm diện tích theo cây trồng: ít nhất một dòng, mỗi cây một dòng, diện tích lớn hơn 0.
+func checkAreas(fe *httpx.FieldErrors, in []api.LandUseAreaInput) ([]landUse, *big.Rat) {
+	if len(in) == 0 {
+		// Ngoại lệ FN-12: chưa nhập diện tích thì chặn (KhaiBaoHTXLoi).
+		fe.Add("areas", "Nhập diện tích ít nhất một loại")
+		return nil, nil
+	}
+	out := make([]landUse, 0, len(in))
+	total := new(big.Rat)
+	seen := map[uuid.UUID]bool{}
+	for i, a := range in {
+		path := fmt.Sprintf("areas.%d.areaHa", i)
+		if seen[a.CropId] {
+			fe.Add(fmt.Sprintf("areas.%d.cropId", i), "Cây này đã có ở dòng trên")
+			continue
+		}
+		seen[a.CropId] = true
+		r, ok := parseArea(a.AreaHa)
+		switch {
+		case ok:
+			out = append(out, landUse{crop: a.CropId, area: r})
+			total.Add(total, r)
+		case strings.TrimSpace(a.AreaHa) == "":
+			fe.Add(path, "Nhập diện tích")
+		default:
+			fe.Add(path, "Diện tích phải là số lớn hơn 0, tối đa 3 chữ số lẻ")
+		}
+	}
+	if total.Cmp(maxTotalArea) > 0 {
+		// htx_land_version.total_area_ha là NUMERIC(12,3): tổng vượt thì báo lỗi nhập, không để Postgres báo tràn số.
+		fe.Add("areas", "Tổng diện tích tối đa 999999999.999 ha")
+	}
+	return out, total
+}
+
+// sameArea so diện tích theo cây trồng mới với phiên bản hiện hành; giống hết thì không lưu phiên bản mới.
+func sameArea(cur api.HtxProfile, next []landUse) bool {
+	if cur.LandEffectiveOn == nil || len(cur.Areas) != len(next) {
 		return false
 	}
-	m := make(map[uuid.UUID]string, len(cur))
-	for _, a := range cur {
-		m[a.LandTypeId] = a.AreaHa
+	have := make(map[uuid.UUID]string, len(cur.Areas))
+	for _, a := range cur.Areas {
+		have[a.CropId] = a.AreaHa
 	}
-	for _, a := range next {
-		old, ok := m[a.typeID]
-		if !ok {
-			return false
-		}
-		r, ok := new(big.Rat).SetString(old)
-		if !ok || r.Cmp(a.area) != 0 {
+	for _, n := range next {
+		r, ok := new(big.Rat).SetString(have[n.crop])
+		if !ok || r.Cmp(n.area) != 0 {
 			return false
 		}
 	}
@@ -223,11 +211,7 @@ func sameAreas(cur []api.LandArea, next []landAreaValue) bool {
 
 // Profile trả hồ sơ HTX; canEdit là người xem là Quản lý HTX (BR-02, AC-03).
 func (s *service) Profile(ctx context.Context, htxID uuid.UUID, canEdit bool) (api.HtxProfile, error) {
-	names, _, err := s.landTypeNames(ctx)
-	if err != nil {
-		return api.HtxProfile{}, err
-	}
-	p, err := s.repo.profile(ctx, s.repo.pool, htxID, names)
+	p, err := s.repo.profile(ctx, s.repo.pool, htxID)
 	if err != nil {
 		return p, err
 	}
@@ -236,20 +220,10 @@ func (s *service) Profile(ctx context.Context, htxID uuid.UUID, canEdit bool) (a
 }
 
 // SaveProfile lưu khai báo (FN-12 B2, B3, B5). Diện tích đổi thì lưu phiên bản mới ngày hiệu lực hôm nay (BR-03).
+// Đọc hồ sơ hiện hành, kiểm cây trồng và so diện tích làm trong transaction sau khi khóa dòng HTX (saveProfile), để
+// hai lần lưu đồng thời không cùng dựa trên một bản cũ.
 func (s *service) SaveProfile(ctx context.Context, htxID, actor uuid.UUID, in api.HtxProfileInput) (api.HtxProfile, error) {
-	names, visible, err := s.landTypeNames(ctx)
-	if err != nil {
-		return api.HtxProfile{}, err
-	}
-	before, err := s.repo.profile(ctx, s.repo.pool, htxID, names)
-	if err != nil {
-		return before, err
-	}
-	current := map[uuid.UUID]bool{}
-	for _, a := range before.LandAreas {
-		current[a.LandTypeId] = true
-	}
-	v, err := checkProfile(in, names, visible, current)
+	v, err := checkProfile(in)
 	if err != nil {
 		return api.HtxProfile{}, err
 	}
@@ -262,12 +236,33 @@ func (s *service) SaveProfile(ctx context.Context, htxID, actor uuid.UUID, in ap
 	if err := s.checkRegistration(ctx, v.regNo, &htxID); err != nil {
 		return api.HtxProfile{}, err
 	}
-	out, err := s.repo.saveProfile(ctx, htxID, actor, before, v, !sameAreas(before.LandAreas, v.areas), names, s.now())
+	out, err := s.repo.saveProfile(ctx, htxID, actor, v, s.now())
 	if err != nil {
 		return out, err
 	}
 	out.CanEdit = true
 	return out, nil
+}
+
+// cropFieldPath là đường dẫn trường cây trồng của dòng diện tích thứ i (lỗi trả cho app).
+func cropFieldPath(i int) string { return fmt.Sprintf("areas.%d.cropId", i) }
+
+// checkCrops kiểm cây của từng dòng diện tích có trong danh mục cây trồng (hidden: cây có trong danh mục kèm cờ ẩn)
+// và đang hiện; cây đã ẩn vẫn nhận nếu đã có trong phiên bản hiện hành (HTX lưu lại hồ sơ không bị chặn vì Admin ẩn
+// cây sau đó).
+func checkCrops(before api.HtxProfile, areas []landUse, hidden map[uuid.UUID]bool) error {
+	kept := make(map[uuid.UUID]bool, len(before.Areas))
+	for _, a := range before.Areas {
+		kept[a.CropId] = true
+	}
+	var fe httpx.FieldErrors
+	for i, a := range areas {
+		h, ok := hidden[a.crop]
+		if !ok || (h && !kept[a.crop]) {
+			fe.Add(cropFieldPath(i), "Cây trồng không có trong danh mục")
+		}
+	}
+	return fe.Err()
 }
 
 // ProfileStatus trả đã đồng ý điều khoản và đã khai báo chưa.
@@ -277,11 +272,7 @@ func (s *service) ProfileStatus(ctx context.Context, htxID uuid.UUID) (ProfileSt
 
 // LandAreaHistory trả các phiên bản diện tích, mới nhất trước (FN-12 luồng phụ).
 func (s *service) LandAreaHistory(ctx context.Context, htxID uuid.UUID) (api.LandAreaHistory, error) {
-	names, _, err := s.landTypeNames(ctx)
-	if err != nil {
-		return api.LandAreaHistory{}, err
-	}
-	items, err := s.repo.landHistory(ctx, htxID, names)
+	items, err := s.repo.landHistory(ctx, htxID)
 	if err != nil {
 		return api.LandAreaHistory{}, err
 	}
@@ -306,10 +297,4 @@ func (s *service) AcceptTerms(ctx context.Context, htxID, actor uuid.UUID, in ap
 		return api.Terms{}, err
 	}
 	return s.repo.terms(ctx, htxID)
-}
-
-type bigRat = big.Rat
-
-func newRat(s string) (*big.Rat, bool) {
-	return new(big.Rat).SetString(s)
 }

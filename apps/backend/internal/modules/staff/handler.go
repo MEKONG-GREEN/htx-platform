@@ -34,7 +34,6 @@ type Guards struct {
 func (h *Handler) Register(r gin.IRouter, requireUser gin.HandlerFunc, g Guards) {
 	v := r.Group("/v1/staff", requireUser, g.View)
 	v.GET("", h.list)
-	v.GET("/parcel-options", h.parcelOptions)
 	v.GET("/teams", h.teams)
 	v.GET("/:id", h.get)
 
@@ -107,15 +106,6 @@ func (h *Handler) get(c *gin.Context) {
 		return
 	}
 	out, err := h.svc.Get(c.Request.Context(), htxID, a, id)
-	httpx.Respond(c, http.StatusOK, out, err)
-}
-
-func (h *Handler) parcelOptions(c *gin.Context) {
-	htxID, _, ok := reqContext(c)
-	if !ok {
-		return
-	}
-	out, err := h.svc.ParcelOptions(c.Request.Context(), htxID)
 	httpx.Respond(c, http.StatusOK, out, err)
 }
 

@@ -96,12 +96,16 @@ type workInput struct {
 // checkWork kiểm diện tích, vật tư, máy (BR-04: loại máy theo nhóm cây của kế hoạch), ghi chú khi có thay đổi.
 func (s *service) checkWork(ctx context.Context, fe *httpx.FieldErrors, path string, p planRow, in workInput, doneOn time.Time) (work, error) {
 	w := work{doneOn: doneOn, deviation: in.deviation, note: httpx.OptionalText(in.note)}
-	if a, ok := parsePositive(in.area); !ok {
+	switch a, ok := parsePositive(in.area); {
+	case p.Kind == api.PlanKindLivestock:
+		// Kế hoạch vật nuôi không có diện tích: bỏ qua diện tích gửi lên, bước lưu diện tích trống.
+	case !ok:
 		fe.Add(path+"areaHa", "Nhập diện tích đã làm lớn hơn 0")
-	} else if a.Cmp(rat(p.AreaHa)) > 0 {
+	case a.Cmp(rat(p.AreaHa)) > 0:
 		fe.Add(path+"areaHa", fmt.Sprintf("Diện tích đã làm không vượt diện tích kế hoạch (%s ha)", viNum(p.AreaHa)))
-	} else {
-		w.area = fmtQty(a)
+	default:
+		x := fmtQty(a)
+		w.area = &x
 	}
 	if in.deviation && w.note == nil {
 		fe.Add(path+"note", "Nhập ghi chú thay đổi")
@@ -124,6 +128,10 @@ func (s *service) checkWork(ctx context.Context, fe *httpx.FieldErrors, path str
 				continue
 			}
 			seen[m.MaterialId] = true
+			if d := api.ProcessDomain(p.Kind); !catalog.MaterialGroupAllowed(d, list.Items[j].Group) {
+				fe.Add(mp+"materialId", catalog.MaterialGroupMessage(d))
+				continue
+			}
 			q, ok := parsePositive(m.Qty)
 			if !ok {
 				fe.Add(mp+"qty", "Nhập số lượng lớn hơn 0")
@@ -133,17 +141,23 @@ func (s *service) checkWork(ctx context.Context, fe *httpx.FieldErrors, path str
 			w.materials = append(w.materials, api.MaterialUse{MaterialId: m.MaterialId, MaterialName: &name, Unit: &unit, Qty: fmtQty(q)})
 		}
 	}
-	ms, err := s.checkMachines(ctx, fe, path, api.CropGroup(p.CropGroup), in.machines)
+	ms, err := s.checkMachines(ctx, fe, path, p, in.machines)
 	w.machines = ms
 	return w, err
 }
 
 // checkMachines kiểm máy móc sử dụng (FN-15 B4c, luồng ngoại lệ: có loại máy mà chưa nhập khối lượng → chặn).
-func (s *service) checkMachines(ctx context.Context, fe *httpx.FieldErrors, path string, group api.CropGroup, in []api.MachineUseInput) ([]api.MachineUse, error) {
+// Kế hoạch vật nuôi chỉ nhận loại máy lĩnh vực Chăn nuôi; kế hoạch cây trồng chỉ nhận máy Trồng trọt áp dụng cho
+// nhóm cây của kế hoạch.
+func (s *service) checkMachines(ctx context.Context, fe *httpx.FieldErrors, path string, p planRow, in []api.MachineUseInput) ([]api.MachineUse, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
-	list, err := s.cat.ListMachineTypes(ctx, catalog.MachineTypeFilter{CropGroup: &group, VisibleOnly: true})
+	f, wrong := machineFilter(p), "Chọn loại máy áp dụng cho nhóm cây của kế hoạch"
+	if p.Kind == api.PlanKindLivestock {
+		wrong = "Chọn loại máy lĩnh vực Chăn nuôi"
+	}
+	list, err := s.cat.ListMachineTypes(ctx, f)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +167,7 @@ func (s *service) checkMachines(ctx context.Context, fe *httpx.FieldErrors, path
 		j := slices.IndexFunc(list.Items, func(x api.MachineType) bool { return x.Id == m.MachineTypeId })
 		ok := true
 		if j < 0 {
-			fe.Add(mp+"machineTypeId", "Chọn loại máy áp dụng cho nhóm cây của kế hoạch")
+			fe.Add(mp+"machineTypeId", wrong)
 			ok = false
 		}
 		if m.MachineCount < 1 {
@@ -464,12 +478,9 @@ func (s *service) AddPhoto(ctx context.Context, htxID uuid.UUID, actor Actor, st
 		if err != nil {
 			return err
 		}
-		if owner, ok, err := s.repo.photoExists(ctx, tx, in.Id); err != nil {
+		if ok, err := s.repo.photoExists(ctx, tx, htxID, in.Id); err != nil {
 			return err
 		} else if ok {
-			if owner != htxID {
-				return apperr.New(shared.CodeConflict)
-			}
 			return nil
 		}
 		if p.Status == api.PlanStatusClosed {

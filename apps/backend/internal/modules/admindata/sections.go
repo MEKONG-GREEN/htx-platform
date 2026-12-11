@@ -52,8 +52,9 @@ var sections = map[api.AdminDataSectionKey]section{
 	api.AdminDataSectionKeyPlans: {
 		module: shared.ModulePlan, seasonal: true,
 		tabs: []tabDef{{"all", "plans", ""}, {"in_progress", "plans", "in_progress"}, {"starting", "plans", "starting"}, {"late", "plans", "late"}},
-		views: map[string]view{"plans": {cols: []col{htxCol, {key: "crop", label: "Cây", kind: kText},
+		views: map[string]view{"plans": {cols: []col{htxCol, {key: "crop", label: "Cây, vật nuôi", kind: kText},
 			{key: "variety", label: "Giống", kind: kText}, {key: "area_ha", label: "Diện tích (ha)", kind: kQty},
+			{key: "head_count", label: "Số con", kind: kQty},
 			{key: "starts_on", label: "Gieo từ", kind: kDate}, {key: "ends_on", label: "Đến", kind: kDate},
 			{key: "process", label: "Quy trình", kind: kText}, {key: "expected_yield", label: "Sản lượng dự kiến", kind: kQty},
 			{key: "yield_unit", label: "Đơn vị", kind: kStatus}, {key: "diary", label: "Nhật ký (bước)", kind: kRatio},
@@ -69,6 +70,7 @@ var sections = map[api.AdminDataSectionKey]section{
 				{key: "plan_id", label: "Mã kế hoạch", kind: kText, exportOnly: true}}, load: loadSteps},
 			"harvest": {cols: []col{htxCol, {key: "plan", label: "Kế hoạch", kind: kText},
 				{key: "harvested_on", label: "Ngày thu", kind: kDate}, {key: "area_ha", label: "Diện tích (ha)", kind: kQty},
+				{key: "head_count", label: "Số con", kind: kQty},
 				{key: "quantity", label: "Sản lượng", kind: kQty}, {key: "unit", label: "Đơn vị", kind: kStatus},
 				{key: "moisture_pct", label: "Độ ẩm (%)", kind: kQty}, {key: "adjusted", label: "Điều chỉnh sau chốt", kind: kStatus},
 				{key: "plan_id", label: "Mã kế hoạch", kind: kText, exportOnly: true}}, load: loadHarvests},
@@ -107,7 +109,7 @@ var sections = map[api.AdminDataSectionKey]section{
 		tabs: []tabDef{{"all", "services", ""}, {"unpaid", "services", "unpaid"}, {"paid", "services", "paid"}},
 		views: map[string]view{"services": {cols: []col{htxCol, {key: "code", label: "Phiếu", kind: kText},
 			{key: "kind", label: "Loại dịch vụ", kind: kStatus}, {key: "service", label: "Dịch vụ", kind: kText},
-			{key: "recipient", label: "Cán bộ HTX", kind: kText}, {key: "work_on", label: "Ngày làm", kind: kDate},
+			{key: "recipient", label: "Thành viên HTX", kind: kText}, {key: "work_on", label: "Ngày làm", kind: kDate},
 			{key: "amount", label: "Thành tiền (đ)", kind: kMoney}, {key: "payment", label: "Thanh toán", kind: kStatus}}, load: loadServices}},
 	},
 	api.AdminDataSectionKeyTasks: {
@@ -123,7 +125,7 @@ var sections = map[api.AdminDataSectionKey]section{
 		tabs: []tabDef{{"all", "staff", ""}},
 		views: map[string]view{"staff": {cols: []col{htxCol, {key: "full_name", label: "Tên", kind: kText},
 			{key: "phone", label: "SĐT", kind: kMasked}, {key: "hamlet", label: "Ấp, xã", kind: kText},
-			{key: "crop_area_ha", label: "Diện tích (ha)", kind: kQty}, {key: "crops", label: "Cây trồng", kind: kText},
+			{key: "crop_area_ha", label: "Diện tích (ha)", kind: kQty}, {key: "crops", label: "Cây trồng, vật nuôi", kind: kText},
 			{key: "debt", label: "Còn nợ (đ)", kind: kMoney},
 			{key: "national_id", label: "CCCD", kind: kMasked, exportOnly: true}}, load: loadStaff}},
 	},
@@ -131,14 +133,15 @@ var sections = map[api.AdminDataSectionKey]section{
 
 func loadPlans(ctx context.Context, s *service, q query) ([]row, error) {
 	return collect(ctx, s, "kế hoạch", `
-SELECT p.id, p.htx_id, h.name, h.registration_no, p.crop_name, p.variety_name, p.area_ha::text, p.starts_on, p.ends_on,
+SELECT p.id, p.htx_id, h.name, h.registration_no, p.crop_name, p.variety_name, p.area_ha::text, p.head_count, p.starts_on, p.ends_on,
        p.process_code, p.process_version, p.expected_yield::text, p.yield_unit, p.status,
        (SELECT count(*) FROM diary_step d WHERE d.htx_id = p.htx_id AND d.plan_id = p.id AND d.status = 'confirmed'),
        (SELECT count(*) FROM diary_step d WHERE d.htx_id = p.htx_id AND d.plan_id = p.id),
-       EXISTS (SELECT 1 FROM diary_step d WHERE d.htx_id = p.htx_id AND d.plan_id = p.id AND d.status = 'pending' AND d.due_on < $4)
+       EXISTS (SELECT 1 FROM diary_step d WHERE d.htx_id = p.htx_id AND d.plan_id = p.id AND d.status = 'pending' AND d.due_until < $4)
 FROM plan p JOIN htx h ON h.id = p.htx_id
 WHERE ($1::uuid IS NULL OR p.htx_id = $1) AND ($2::uuid IS NULL OR p.season_id = $2) AND ($3::uuid IS NULL OR p.crop_id = $3)
-ORDER BY h.name, p.starts_on, p.id`, []any{q.HtxID, q.seasonID(), q.CropID, q.today.AddDate(0, 0, -lateDays)},
+  AND ($5::uuid IS NULL OR p.livestock_id = $5)
+ORDER BY h.name, p.starts_on, p.id`, []any{q.HtxID, q.seasonID(), q.CropID, q.today.AddDate(0, 0, -lateDays), q.LivestockID},
 		func(rs pgx.Rows) (row, error) {
 			var (
 				r                     row
@@ -149,8 +152,9 @@ ORDER BY h.name, p.starts_on, p.id`, []any{q.HtxID, q.seasonID(), q.CropID, q.to
 				version               int
 				done, total           int64
 				late                  bool
+				heads                 *int64
 			)
-			if err := rs.Scan(&r.id, &r.htxID, &name, &r.htxReg, &crop, &variety, &area, &starts, &ends, &code, &version,
+			if err := rs.Scan(&r.id, &r.htxID, &name, &r.htxReg, &crop, &variety, &area, &heads, &starts, &ends, &code, &version,
 				&yield, &unit, &st, &done, &total, &late); err != nil {
 				return r, err
 			}
@@ -164,12 +168,25 @@ ORDER BY h.name, p.starts_on, p.id`, []any{q.HtxID, q.seasonID(), q.CropID, q.to
 				progress = "late"
 			}
 			r.tags = []string{progress}
-			r.cells = map[string]string{"crop": crop, "variety": variety, "area_ha": fmtQty(rat(area)), "starts_on": ymd(&starts),
+			area, head := livestockAmount(&area, heads)
+			r.cells = map[string]string{"crop": crop, "variety": variety, "area_ha": area, "head_count": head, "starts_on": ymd(&starts),
 				"ends_on": ymd(&ends), "process": code + " · " + strconv.Itoa(version), "expected_yield": fmtQty(rat(yield)),
 				"yield_unit": unit, "diary": itoa(done) + "/" + itoa(total), "progress": progress}
 			withHtx(&r, name)
 			return r, nil
 		})
+}
+
+// livestockAmount trả ô diện tích và ô số con: kế hoạch, đợt xuất chuồng của vật nuôi có số con, không có diện tích.
+// Đợt thu không ghi diện tích thì ô diện tích trống.
+func livestockAmount(area *string, heads *int64) (string, string) {
+	switch {
+	case heads != nil:
+		return "", itoa(*heads)
+	case area == nil:
+		return "", ""
+	}
+	return fmtQty(rat(*area)), ""
 }
 
 // withHtx ghi tên HTX vào ô htx_name.
@@ -189,7 +206,8 @@ FROM diary_step d JOIN plan p ON p.id = d.plan_id AND p.htx_id = d.htx_id JOIN h
 LEFT JOIN "user" u ON u.id = d.confirmed_by
 WHERE d.status = 'confirmed' AND ($1::uuid IS NULL OR d.htx_id = $1) AND ($2::uuid IS NULL OR p.season_id = $2)
   AND ($3::uuid IS NULL OR d.plan_id = $3) AND ($4::date IS NULL OR d.done_on >= $4) AND ($5::date IS NULL OR d.done_on <= $5)
-ORDER BY d.done_on DESC, h.name, d.position`, []any{q.HtxID, q.seasonID(), q.PlanID, q.From, q.To},
+  AND ($6::uuid IS NULL OR p.crop_id = $6) AND ($7::uuid IS NULL OR p.livestock_id = $7)
+ORDER BY d.done_on DESC, h.name, d.position`, []any{q.HtxID, q.seasonID(), q.PlanID, q.From, q.To, q.CropID, q.LivestockID},
 		func(rs pgx.Rows) (row, error) {
 			var (
 				r                        row
@@ -224,22 +242,24 @@ ORDER BY d.done_on DESC, h.name, d.position`, []any{q.HtxID, q.seasonID(), q.Pla
 func loadHarvests(ctx context.Context, s *service, q query) ([]row, error) {
 	return collect(ctx, s, "đợt thu", `
 SELECT b.id, b.htx_id, h.name, h.registration_no, p.id, p.crop_name || ' · ' || p.variety_name, b.harvested_on, b.area_ha::text,
-       b.quantity::text, b.unit, b.moisture_pct::text, b.adjusted_after_close
+       b.head_count, b.quantity::text, b.unit, b.moisture_pct::text, b.adjusted_after_close
 FROM harvest_batch b JOIN plan p ON p.id = b.plan_id AND p.htx_id = b.htx_id JOIN htx h ON h.id = b.htx_id
 WHERE b.deleted_at IS NULL AND ($1::uuid IS NULL OR b.htx_id = $1) AND ($2::uuid IS NULL OR p.season_id = $2)
   AND ($3::uuid IS NULL OR b.plan_id = $3) AND ($4::date IS NULL OR b.harvested_on >= $4) AND ($5::date IS NULL OR b.harvested_on <= $5)
-ORDER BY b.harvested_on DESC, h.name`, []any{q.HtxID, q.seasonID(), q.PlanID, q.From, q.To},
+  AND ($6::uuid IS NULL OR p.crop_id = $6) AND ($7::uuid IS NULL OR p.livestock_id = $7)
+ORDER BY b.harvested_on DESC, h.name`, []any{q.HtxID, q.seasonID(), q.PlanID, q.From, q.To, q.CropID, q.LivestockID},
 		func(rs pgx.Rows) (row, error) {
 			var (
 				r                row
 				name, plan, unit string
 				planID           uuid.UUID
 				on               time.Time
-				area, qty        string
-				moisture         *string
+				qty              string
+				area, moisture   *string
 				adj              bool
+				heads            *int64
 			)
-			if err := rs.Scan(&r.id, &r.htxID, &name, &r.htxReg, &planID, &plan, &on, &area, &qty, &unit, &moisture, &adj); err != nil {
+			if err := rs.Scan(&r.id, &r.htxID, &name, &r.htxReg, &planID, &plan, &on, &area, &heads, &qty, &unit, &moisture, &adj); err != nil {
 				return r, err
 			}
 			adjusted := ""
@@ -251,7 +271,8 @@ ORDER BY b.harvested_on DESC, h.name`, []any{q.HtxID, q.seasonID(), q.PlanID, q.
 			if moisture != nil {
 				m = fmtQty(rat(*moisture))
 			}
-			r.cells = map[string]string{"plan": plan, "harvested_on": ymd(&on), "area_ha": fmtQty(rat(area)), "quantity": fmtQty(rat(qty)),
+			areaCell, head := livestockAmount(area, heads)
+			r.cells = map[string]string{"plan": plan, "harvested_on": ymd(&on), "area_ha": areaCell, "head_count": head, "quantity": fmtQty(rat(qty)),
 				"unit": unit, "moisture_pct": m, "adjusted": adjusted, "plan_id": planID.String()}
 			withHtx(&r, name)
 			return r, nil
@@ -507,12 +528,10 @@ ORDER BY t.due_on, h.name, t.title`, []any{q.HtxID, q.PlanID, q.SeasonID},
 }
 
 func loadStaff(ctx context.Context, s *service, q query) ([]row, error) {
-	return collect(ctx, s, "Cán bộ HTX", `
+	return collect(ctx, s, "Thành viên HTX", `
 WITH crops AS (
-  SELECT a.htx_id, a.staff_id, p.crop_id, p.crop_name
-  FROM plan p JOIN plan_parcel pp ON pp.plan_id = p.id AND pp.htx_id = p.htx_id
-  JOIN parcel_assignment a ON a.htx_id = pp.htx_id AND a.parcel_id = pp.parcel_id
-   AND a.from_on <= p.ends_on AND (a.to_on IS NULL OR a.to_on > p.starts_on)
+  SELECT m.htx_id, m.staff_id, p.crop_id, p.livestock_id, p.crop_name
+  FROM plan p JOIN plan_member m ON m.plan_id = p.id AND m.htx_id = p.htx_id
   WHERE ($2::uuid IS NULL OR p.season_id = $2)
 )
 SELECT sp.id, sp.htx_id, h.name, h.registration_no, sp.full_name, COALESCE(sp.phone, ''), COALESCE(sp.hamlet, ''),
@@ -529,7 +548,8 @@ SELECT sp.id, sp.htx_id, h.name, h.registration_no, sp.full_name, COALESCE(sp.ph
 FROM staff_profile sp JOIN htx h ON h.id = sp.htx_id
 WHERE ($1::uuid IS NULL OR sp.htx_id = $1)
   AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM crops c WHERE c.htx_id = sp.htx_id AND c.staff_id = sp.id AND c.crop_id = $3))
-ORDER BY h.name, sp.full_name`, []any{q.HtxID, q.seasonID(), q.CropID},
+  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM crops c WHERE c.htx_id = sp.htx_id AND c.staff_id = sp.id AND c.livestock_id = $4))
+ORDER BY h.name, sp.full_name`, []any{q.HtxID, q.seasonID(), q.CropID, q.LivestockID},
 		func(rs pgx.Rows) (row, error) {
 			var (
 				r                                     row

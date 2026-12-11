@@ -8,6 +8,7 @@ import (
 	"github.com/go-pdf/fpdf"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/vnfmt"
 )
 
 // Phông Be Vietnam Pro (SIL Open Font License 1.1, fonts/OFL.txt) để in đủ dấu tiếng Việt trong bản hợp đồng PDF (G6-21).
@@ -23,6 +24,14 @@ const pdfFont = "bevietnampro"
 // contractPDF dựng bản hợp đồng có chữ ký hai bên (FN-21 B5: "bản có chữ ký gửi email hai bên").
 // sellerPNG, buyerPNG là ảnh chữ ký đọc từ kho tệp (G6-24); thiếu ảnh thì khung để trống, vẫn in tên người ký.
 func contractPDF(htx api.HtxProfile, c api.Contract, sellerPNG, buyerPNG []byte) ([]byte, error) {
+	price, err := moneyInt(c.Price)
+	if err != nil {
+		return nil, fmt.Errorf("sales: giá hợp đồng: %w", err)
+	}
+	amount, err := moneyInt(c.Amount)
+	if err != nil {
+		return nil, fmt.Errorf("sales: thành tiền hợp đồng: %w", err)
+	}
 	f := fpdf.New("P", "mm", "A4", "")
 	f.AddUTF8FontFromBytes(pdfFont, "", fontRegular)
 	f.AddUTF8FontFromBytes(pdfFont, "B", fontBold)
@@ -65,8 +74,8 @@ func contractPDF(htx api.HtxProfile, c api.Contract, sellerPNG, buyerPNG []byte)
 	}
 	row("Hàng hóa", c.ProductName)
 	row("Số lượng", vnQty(c.Qty)+" "+c.Unit)
-	row("Giá", vnMoney(mustInt(c.Price))+" "+c.PriceUnit)
-	row("Thành tiền", vnMoney(mustInt(c.Amount))+" đ")
+	row("Giá", vnfmt.Int(price)+" "+c.PriceUnit)
+	row("Thành tiền", vnfmt.VND(amount))
 	row("Thời gian giao", vnDate(c.DeliverFrom.Time)+" → "+vnDate(c.DeliverTo.Time))
 	if c.EffectiveOn != nil {
 		row("Hiệu lực từ", vnDate(c.EffectiveOn.Time))

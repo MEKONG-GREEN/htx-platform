@@ -107,7 +107,7 @@ func strawForecast(areaHa string, tonPerHa, kgPerRoll *string) (rolls *int, ton 
 }
 
 // products trả sản phẩm của mọi kế hoạch: sản phẩm chính (dự kiến khi chưa có đợt thu, thực tế khi đã có; BR-02) và
-// rơm cuộn của kế hoạch lúa (dự báo BR-03 của FN-23; G6-10).
+// rơm cuộn của kế hoạch lúa (dự báo BR-03 của FN-23; G6-10). Kế hoạch vật nuôi chỉ có sản phẩm chính.
 func (s *service) products(ctx context.Context, htxID uuid.UUID) ([]product, error) {
 	plans, err := s.plans.SalesPlans(ctx, htxID)
 	if err != nil {
@@ -151,7 +151,8 @@ func (s *service) products(ctx context.Context, htxID uuid.UUID) ([]product, err
 			main.total, main.basis = rat(*p.Harvested), api.ContractProductOptionBasisActual
 		}
 		out = append(out, main)
-		if p.CropGroup != api.CropGroupRice || param == nil || param.AvgKgPerUnit == nil {
+		// Rơm chỉ của kế hoạch lúa; kế hoạch vật nuôi chỉ bán sản phẩm chính (tên vật nuôi và giống, đơn vị xuất chuồng).
+		if p.Kind == api.PlanKindLivestock || p.CropGroup != api.CropGroupRice || param == nil || param.AvgKgPerUnit == nil {
 			continue
 		}
 		rolls, _ := strawForecast(p.AreaHa, varieties[p.VarietyID].StrawTonPerHa, param.AvgKgPerUnit)
@@ -507,7 +508,7 @@ func (s *service) AddContractPayment(ctx context.Context, htxID uuid.UUID, actor
 	now := s.now()
 	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM contract_payment WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM contract_payment WHERE htx_id = $1 AND id = $2)`, htxID, in.Id).Scan(&exists); err != nil {
 			return fmt.Errorf("sales: kiểm khoản thu: %w", err)
 		}
 		if exists {
@@ -520,12 +521,18 @@ func (s *service) AddContractPayment(ctx context.Context, htxID uuid.UUID, actor
 		if c.Status != api.ContractStatusSigned && c.Status != api.ContractStatusCompleted {
 			return apperr.New(shared.CodeContractStatus)
 		}
+		if c.CancelRequested {
+			return httpx.InvalidField("amount", "Bên mua đang được hỏi xác nhận hủy hợp đồng nên chưa ghi thu được.")
+		}
 		if amt > c.amount-c.paid {
 			return httpx.InvalidField("amount", "Số tiền lớn hơn số khách còn nợ")
 		}
 		if _, err := tx.Exec(ctx, `
 INSERT INTO contract_payment (id, htx_id, contract_id, amount, paid_on, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 			in.Id, htxID, id, amt, day(in.PaidOn.Time), actor.ID, now); err != nil {
+			if idTaken(err, "contract_payment_pkey") {
+				return apperr.New(shared.CodeConflict).Wrap(err)
+			}
 			return fmt.Errorf("sales: ghi đã thu: %w", err)
 		}
 		return audit(ctx, tx, htxID, &actor.ID, "contract.payment", "sales_contract", id, nil, nil,
@@ -604,7 +611,7 @@ func (s *service) CreateContract(ctx context.Context, htxID uuid.UUID, actor Act
 	var link *newLink
 	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sales_contract WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sales_contract WHERE htx_id = $1 AND id = $2)`, htxID, in.Id).Scan(&exists); err != nil {
 			return fmt.Errorf("sales: kiểm id hợp đồng: %w", err)
 		}
 		if exists {
@@ -628,6 +635,9 @@ INSERT INTO sales_contract (id, htx_id, code, buyer_partner_id, buyer_name, buye
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'pending', $19, $20, $19, $20)`,
 			in.Id, htxID, code, buyerID, buyerName, v.buyerContact, v.buyerEmail, distID, distName, v.prod.plan.ID, string(v.prod.kind),
 			v.prod.name, v.prod.unit, v.qty.FloatString(3), v.price, v.amount, v.from, v.to, actor.ID, now); err != nil {
+			if idTaken(err, "sales_contract_pkey") {
+				return apperr.New(shared.CodeConflict).Wrap(err)
+			}
 			return fmt.Errorf("sales: lưu hợp đồng: %w", err)
 		}
 		if link, err = s.createLink(ctx, tx, htxID, in.Id, linkSign, now); err != nil {
@@ -695,8 +705,12 @@ func (s *service) UpdateContract(ctx context.Context, htxID uuid.UUID, actor Act
 		if err != nil {
 			return err
 		}
+		// Đã ghi thu tiền thì không sửa: sửa sẽ về Chờ ký và xóa chữ ký của hợp đồng đang có tiền thu.
 		if (before.Status != api.ContractStatusPending && before.Status != api.ContractStatusSigned) || before.CancelRequested {
 			return apperr.New(shared.CodeContractStatus)
+		}
+		if before.paid > 0 {
+			return httpx.InvalidField("payment", "Hợp đồng đã ghi thu tiền nên không sửa được. Hủy hợp đồng rồi lập hợp đồng mới.")
 		}
 		if err := checkAvailable(ctx, tx, htxID, v, &id); err != nil {
 			return err

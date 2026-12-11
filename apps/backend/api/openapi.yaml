@@ -14,13 +14,13 @@ tags:
   - name: auth
   - name: admin
   - name: staff
-    description: Hồ sơ Cán bộ HTX, thửa phụ trách, tổ (FN-13), module staff
+    description: Hồ sơ Thành viên HTX, tổ (FN-13), module staff
   - name: inventory
     description: Kho vật tư, phiếu nhập, phiếu xuất, kiểm kê, công nợ vật tư (FN-17, FN-18, FN-19), module inventory
   - name: report
     description: Báo cáo HTX (FN-30), module report
   - name: service
-    description: Dịch vụ cho Cán bộ HTX và báo cáo máy móc (FN-20), module service
+    description: Dịch vụ cho Thành viên HTX và báo cáo máy móc (FN-20), module service
   - name: sales
     description: Hợp đồng bán và ký hai bên (FN-21), thu gom rơm, phiếu cân, duyệt lô (FN-23), bảng giá phụ phẩm (FN-24), module sales
   - name: qr
@@ -46,7 +46,7 @@ tags:
   - name: me
     description: Vai trò đang chọn và trang chủ của người dùng app (FN-11, FN-28)
   - name: htx-profile
-    description: Hồ sơ HTX, điều khoản, diện tích theo loại đất, thửa (FN-12)
+    description: Hồ sơ HTX, điều khoản, tổng diện tích (FN-12)
   - name: notification
     description: Thông báo của người dùng (FN-28)
   - name: weather
@@ -139,7 +139,7 @@ paths:
       tags: [auth]
       description: >-
         Đặt mật khẩu mới khi đã đăng nhập, gồm lần đầu dùng mật khẩu tạm (FN-09 B3, FN-10). Mật khẩu ít nhất 8 ký tự, có chữ
-        và số, khác mật khẩu hiện tại. Thu hồi mọi phiên của tài khoản (máy khác phải đăng nhập lại) và trả cặp token mới
+        và số, khác mật khẩu hiện tại. Lần đầu dùng mật khẩu tạm thì không cần gửi mật khẩu hiện tại. Thu hồi mọi phiên của tài khoản (máy khác phải đăng nhập lại) và trả cặp token mới
         cho máy này. Sai mật khẩu hiện tại tính vào số lần sai như đăng nhập.
       security:
         - bearer: []
@@ -250,7 +250,7 @@ paths:
     get:
       operationId: Staff_list
       tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Xem. HoXaVien (FN-13 B2): mã, họ tên, ấp, SĐT che giữa, diện tích phụ trách; tab trạng thái; lọc ấp; tìm theo mã, tên, CCCD, SĐT.'
+      description: 'Quyền: module Thành viên HTX, Xem. HoXaVien (FN-13 B2): mã, họ tên, ấp, SĐT che giữa, diện tích phụ trách; tab trạng thái; lọc ấp; tìm theo mã, tên, CCCD, SĐT.'
       security:
         - bearer: []
       parameters:
@@ -293,7 +293,7 @@ paths:
     post:
       operationId: Staff_create
       tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Nhập. ThemHo (FN-13 B3, B4): id do máy tạo; CCCD, SĐT duy nhất trong HTX (AC-01). Thửa đang có cán bộ khác phụ trách trả PARCEL_ASSIGNED (details là danh sách thửa) trừ khi transferParcels = true (G5-04).'
+      description: 'Quyền: module Thành viên HTX, Nhập. ThemHo (FN-13 B3, B4): id do máy tạo; CCCD, SĐT duy nhất trong HTX (AC-01). Bỏ thửa đất 09/12: không còn thửa phụ trách.'
       security:
         - bearer: []
       parameters:
@@ -312,27 +312,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StaffProfile'
-  /v1/staff/parcel-options:
-    get:
-      operationId: Staff_parcelOptions
-      tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Xem. Thửa đang dùng của HTX kèm cán bộ đang phụ trách (G5-04).'
-      security:
-        - bearer: []
-      parameters:
-        - $ref: '#/components/parameters/HtxId'
-      responses:
-        '200':
-          description: Kết quả
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StaffParcelOptionList'
   /v1/staff/teams:
     get:
       operationId: Staff_teams
       tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Xem. Danh sách tổ: tên, tổ trưởng, thành viên (FN-13 luồng phụ, G5-05).'
+      description: 'Quyền: module Thành viên HTX, Xem. Danh sách tổ: tên, tổ trưởng, thành viên (FN-13 luồng phụ, G5-05).'
       security:
         - bearer: []
       parameters:
@@ -347,7 +331,7 @@ paths:
     post:
       operationId: Staff_createTeam
       tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX (G5-05). Tổ trưởng tự là thành viên.'
+      description: 'Quyền: module Thành viên HTX, Nhập; chỉ Quản lý HTX (G5-05). Tổ trưởng tự là thành viên.'
       security:
         - bearer: []
       parameters:
@@ -370,7 +354,7 @@ paths:
     put:
       operationId: Staff_updateTeam
       tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX (G5-05).'
+      description: 'Quyền: module Thành viên HTX, Nhập; chỉ Quản lý HTX (G5-05).'
       security:
         - bearer: []
       parameters:
@@ -394,7 +378,7 @@ paths:
     get:
       operationId: Staff_get
       tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Xem. ChiTietHo: SĐT, CCCD đầy đủ, ghi nhật ký truy cập (BR-04). Hồ sơ của HTX khác trả 404.'
+      description: 'Quyền: module Thành viên HTX, Xem. ChiTietHo: SĐT, CCCD đầy đủ, ghi nhật ký truy cập (BR-04). Hồ sơ của HTX khác trả 404.'
       security:
         - bearer: []
       parameters:
@@ -410,7 +394,7 @@ paths:
     put:
       operationId: Staff_update
       tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Nhập. SuaHo. Chỉ Quản lý HTX đổi CCCD, SĐT của người khác (BR-07, G5-20).'
+      description: 'Quyền: module Thành viên HTX, Nhập. SuaHo. Chỉ Quản lý HTX đổi CCCD, SĐT của người khác (BR-07, G5-20).'
       security:
         - bearer: []
       parameters:
@@ -434,7 +418,7 @@ paths:
     post:
       operationId: Staff_setStatus
       tags: [staff]
-      description: 'Quyền: module Cán bộ HTX, Nhập; chỉ Quản lý HTX. "Ngừng làm việc": giữ lịch sử, bỏ thửa đang phụ trách, khóa tài khoản liên kết (BR-02).'
+      description: 'Quyền: module Thành viên HTX, Nhập; chỉ Quản lý HTX. "Ngừng tham gia": giữ lịch sử (BR-02).'
       security:
         - bearer: []
       parameters:
@@ -515,7 +499,7 @@ paths:
     get:
       operationId: Inventory_staffOptions
       tags: [inventory]
-      description: 'Quyền: module Kho vật tư, Xem. Cán bộ HTX đang làm việc để chọn người nhận, người mua ở phiếu mới (FN-13 AC-02).'
+      description: 'Quyền: module Kho vật tư, Xem. Thành viên HTX đang làm việc để chọn người nhận, người mua ở phiếu mới (FN-13 AC-02).'
       security:
         - bearer: []
       parameters:
@@ -765,7 +749,7 @@ paths:
     get:
       operationId: Issue_list
       tags: [inventory]
-      description: 'Quyền: module Kho vật tư, Xem. DSPhieuXuat (FN-19 B1): tìm theo số phiếu, kế hoạch, cán bộ; tab theo mục đích.'
+      description: 'Quyền: module Kho vật tư, Xem. DSPhieuXuat (FN-19 B1): tìm theo số phiếu, kế hoạch, thành viên; tab theo mục đích.'
       security:
         - bearer: []
       parameters:
@@ -799,7 +783,7 @@ paths:
     post:
       operationId: Issue_create
       tags: [inventory]
-      description: 'Quyền: module Kho vật tư, Nhập. "Xuất kho" (FN-19 B2–B4): không xuất quá tồn (AC-01, BR-01); số PX-yyyy-xxxx tự sinh. Bán cho cán bộ: thành tiền = số lượng × giá bán, Ghi nợ thì cộng công nợ (BR-02, BR-03).'
+      description: 'Quyền: module Kho vật tư, Nhập. "Xuất kho" (FN-19 B2–B4): không xuất quá tồn (AC-01, BR-01); số PX-yyyy-xxxx tự sinh. Bán cho thành viên: thành tiền = số lượng × giá bán, Ghi nợ thì cộng công nợ (BR-02, BR-03).'
       security:
         - bearer: []
       parameters:
@@ -887,7 +871,7 @@ paths:
     get:
       operationId: Inventory_staffDebt
       tags: [inventory]
-      description: 'Quyền: module Kho vật tư, Xem. Công nợ của một Cán bộ HTX = phiếu bán vật tư và dịch vụ thuê máy Ghi nợ − đã thu (FN-13 BR-03, FN-20 BR-03).'
+      description: 'Quyền: module Kho vật tư, Xem. Công nợ của một Thành viên HTX = phiếu bán vật tư và dịch vụ thuê máy Ghi nợ − đã thu (FN-13 BR-03, FN-20 BR-03).'
       security:
         - bearer: []
       parameters:
@@ -1010,7 +994,7 @@ paths:
       operationId: AdminHtx_create
       tags: [admin-htx]
       description: >-
-        Quyền: Admin nền tảng. Tạo HTX (FN-06 B2). 3 module lõi luôn bật dù không gửi lên (BR-06).
+        Quyền: Admin nền tảng. Tạo HTX (FN-06 B2). Bật ít nhất một module, không có module luôn bật (thiết kế WebThemHTX).
         Trùng số ĐKKD, thiếu địa chỉ, xã không thuộc tỉnh, SĐT đại diện không đủ 10 số trả VALIDATION_FAILED.
       security:
         - bearer: []
@@ -1048,7 +1032,7 @@ paths:
       tags: [admin-htx]
       description: >-
         Quyền: Admin nền tảng. Sửa HTX và đổi module bật (FN-06 luồng phụ). Tắt module thì người dùng mất quyền module
-        đó ngay, dữ liệu cũ giữ nguyên (BR-03); module lõi không tắt được.
+        đó ngay, dữ liệu cũ giữ nguyên (BR-03); tắt được mọi module, còn ít nhất một module bật.
       security:
         - bearer: []
       parameters:
@@ -1176,7 +1160,8 @@ paths:
       tags: [admin-accounts]
       description: >-
         Quyền: Admin nền tảng. Tải file Excel mẫu tạo tài khoản hàng loạt (FN-08 B4). Cột: Họ tên, SĐT, Email, Vai
-        trò, Mã HTX (số ĐKKD), Chức vụ, Mật khẩu.
+        trò, Mã HTX (số ĐKKD), Chức vụ; không có cột mật khẩu (mật khẩu tạm do hệ thống tạo, file cũ còn cột này thì
+        cột đó bị bỏ qua). Mỗi cột có hướng dẫn hiện khi chọn ô; Vai trò, Mã HTX, Chức vụ là danh sách chọn.
       security:
         - bearer: []
       responses:
@@ -1449,6 +1434,78 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Season'
+  /v1/admin/catalog/crop-groups:
+    get:
+      operationId: AdminCatalog_listCropGroups
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Danh mục nhóm cây (FN-02 B1), nhóm gốc trước rồi theo thứ tự thêm.'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Nhóm cây
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CropGroupList'
+    post:
+      operationId: AdminCatalog_createCropGroup
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Thêm nhóm cây (Chăn nuôi, Thủy sản…); trùng tên (không phân biệt hoa thường, khoảng
+        trắng) trả VALIDATION_FAILED.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CropGroupInput'
+      responses:
+        '201':
+          description: Nhóm vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CropGroupItem'
+  /v1/admin/catalog/crop-groups/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/CropGroup'
+    put:
+      operationId: AdminCatalog_updateCropGroup
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Đổi tên nhóm cây, kể cả nhóm gốc (mã giữ nguyên nên quy tắc riêng của Lúa không đổi).'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CropGroupInput'
+      responses:
+        '200':
+          description: Nhóm sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CropGroupItem'
+    delete:
+      operationId: AdminCatalog_deleteCropGroup
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Xóa nhóm Admin đã thêm khi nhóm chưa có cây trồng và chưa loại máy nào dùng; nhóm gốc
+        hoặc nhóm đang dùng trả CONFLICT.
+      security:
+        - bearer: []
+      responses:
+        '204':
+          description: Đã xóa nhóm
   /v1/admin/catalog/crops:
     get:
       operationId: AdminCatalog_listCrops
@@ -1482,6 +1539,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Crop'
+  /v1/admin/catalog/crops/{id}:
+    put:
+      operationId: AdminCatalog_updateCrop
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Đổi tên cây trồng; đổi nhóm chỉ khi cây chưa có giống (giống lúa gắn hệ số rơm), không
+        thì trả VALIDATION_FAILED ở cropGroup.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CropInput'
+      responses:
+        '200':
+          description: Cây sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Crop'
+    delete:
+      operationId: AdminCatalog_deleteCrop
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Xóa cây trồng chưa dùng ở đâu (chưa có giống, quy trình, kế hoạch, diện tích HTX khai);
+        đang dùng trả CONFLICT, khi đó ẩn cây thay cho xóa.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Đã xóa cây
+  /v1/admin/catalog/crops/{id}/visibility:
+    put:
+      operationId: AdminCatalog_setCropVisibility
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Ẩn hoặc hiện cây trồng; ẩn thì HTX không chọn được cây này khi khai diện tích, dữ liệu cũ giữ nguyên.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Cây sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Crop'
   /v1/admin/catalog/varieties:
     get:
       operationId: AdminCatalog_listVarieties
@@ -1495,12 +1611,20 @@ paths:
           description: Bỏ trống là mọi nhóm
           schema:
             $ref: '#/components/schemas/CropGroup'
+        - name: cropId
+          in: query
+          description: Chỉ giống của cây trồng này; bỏ trống là mọi cây
+          schema:
+            type: string
+            format: uuid
         - $ref: '#/components/parameters/Q'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
         '200':
-          description: Một trang giống, sắp theo cây rồi tên; counts là số giống mỗi nhóm (không theo bộ lọc nhóm)
+          description: >-
+            Một trang giống, sắp theo cây rồi tên. total theo mọi bộ lọc; counts là số giống mỗi nhóm theo q, không theo
+            bộ lọc nhóm và cây trồng
           content:
             application/json:
               schema:
@@ -1570,6 +1694,198 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Variety'
+  /v1/admin/catalog/livestock:
+    get:
+      operationId: AdminCatalog_listLivestock
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Vật nuôi, kể cả vật nuôi ẩn (tab Vật nuôi của trang Cây trồng, giống, vật nuôi).'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Vật nuôi sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestockList'
+    post:
+      operationId: AdminCatalog_createLivestock
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Thêm vật nuôi; trùng tên (không phân biệt hoa thường, khoảng trắng) trả VALIDATION_FAILED.'
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LivestockInput'
+      responses:
+        '201':
+          description: Vật nuôi vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Livestock'
+  /v1/admin/catalog/livestock/{id}:
+    put:
+      operationId: AdminCatalog_updateLivestock
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Đổi tên vật nuôi.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LivestockInput'
+      responses:
+        '200':
+          description: Vật nuôi sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Livestock'
+    delete:
+      operationId: AdminCatalog_deleteLivestock
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Xóa vật nuôi chưa dùng ở đâu (chưa có giống, quy trình); đang dùng trả CONFLICT, khi
+        đó ẩn vật nuôi thay cho xóa.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Đã xóa vật nuôi
+  /v1/admin/catalog/livestock/{id}/visibility:
+    put:
+      operationId: AdminCatalog_setLivestockVisibility
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Ẩn hoặc hiện vật nuôi; ẩn thì HTX không chọn được, dữ liệu cũ giữ nguyên.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Vật nuôi sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Livestock'
+  /v1/admin/catalog/livestock-breeds:
+    get:
+      operationId: AdminCatalog_listLivestockBreeds
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Giống vật nuôi, kể cả giống ẩn (tab Giống của phần Vật nuôi).'
+      security:
+        - bearer: []
+      parameters:
+        - name: livestockId
+          in: query
+          description: Bỏ trống là mọi vật nuôi
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Một trang giống vật nuôi, sắp theo vật nuôi rồi tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestockBreedList'
+    post:
+      operationId: AdminCatalog_createLivestockBreed
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Thêm giống vật nuôi. Trùng tên trong cùng vật nuôi, đơn vị xuất chuồng khác tấn/kg
+        trả VALIDATION_FAILED.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LivestockBreedInput'
+      responses:
+        '201':
+          description: Giống vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestockBreed'
+  /v1/admin/catalog/livestock-breeds/{id}:
+    put:
+      operationId: AdminCatalog_updateLivestockBreed
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Sửa giống vật nuôi; đổi vật nuôi chỉ khi giống chưa dùng ở đâu.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LivestockBreedInput'
+      responses:
+        '200':
+          description: Giống sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestockBreed'
+    delete:
+      operationId: AdminCatalog_deleteLivestockBreed
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Xóa giống vật nuôi chưa dùng ở đâu (chưa có quy trình); đang dùng trả CONFLICT, khi đó
+        ẩn giống thay cho xóa.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Đã xóa giống
+  /v1/admin/catalog/livestock-breeds/{id}/visibility:
+    put:
+      operationId: AdminCatalog_setLivestockBreedVisibility
+      tags: [catalog-admin]
+      description: 'Quyền: Admin nền tảng. Ẩn hoặc hiện giống vật nuôi; ẩn thì kế hoạch mới không chọn được.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Giống sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestockBreed'
   /v1/admin/catalog/materials:
     get:
       operationId: AdminCatalog_listMaterials
@@ -1663,12 +1979,19 @@ paths:
       security:
         - bearer: []
       parameters:
+        - name: domain
+          in: query
+          description: Lọc theo lĩnh vực; bỏ trống là mọi lĩnh vực
+          schema:
+            $ref: '#/components/schemas/MachineDomain'
         - $ref: '#/components/parameters/Q'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
         '200':
-          description: Một trang loại máy sắp theo khâu canh tác rồi tên
+          description: >-
+            Một trang loại máy sắp theo khâu canh tác rồi tên; counts là số loại máy mỗi lĩnh vực (theo ô tìm, không
+            theo bộ lọc lĩnh vực)
           content:
             application/json:
               schema:
@@ -1905,6 +2228,11 @@ paths:
       security:
         - bearer: []
       parameters:
+        - name: domain
+          in: query
+          description: Quy trình cây trồng hoặc vật nuôi; bỏ trống là cả hai
+          schema:
+            $ref: '#/components/schemas/ProcessDomain'
         - name: status
           in: query
           schema:
@@ -1961,9 +2289,10 @@ paths:
       operationId: AdminCatalog_saveProcessContent
       tags: [catalog-admin]
       description: >-
-        Quyền: Admin nền tảng. Lưu giai đoạn và bước (FN-05 B3, B4). Quy trình còn bản nháp thì sửa thẳng bản nháp; bản
-        mới nhất đã phát hành thì tạo và phát hành bản N+1, kế hoạch đang chạy giữ bản cũ (BR-01). baseVersion khác bản
-        mới nhất trả CONFLICT. Thiếu hướng dẫn, ngày thứ âm trả VALIDATION_FAILED.
+        Quyền: Admin nền tảng. Lưu giai đoạn và bước vào bản nháp (FN-05 B3, B4; Thư viện SOP). Quy trình còn bản
+        nháp thì sửa thẳng bản nháp; bản mới nhất đã phát hành thì tạo bản nháp N+1, HTX vẫn dùng bản đã phát hành đến
+        khi Admin phát hành bản mới (BR-01). baseVersion khác bản mới nhất trả CONFLICT. Thiếu hướng dẫn, khoảng ngày
+        sai, chọn Theo giai đoạn khi giai đoạn chưa có khoảng ngày trả VALIDATION_FAILED.
       security:
         - bearer: []
       parameters:
@@ -1986,8 +2315,9 @@ paths:
       operationId: AdminCatalog_publishProcess
       tags: [catalog-admin]
       description: >-
-        Quyền: Admin nền tảng. Phát hành bản nháp: chuyển quy trình sang Đang dùng, HTX thấy và chọn được (AC-02).
-        Bản nháp chưa có bước trả VALIDATION_FAILED; không có bản nháp trả CONFLICT.
+        Quyền: Admin nền tảng. Phát hành bản nháp (Phát hành bản mới): bản nháp thành bản đã phát hành, quy trình
+        Nháp chuyển sang Đang dùng, HTX thấy và chọn được (AC-02); vụ đang chạy giữ bản đã gắn. Bản nháp chưa có bước
+        trả VALIDATION_FAILED; không có bản nháp trả CONFLICT.
       security:
         - bearer: []
       parameters:
@@ -1999,6 +2329,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProcessDetail'
+  /v1/admin/catalog/processes/{id}/draft:
+    delete:
+      operationId: AdminCatalog_discardProcessDraft
+      tags: [catalog-admin]
+      description: >-
+        Quyền: Admin nền tảng. Hủy bản nháp (nút Hủy trong trình sửa SOP): quy trình đã có bản phát hành thì bỏ bản
+        nháp, giữ bản đã phát hành; quy trình chưa phát hành bản nào thì xóa hẳn quy trình. Không có bản nháp trả
+        CONFLICT.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Đã hủy bản nháp
   /v1/admin/catalog/processes/{id}/close:
     post:
       operationId: AdminCatalog_closeProcess
@@ -2043,6 +2388,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SeasonList'
+  /v1/catalog/crop-groups:
+    get:
+      operationId: Catalog_listCropGroups
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Danh mục nhóm cây (FN-02 B1), để hiện tên nhóm.'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Nhóm cây, nhóm gốc trước rồi theo thứ tự thêm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CropGroupList'
+  /v1/catalog/crops:
+    get:
+      operationId: Catalog_listCrops
+      tags: [catalog]
+      description: >-
+        Mọi tài khoản đã đăng nhập. Cây trồng đang hiện (FN-02), để HTX chọn khi khai diện tích sản xuất (KhaiBaoHTX).
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Cây trồng sắp theo nhóm rồi theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CropList'
   /v1/catalog/varieties:
     get:
       operationId: Catalog_listVarieties
@@ -2062,6 +2436,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VarietyList'
+  /v1/catalog/livestock:
+    get:
+      operationId: Catalog_listLivestock
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Vật nuôi đang hiện.'
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Vật nuôi sắp theo tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestockList'
+  /v1/catalog/livestock-breeds:
+    get:
+      operationId: Catalog_listLivestockBreeds
+      tags: [catalog]
+      description: 'Mọi tài khoản đã đăng nhập. Giống đang hiện của vật nuôi đang hiện, trả mọi dòng.'
+      security:
+        - bearer: []
+      parameters:
+        - name: livestockId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Giống sắp theo vật nuôi rồi tên
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestockBreedList'
   /v1/catalog/materials:
     get:
       operationId: Catalog_listMaterials
@@ -2081,11 +2489,16 @@ paths:
       operationId: Catalog_listMachineTypes
       tags: [catalog]
       description: >-
-        Mọi tài khoản đã đăng nhập. Loại máy đang hiện; có cropGroup thì chỉ trả loại máy áp dụng cho nhóm đó hoặc
-        Mọi cây (FN-03 AC-02).
+        Mọi tài khoản đã đăng nhập. Loại máy đang hiện. domain=livestock: chỉ máy Chăn nuôi (bỏ qua cropGroup).
+        domain=crop: chỉ máy Trồng trọt. Có cropGroup thì chỉ trả máy Trồng trọt áp dụng cho nhóm đó hoặc Mọi cây
+        (FN-03 AC-02). Không có domain và cropGroup: mọi loại máy đang hiện của cả hai lĩnh vực.
       security:
         - bearer: []
       parameters:
+        - name: domain
+          in: query
+          schema:
+            $ref: '#/components/schemas/MachineDomain'
         - name: cropGroup
           in: query
           schema:
@@ -2115,11 +2528,18 @@ paths:
     get:
       operationId: Catalog_listProcesses
       tags: [catalog]
-      description: 'Mọi tài khoản đã đăng nhập. Quy trình trạng thái Đang dùng, bản mới nhất đã phát hành (FN-05 AC-02).'
+      description: >-
+        Mọi tài khoản đã đăng nhập. Quy trình trạng thái Đang dùng, bản mới nhất đã phát hành (FN-05 AC-02). cropId
+        chỉ trả quy trình của cây đó; livestockId chỉ trả quy trình của vật nuôi đó.
       security:
         - bearer: []
       parameters:
         - name: cropId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: livestockId
           in: query
           schema:
             type: string
@@ -2201,7 +2621,7 @@ paths:
         - $ref: '#/components/parameters/HtxId'
       responses:
         '200':
-          description: Hồ sơ HTX kèm diện tích hiện hành theo loại đất
+          description: Hồ sơ HTX kèm tổng diện tích hiện hành
           content:
             application/json:
               schema:
@@ -2211,7 +2631,7 @@ paths:
       tags: [htx-profile]
       description: >-
         Quyền: Quản lý HTX, HTX đã đồng ý điều khoản (FN-12 ngoại lệ). "Lưu khai báo" (B2, B3, B5): hồ sơ và diện
-        tích theo loại trong một lần lưu. Diện tích đổi thì lưu phiên bản mới có ngày hiệu lực là hôm nay (BR-03),
+        tích theo cây trồng trong một lần lưu. Diện tích đổi thì lưu phiên bản mới có ngày hiệu lực là hôm nay (BR-03),
         không ghi đè phiên bản cũ.
       security:
         - bearer: []
@@ -2275,7 +2695,7 @@ paths:
     get:
       operationId: HtxProfile_landAreaHistory
       tags: [htx-profile]
-      description: 'Quyền: thành viên của HTX. Lịch sử thay đổi diện tích theo loại, mới nhất trước (FN-12 luồng phụ).'
+      description: 'Quyền: thành viên của HTX. Lịch sử thay đổi tổng diện tích, mới nhất trước (FN-12 luồng phụ).'
       security:
         - bearer: []
       parameters:
@@ -2287,99 +2707,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LandAreaHistory'
-  /v1/htx/parcels:
-    get:
-      operationId: HtxProfile_listParcels
-      tags: [htx-profile]
-      description: 'Quyền: thành viên của HTX. Thửa / khu đồng sắp theo mã (FN-12 B4).'
-      security:
-        - bearer: []
-      parameters:
-        - $ref: '#/components/parameters/HtxId'
-        - name: status
-          in: query
-          description: Bỏ trống là tất cả
-          schema:
-            $ref: '#/components/schemas/RecordStatus'
-      responses:
-        '200':
-          description: Danh sách thửa
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ParcelList'
-    post:
-      operationId: HtxProfile_createParcel
-      tags: [htx-profile]
-      description: >-
-        Quyền: Quản lý HTX, HTX đã đồng ý điều khoản. id do máy tạo (UUID); mã thửa do hệ thống sinh. Gửi lại cùng
-        Idempotency-Key thì nhận lại đúng response cũ.
-      security:
-        - bearer: []
-      parameters:
-        - $ref: '#/components/parameters/HtxId'
-        - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateParcel'
-      responses:
-        '201':
-          description: Thửa vừa tạo
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Parcel'
-  /v1/htx/parcels/{id}:
-    put:
-      operationId: HtxProfile_updateParcel
-      tags: [htx-profile]
-      description: 'Quyền: Quản lý HTX, HTX đã đồng ý điều khoản. Thửa của HTX khác trả 404.'
-      security:
-        - bearer: []
-      parameters:
-        - $ref: '#/components/parameters/HtxId'
-        - $ref: '#/components/parameters/IdempotencyKey'
-        - $ref: '#/components/parameters/Id'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ParcelInput'
-      responses:
-        '200':
-          description: Thửa sau khi sửa
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Parcel'
-  /v1/htx/parcels/{id}/status:
-    put:
-      operationId: HtxProfile_setParcelStatus
-      tags: [htx-profile]
-      description: 'Quyền: Quản lý HTX, HTX đã đồng ý điều khoản. Ngừng hoặc dùng lại thửa; không xóa thửa (BR-04).'
-      security:
-        - bearer: []
-      parameters:
-        - $ref: '#/components/parameters/HtxId'
-        - $ref: '#/components/parameters/IdempotencyKey'
-        - $ref: '#/components/parameters/Id'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StatusInput'
-      responses:
-        '200':
-          description: Thửa sau khi đổi
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Parcel'
   /v1/notifications:
     get:
       operationId: Notification_list
@@ -2479,83 +2806,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WeatherDay'
-  /v1/admin/catalog/land-types:
-    get:
-      operationId: AdminCatalog_listLandTypes
-      tags: [catalog-admin]
-      description: 'Quyền: Admin nền tảng. Loại đất, kể cả loại ẩn (Q-07).'
-      security:
-        - bearer: []
-      responses:
-        '200':
-          description: Loại đất sắp theo tên
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LandTypeList'
-    post:
-      operationId: AdminCatalog_createLandType
-      tags: [catalog-admin]
-      description: 'Quyền: Admin nền tảng. Thêm loại đất (Q-07).'
-      security:
-        - bearer: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LandTypeInput'
-      responses:
-        '201':
-          description: Loại đất vừa tạo
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LandType'
-  /v1/admin/catalog/land-types/{id}:
-    put:
-      operationId: AdminCatalog_updateLandType
-      tags: [catalog-admin]
-      description: 'Quyền: Admin nền tảng. Sửa tên loại đất.'
-      security:
-        - bearer: []
-      parameters:
-        - $ref: '#/components/parameters/Id'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LandTypeInput'
-      responses:
-        '200':
-          description: Loại đất sau khi sửa
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LandType'
-  /v1/admin/catalog/land-types/{id}/visibility:
-    put:
-      operationId: AdminCatalog_setLandTypeVisibility
-      tags: [catalog-admin]
-      description: 'Quyền: Admin nền tảng. Ẩn thì HTX không chọn mới được; diện tích, thửa đã khai giữ nguyên.'
-      security:
-        - bearer: []
-      parameters:
-        - $ref: '#/components/parameters/Id'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Visibility'
-      responses:
-        '200':
-          description: Loại đất sau khi đổi
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LandType'
   /v1/catalog/provinces:
     get:
       operationId: Catalog_listProvinces
@@ -2590,20 +2840,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdmUnitList'
-  /v1/catalog/land-types:
-    get:
-      operationId: Catalog_listLandTypes
-      tags: [catalog]
-      description: 'Mọi tài khoản đã đăng nhập. Loại đất đang hiện, để khai diện tích và thửa (FN-12 B3, B4).'
-      security:
-        - bearer: []
-      responses:
-        '200':
-          description: Loại đất sắp theo tên
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LandTypeList'
   /v1/plans:
     get:
       operationId: Plan_year
@@ -2630,7 +2866,7 @@ paths:
       tags: [plan]
       description: >-
         Quyền: module Kế hoạch sản xuất, Nhập. Lưu kế hoạch (KHBuoc3 "Lưu kế hoạch"): kiểm đất còn trống (AC-01),
-        thửa chồng thời gian (AC-05), sinh N bước nhật ký theo bản quy trình đang dùng (AC-02). id do máy tạo.
+        sinh N bước nhật ký theo bản quy trình đang dùng (AC-02). id do máy tạo.
       security:
         - bearer: []
       parameters:
@@ -2696,19 +2932,13 @@ paths:
       operationId: Plan_landFree
       tags: [plan]
       description: >-
-        Quyền: module Kế hoạch sản xuất, Xem. "Đất … còn trống" (BR-02): diện tích loại đất đã khai trừ các kế hoạch
-        cùng loại chồng thời gian; mùa Cả năm chiếm cả khung vụ.
+        Quyền: module Kế hoạch sản xuất, Xem. "Đất còn trống" (BR-02): tổng diện tích HTX đã khai trừ các kế hoạch
+        chồng thời gian; mùa Cả năm chiếm cả khung vụ.
       security:
         - bearer: []
       parameters:
         - $ref: '#/components/parameters/HtxId'
         - name: seasonId
-          in: query
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: landTypeId
           in: query
           required: true
           schema:
@@ -2739,61 +2969,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LandFree'
-  /v1/plans/parcel-options:
+  /v1/plans/member-options:
     get:
-      operationId: Plan_parcelOptions
+      operationId: Plan_memberOptions
       tags: [plan]
       description: >-
-        Quyền: module Kế hoạch sản xuất, Xem. Thửa đang dùng của HTX để chọn ở KHBuoc2 (G4-01), kèm kế hoạch khác
-        đang chiếm thửa trong khoảng thời gian (BR-03).
+        Quyền: module Kế hoạch sản xuất, Xem. Thành viên HTX đang tham gia để chọn ở KHBuoc2, nhập diện tích của từng
+        người (bỏ thửa đất 09/12).
       security:
         - bearer: []
       parameters:
         - $ref: '#/components/parameters/HtxId'
-        - name: seasonId
-          in: query
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: from
-          in: query
-          required: true
-          schema:
-            type: string
-            format: date
-        - name: to
-          in: query
-          required: true
-          schema:
-            type: string
-            format: date
-        - name: excludePlanId
-          in: query
-          schema:
-            type: string
-            format: uuid
       responses:
         '200':
-          description: Thửa để chọn
+          description: Thành viên để chọn
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanParcelOptionList'
+                $ref: '#/components/schemas/PlanMemberOptionList'
   /v1/plans/process-options:
     get:
       operationId: Plan_processOptions
       tags: [plan]
       description: >-
-        Quyền: module Kế hoạch sản xuất, Xem. KHBuoc3: quy trình Đang dùng Admin soạn cho cây của giống, quy trình
-        riêng của giống đánh dấu gợi ý (FN-14 B4).
+        Quyền: module Kế hoạch sản xuất, Xem. KHBuoc3: quy trình Đang dùng Admin soạn cho cây của giống (hoặc cho vật
+        nuôi của giống vật nuôi), quy trình riêng của giống đánh dấu gợi ý (FN-14 B4). Gửi đúng một trong varietyId,
+        livestockBreedId.
       security:
         - bearer: []
       parameters:
         - $ref: '#/components/parameters/HtxId'
         - name: varietyId
           in: query
-          required: true
+          description: Giống cây của kế hoạch cây trồng
+          schema:
+            type: string
+            format: uuid
+        - name: livestockBreedId
+          in: query
+          description: Giống vật nuôi của kế hoạch vật nuôi
           schema:
             type: string
             format: uuid
@@ -3341,7 +3555,7 @@ paths:
     post:
       operationId: Service_create
       tags: [service]
-      description: 'Quyền: module Dịch vụ, Nhập. "Lưu dịch vụ" (FN-20 B2): tiền = số ngày công × giá mỗi ngày công hoặc số lượng × đơn giá (BR-01); máy Của HTX không trùng lịch ngày (BR-02, AC-01); bán vật tư tạo phiếu xuất "Bán cho cán bộ", không bán quá tồn (G6-05); số DV-yyyy-xxxx tự sinh.'
+      description: 'Quyền: module Dịch vụ, Nhập. "Lưu dịch vụ" (FN-20 B2): tiền = số ngày công × giá mỗi ngày công hoặc số lượng × đơn giá (BR-01); máy Của HTX không trùng lịch ngày (BR-02, AC-01); bán vật tư tạo phiếu xuất "Bán cho thành viên", không bán quá tồn (G6-05); số DV-yyyy-xxxx tự sinh.'
       security:
         - bearer: []
       parameters:
@@ -3364,7 +3578,7 @@ paths:
     get:
       operationId: Service_options
       tags: [service]
-      description: 'Quyền: module Dịch vụ, Xem. Danh sách chọn của form dịch vụ: Cán bộ HTX đang làm việc, tổ, loại máy (FN-03), vật tư còn tồn.'
+      description: 'Quyền: module Dịch vụ, Xem. Danh sách chọn của form dịch vụ: Thành viên HTX đang làm việc, tổ, loại máy (FN-03), vật tư còn tồn.'
       security:
         - bearer: []
       parameters:
@@ -3586,7 +3800,7 @@ paths:
     post:
       operationId: Contract_create
       tags: [sales]
-      description: 'Quyền: module Kinh doanh, Nhập. "Lưu và gửi ký" (FN-21 B2, B3): không vượt sản lượng còn bán (AC-01); số HD-xxxx; tên đơn vị mua, phân phối mới lưu vào danh bạ (BR-05); gửi link ký qua email bên mua; Cán bộ HTX tạo thì Quản lý HTX nhận thông báo chờ ký (BR-07).'
+      description: 'Quyền: module Kinh doanh, Nhập. "Lưu và gửi ký" (FN-21 B2, B3): không vượt sản lượng còn bán (AC-01); số HD-xxxx; tên đơn vị mua, phân phối mới lưu vào danh bạ (BR-05); gửi link ký qua email bên mua; Thành viên HTX tạo thì Quản lý HTX nhận thông báo chờ ký (BR-07).'
       security:
         - bearer: []
       parameters:
@@ -3859,7 +4073,7 @@ paths:
     get:
       operationId: Collection_list
       tags: [sales]
-      description: 'Quyền: module Kinh doanh, Xem. DSThuGom (FN-23 B1): vụ đang chạy (G6-20); tab Chờ cân / Chờ duyệt / Đã xong; tìm theo tên cán bộ, mã phiếu.'
+      description: 'Quyền: module Kinh doanh, Xem. DSThuGom (FN-23 B1): vụ đang chạy (G6-20); tab Chờ cân / Chờ duyệt / Đã xong; tìm theo tên thành viên, mã phiếu.'
       security:
         - bearer: []
       parameters:
@@ -3890,7 +4104,7 @@ paths:
     post:
       operationId: Collection_create
       tags: [sales]
-      description: 'Quyền: module Kinh doanh, Nhập. "Tạo phiếu" (FN-23 B2): số CT-TG-yyyy-xxxx; số cuộn vượt dự báo của thửa thì chặn (quyết định 08/12); cán bộ phụ trách nhận thông báo lịch hẹn.'
+      description: 'Quyền: module Kinh doanh, Nhập. "Tạo phiếu" (FN-23 B2): số CT-TG-yyyy-xxxx; số cuộn vượt dự báo của thành viên trong kế hoạch thì chặn (quyết định 08/12).'
       security:
         - bearer: []
       parameters:
@@ -3913,7 +4127,7 @@ paths:
     get:
       operationId: Collection_options
       tags: [sales]
-      description: 'Quyền: module Kinh doanh, Xem. Thửa có rơm: thửa của kế hoạch lúa, cán bộ phụ trách, dự báo rơm (BR-03).'
+      description: 'Quyền: module Kinh doanh, Xem. Rơm theo thành viên: kế hoạch lúa đã thu hoạch, thành viên tham gia và diện tích của họ, dự báo rơm (BR-03; bỏ thửa 09/12).'
       security:
         - bearer: []
       parameters:
@@ -4273,7 +4487,7 @@ paths:
     get:
       operationId: PublicTrace_get
       tags: [public]
-      description: 'Công khai, không đăng nhập (AC-02). TruyXuatCongKhai: nguồn gốc, vùng trồng, nhật ký đã xác nhận (BR-02, BR-04); mỗi lần gọi đếm một lượt quét (BR-03). Mã đã bị thay: QR_EXPIRED ("Mã đã hết hiệu lực"). Không trả giá bán, công nợ, thông tin cá nhân cán bộ.'
+      description: 'Công khai, không đăng nhập (AC-02). TruyXuatCongKhai: nguồn gốc, vùng trồng, nhật ký đã xác nhận (BR-02, BR-04); mỗi lần gọi đếm một lượt quét (BR-03). Mã đã bị thay: QR_EXPIRED ("Mã đã hết hiệu lực"). Không trả giá bán, công nợ, thông tin cá nhân thành viên.'
       parameters:
         - name: code
           in: path
@@ -4564,7 +4778,7 @@ paths:
     post:
       operationId: Task_create
       tags: [task]
-      description: 'Quyền: module Công việc, Nhập. "Giao việc" (FN-25 B2): giao cho một Cán bộ HTX đang hoạt động có tài khoản hoặc một tổ có thành viên có tài khoản (BR-03, G7-02); hạn từ hôm nay (AC-02); người nhận nhận thông báo ngay (AC-01).'
+      description: 'Quyền: module Công việc, Nhập. "Giao việc" (FN-25 B2): giao cho một tài khoản Cán bộ HTX đang hoạt động (G7-01 đổi 09/12: thành viên HTX không đăng nhập, bỏ giao cho tổ); hạn từ hôm nay (AC-02); người nhận nhận thông báo ngay (AC-01).'
       security:
         - bearer: []
       parameters:
@@ -4587,7 +4801,7 @@ paths:
     get:
       operationId: Task_mine
       tags: [task]
-      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Việc của bạn": việc giao cho mình hoặc tổ của mình chưa duyệt, chưa hủy.'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. "Việc của bạn": việc giao cho mình chưa duyệt, chưa hủy.'
       security:
         - bearer: []
       parameters:
@@ -4603,7 +4817,7 @@ paths:
     get:
       operationId: Task_options
       tags: [task]
-      description: 'Quyền: module Công việc, Nhập. Lựa chọn cho form giao việc: cán bộ có tài khoản, tổ, kế hoạch chưa đóng và các bước (G7-05).'
+      description: 'Quyền: module Công việc, Nhập. Lựa chọn cho form giao việc: tài khoản Cán bộ HTX đang hoạt động, kế hoạch chưa đóng và các bước (G7-05).'
       security:
         - bearer: []
       parameters:
@@ -4619,7 +4833,7 @@ paths:
     get:
       operationId: Task_get
       tags: [task]
-      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. ChiTietViec: người có quyền Xem module hoặc người nhận việc; dòng thời gian, ảnh kết quả, thao tác được phép.'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. ChiTietViec: người có quyền Xem module hoặc người nhận việc; dòng thời gian, ảnh kết quả, thao tác được phép.'
       security:
         - bearer: []
       parameters:
@@ -4707,7 +4921,7 @@ paths:
     post:
       operationId: Task_receive
       tags: [task]
-      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Đã nhận" (B4): việc Mới giao chuyển Đã nhận.'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. "Đã nhận" (B4): việc Mới giao chuyển Đã nhận.'
       security:
         - bearer: []
       parameters:
@@ -4731,7 +4945,7 @@ paths:
     post:
       operationId: Task_addPhoto
       tags: [task]
-      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Khai báo ảnh kết quả (id do máy tạo, tối đa 5) khi việc chưa gửi kết quả.'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Khai báo ảnh kết quả (id do máy tạo, tối đa 5) khi việc chưa gửi kết quả.'
       security:
         - bearer: []
       parameters:
@@ -4755,7 +4969,7 @@ paths:
     post:
       operationId: Task_submit
       tags: [task]
-      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. "Gửi kết quả" (B4): ảnh, số liệu, ghi chú; việc yêu cầu Chụp ảnh thì cần ít nhất một ảnh (BR-02), Ghi số liệu thì cần số liệu (G7-07). Việc chuyển Chờ duyệt, người giao nhận thông báo.'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. "Gửi kết quả" (B4): ảnh, số liệu, ghi chú; việc yêu cầu Chụp ảnh thì cần ít nhất một ảnh (BR-02), Ghi số liệu thì cần số liệu (G7-07). Việc chuyển Chờ duyệt, người giao nhận thông báo.'
       security:
         - bearer: []
       parameters:
@@ -4779,7 +4993,7 @@ paths:
     post:
       operationId: Task_photoUploadUrl
       tags: [task]
-      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.'
       security:
         - bearer: []
       parameters:
@@ -4802,7 +5016,7 @@ paths:
     post:
       operationId: Task_photoUploaded
       tags: [task]
-      description: 'Quyền: thành viên HTX đã bật module Công việc; người nhận việc (cán bộ được giao hoặc thành viên tổ được giao) thao tác việc của mình, không cần quyền module. Báo ảnh đã lên kho (server kiểm tệp).'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Báo ảnh đã lên kho (server kiểm tệp).'
       security:
         - bearer: []
       parameters:
@@ -4857,34 +5071,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SowingReport'
-  /v1/reports/sowing/remind:
-    post:
-      operationId: Report_sowingRemind
-      tags: [report]
-      description: 'Quyền: module Báo cáo, Xem. "Gửi nhắc lại" (FN-30 B2, G8-09): thông báo trong app cho Cán bộ HTX phụ trách thửa chưa xuống giống, mỗi người tối đa 1 lần/ngày.'
-      security:
-        - bearer: []
-      parameters:
-        - $ref: '#/components/parameters/HtxId'
-        - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SowingRemindInput'
-      responses:
-        '200':
-          description: Kết quả
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SowingRemindResult'
   /v1/reports/diary:
     get:
       operationId: Report_diary
       tags: [report]
-      description: 'Quyền: module Báo cáo, Xem. DDNhatKy (FN-30 B3): bước đến hạn (hạn ≤ hôm nay) đúng hạn / xong trễ / chưa ghi, theo kế hoạch, theo Cán bộ HTX phụ trách, xu hướng 8 tuần; bước quá 7 ngày chưa xác nhận.'
+      description: 'Quyền: module Báo cáo, Xem. DDNhatKy (FN-30 B3): bước đến hạn (hạn ≤ hôm nay) đúng hạn / xong trễ / chưa ghi, theo kế hoạch, theo Thành viên HTX phụ trách, xu hướng 8 tuần; bước quá 7 ngày chưa xác nhận.'
       security:
         - bearer: []
       parameters:
@@ -4922,7 +5113,7 @@ paths:
     get:
       operationId: Report_straw
       tags: [report]
-      description: 'Quyền: module Báo cáo, Xem. DDThuGom (FN-30 B8, G8-11): tấn = số cuộn × khối lượng bình quân cuộn mẫu của vụ (chưa có cuộn mẫu thì theo danh mục Phụ phẩm); lô đạt / không đạt; % cuộn mẫu đạt; theo Cán bộ HTX; theo tuần nhập kho.'
+      description: 'Quyền: module Báo cáo, Xem. DDThuGom (FN-30 B8, G8-11): tấn = số cuộn × khối lượng bình quân cuộn mẫu của vụ (chưa có cuộn mẫu thì theo danh mục Phụ phẩm); lô đạt / không đạt; % cuộn mẫu đạt; theo Thành viên HTX; theo tuần nhập kho.'
       security:
         - bearer: []
       parameters:
@@ -4966,7 +5157,7 @@ paths:
     get:
       operationId: Report_ledger
       tags: [report]
-      description: 'Quyền: module Báo cáo, Xem. SoSachVu (FN-30 B7, BR-03, AC-02; G8-16 theo thiết kế): Thu = doanh thu hợp đồng chưa hủy của kế hoạch trong vụ; Chi = tiền phiếu nhập kho chưa hủy trong khung vụ + tiền phiếu dịch vụ (máy, ngày công) chưa hủy trong khung vụ; lãi/ha theo diện tích kế hoạch (không tính Xen canh).'
+      description: 'Quyền: module Báo cáo, Xem. SoSachVu (FN-30 B7, BR-03, AC-02; G8-16 theo thiết kế): Thu = doanh thu hợp đồng chưa hủy của kế hoạch trong vụ; Chi = tiền phiếu nhập kho chưa hủy trong khung vụ + tiền phiếu dịch vụ (máy, ngày công) chưa hủy trong khung vụ; lãi/ha theo diện tích kế hoạch.'
       security:
         - bearer: []
       parameters:
@@ -4983,7 +5174,7 @@ paths:
     get:
       operationId: Report_seasonStats
       tags: [report]
-      description: 'Quyền: module Báo cáo, Xem. ThongKeVu (FN-30 B9): giống, phân ghi trong nhật ký, sản lượng, rơm theo Cán bộ HTX phụ trách (BR-05).'
+      description: 'Quyền: module Báo cáo, Xem. ThongKeVu (FN-30 B9): giống, phân ghi trong nhật ký, sản lượng, rơm theo Thành viên HTX phụ trách (BR-05).'
       security:
         - bearer: []
       parameters:
@@ -5000,7 +5191,7 @@ paths:
     get:
       operationId: Report_mechanization
       tags: [report]
-      description: 'Quyền: module Báo cáo, Xem. Cơ giới hóa (FN-30 B10, AC-03): máy móc sử dụng trong bước nhật ký và đợt thu (chưa xóa) của kế hoạch trong vụ; theo loại máy, cây, khâu canh tác; nguồn máy HTX / thuê ngoài / của cán bộ.'
+      description: 'Quyền: module Báo cáo, Xem. Cơ giới hóa (FN-30 B10, AC-03): máy móc sử dụng trong bước nhật ký và đợt thu (chưa xóa) của kế hoạch trong vụ; theo loại máy, cây, khâu canh tác; nguồn máy HTX / thuê ngoài / của thành viên.'
       security:
         - bearer: []
       parameters:
@@ -5014,6 +5205,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MechanizationReport'
+  /v1/reports/consumption:
+    get:
+      operationId: Report_consumption
+      tags: [report]
+      description: 'Quyền: module Báo cáo, Xem. Vật tư tiêu thụ theo vụ (BCTieuThu, FN-17 B5; Diệu chốt 10/12 mở lại G5-08): phiếu xuất cho kế hoạch (chưa hủy) của các kế hoạch trong vụ. Giá trị = số lượng × đơn giá bình quân các phiếu nhập Mua (chưa hủy) của vật tư tới ngày xuất; vật tư chưa có giá không tính tiền. So với định mức = (giá trị đã xuất − giá trị định mức của các bước đến hạn) / giá trị định mức đến hạn, định mức tính giá bình quân tới hôm nay.'
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/HtxId'
+        - $ref: '#/components/parameters/ReportSeason'
+        - $ref: '#/components/parameters/ReportVariety'
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsumptionReport'
   /v1/reports/export:
     get:
       operationId: Report_export
@@ -5045,6 +5254,7 @@ paths:
         - $ref: '#/components/parameters/AdminDataHtx'
         - $ref: '#/components/parameters/AdminDataSeason'
         - $ref: '#/components/parameters/AdminDataCrop'
+        - $ref: '#/components/parameters/AdminDataLivestock'
         - $ref: '#/components/parameters/AdminDataPlan'
         - $ref: '#/components/parameters/AdminDataGroup'
         - $ref: '#/components/parameters/AdminDataFlag'
@@ -5079,6 +5289,7 @@ paths:
         - $ref: '#/components/parameters/AdminDataHtx'
         - $ref: '#/components/parameters/AdminDataSeason'
         - $ref: '#/components/parameters/AdminDataCrop'
+        - $ref: '#/components/parameters/AdminDataLivestock'
         - $ref: '#/components/parameters/AdminDataPlan'
         - $ref: '#/components/parameters/AdminDataGroup'
         - $ref: '#/components/parameters/AdminDataFlag'
@@ -5108,6 +5319,8 @@ paths:
         - $ref: '#/components/parameters/AdminDataHtx'
         - $ref: '#/components/parameters/AdminDataSeason'
         - $ref: '#/components/parameters/AdminDataPlan'
+        - $ref: '#/components/parameters/AdminDataCrop'
+        - $ref: '#/components/parameters/AdminDataLivestock'
         - $ref: '#/components/parameters/AdminDataFrom'
         - $ref: '#/components/parameters/AdminDataTo'
       responses:
@@ -5265,14 +5478,21 @@ components:
     AdminDataSeason:
       name: seasonId
       in: query
-      description: Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa
+      description: Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Thành viên HTX), các mục khác là mọi mùa
       schema:
         type: string
         format: uuid
     AdminDataCrop:
       name: cropId
       in: query
-      description: Cây trồng (Kế hoạch, Cán bộ HTX)
+      description: Cây trồng (Kế hoạch, Nhật ký, Thành viên HTX)
+      schema:
+        type: string
+        format: uuid
+    AdminDataLivestock:
+      name: livestockId
+      in: query
+      description: Vật nuôi (Kế hoạch, Nhật ký, Thành viên HTX); dùng thay cropId
       schema:
         type: string
         format: uuid
@@ -5292,7 +5512,7 @@ components:
     AdminDataFlag:
       name: flag
       in: query
-      description: 'Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Cán bộ HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)'
+      description: 'Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Thành viên HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)'
       schema:
         type: string
     AdminDataFrom:
@@ -5377,15 +5597,52 @@ components:
     ReportStaff:
       name: staffId
       in: query
-      description: Lọc theo Cán bộ HTX phụ trách
+      description: Lọc theo Thành viên HTX phụ trách
       schema:
         type: string
         format: uuid
   schemas:
     CropGroup:
       type: string
-      description: 'Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)'
-      enum: [rice, vegetable, fruit]
+      maxLength: 64
+      description: >-
+        Mã nhóm cây trong danh mục nhóm cây (FN-02 B1, Q-17 đổi 09/12: Admin thêm được). Ba nhóm gốc rice (Lúa),
+        vegetable (Hoa màu), fruit (Cây ăn trái); nhóm Admin thêm có mã do server tạo
+    CropGroupItem:
+      type: object
+      required: [code, name, builtin, cropCount, machineTypeCount]
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/CropGroup'
+        name:
+          type: string
+        builtin:
+          type: boolean
+          description: Nhóm gốc (Lúa, Hoa màu, Cây ăn trái), giữ quy tắc riêng như hệ số rơm cho Lúa; không xóa được
+        cropCount:
+          type: integer
+          description: Số cây trồng trong nhóm, kể cả cây đang ẩn
+        machineTypeCount:
+          type: integer
+          description: Số loại máy chọn riêng nhóm này
+    CropGroupList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CropGroupItem'
+    CropGroupInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
     CropLifecycle:
       type: string
       description: Loại cây ngắn ngày / lâu năm (FN-02 B2)
@@ -5408,8 +5665,8 @@ components:
       enum: [ton, kg, fruit, bunch]
     MaterialGroup:
       type: string
-      description: Nhóm vật tư (FN-03 mô tả)
-      enum: [fertilizer, pesticide, seed, fuel, collection]
+      description: Nhóm vật tư (FN-03 mô tả). feed (Thức ăn), vet_medicine (Vắc-xin/Thuốc) chỉ dùng cho vật nuôi; vật nuôi chỉ dùng feed, vet_medicine, fuel
+      enum: [fertilizer, pesticide, seed, fuel, collection, feed, vet_medicine]
     FarmingStage:
       type: string
       description: Khâu canh tác của loại máy (FN-03 B3)
@@ -5418,6 +5675,18 @@ components:
       type: string
       description: Đơn vị đo công việc của loại máy (FN-03 B3)
       enum: [ha, machine_hour, ton]
+    MachineDomain:
+      type: string
+      description: Lĩnh vực của loại máy, Trồng trọt / Chăn nuôi
+      enum: [crop, livestock]
+    ProcessDomain:
+      type: string
+      description: Quy trình của cây trồng / vật nuôi
+      enum: [crop, livestock]
+    PlanKind:
+      type: string
+      description: 'Kế hoạch cây trồng (nhập diện tích) hoặc vật nuôi (nhập số con), Diệu chốt 10/12'
+      enum: [crop, livestock]
     DeliveryPoint:
       type: string
       description: Điểm giao của bảng giá phụ phẩm (FN-04 luồng phụ)
@@ -5426,6 +5695,17 @@ components:
       type: string
       description: Nháp, Đang dùng, Đã đóng (FN-05 B1)
       enum: [draft, active, closed]
+    ProcessStepKind:
+      type: string
+      description: Loại việc của bước (Thư viện SOP)
+      enum: [land_prep, planting, water, fertilize, spray, monitor, prune, harvest, other]
+    ProcessDayRef:
+      type: string
+      description: >-
+        Cách tính ngày của bước: start (mốc gốc của quy trình), expected_harvest (ngày thu hoạch dự kiến = ngày kết
+        thúc kế hoạch), actual_harvest (ngày thu hoạch thực tế, chưa thu thì tạm theo ngày dự kiến và không báo trễ),
+        stage (khoảng ngày của giai đoạn), none (không ngày: làm được từ ngày bắt đầu, không báo trễ)
+      enum: [start, expected_harvest, actual_harvest, stage, none]
     Money:
       type: string
       description: Số tiền nguyên đồng, dạng chuỗi
@@ -5522,7 +5802,7 @@ components:
           format: date
     Crop:
       type: object
-      required: [id, name, cropGroup, hidden]
+      required: [id, name, cropGroup, cropGroupName, hidden, varietyCount, inUse]
       additionalProperties: false
       properties:
         id:
@@ -5532,8 +5812,16 @@ components:
           type: string
         cropGroup:
           $ref: '#/components/schemas/CropGroup'
+        cropGroupName:
+          type: string
         hidden:
           type: boolean
+        varietyCount:
+          type: integer
+          description: Số giống của cây, kể cả giống đang ẩn
+        inUse:
+          type: boolean
+          description: Cây đã có giống, quy trình, kế hoạch hoặc diện tích HTX khai (không xóa được, chỉ ẩn)
     CropInput:
       type: object
       required: [name, cropGroup]
@@ -5553,6 +5841,105 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Crop'
+    Livestock:
+      type: object
+      required: [id, name, hidden, breedCount, inUse]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        hidden:
+          type: boolean
+        breedCount:
+          type: integer
+          description: Số giống của vật nuôi, kể cả giống đang ẩn
+        inUse:
+          type: boolean
+          description: Vật nuôi đã có giống hoặc quy trình (không xóa được, chỉ ẩn)
+    LivestockInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+    LivestockList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Livestock'
+    LivestockBreedInput:
+      type: object
+      required: [livestockId, name, yieldUnit]
+      additionalProperties: false
+      properties:
+        livestockId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+        raisingDaysMin:
+          type: integer
+          minimum: 1
+          description: Thời gian nuôi (ngày), cho phép khoảng; bỏ trống cả hai khi không áp dụng
+        raisingDaysMax:
+          type: integer
+          minimum: 1
+        yieldUnit:
+          $ref: '#/components/schemas/YieldUnit'
+    LivestockBreed:
+      type: object
+      required: [id, livestockId, livestockName, name, yieldUnit, hidden, inUse, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        livestockId:
+          type: string
+          format: uuid
+        livestockName:
+          type: string
+        name:
+          type: string
+        raisingDaysMin:
+          type: integer
+        raisingDaysMax:
+          type: integer
+        yieldUnit:
+          $ref: '#/components/schemas/YieldUnit'
+        hidden:
+          type: boolean
+        inUse:
+          type: boolean
+          description: Giống đã có quy trình (không xóa được, chỉ ẩn)
+        updatedAt:
+          type: string
+          format: date-time
+    LivestockBreedList:
+      type: object
+      required: [items, total, page, pageSize]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LivestockBreed'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
     VarietyInput:
       type: object
       required: [cropId, name, lifecycle, seasonKinds, yieldUnit, harvestMode]
@@ -5637,17 +6024,16 @@ components:
           format: date-time
     VarietyCounts:
       type: object
-      required: [all, rice, vegetable, fruit]
+      required: [all, groups]
       additionalProperties: false
       properties:
         all:
           type: integer
-        rice:
-          type: integer
-        vegetable:
-          type: integer
-        fruit:
-          type: integer
+        groups:
+          type: object
+          description: Số giống theo mã nhóm cây; nhóm chưa có giống thì không có khóa
+          additionalProperties:
+            type: integer
     VarietyList:
       type: object
       required: [items, total, page, pageSize, counts]
@@ -5723,17 +6109,21 @@ components:
           type: integer
     MachineTypeInput:
       type: object
-      required: [name, farmingStage, allCrops, cropGroups, workUnit]
+      required: [name, domain, farmingStage, allCrops, cropGroups, workUnit]
       additionalProperties: false
       properties:
         name:
           type: string
           maxLength: 100
+        domain:
+          $ref: '#/components/schemas/MachineDomain'
         farmingStage:
           $ref: '#/components/schemas/FarmingStage'
         allCrops:
           type: boolean
-          description: Áp dụng cho mọi cây; false thì cropGroups có ít nhất một nhóm
+          description: >-
+            Máy Trồng trọt: áp dụng cho mọi cây; false thì cropGroups có ít nhất một nhóm. Máy Chăn nuôi: bỏ qua
+            allCrops và cropGroups (lưu false và rỗng)
         cropGroups:
           type: array
           items:
@@ -5742,7 +6132,7 @@ components:
           $ref: '#/components/schemas/WorkUnit'
     MachineType:
       type: object
-      required: [id, name, farmingStage, allCrops, cropGroups, workUnit, hidden, updatedAt]
+      required: [id, name, domain, farmingStage, allCrops, cropGroups, workUnit, hidden, updatedAt]
       additionalProperties: false
       properties:
         id:
@@ -5750,6 +6140,8 @@ components:
           format: uuid
         name:
           type: string
+        domain:
+          $ref: '#/components/schemas/MachineDomain'
         farmingStage:
           $ref: '#/components/schemas/FarmingStage'
         allCrops:
@@ -5779,6 +6171,17 @@ components:
         page:
           type: integer
         pageSize:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/MachineTypeCounts'
+    MachineTypeCounts:
+      type: object
+      required: [crop, livestock]
+      additionalProperties: false
+      properties:
+        crop:
+          type: integer
+        livestock:
           type: integer
     ByproductInput:
       type: object
@@ -5987,15 +6390,24 @@ components:
           $ref: '#/components/schemas/Quantity'
     ProcessStep:
       type: object
-      required: [name, dayOffset, photoRequired, guide, materials]
+      required: [name, kind, dayRef, dayOffset, photoRequired, guide, materials]
       additionalProperties: false
       properties:
         name:
           type: string
           maxLength: 150
+        kind:
+          $ref: '#/components/schemas/ProcessStepKind'
+        dayRef:
+          $ref: '#/components/schemas/ProcessDayRef'
         dayOffset:
           type: integer
-          description: Làm vào ngày thứ, tính từ ngày bắt đầu kế hoạch, từ 0 trở lên (FN-05 BR-04)
+          description: >-
+            Từ: số ngày tính từ mốc của dayRef, âm là trước mốc. dayRef none thì luôn 0; dayRef stage thì server lấy
+            theo khoảng ngày của giai đoạn
+        dayTo:
+          type: integer
+          description: Đến; không có là mở (không báo trễ), có thì lớn hơn hoặc bằng dayOffset
         machineTypeId:
           type: string
           format: uuid
@@ -6019,6 +6431,12 @@ components:
         name:
           type: string
           maxLength: 100
+        dayFrom:
+          type: integer
+          description: Khoảng ngày của giai đoạn (tùy chọn), tính từ mốc gốc, âm là trước mốc
+        dayTo:
+          type: integer
+          description: Không có là mở; chỉ có khi có dayFrom, lớn hơn hoặc bằng dayFrom
         steps:
           type: array
           items:
@@ -6031,29 +6449,54 @@ components:
         baseVersion:
           type: integer
           description: Số bản mới nhất client đang sửa
+        name:
+          type: string
+          maxLength: 150
+          description: Không có là giữ tên cũ
+        anchorName:
+          type: string
+          maxLength: 60
+          description: Không có là giữ tên mốc gốc cũ
         stages:
           type: array
           items:
             $ref: '#/components/schemas/ProcessStage'
     CreateProcess:
       type: object
-      required: [code, cropId, stages]
+      required: [name]
       additionalProperties: false
       properties:
+        name:
+          type: string
+          maxLength: 150
+          description: Tên quy trình, ví dụ Xoài - Quy trình chăm sóc
+        anchorName:
+          type: string
+          maxLength: 60
+          description: Tên mốc gốc; không có là Ngày bắt đầu
         code:
           type: string
           maxLength: 40
-          description: Mã quy trình, ví dụ QT-LUA-OM18
+          description: Mã quy trình, ví dụ QT-LUA-OM18; không có thì server tự đặt
         cropId:
           type: string
           format: uuid
+          description: Quy trình cây trồng; gửi đúng một trong cropId, livestockId
         varietyId:
           type: string
           format: uuid
           description: Không bắt buộc; có thì phải thuộc cây đã chọn
+        livestockId:
+          type: string
+          format: uuid
+          description: Quy trình vật nuôi; gửi đúng một trong cropId, livestockId
+        livestockBreedId:
+          type: string
+          format: uuid
+          description: Không bắt buộc; có thì phải thuộc vật nuôi đã chọn
         stages:
           type: array
-          description: Tên các giai đoạn theo thứ tự
+          description: Tên các giai đoạn theo thứ tự; không có là một giai đoạn Giai đoạn 1
           items:
             type: string
             maxLength: 100
@@ -6071,7 +6514,7 @@ components:
           format: date-time
     ProcessSummary:
       type: object
-      required: [id, code, cropId, cropName, status, stepCount, updatedAt]
+      required: [id, code, name, anchorName, domain, status, stageCount, stepCount, updatedAt]
       additionalProperties: false
       properties:
         id:
@@ -6079,9 +6522,16 @@ components:
           format: uuid
         code:
           type: string
+        name:
+          type: string
+        anchorName:
+          type: string
+        domain:
+          $ref: '#/components/schemas/ProcessDomain'
         cropId:
           type: string
           format: uuid
+          description: Có khi domain là crop
         cropName:
           type: string
         varietyId:
@@ -6089,11 +6539,25 @@ components:
           format: uuid
         varietyName:
           type: string
+        livestockId:
+          type: string
+          format: uuid
+          description: Có khi domain là livestock
+        livestockName:
+          type: string
+        livestockBreedId:
+          type: string
+          format: uuid
+        livestockBreedName:
+          type: string
         status:
           $ref: '#/components/schemas/ProcessStatus'
         publishedVersion:
           type: integer
           description: Bản mới nhất đã phát hành; không có khi chưa phát hành bản nào
+        stageCount:
+          type: integer
+          description: Số giai đoạn của bản mới nhất (bản nháp nếu có, với Admin)
         stepCount:
           type: integer
           description: Số bước của bản mới nhất (bản nháp nếu có, với Admin)
@@ -6131,7 +6595,19 @@ components:
     ProcessDetail:
       type: object
       required:
-        [id, code, cropId, cropName, status, version, published, versions, stages, updatedAt]
+        [
+          id,
+          code,
+          name,
+          anchorName,
+          domain,
+          status,
+          version,
+          published,
+          versions,
+          stages,
+          updatedAt,
+        ]
       additionalProperties: false
       properties:
         id:
@@ -6139,15 +6615,33 @@ components:
           format: uuid
         code:
           type: string
+        name:
+          type: string
+        anchorName:
+          type: string
+        domain:
+          $ref: '#/components/schemas/ProcessDomain'
         cropId:
           type: string
           format: uuid
+          description: Có khi domain là crop
         cropName:
           type: string
         varietyId:
           type: string
           format: uuid
         varietyName:
+          type: string
+        livestockId:
+          type: string
+          format: uuid
+          description: Có khi domain là livestock
+        livestockName:
+          type: string
+        livestockBreedId:
+          type: string
+          format: uuid
+        livestockBreedName:
           type: string
         status:
           $ref: '#/components/schemas/ProcessStatus'
@@ -6227,7 +6721,7 @@ components:
           description: Số nhà, gõ thêm
         modules:
           type: array
-          description: Module bật; module lõi luôn bật dù có gửi hay không
+          description: Module bật; ít nhất một module
           items:
             $ref: '#/components/schemas/ModuleKey'
     HtxSummary:
@@ -6694,6 +7188,7 @@ components:
         - UNAUTHENTICATED
         - INVALID_CREDENTIALS
         - ACCOUNT_LOCKED
+        - RATE_LIMITED
         - FORBIDDEN
         - MODULE_DISABLED
         - NOT_FOUND
@@ -6710,11 +7205,11 @@ components:
         - WEATHER_UNAVAILABLE
         - PLAN_CLOSED
         - PHOTO_STORAGE_UNAVAILABLE
-        - PARCEL_ASSIGNED
         - STOCK_NEGATIVE
         - STOCKTAKE_REQUIRED
         - STOCKTAKE_SAVED
         - DOCUMENT_CANCELLED
+        - ISSUE_FROM_SERVICE
         - CONTRACT_NOT_SIGNED
         - CONTRACT_STATUS
         - LINK_EXPIRED
@@ -6722,6 +7217,7 @@ components:
         - STEP_LOCKED
         - TASK_STATUS
         - LINK_STATUS
+        - REQUEST_IN_PROGRESS
         - INTERNAL_ERROR
     ApiError:
       type: object
@@ -6850,12 +7346,13 @@ components:
       description: Ít nhất 8 ký tự, có cả chữ và số (FN-10 BR-01)
     ChangePasswordRequest:
       type: object
-      required: [currentPassword, newPassword]
+      required: [newPassword]
       properties:
         currentPassword:
           type: string
-          minLength: 1
-          description: Mật khẩu đang dùng (mật khẩu tạm ở lần đăng nhập đầu)
+          description: >-
+            Mật khẩu đang dùng. Bỏ trống khi tài khoản đang dùng mật khẩu tạm (mustChangePassword = true): người dùng
+            vừa đăng nhập bằng mật khẩu tạm nên không phải nhập lại.
         newPassword:
           $ref: '#/components/schemas/NewPassword'
         deviceId:
@@ -6951,7 +7448,7 @@ components:
       pattern: ^-?\d{1,11}(\.\d{1,3})?$
     StaffInput:
       type: object
-      required: [fullName, parcelIds]
+      required: [fullName]
       additionalProperties: false
       properties:
         id:
@@ -6980,15 +7477,6 @@ components:
         joinedOn:
           type: string
           format: date
-        parcelIds:
-          type: array
-          description: Thửa phụ trách (không bắt buộc, G5-04)
-          items:
-            type: string
-            format: uuid
-        transferParcels:
-          type: boolean
-          description: Chuyển thửa đang do cán bộ khác phụ trách sang cán bộ này
     StaffSummary:
       type: object
       required: [id, code, fullName, hamlet, phone, cropAreaHa, livestockAreaHa, status]
@@ -6999,7 +7487,7 @@ components:
           format: uuid
         code:
           type: string
-          description: Mã CB-xxxx do server cấp
+          description: Mã TV-xxxx do server cấp
         fullName:
           type: string
         hamlet:
@@ -7062,23 +7550,6 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RecordStatus'
-    StaffParcel:
-      type: object
-      required: [id, code, name, areaHa, fromOn]
-      additionalProperties: false
-      properties:
-        id:
-          type: string
-          format: uuid
-        code:
-          type: string
-        name:
-          type: string
-        areaHa:
-          $ref: '#/components/schemas/Quantity'
-        fromOn:
-          type: string
-          format: date
     StaffPlan:
       type: object
       required: [id, cropName, varietyName, seasonKind, seasonYear, status]
@@ -7099,7 +7570,7 @@ components:
           $ref: '#/components/schemas/PlanStatus'
     StaffProfile:
       type: object
-      description: Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
+      description: Hồ sơ Thành viên HTX (FN-13); khác tài khoản đăng nhập
       required:
         [
           id,
@@ -7113,11 +7584,10 @@ components:
           livestockAreaHa,
           joinedOn,
           status,
-          hasAccount,
-          parcels,
           teams,
           plans,
           seasonCount,
+          qrLots,
           createdAt,
           createdByName,
           canEditIdentity,
@@ -7155,25 +7625,23 @@ components:
           nullable: true
         status:
           $ref: '#/components/schemas/RecordStatus'
-        hasAccount:
-          type: boolean
-          description: Có tài khoản đăng nhập liên kết (G5-19)
-        parcels:
-          type: array
-          items:
-            $ref: '#/components/schemas/StaffParcel'
         teams:
           type: array
           items:
             $ref: '#/components/schemas/TeamRef'
         plans:
           type: array
-          description: Kế hoạch trên thửa đang phụ trách
+          description: Kế hoạch có thành viên tham gia
           items:
             $ref: '#/components/schemas/StaffPlan'
         seasonCount:
           type: integer
-          description: Số vụ có kế hoạch trên thửa đang phụ trách
+          description: Số vụ có kế hoạch thành viên tham gia
+        qrLots:
+          type: array
+          description: 'Lô truy xuất có hộ (ChiTietHo): mã QR đang hiệu lực của hợp đồng bán thuộc kế hoạch có thành viên tham gia, mới nhất trước'
+          items:
+            type: string
         createdAt:
           type: string
           format: date-time
@@ -7182,53 +7650,7 @@ components:
           nullable: true
         canEditIdentity:
           type: boolean
-          description: Người đang xem được sửa SĐT, CCCD (BR-07, G5-20)
-    StaffParcelOption:
-      type: object
-      required: [id, code, name, hamlet, areaHa, staffId, staffName]
-      additionalProperties: false
-      properties:
-        id:
-          type: string
-          format: uuid
-        code:
-          type: string
-        name:
-          type: string
-        hamlet:
-          type: string
-          nullable: true
-        areaHa:
-          $ref: '#/components/schemas/Quantity'
-        staffId:
-          type: string
-          format: uuid
-          nullable: true
-        staffName:
-          type: string
-          nullable: true
-    StaffParcelOptionList:
-      type: object
-      required: [items]
-      additionalProperties: false
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/StaffParcelOption'
-    ParcelAssigned:
-      type: object
-      description: details của PARCEL_ASSIGNED
-      required: [parcelId, parcelName, staffName]
-      additionalProperties: false
-      properties:
-        parcelId:
-          type: string
-          format: uuid
-        parcelName:
-          type: string
-        staffName:
-          type: string
+          description: Người đang xem được sửa SĐT, CCCD; chỉ Quản lý HTX (BR-07, G5-20)
     TeamRef:
       type: object
       required: [id, name]
@@ -7300,7 +7722,7 @@ components:
       enum: [purchase, supplied]
     IssuePurpose:
       type: string
-      description: 'Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho cán bộ HTX, Khác'
+      description: 'Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho thành viên HTX, Khác'
       enum: [plan, sale, other]
     PaymentStatus:
       type: string
@@ -7483,14 +7905,17 @@ components:
             $ref: '#/components/schemas/PlanStepMaterial'
     PlanOption:
       type: object
-      required: [id, cropName, varietyName, seasonKind, seasonYear, areaHa, status, steps]
+      required: [id, kind, cropName, varietyName, seasonKind, seasonYear, areaHa, status, steps]
       additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
+        kind:
+          $ref: '#/components/schemas/PlanKind'
         cropName:
           type: string
+          description: Tên cây trồng; kế hoạch vật nuôi là tên vật nuôi
         varietyName:
           type: string
         seasonKind:
@@ -7499,6 +7924,9 @@ components:
           type: integer
         areaHa:
           $ref: '#/components/schemas/Quantity'
+        headCount:
+          type: integer
+          description: Số con của kế hoạch vật nuôi (khi đó areaHa là 0 và định mức vật tư theo ha không áp dụng, norm là 0)
         status:
           $ref: '#/components/schemas/PlanStatus'
         steps:
@@ -7719,7 +8147,7 @@ components:
             $ref: '#/components/schemas/StockItem'
     ReceiptSummary:
       type: object
-      required: [id, code, receivedOn, source, supplierName, materials, total, cancelled]
+      required: [id, code, receivedOn, source, supplierName, materials, lines, total, cancelled]
       additionalProperties: false
       properties:
         id:
@@ -7739,13 +8167,29 @@ components:
           type: array
           items:
             type: string
+        lines:
+          type: array
+          description: Số lượng từng vật tư (dòng phiếu được cấp hiện "Giống OM18 · 8,6 tấn" thay cho tiền)
+          items:
+            $ref: '#/components/schemas/ReceiptSummaryLine'
         total:
           $ref: '#/components/schemas/Money'
         cancelled:
           type: boolean
+    ReceiptSummaryLine:
+      type: object
+      required: [materialName, qty, unit]
+      additionalProperties: false
+      properties:
+        materialName:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Quantity'
+        unit:
+          type: string
     ReceiptList:
       type: object
-      required: [items, total, page, pageSize]
+      required: [items, total, page, pageSize, counts]
       additionalProperties: false
       properties:
         items:
@@ -7754,9 +8198,23 @@ components:
             $ref: '#/components/schemas/ReceiptSummary'
         total:
           type: integer
+        counts:
+          $ref: '#/components/schemas/ReceiptTabCounts'
         page:
           type: integer
         pageSize:
+          type: integer
+    ReceiptTabCounts:
+      type: object
+      description: Số phiếu mỗi tab theo ô tìm kiếm hiện tại (chip "Tất cả 8", "Mua 6", "Được cấp 2")
+      required: [all, purchase, supplied]
+      additionalProperties: false
+      properties:
+        all:
+          type: integer
+        purchase:
+          type: integer
+        supplied:
           type: integer
     CancelInput:
       type: object
@@ -7778,7 +8236,7 @@ components:
           type: string
         unitPrice:
           type: string
-          description: Giá bán (đồng), bắt buộc khi bán cho cán bộ HTX
+          description: Giá bán (đồng), bắt buộc khi bán cho thành viên HTX
     IssueInput:
       type: object
       required: [issuedOn, purpose, lines]
@@ -7804,7 +8262,7 @@ components:
         staffId:
           type: string
           format: uuid
-          description: Người nhận (cho kế hoạch, khác) hoặc cán bộ mua (bán)
+          description: Người nhận (cho kế hoạch, khác) hoặc thành viên mua (bán)
         reason:
           type: string
           maxLength: 500
@@ -7943,7 +8401,7 @@ components:
             $ref: '#/components/schemas/StockItem'
     IssueSummary:
       type: object
-      required: [id, code, issuedOn, purpose, target, stepName, lines, total, cancelled]
+      required: [id, code, issuedOn, purpose, target, stepName, lines, total, payment, cancelled]
       additionalProperties: false
       properties:
         id:
@@ -7958,7 +8416,7 @@ components:
           $ref: '#/components/schemas/IssuePurpose'
         target:
           type: string
-          description: Kế hoạch (cho kế hoạch) hoặc cán bộ HTX (bán, khác)
+          description: Kế hoạch (cho kế hoạch) hoặc thành viên HTX (bán, khác)
         stepName:
           type: string
           nullable: true
@@ -7969,11 +8427,16 @@ components:
         total:
           type: string
           nullable: true
+        payment:
+          nullable: true
+          description: Chỉ với phiếu bán (Đã thu / Ghi nợ)
+          allOf:
+            - $ref: '#/components/schemas/PaymentStatus'
         cancelled:
           type: boolean
     IssueList:
       type: object
-      required: [items, total, page, pageSize]
+      required: [items, total, page, pageSize, counts]
       additionalProperties: false
       properties:
         items:
@@ -7982,9 +8445,25 @@ components:
             $ref: '#/components/schemas/IssueSummary'
         total:
           type: integer
+        counts:
+          $ref: '#/components/schemas/IssueTabCounts'
         page:
           type: integer
         pageSize:
+          type: integer
+    IssueTabCounts:
+      type: object
+      description: Số phiếu mỗi tab theo ô tìm kiếm hiện tại
+      required: [all, plan, sale, other]
+      additionalProperties: false
+      properties:
+        all:
+          type: integer
+        plan:
+          type: integer
+        sale:
+          type: integer
+        other:
           type: integer
     PaymentInput:
       type: object
@@ -8275,64 +8754,9 @@ components:
           description: Quản lý HTX đã lưu khai báo lần đầu (FN-12 B5)
         unreadNotifications:
           type: integer
-    LandType:
-      type: object
-      required: [id, name, hidden, updatedAt]
-      additionalProperties: false
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        hidden:
-          type: boolean
-        updatedAt:
-          type: string
-          format: date-time
-    LandTypeInput:
-      type: object
-      required: [name]
-      additionalProperties: false
-      properties:
-        name:
-          type: string
-          maxLength: 100
-    LandTypeList:
-      type: object
-      required: [items]
-      additionalProperties: false
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/LandType'
-    LandArea:
-      type: object
-      required: [landTypeId, landTypeName, areaHa]
-      additionalProperties: false
-      properties:
-        landTypeId:
-          type: string
-          format: uuid
-        landTypeName:
-          type: string
-        areaHa:
-          $ref: '#/components/schemas/Quantity'
-    LandAreaInput:
-      type: object
-      required: [landTypeId, areaHa]
-      additionalProperties: false
-      properties:
-        landTypeId:
-          type: string
-          format: uuid
-        areaHa:
-          type: string
-          description: Diện tích (ha), chuỗi số thập phân; trống là chưa nhập (bị chặn khi lưu)
     LandAreaVersion:
       type: object
-      required: [id, effectiveOn, items, totalHa, createdAt, createdByName]
+      required: [id, effectiveOn, totalHa, createdAt, createdByName]
       additionalProperties: false
       properties:
         id:
@@ -8342,10 +8766,6 @@ components:
           type: string
           format: date
           description: Ngày hiệu lực (BR-03)
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/LandArea'
         totalHa:
           $ref: '#/components/schemas/Quantity'
         createdAt:
@@ -8407,10 +8827,9 @@ components:
           createdAt,
           declaredAt,
           termsAccepted,
-          landAreas,
           landEffectiveOn,
           totalAreaHa,
-          parcelCount,
+          areas,
           canEdit,
         ]
       additionalProperties: false
@@ -8468,20 +8887,20 @@ components:
           description: Lần lưu khai báo đầu; null là chưa khai báo
         termsAccepted:
           type: boolean
-        landAreas:
-          type: array
-          description: Diện tích hiện hành theo loại
-          items:
-            $ref: '#/components/schemas/LandArea'
         landEffectiveOn:
           type: string
           format: date
           nullable: true
         totalAreaHa:
           $ref: '#/components/schemas/Quantity'
-        parcelCount:
-          type: integer
-          description: Số thửa đang dùng
+          description: Tổng diện tích canh tác hiện hành (ha), bằng tổng các dòng `areas`; 0 là chưa khai
+        areas:
+          type: array
+          description: >-
+            Diện tích sản xuất theo cây trồng của phiên bản hiện hành (KhaiBaoHTX), sắp theo nhóm cây rồi tên; phiên
+            bản khai trước 09/12 chỉ có tổng nên rỗng
+          items:
+            $ref: '#/components/schemas/LandUseArea'
         canEdit:
           type: boolean
           description: Người xem là Quản lý HTX (FN-12 BR-02, AC-03)
@@ -8495,7 +8914,7 @@ components:
           representative,
           representativePhone,
           householdCount,
-          landAreas,
+          areas,
         ]
       additionalProperties: false
       properties:
@@ -8524,86 +8943,39 @@ components:
         hqLng:
           type: string
           nullable: true
-        landAreas:
+        areas:
           type: array
+          description: >-
+            Diện tích sản xuất theo cây trồng trong danh mục, mỗi cây một dòng; rỗng là chưa nhập (bị chặn khi lưu).
+            Lỗi trường ở `areas` (cả danh sách), `areas.{i}.cropId` hoặc `areas.{i}.areaHa`
           items:
-            $ref: '#/components/schemas/LandAreaInput'
-    ParcelInput:
+            $ref: '#/components/schemas/LandUseAreaInput'
+    LandUseArea:
       type: object
-      required: [name, landTypeId, areaHa]
+      required: [cropId, cropName, cropGroup, areaHa]
       additionalProperties: false
       properties:
-        name:
-          type: string
-          description: Tên hoặc số thửa
-        hamlet:
-          type: string
-          nullable: true
-        landTypeId:
+        cropId:
           type: string
           format: uuid
-        areaHa:
+        cropName:
           type: string
-        lat:
-          type: string
-          nullable: true
-        lng:
-          type: string
-          nullable: true
-    CreateParcel:
-      allOf:
-        - $ref: '#/components/schemas/ParcelInput'
-        - type: object
-          required: [id]
-          properties:
-            id:
-              type: string
-              format: uuid
-              description: Tạo trên máy (UUID)
-    Parcel:
-      type: object
-      required:
-        [id, code, name, hamlet, landTypeId, landTypeName, areaHa, lat, lng, status, updatedAt]
-      additionalProperties: false
-      properties:
-        id:
-          type: string
-          format: uuid
-        code:
-          type: string
-          description: Mã thửa tự sinh theo HTX
-        name:
-          type: string
-        hamlet:
-          type: string
-          nullable: true
-        landTypeId:
-          type: string
-          format: uuid
-        landTypeName:
-          type: string
+        cropGroup:
+          $ref: '#/components/schemas/CropGroup'
         areaHa:
           $ref: '#/components/schemas/Quantity'
-        lat:
-          type: string
-          nullable: true
-        lng:
-          type: string
-          nullable: true
-        status:
-          $ref: '#/components/schemas/RecordStatus'
-        updatedAt:
-          type: string
-          format: date-time
-    ParcelList:
+    LandUseAreaInput:
       type: object
-      required: [items]
+      required: [cropId, areaHa]
       additionalProperties: false
       properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Parcel'
+        cropId:
+          type: string
+          format: uuid
+          description: Cây trong danh mục cây trồng (đang hiện, hoặc đã có trong phiên bản hiện hành)
+        areaHa:
+          type: string
+          description: Diện tích (ha) lớn hơn 0, chuỗi số thập phân tối đa 3 chữ số lẻ
     NotificationType:
       type: string
       description: >-
@@ -8736,11 +9108,19 @@ components:
           format: date
         rainMm:
           $ref: '#/components/schemas/Quantity'
+    WeatherSource:
+      type: string
+      description: >-
+        Nguồn số liệu (app ghi nguồn dưới lịch): mock là số liệu giả cho máy dev; open_meteo là Open-Meteo.com, giấy
+        phép CC BY 4.0, gói miễn phí chỉ để thử nghiệm (G3-06)
+      enum: [mock, open_meteo]
     WeatherMonth:
       type: object
-      required: [year, month, locationName, observed, forecast, fetchedAt, stale]
+      required: [year, month, locationName, observed, forecast, fetchedAt, stale, source]
       additionalProperties: false
       properties:
+        source:
+          $ref: '#/components/schemas/WeatherSource'
         year:
           type: integer
         month:
@@ -8768,9 +9148,23 @@ components:
     WeatherDay:
       type: object
       required:
-        [date, locationName, kind, summary, tempMaxC, tempMinC, rainMm, parts, fetchedAt, stale]
+        [
+          date,
+          locationName,
+          kind,
+          summary,
+          tempMaxC,
+          tempMinC,
+          rainMm,
+          parts,
+          fetchedAt,
+          stale,
+          source,
+        ]
       additionalProperties: false
       properties:
+        source:
+          $ref: '#/components/schemas/WeatherSource'
         date:
           type: string
           format: date
@@ -8810,7 +9204,7 @@ components:
       enum: [not_planned, draft, planned, running, closed]
     MachineSource:
       type: string
-      description: 'Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của cán bộ'
+      description: 'Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của thành viên'
       enum: [own, rented, staff]
     DiaryStepStatus:
       type: string
@@ -8899,13 +9293,10 @@ components:
           seasonId,
           seasonKind,
           seasonYear,
-          cropId,
+          kind,
           cropName,
           cropGroup,
-          varietyId,
           varietyName,
-          landTypeId,
-          landTypeName,
           areaHa,
           startsOn,
           endsOn,
@@ -8915,7 +9306,6 @@ components:
           expectedYield,
           yieldUnit,
           harvestMode,
-          intercrop,
           status,
           stepCount,
           doneCount,
@@ -8934,26 +9324,39 @@ components:
           $ref: '#/components/schemas/SeasonKind'
         seasonYear:
           type: integer
+        kind:
+          $ref: '#/components/schemas/PlanKind'
         cropId:
           type: string
           format: uuid
+          description: Có khi kind là crop
         cropName:
           type: string
+          description: Tên cây; kế hoạch vật nuôi là tên vật nuôi
         cropGroup:
           type: string
-          description: Nhóm cây lúc lưu kế hoạch (rice, vegetable, fruit, industrial)
+          description: Nhóm cây lúc lưu kế hoạch (rice, vegetable, fruit, industrial); kế hoạch vật nuôi để rỗng
         varietyId:
           type: string
           format: uuid
+          description: Có khi kind là crop
         varietyName:
           type: string
-        landTypeId:
+          description: Tên giống; kế hoạch vật nuôi là tên giống vật nuôi
+        livestockId:
           type: string
           format: uuid
-        landTypeName:
+          description: Có khi kind là livestock
+        livestockBreedId:
           type: string
+          format: uuid
+          description: Có khi kind là livestock
+        headCount:
+          type: integer
+          description: Số con của kế hoạch vật nuôi (tổng số con của thành viên)
         areaHa:
           $ref: '#/components/schemas/Quantity'
+          description: Diện tích; kế hoạch vật nuôi là 0 (không chiếm đất)
         startsOn:
           type: string
           format: date
@@ -8974,8 +9377,6 @@ components:
           $ref: '#/components/schemas/YieldUnit'
         harvestMode:
           $ref: '#/components/schemas/HarvestMode'
-        intercrop:
-          type: boolean
         status:
           $ref: '#/components/schemas/PlanStatus'
         stepCount:
@@ -9032,23 +9433,45 @@ components:
             $ref: '#/components/schemas/PlanSummary'
     LandFree:
       type: object
-      required: [landTypeId, landTypeName, declaredHa, usedHa, freeHa]
+      required: [declaredHa, usedHa, freeHa]
       additionalProperties: false
       properties:
-        landTypeId:
-          type: string
-          format: uuid
-        landTypeName:
-          type: string
         declaredHa:
           $ref: '#/components/schemas/Quantity'
         usedHa:
           $ref: '#/components/schemas/Quantity'
         freeHa:
           $ref: '#/components/schemas/Quantity'
-    PlanParcelOption:
+    PlanMemberOption:
       type: object
-      required: [id, code, name, landTypeId, landTypeName, areaHa]
+      required: [id, code, fullName]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        fullName:
+          type: string
+        hamlet:
+          type: string
+          nullable: true
+        livestockAreaHa:
+          $ref: '#/components/schemas/Quantity'
+          description: Diện tích chuồng trại thành viên đã khai (hồ sơ), chỉ để gợi ý
+    PlanMemberOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanMemberOption'
+    PlanProcessOption:
+      type: object
+      required: [id, code, name, version, stageCount, stepCount, publishedAt, suggested]
       additionalProperties: false
       properties:
         id:
@@ -9057,35 +9480,6 @@ components:
         code:
           type: string
         name:
-          type: string
-        landTypeId:
-          type: string
-          format: uuid
-        landTypeName:
-          type: string
-        areaHa:
-          $ref: '#/components/schemas/Quantity'
-        busyWith:
-          type: string
-          description: Kế hoạch khác đang chiếm thửa trong khoảng thời gian (ví dụ "Lúa · OM18"); không có là thửa trống
-    PlanParcelOptionList:
-      type: object
-      required: [items]
-      additionalProperties: false
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/PlanParcelOption'
-    PlanProcessOption:
-      type: object
-      required: [id, code, version, stageCount, stepCount, publishedAt, suggested]
-      additionalProperties: false
-      properties:
-        id:
-          type: string
-          format: uuid
-        code:
           type: string
         version:
           type: integer
@@ -9117,20 +9511,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlanProcessOption'
-    PlanParcelInput:
+    PlanMemberInput:
       type: object
-      required: [parcelId, areaHa]
+      required: [staffId]
       additionalProperties: false
       properties:
-        parcelId:
+        staffId:
           type: string
           format: uuid
+          description: Thành viên HTX tham gia
         areaHa:
           $ref: '#/components/schemas/Quantity'
+          description: Bắt buộc với kế hoạch cây trồng
+        headCount:
+          type: integer
+          description: Số con của thành viên, bắt buộc với kế hoạch vật nuôi
     PlanInput:
       type: object
-      required:
-        [seasonId, varietyId, processId, parcels, startsOn, endsOn, expectedYield, intercrop]
+      required: [seasonId, processId, members, startsOn, endsOn, expectedYield]
       additionalProperties: false
       properties:
         id:
@@ -9140,18 +9538,26 @@ components:
         seasonId:
           type: string
           format: uuid
+        kind:
+          $ref: '#/components/schemas/PlanKind'
+          description: Bỏ trống là crop
         varietyId:
           type: string
           format: uuid
+          description: Bắt buộc với kế hoạch cây trồng
+        livestockBreedId:
+          type: string
+          format: uuid
+          description: Bắt buộc với kế hoạch vật nuôi
         processId:
           type: string
           format: uuid
-          description: Quy trình Đang dùng của cây; lưu bản đang dùng lúc lưu (BR-04)
-        parcels:
+          description: Quy trình Đang dùng của cây (hoặc vật nuôi); lưu bản đang dùng lúc lưu (BR-04)
+        members:
           type: array
-          description: Thửa trồng và diện tích trồng trên thửa; diện tích kế hoạch là tổng (G4-01)
+          description: Thành viên HTX tham gia và diện tích của từng người; diện tích kế hoạch là tổng (bỏ thửa đất 09/12)
           items:
-            $ref: '#/components/schemas/PlanParcelInput'
+            $ref: '#/components/schemas/PlanMemberInput'
         startsOn:
           type: string
           format: date
@@ -9161,37 +9567,37 @@ components:
           format: date
         expectedYield:
           $ref: '#/components/schemas/Quantity'
-        intercrop:
-          type: boolean
-          description: Xen canh (BR-03)
         copiedFromId:
           type: string
           format: uuid
-    PlanParcel:
+    PlanMember:
       type: object
-      required: [parcelId, code, name, areaHa]
+      required: [staffId, code, fullName, areaHa]
       additionalProperties: false
       properties:
-        parcelId:
+        staffId:
           type: string
           format: uuid
         code:
           type: string
-        name:
+        fullName:
           type: string
         areaHa:
           $ref: '#/components/schemas/Quantity'
+        headCount:
+          type: integer
+          description: Số con của thành viên (kế hoạch vật nuôi; khi đó areaHa là 0)
     PlanDetail:
       type: object
-      required: [plan, parcels, landFree, hasDiary, harvestFinished]
+      required: [plan, members, landFree, hasDiary, harvestFinished]
       additionalProperties: false
       properties:
         plan:
           $ref: '#/components/schemas/PlanSummary'
-        parcels:
+        members:
           type: array
           items:
-            $ref: '#/components/schemas/PlanParcel'
+            $ref: '#/components/schemas/PlanMember'
         landFree:
           $ref: '#/components/schemas/LandFree'
         hasDiary:
@@ -9363,6 +9769,11 @@ components:
         dueOn:
           type: string
           format: date
+          description: Ngày bắt đầu làm được
+        dueUntil:
+          type: string
+          format: date
+          description: Hạn cuối; không có là không báo trễ
         photoRequired:
           type: boolean
         machineTypeId:
@@ -9581,6 +9992,9 @@ components:
           format: date
         areaHa:
           $ref: '#/components/schemas/Quantity'
+        headCount:
+          type: integer
+          description: Số con xuất chuồng trong đợt (kế hoạch vật nuôi)
         quantity:
           $ref: '#/components/schemas/Quantity'
         unit:
@@ -9619,6 +10033,10 @@ components:
           format: date
         areaHa:
           $ref: '#/components/schemas/Quantity'
+          description: Không ghi với kế hoạch vật nuôi
+        headCount:
+          type: integer
+          description: Số con xuất chuồng, bắt buộc với kế hoạch vật nuôi; tổng các đợt không vượt số con của kế hoạch
         quantity:
           $ref: '#/components/schemas/Quantity'
         moisturePct:
@@ -9645,6 +10063,12 @@ components:
           $ref: '#/components/schemas/Quantity'
         totalQuantity:
           $ref: '#/components/schemas/Quantity'
+        headCount:
+          type: integer
+          description: Số con của kế hoạch vật nuôi
+        headOut:
+          type: integer
+          description: Số con đã xuất chuồng (kế hoạch vật nuôi)
         finished:
           type: boolean
           description: Bước Thu hoạch đã hoàn thành
@@ -9704,7 +10128,7 @@ components:
         staffId:
           type: string
           format: uuid
-          description: Cán bộ HTX nhận dịch vụ; chọn một trong staffId hoặc teamId (G6-03)
+          description: Thành viên HTX nhận dịch vụ; chọn một trong staffId hoặc teamId (G6-03)
         teamId:
           type: string
           format: uuid
@@ -9717,7 +10141,7 @@ components:
         machineTypeId:
           type: string
           format: uuid
-          description: Loại máy (FN-03), bắt buộc với dịch vụ thuê máy và loại tự tạo (G6-01)
+          description: Loại máy (FN-03), không bắt buộc (D09-10); có thì phải kèm machineSource, dùng cho lịch máy và báo cáo máy (G6-01)
         machineSource:
           $ref: '#/components/schemas/MachineSource'
         materialId:
@@ -9805,7 +10229,7 @@ components:
         issueId:
           type: string
           format: uuid
-          description: Phiếu xuất "Bán cho cán bộ" của dịch vụ bán vật tư (G6-05)
+          description: Phiếu xuất "Bán cho thành viên" của dịch vụ bán vật tư (G6-05)
         issueCode:
           type: string
         note:
@@ -10395,8 +10819,6 @@ components:
           planName,
           seasonKind,
           seasonYear,
-          parcelId,
-          parcelName,
           staffId,
           staffName,
           areaHa,
@@ -10424,11 +10846,6 @@ components:
           $ref: '#/components/schemas/SeasonKind'
         seasonYear:
           type: integer
-        parcelId:
-          type: string
-          format: uuid
-        parcelName:
-          type: string
         staffId:
           type: string
           format: uuid
@@ -10510,32 +10927,14 @@ components:
           type: integer
         counts:
           $ref: '#/components/schemas/CollectionCounts'
-    CollectionParcelOption:
+    CollectionMemberOption:
       type: object
-      required:
-        [
-          parcelId,
-          parcelCode,
-          parcelName,
-          areaHa,
-          staffId,
-          staffName,
-          planId,
-          planName,
-          seasonKind,
-          seasonYear,
-        ]
+      required: [areaHa, staffId, staffName, planId, planName, seasonKind, seasonYear]
       additionalProperties: false
       properties:
-        parcelId:
-          type: string
-          format: uuid
-        parcelCode:
-          type: string
-        parcelName:
-          type: string
         areaHa:
           $ref: '#/components/schemas/Quantity'
+          description: Diện tích của thành viên trong kế hoạch
         staffId:
           type: string
           format: uuid
@@ -10560,27 +10959,28 @@ components:
           description: Dự báo rơm (cuộn) = diện tích × hệ số rơm × 1.000 ÷ kg/cuộn (BR-03); trống khi thiếu thông số
     CollectionOptions:
       type: object
-      required: [parcels, strawReady]
+      required: [members, strawReady]
       additionalProperties: false
       properties:
         strawReady:
           type: boolean
           description: Loại phụ phẩm Rơm đang hiện và có thông số kiểm mẫu (FN-23 điều kiện tiên quyết)
-        parcels:
+        members:
           type: array
           items:
-            $ref: '#/components/schemas/CollectionParcelOption'
+            $ref: '#/components/schemas/CollectionMemberOption'
     CollectionInput:
       type: object
-      required: [id, parcelId, planId, expectedRolls, appointmentOn, vehicle]
+      required: [id, staffId, planId, expectedRolls, appointmentOn, vehicle]
       additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
-        parcelId:
+        staffId:
           type: string
           format: uuid
+          description: Thành viên HTX tham gia kế hoạch
         planId:
           type: string
           format: uuid
@@ -10685,7 +11085,7 @@ components:
           $ref: '#/components/schemas/WeighPhoto'
     WeighBatchTicket:
       type: object
-      required: [id, code, staffName, parcelName, expectedRolls]
+      required: [id, code, staffName, expectedRolls]
       additionalProperties: false
       properties:
         id:
@@ -10694,8 +11094,6 @@ components:
         code:
           type: string
         staffName:
-          type: string
-        parcelName:
           type: string
         expectedRolls:
           type: integer
@@ -10898,6 +11296,7 @@ components:
           registrationNo,
           areaHa,
           buyerName,
+          kind,
         ]
       additionalProperties: false
       properties:
@@ -10952,6 +11351,11 @@ components:
           type: string
         distributorName:
           type: string
+        kind:
+          $ref: '#/components/schemas/PlanKind'
+        headCount:
+          type: integer
+          description: Số con của kế hoạch vật nuôi; kế hoạch vật nuôi có areaHa là 0, ngày harvestFrom/harvestTo là ngày xuất chuồng
     TraceStep:
       type: object
       required: [name, doneOn, materials, photos]
@@ -10976,7 +11380,18 @@ components:
     PublicTrace:
       type: object
       required:
-        [code, productName, htxName, areaHa, planName, seasonKind, seasonYear, buyerName, steps]
+        [
+          code,
+          productName,
+          htxName,
+          areaHa,
+          planName,
+          seasonKind,
+          seasonYear,
+          buyerName,
+          steps,
+          kind,
+        ]
       additionalProperties: false
       properties:
         code:
@@ -11015,6 +11430,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TraceStep'
+        kind:
+          $ref: '#/components/schemas/PlanKind'
+        headCount:
+          type: integer
+          description: Số con của kế hoạch vật nuôi; kế hoạch vật nuôi có areaHa là 0, ngày harvestFrom/harvestTo là ngày xuất chuồng
     TaskStatus:
       type: string
       description: 'Trạng thái việc (FN-25 BR-01): Mới giao, Đã nhận, Đang làm, Chờ duyệt, Đã duyệt, Đã hủy'
@@ -11447,7 +11867,7 @@ components:
       enum: [assigned, edited, received, submitted, approved, rework, progress, cancelled]
     TaskSummary:
       type: object
-      required: [id, title, recipientName, isTeam, dueOn, priority, resultKind, status, overdue]
+      required: [id, title, recipientName, dueOn, priority, resultKind, status, overdue]
       additionalProperties: false
       properties:
         id:
@@ -11457,9 +11877,7 @@ components:
           type: string
         recipientName:
           type: string
-          description: Tên cán bộ hoặc tên tổ được giao
-        isTeam:
-          type: boolean
+          description: Tên Cán bộ HTX được giao
         dueOn:
           type: string
           format: date
@@ -11554,8 +11972,8 @@ components:
         [
           id,
           title,
+          assigneeId,
           recipientName,
-          isTeam,
           dueOn,
           priority,
           resultKind,
@@ -11577,16 +11995,12 @@ components:
         requirement:
           type: string
           description: Yêu cầu (G7-06)
-        staffId:
+        assigneeId:
           type: string
           format: uuid
-        teamId:
-          type: string
-          format: uuid
+          description: Tài khoản Cán bộ HTX được giao (G7-01 đổi 09/12)
         recipientName:
           type: string
-        isTeam:
-          type: boolean
         dueOn:
           type: string
           format: date
@@ -11648,13 +12062,10 @@ components:
         requirement:
           type: string
           maxLength: 500
-        staffId:
+        assigneeId:
           type: string
           format: uuid
-          description: Giao cho một cán bộ; chọn đúng một trong staffId, teamId
-        teamId:
-          type: string
-          format: uuid
+          description: Tài khoản Cán bộ HTX đang hoạt động của HTX nhận việc; thiếu thì báo lỗi ở trường này
         dueOn:
           type: string
           format: date
@@ -11691,32 +12102,17 @@ components:
         reason:
           type: string
           maxLength: 500
-    TaskStaffOption:
+    TaskAssigneeOption:
       type: object
-      required: [id, fullName, teams]
+      required: [id, fullName]
       additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
+          description: Id tài khoản
         fullName:
           type: string
-        teams:
-          type: string
-          description: Tên các tổ cán bộ thuộc, cách nhau bởi dấu phẩy
-    TaskTeamOption:
-      type: object
-      required: [id, name, memberCount]
-      additionalProperties: false
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        memberCount:
-          type: integer
-          description: Số thành viên có tài khoản
     TaskStepOption:
       type: object
       required: [id, position, name]
@@ -11746,17 +12142,13 @@ components:
             $ref: '#/components/schemas/TaskStepOption'
     TaskOptions:
       type: object
-      required: [staff, teams, plans]
+      required: [assignees, plans]
       additionalProperties: false
       properties:
-        staff:
+        assignees:
           type: array
           items:
-            $ref: '#/components/schemas/TaskStaffOption'
-        teams:
-          type: array
-          items:
-            $ref: '#/components/schemas/TaskTeamOption'
+            $ref: '#/components/schemas/TaskAssigneeOption'
         plans:
           type: array
           items:
@@ -11780,7 +12172,7 @@ components:
           description: Vụ mặc định của báo cáo
     ReportStaffRef:
       type: object
-      description: 'Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách'
+      description: 'Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia'
       additionalProperties: false
       properties:
         staffId:
@@ -11845,22 +12237,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SowingStaff'
-    SowingRemindInput:
-      type: object
-      required: [seasonId]
-      additionalProperties: false
-      properties:
-        seasonId:
-          type: string
-          format: uuid
-    SowingRemindResult:
-      type: object
-      required: [sent]
-      additionalProperties: false
-      properties:
-        sent:
-          type: integer
-          description: Số Cán bộ HTX được nhắc (đã có tài khoản, chưa nhắc hôm nay)
     DiaryWeek:
       type: object
       required: [weekStart, due, onTime]
@@ -11946,16 +12322,24 @@ components:
             $ref: '#/components/schemas/DiaryStaffRow'
         overdue:
           type: array
-          description: Cán bộ có bước quá 7 ngày chưa xác nhận
+          description: Thành viên có bước quá 7 ngày chưa xác nhận
           items:
             $ref: '#/components/schemas/DiaryOverdue'
     YieldRow:
       type: object
-      required: [unit, quantity, areaHa, perHa]
+      description: >-
+        Một dòng năng suất. Cây trồng (kind crop): areaHa, perHa theo diện tích kế hoạch. Vật nuôi (kind livestock): mỗi
+        vật nuôi một dòng (name), headOut là số con đã xuất chuồng, perHead là khối lượng mỗi con; không có areaHa, perHa.
+      required: [kind, unit, quantity]
       additionalProperties: false
       properties:
         staff:
           $ref: '#/components/schemas/ReportStaffRef'
+        kind:
+          $ref: '#/components/schemas/PlanKind'
+        name:
+          type: string
+          description: Tên vật nuôi (chỉ dòng vật nuôi)
         unit:
           $ref: '#/components/schemas/YieldUnit'
         quantity:
@@ -11963,6 +12347,10 @@ components:
         areaHa:
           $ref: '#/components/schemas/Quantity'
         perHa:
+          $ref: '#/components/schemas/Quantity'
+        headOut:
+          $ref: '#/components/schemas/Quantity'
+        perHead:
           $ref: '#/components/schemas/Quantity'
     YieldHistory:
       type: object
@@ -12000,7 +12388,7 @@ components:
           $ref: '#/components/schemas/SeasonWindow'
         items:
           type: array
-          description: Năng suất theo Cán bộ HTX phụ trách, mỗi đơn vị một dòng
+          description: Năng suất theo Thành viên HTX phụ trách, mỗi đơn vị một dòng
           items:
             $ref: '#/components/schemas/YieldRow'
         totals:
@@ -12009,12 +12397,12 @@ components:
             $ref: '#/components/schemas/YieldRow'
         history:
           type: array
-          description: 5 vụ gần nhất có sản lượng, tới vụ đang xem
+          description: 5 vụ gần nhất có sản lượng của kế hoạch cây trồng, tới vụ đang xem
           items:
             $ref: '#/components/schemas/YieldHistory'
         materials:
           type: array
-          description: Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch; dòng không có staff là cả HTX
+          description: Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch cây trồng (không gồm kế hoạch vật nuôi); dòng không có staff là cả HTX
           items:
             $ref: '#/components/schemas/MaterialPerHa'
     StrawStaff:
@@ -12200,7 +12588,7 @@ components:
           $ref: '#/components/schemas/SignedMoney'
         production:
           type: array
-          description: Sản lượng thành viên khai báo (đợt thu) theo đơn vị
+          description: Sản lượng thành viên khai báo (đợt thu) theo đơn vị, chỉ kế hoạch cây trồng
           items:
             $ref: '#/components/schemas/UnitQuantity'
         mainKg:
@@ -12223,9 +12611,26 @@ components:
           type: string
         quantity:
           $ref: '#/components/schemas/Quantity'
+    LivestockOutput:
+      type: object
+      description: Xuất chuồng của một vật nuôi trong vụ (ThongKeVu)
+      required: [name, unit, quantity, headCount, headOut]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: Tên vật nuôi
+        unit:
+          $ref: '#/components/schemas/YieldUnit'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        headCount:
+          $ref: '#/components/schemas/Quantity'
+        headOut:
+          $ref: '#/components/schemas/Quantity'
     SeasonStatsStaff:
       type: object
-      required: [staff, seedKg, fertilizerKg, harvest, strawTon, harvested]
+      required: [staff, seedKg, fertilizerKg, harvest, livestock, strawTon, harvested]
       additionalProperties: false
       properties:
         staff:
@@ -12236,8 +12641,14 @@ components:
           $ref: '#/components/schemas/Quantity'
         harvest:
           type: array
+          description: Sản lượng cây trồng theo đơn vị
           items:
             $ref: '#/components/schemas/UnitQuantity'
+        livestock:
+          type: array
+          description: Xuất chuồng theo vật nuôi; số con là phần của thành viên
+          items:
+            $ref: '#/components/schemas/LivestockOutput'
         strawTon:
           $ref: '#/components/schemas/Quantity'
         harvested:
@@ -12252,6 +12663,7 @@ components:
           fertilizerKg,
           fertilizerKinds,
           harvest,
+          livestock,
           harvestedHa,
           planHa,
           strawTon,
@@ -12273,8 +12685,14 @@ components:
           type: integer
         harvest:
           type: array
+          description: Sản lượng cây trồng theo đơn vị (không gồm vật nuôi)
           items:
             $ref: '#/components/schemas/UnitQuantity'
+        livestock:
+          type: array
+          description: Xuất chuồng theo vật nuôi
+          items:
+            $ref: '#/components/schemas/LivestockOutput'
         harvestedHa:
           $ref: '#/components/schemas/Quantity'
         planHa:
@@ -12331,6 +12749,100 @@ components:
           type: string
         count:
           type: integer
+    ConsumptionReport:
+      type: object
+      required: [season, asOf, planCount, value, unpriced, items, byMonth, byPlan]
+      additionalProperties: false
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonWindow'
+        asOf:
+          type: string
+          format: date
+        planCount:
+          type: integer
+          description: Số kế hoạch trong vụ
+        value:
+          $ref: '#/components/schemas/Money'
+        deviationPct:
+          type: integer
+          description: '% chênh so với định mức đến hạn (dương là dùng nhiều hơn); không có khi chưa có định mức đến hạn có giá'
+        topOver:
+          type: string
+          description: Vật tư vượt định mức nhiều nhất (theo giá trị); không có khi không vật tư nào vượt
+        unpriced:
+          type: array
+          description: Tên vật tư đã xuất mà chưa có phiếu nhập Mua nào để tính giá
+          items:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsumptionReportItem'
+        byMonth:
+          type: array
+          description: Giá trị đã xuất theo tháng của ngày xuất, cũ trước
+          items:
+            $ref: '#/components/schemas/ConsumptionMonth'
+        byPlan:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsumptionPlanRow'
+    ConsumptionReportItem:
+      type: object
+      required: [materialId, materialName, unit, issued, normDue, norm]
+      additionalProperties: false
+      properties:
+        materialId:
+          type: string
+          format: uuid
+        materialName:
+          type: string
+        unit:
+          type: string
+        issued:
+          $ref: '#/components/schemas/Quantity'
+        normDue:
+          $ref: '#/components/schemas/Quantity'
+        norm:
+          $ref: '#/components/schemas/Quantity'
+        value:
+          $ref: '#/components/schemas/Money'
+    ConsumptionMonth:
+      type: object
+      required: [month, value]
+      additionalProperties: false
+      properties:
+        month:
+          type: string
+          description: yyyy-MM
+          pattern: ^\d{4}-\d{2}$
+        value:
+          $ref: '#/components/schemas/Money'
+    ConsumptionPlanRow:
+      type: object
+      required: [planId, kind, cropName, varietyName, areaHa, steps, value]
+      additionalProperties: false
+      properties:
+        planId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/PlanKind'
+        cropName:
+          type: string
+        varietyName:
+          type: string
+        areaHa:
+          $ref: '#/components/schemas/Quantity'
+        headCount:
+          type: integer
+          description: Số con của kế hoạch vật nuôi
+        steps:
+          type: integer
+          description: Số bước nhật ký đã có phiếu xuất
+        value:
+          $ref: '#/components/schemas/Money'
     MechanizationReport:
       type: object
       required: [season, uses, own, rented, staff, byMachine, byCrop, byStage]
@@ -12402,7 +12914,7 @@ components:
           type: string
         label:
           type: string
-          description: Chỉ có ở tab động (tab theo HTX của mục Cán bộ HTX) là tên HTX
+          description: Chỉ có ở tab động (tab theo HTX của mục Thành viên HTX) là tên HTX
         count:
           type: integer
     AdminDataRow:
@@ -12779,6 +13291,8 @@ components:
           htxAccounts,
           adminAccounts,
           planAreaHa,
+          livestockPlans,
+          livestockHeads,
           pendingLinks,
           sowing,
           activities,
@@ -12801,11 +13315,19 @@ components:
           $ref: '#/components/schemas/AdminSeasonRef'
         planAreaHa:
           type: string
+          description: Diện tích kế hoạch cây trồng của mùa (kế hoạch vật nuôi không có diện tích)
+        livestockPlans:
+          type: integer
+          description: Số kế hoạch vật nuôi của mùa (mọi HTX)
+        livestockHeads:
+          type: integer
+          description: Tổng số con của các kế hoạch vật nuôi của mùa
         pendingLinks:
           type: integer
           description: Liên kết chờ Admin duyệt
         sowing:
           type: array
+          description: Tiến độ xuống giống theo HTX, chỉ kế hoạch cây trồng
           items:
             $ref: '#/components/schemas/AdminSowingHtx'
         activities:
@@ -12834,6 +13356,7 @@ components:
           modulesTotal,
           plans,
           planAreaHa,
+          livestockHeads,
           varieties,
           stepsConfirmed,
           stepsDue,
@@ -12853,10 +13376,15 @@ components:
           $ref: '#/components/schemas/AdminSeasonRef'
         plans:
           type: integer
+          description: Số kế hoạch của mùa, gồm cả kế hoạch vật nuôi
         planAreaHa:
           type: string
+        livestockHeads:
+          type: integer
+          description: Tổng số con của các kế hoạch vật nuôi của mùa
         varieties:
           type: array
+          description: Tên giống cây và giống vật nuôi của các kế hoạch
           items:
             type: string
         stepsConfirmed:

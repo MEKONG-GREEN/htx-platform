@@ -23,6 +23,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/mail"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/vnfmt"
 )
 
 // Link gửi bên mua (quyết định 08/12): 7 ngày; gửi lại hoặc sửa hợp đồng thì link cũ hết hạn. OTP 6 số về email bên mua,
@@ -97,8 +98,18 @@ func (s *service) afterWrite(ctx context.Context, htxID uuid.UUID, c api.Contrac
 	if m.link == nil {
 		return
 	}
+	price, err := moneyInt(c.Price)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "dựng email hợp đồng thất bại", "contract_id", c.Id, "err", err)
+		return
+	}
+	amount, err := moneyInt(c.Amount)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "dựng email hợp đồng thất bại", "contract_id", c.Id, "err", err)
+		return
+	}
 	htxName := s.htxName(ctx, htxID)
-	goods := c.ProductName + " · " + vnQty(c.Qty) + " " + c.Unit + " · " + vnMoney(mustInt(c.Price)) + " " + c.PriceUnit
+	goods := c.ProductName + " · " + vnQty(c.Qty) + " " + c.Unit + " · " + vnfmt.Int(price) + " " + c.PriceUnit
 	var msg mail.Message
 	if m.link.purpose == linkCancel {
 		reason := ""
@@ -113,16 +124,20 @@ func (s *service) afterWrite(ctx context.Context, htxID uuid.UUID, c api.Contrac
 	} else {
 		msg = mail.Message{To: c.BuyerEmail, Subject: htxName + " gửi hợp đồng " + c.Code + " để ký xác nhận",
 			Body: "Kính gửi " + c.BuyerName + ",\n\n" + htxName + " gửi hợp đồng " + c.Code + ": " + goods + ", giá trị " +
-				vnMoney(mustInt(c.Amount)) + " đ, giao từ " + vnDate(c.DeliverFrom.Time) + " đến " + vnDate(c.DeliverTo.Time) + ".\n\n" +
+				vnfmt.VND(amount) + ", giao từ " + vnDate(c.DeliverFrom.Time) + " đến " + vnDate(c.DeliverTo.Time) + ".\n\n" +
 				"Mở đường dẫn sau để xem và ký xác nhận. Bạn không cần tài khoản; khi ký, hệ thống gửi mã xác nhận về email này:\n" +
 				s.linkURL(m.link.token) + "\n\nĐường dẫn có hiệu lực tới " + vnDate(m.link.expires) + ".\n"}
 	}
 	s.sendLater(ctx, m.contractID, msg)
 }
 
-func mustInt(s string) int64 {
-	n, _ := parseMoney(s)
-	return n
+// moneyInt đọc số tiền dạng chuỗi số nguyên đồng; chuỗi sai báo lỗi để không in nhầm thành 0.
+func moneyInt(s string) (int64, error) {
+	n, ok := parseMoney(s)
+	if !ok {
+		return 0, errors.New("sales: số tiền không phải số nguyên đồng hợp lệ")
+	}
+	return n, nil
 }
 
 func (s *service) htxName(ctx context.Context, htxID uuid.UUID) string {

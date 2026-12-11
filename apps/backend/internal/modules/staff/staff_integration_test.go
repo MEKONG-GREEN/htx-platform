@@ -1,6 +1,6 @@
 //go:build integration
 
-// Test e2e G5 (BRD v1.8 FN-13): hồ sơ Cán bộ HTX, thửa phụ trách, tổ và cách ly dữ liệu giữa các HTX. Route dựng như
+// Test e2e G5 (BRD v1.8 FN-13): hồ sơ Thành viên HTX, kế hoạch tham gia, tổ và cách ly dữ liệu giữa các HTX. Route dựng như
 // cmd/api.
 package staff_test
 
@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -20,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
@@ -43,19 +43,17 @@ var (
 	managerA = uuid.MustParse("0193c000-0000-7000-8000-000000000101")
 	staffA   = uuid.MustParse("0193c000-0000-7000-8000-000000000102")
 	managerB = uuid.MustParse("0193c000-0000-7000-8000-000000000201")
-	landLua  = uuid.MustParse("01938a00-0000-7000-8000-000000000001")
-	p1       = uuid.MustParse("0193d000-0000-7000-8000-000000000001")
-	p2       = uuid.MustParse("0193d000-0000-7000-8000-000000000002")
+	adminID  = uuid.MustParse("0193c000-0000-7000-8000-000000000301")
 )
 
 // now: 10:00 ngày 08/12/2026 giờ Việt Nam.
 var now = time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC)
 
 type env struct {
-	t          *testing.T
-	pool       *pgxpool.Pool
-	router     http.Handler
-	mA, sA, mB string
+	t                 *testing.T
+	pool              *pgxpool.Pool
+	router            http.Handler
+	admin, mA, sA, mB string
 }
 
 func setup(t *testing.T) *env {
@@ -84,8 +82,9 @@ func setup(t *testing.T) *env {
 		[]uuid.UUID{htxA, htxB})
 	user := func(id uuid.UUID, phone, name string) {
 		exec(`INSERT INTO "user" (id, full_name, phone, password_hash, is_platform_admin, status, updated_at)
-		      VALUES ($1, $2, $3, 'x', false, 'active', now())`, id, name, phone)
+		      VALUES ($1, $2, $3, 'x', $4, 'active', now())`, id, name, phone, id == adminID)
 	}
+	user(adminID, "0900000301", "Admin")
 	user(managerA, "0900000101", "Quản lý A")
 	user(staffA, "0900000102", "Cán bộ A")
 	user(managerB, "0900000201", "Quản lý B")
@@ -100,11 +99,8 @@ func setup(t *testing.T) *env {
 	      FROM (VALUES ($1::uuid, $2::uuid), ($3::uuid, $4::uuid)) AS x(h, u)`, htxA, managerA, htxB, managerB)
 	exec(`INSERT INTO refresh_session (id, user_id, device_id, token_hash, expires_at) VALUES ($1, $2, 'may-1', 'hash-thu', now() + interval '1 day')`,
 		uuid.Must(uuid.NewV7()), staffA)
-	for i, p := range []uuid.UUID{p1, p2} {
-		exec(`INSERT INTO parcel (id, htx_id, seq, code, name, land_type_id, area_ha, created_by, created_at, updated_by, updated_at)
-		      VALUES ($1, $2, $3, $4, $5, $6, 10, $7, now(), $7, now())`, p, htxA, i+1, fmt.Sprintf("T%03d", i+1),
-			fmt.Sprintf("Thửa %d", i+1), landLua, managerA)
-	}
+	exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, total_area_ha, created_by, created_at)
+	      VALUES ($1, $2, '2026-11-01', 100, $3, now())`, uuid.Must(uuid.NewV7()), htxA, managerA)
 
 	secret := []byte("khoa-ky-token-cho-test-du-32-ky-tu!!")
 	tokens, err := auth.NewTokens(secret, 15*time.Minute, 24*time.Hour)
@@ -112,7 +108,7 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	sign := func(id uuid.UUID) string {
-		s, err := tokens.SignAccess(auth.Principal{UserID: id})
+		s, err := tokens.SignAccess(auth.Principal{UserID: id, IsPlatformAdmin: id == adminID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -123,13 +119,19 @@ func setup(t *testing.T) *env {
 	guard, idem := access.NewGuard(pool), idempotency.NewStore(pool).Require()
 	requireUser := auth.RequireUser(tokens)
 	cat := catalog.New(pool, nowFn)
-	h := htx.New(pool, nowFn, cat.Service())
+	cat.Register(r, requireUser, guard.RequirePlatformAdmin())
+	h := htx.New(pool, nowFn)
 	prod := production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Now: nowFn,
 		Stocktakes: inventory.StocktakeChecker(pool)})
+	prod.Register(r, requireUser, production.Guards{
+		PlanView: guard.Require(shared.ModulePlan, shared.LevelView), PlanEdit: guard.Require(shared.ModulePlan, shared.LevelEdit),
+		DiaryView: guard.Require(shared.ModuleDiary, shared.LevelView), DiaryEdit: guard.Require(shared.ModuleDiary, shared.LevelEdit),
+		Idempotency: idem,
+	})
 	staff.New(staff.Deps{Pool: pool, Htx: h.Service(), Plans: prod.Service(), Now: nowFn}).Register(r, requireUser, staff.Guards{
 		View: guard.Require(shared.ModuleStaff, shared.LevelView), Edit: guard.Require(shared.ModuleStaff, shared.LevelEdit), Idempotency: idem,
 	})
-	return &env{t: t, pool: pool, router: r, mA: sign(managerA), sA: sign(staffA), mB: sign(managerB)}
+	return &env{t: t, pool: pool, router: r, admin: sign(adminID), mA: sign(managerA), sA: sign(staffA), mB: sign(managerB)}
 }
 
 type req struct {
@@ -230,7 +232,7 @@ func (e *env) count(sql string, args ...any) int {
 
 func input(name, phone, cccd string) api.StaffInput {
 	return api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: name, Phone: ptr(phone), NationalId: ptr(cccd),
-		Hamlet: ptr("Ấp 3"), CropAreaHa: ptr("2.0"), ParcelIds: []uuid.UUID{}}
+		Hamlet: ptr("Ấp 3"), CropAreaHa: ptr("2.0")}
 }
 
 func (e *env) create(token string, h uuid.UUID, in api.StaffInput) api.StaffProfile {
@@ -240,19 +242,19 @@ func (e *env) create(token string, h uuid.UUID, in api.StaffInput) api.StaffProf
 	return out
 }
 
-// FN-13 B3, B4, ngoại lệ, AC-01: thêm hồ sơ, mã CB-xxxx, trùng CCCD, SĐT trong một HTX bị chặn, khác HTX thì được.
+// FN-13 B3, B4, ngoại lệ, AC-01: thêm hồ sơ, mã TV-xxxx, trùng CCCD, SĐT trong một HTX bị chặn, khác HTX thì được.
 func TestCreateUnique(t *testing.T) {
 	e := setup(t)
 	got := e.invalid(post("/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: " ", Phone: ptr("09"),
-		NationalId: ptr("123"), CropAreaHa: ptr("abc"), ParcelIds: []uuid.UUID{}}))
-	want := map[string]string{"fullName": "Nhập họ tên", "phone": "Số điện thoại phải đủ 10 số", "nationalId": "CCCD phải đủ 12 số",
+		NationalId: ptr("123"), CropAreaHa: ptr("abc")}))
+	want := map[string]string{"fullName": "Nhập họ tên", "phone": "Số điện thoại không hợp lệ: 10 số, đầu số di động 03, 05, 07, 08, 09", "nationalId": "CCCD phải đủ 12 số",
 		"cropAreaHa": "Diện tích không hợp lệ"}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s: %q, muốn %q", k, got[k], v)
 		}
 	}
-	if got := e.invalid(post("/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: "Thử", ParcelIds: []uuid.UUID{}})); got["phone"] != "Nhập số điện thoại" || got["nationalId"] != "Nhập số CCCD" {
+	if got := e.invalid(post("/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: "Thử"})); got["phone"] != "Nhập số điện thoại" || got["nationalId"] != "Nhập số CCCD" {
 		t.Errorf("thiếu SĐT, CCCD: %v", got)
 	}
 
@@ -260,16 +262,16 @@ func TestCreateUnique(t *testing.T) {
 	office := input("Nguyễn Văn Thử", "0911 000 001", "079000000001")
 	office.CropAreaHa = nil
 	a := e.create(e.mA, htxA, office)
-	if a.Code != "CB-0001" || *a.Phone != "0911000001" || a.CropAreaHa != nil || a.Status != api.RecordStatusActive || a.HasAccount {
+	if a.Code != "TV-0001" || *a.Phone != "0911000001" || a.CropAreaHa != nil || a.Status != api.RecordStatusActive {
 		t.Fatalf("hồ sơ: %+v", a)
 	}
 	b := e.create(e.sA, htxA, input("Trần Thị Mẫu", "0911000002", "079000000002"))
-	if b.Code != "CB-0002" || *b.CropAreaHa != "2" {
+	if b.Code != "TV-0002" || *b.CropAreaHa != "2" {
 		t.Fatalf("hồ sơ 2: %+v", b)
 	}
 	// AC-01: trùng CCCD trong một HTX.
 	dup := input("Lê Văn Trùng", "0911000003", "079000000001")
-	if got := e.invalid(post("/v1/staff", e.mA, htxA, dup))["nationalId"]; got != "Số này đã đăng ký ở cán bộ Nguyễn Văn Thử. Mỗi cán bộ chỉ một số." {
+	if got := e.invalid(post("/v1/staff", e.mA, htxA, dup))["nationalId"]; got != "Số này đã đăng ký ở thành viên Nguyễn Văn Thử. Mỗi thành viên chỉ một số." {
 		t.Errorf("trùng CCCD: %q", got)
 	}
 	// Trùng SĐT cũng chặn.
@@ -282,7 +284,7 @@ func TestCreateUnique(t *testing.T) {
 		t.Error("sửa trùng CCCD không bị chặn")
 	}
 	// HTX khác được dùng cùng CCCD, SĐT; mã CB đếm riêng theo HTX.
-	if other := e.create(e.mB, htxB, input("Hồ sơ HTX B", "0911000001", "079000000001")); other.Code != "CB-0001" {
+	if other := e.create(e.mB, htxB, input("Hồ sơ HTX B", "0911000001", "079000000001")); other.Code != "TV-0001" {
 		t.Errorf("mã HTX B: %s", other.Code)
 	}
 	if n := e.count(`SELECT count(*) FROM audit_log WHERE action = 'staff.create' AND htx_id = $1`, htxA); n != 2 {
@@ -314,7 +316,7 @@ func TestListAndDetail(t *testing.T) {
 		strings.Join(list.Hamlets, ",") != "Ấp 3,Ấp 5" {
 		t.Fatalf("danh sách: %+v", list)
 	}
-	for q, n := range map[string]int{"CB-0002": 1, "thử": 1, "000000002": 1, "0911": 2, "khong-co": 0} {
+	for q, n := range map[string]int{"TV-0002": 1, "thử": 1, "000000002": 1, "0911": 2, "khong-co": 0} {
 		e.ok(get("/v1/staff?q="+q, e.sA, htxA), http.StatusOK, &list)
 		if list.Total != n {
 			t.Errorf("tìm %q: %d, muốn %d", q, list.Total, n)
@@ -337,6 +339,10 @@ func TestListAndDetail(t *testing.T) {
 	// Cách ly HTX: HTX B không đọc, không sửa được hồ sơ HTX A; không gửi id HTX A thay cho HTX mình.
 	e.fail(get("/v1/staff/"+a.Id.String(), e.mB, htxB), http.StatusNotFound, shared.CodeNotFound)
 	e.fail(put("/v1/staff/"+a.Id.String(), e.mB, htxB, input("Đổi", "0911000009", "079000000009")), http.StatusNotFound, shared.CodeNotFound)
+	e.fail(post("/v1/staff/"+a.Id.String()+"/status", e.mB, htxB, api.StatusInput{Status: api.RecordStatusInactive}), http.StatusNotFound, shared.CodeNotFound)
+	if n := e.count(`SELECT count(*) FROM staff_profile WHERE htx_id = $1 AND id = $2 AND status = 'active'`, htxA, a.Id); n != 1 {
+		t.Error("HTX B ngừng được hồ sơ HTX A")
+	}
 	e.fail(get("/v1/staff", e.mB, htxA), http.StatusForbidden, shared.CodeForbidden)
 	e.ok(get("/v1/staff", e.mB, htxB), http.StatusOK, &list)
 	if list.AllCount != 0 {
@@ -344,17 +350,14 @@ func TestListAndDetail(t *testing.T) {
 	}
 }
 
-// BR-07, G5-20: Cán bộ HTX có quyền Nhập sửa được trường khác nhưng không sửa SĐT, CCCD của người khác; hồ sơ của chính
-// mình thì được. Tự liên kết tài khoản theo SĐT (G5-19).
+// BR-07, G5-20: Cán bộ HTX có quyền Nhập sửa được trường khác nhưng không sửa SĐT, CCCD của thành viên; Quản lý HTX thì
+// được. Thành viên HTX không có tài khoản: hồ sơ trùng SĐT với tài khoản cán bộ cũng không liên kết (G5-01 đổi 09/12).
 func TestEditRights(t *testing.T) {
 	e := setup(t)
 	other := e.create(e.mA, htxA, input("Nguyễn Văn Thử", "0911000001", "079000000001"))
-	own := e.create(e.mA, htxA, input("Cán bộ A", "0900000102", "079000000002"))
-	if !own.HasAccount || other.HasAccount {
-		t.Fatalf("liên kết tài khoản theo SĐT: %+v / %+v", own, other)
-	}
+	sameAsStaff := e.create(e.mA, htxA, input("Cán bộ A", "0900000102", "079000000002"))
 	in := input("Nguyễn Văn Thử", "0911000099", "079000000001")
-	if got := e.invalid(put("/v1/staff/"+other.Id.String(), e.sA, htxA, in))["phone"]; got != "Chỉ Quản lý HTX sửa được số điện thoại của cán bộ khác" {
+	if got := e.invalid(put("/v1/staff/"+other.Id.String(), e.sA, htxA, in))["phone"]; got != "Chỉ Quản lý HTX sửa được số điện thoại" {
 		t.Errorf("cán bộ sửa SĐT người khác: %q", got)
 	}
 	in.Phone, in.Hamlet = ptr("0911000001"), ptr("Ấp 7")
@@ -364,9 +367,8 @@ func TestEditRights(t *testing.T) {
 		t.Errorf("sửa ấp: %+v", p)
 	}
 	mine := input("Cán bộ A", "0900000102", "079000000022")
-	e.ok(put("/v1/staff/"+own.Id.String(), e.sA, htxA, mine), http.StatusOK, &p)
-	if *p.NationalId != "079000000022" || !p.CanEditIdentity {
-		t.Errorf("sửa CCCD của mình: %+v", p)
+	if got := e.invalid(put("/v1/staff/"+sameAsStaff.Id.String(), e.sA, htxA, mine))["nationalId"]; got != "Chỉ Quản lý HTX sửa được CCCD" {
+		t.Errorf("hồ sơ trùng SĐT cán bộ vẫn là thành viên: %q", got)
 	}
 	in.Phone = ptr("0911000099")
 	e.ok(put("/v1/staff/"+other.Id.String(), e.mA, htxA, in), http.StatusOK, &p)
@@ -377,76 +379,195 @@ func TestEditRights(t *testing.T) {
 	e.fail(post("/v1/staff/"+other.Id.String()+"/status", e.sA, htxA, api.StatusInput{Status: api.RecordStatusInactive}), http.StatusForbidden, shared.CodeForbidden)
 }
 
-// BR-02, AC-02 (phần hồ sơ): ngừng làm việc giữ hồ sơ, bỏ thửa đang phụ trách, khóa tài khoản liên kết và thu hồi phiên;
-// Quản lý HTX cuối cùng không khóa được.
+// BR-02, AC-02 (phần hồ sơ): ngừng tham gia giữ hồ sơ. Thành viên không có tài khoản nên không
+// khóa tài khoản nào, kể cả tài khoản trùng SĐT (G5-01 đổi 09/12).
 func TestDeactivate(t *testing.T) {
 	e := setup(t)
 	own := input("Cán bộ A", "0900000102", "079000000002")
-	own.ParcelIds = []uuid.UUID{p1}
 	s := e.create(e.mA, htxA, own)
 	var p api.StaffProfile
 	e.ok(post("/v1/staff/"+s.Id.String()+"/status", e.mA, htxA, api.StatusInput{Status: api.RecordStatusInactive}), http.StatusOK, &p)
-	if p.Status != api.RecordStatusInactive || len(p.Parcels) != 0 {
+	if p.Status != api.RecordStatusInactive {
 		t.Fatalf("ngừng: %+v", p)
 	}
-	if n := e.count(`SELECT count(*) FROM "user" WHERE id = $1 AND status = 'inactive'`, staffA); n != 1 {
-		t.Error("tài khoản liên kết chưa bị khóa")
+	if n := e.count(`SELECT count(*) FROM "user" WHERE id = $1 AND status = 'active'`, staffA); n != 1 {
+		t.Error("tài khoản cán bộ trùng SĐT bị khóa")
 	}
-	if n := e.count(`SELECT count(*) FROM refresh_session WHERE user_id = $1 AND revoked_at IS NULL`, staffA); n != 0 {
-		t.Error("phiên đăng nhập chưa bị thu hồi")
+	if n := e.count(`SELECT count(*) FROM refresh_session WHERE user_id = $1 AND revoked_at IS NULL`, staffA); n != 1 {
+		t.Error("phiên của cán bộ bị thu hồi")
 	}
 	var list api.StaffProfileList
 	e.ok(get("/v1/staff?status=inactive", e.mA, htxA), http.StatusOK, &list)
 	if list.Total != 1 || list.InactiveCount != 1 {
 		t.Errorf("tab Ngừng: %+v", list)
 	}
-	// Quản lý HTX cuối cùng.
-	mgr := e.create(e.mA, htxA, input("Quản lý A", "0900000101", "079000000001"))
-	e.fail(post("/v1/staff/"+mgr.Id.String()+"/status", e.mA, htxA, api.StatusInput{Status: api.RecordStatusInactive}), http.StatusConflict, shared.CodeLastManager)
 }
 
-// BR-06, G5-04: một thửa một cán bộ đang phụ trách; chuyển thửa phải xác nhận; lịch sử giữ theo ngày.
-func TestParcels(t *testing.T) {
+// Kế hoạch tham gia của thành viên (đổi 09/12, bỏ thửa): lấy từ thành viên của kế hoạch sản xuất; số vụ đếm theo mùa
+// vụ có kế hoạch. Ngừng tham gia không bỏ thành viên khỏi kế hoạch đã lập.
+func TestMemberPlans(t *testing.T) {
 	e := setup(t)
-	in := input("Nguyễn Văn Thử", "0911000001", "079000000001")
-	in.ParcelIds = []uuid.UUID{p1}
-	a := e.create(e.mA, htxA, in)
-	if len(a.Parcels) != 1 || a.Parcels[0].Code != "T001" {
-		t.Fatalf("thửa phụ trách: %+v", a.Parcels)
+	a := e.create(e.mA, htxA, input("Nguyễn Văn Thử", "0911000001", "079000000001"))
+	b := e.create(e.mA, htxA, input("Trần Thị Mẫu", "0911000002", "079000000002"))
+	c := e.create(e.mA, htxA, input("Lê Văn Chưa", "0911000003", "079000000003"))
+	if a.SeasonCount != 0 || len(a.Plans) != 0 {
+		t.Fatalf("thành viên mới: %+v", a)
 	}
-	in2 := input("Trần Thị Mẫu", "0911000002", "079000000002")
-	in2.ParcelIds = []uuid.UUID{p1, p2}
-	var taken []api.ParcelAssigned
-	if err := json.Unmarshal(e.fail(post("/v1/staff", e.mA, htxA, in2), http.StatusConflict, shared.CodeParcelAssigned), &taken); err != nil {
+	winter, summer, om18, qt := e.catalog()
+	plan := func(season api.Season, starts, ends string, members ...api.PlanMemberInput) api.PlanDetail {
+		t.Helper()
+		var out api.PlanDetail
+		e.ok(post("/v1/plans", e.mA, htxA, api.PlanInput{
+			Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: season.Id, VarietyId: &om18.Id, ProcessId: qt.Id, Members: members,
+			StartsOn: date(starts), EndsOn: date(ends), ExpectedYield: "60",
+		}), http.StatusCreated, &out)
+		return out
+	}
+	p1 := plan(winter, "2026-11-20", "2027-03-10", api.PlanMemberInput{StaffId: a.Id, AreaHa: ptr("10")}, api.PlanMemberInput{StaffId: b.Id, AreaHa: ptr("5")})
+	p2 := plan(summer, "2026-04-20", "2026-08-10", api.PlanMemberInput{StaffId: a.Id, AreaHa: ptr("3")})
+	p3 := plan(winter, "2027-03-11", "2027-03-20", api.PlanMemberInput{StaffId: b.Id, AreaHa: ptr("4")})
+
+	detail := func(id uuid.UUID) api.StaffProfile {
+		t.Helper()
+		var d api.StaffProfile
+		e.ok(get("/v1/staff/"+id.String(), e.mA, htxA), http.StatusOK, &d)
+		return d
+	}
+	ids := func(l []api.StaffPlan) map[uuid.UUID]bool {
+		out := map[uuid.UUID]bool{}
+		for _, p := range l {
+			out[p.Id] = true
+		}
+		return out
+	}
+	da := detail(a.Id)
+	if da.SeasonCount != 2 || len(da.Plans) != 2 || !ids(da.Plans)[p1.Plan.Id] || !ids(da.Plans)[p2.Plan.Id] {
+		t.Fatalf("kế hoạch của A: %d vụ, %+v", da.SeasonCount, da.Plans)
+	}
+	if da.Plans[0].CropName != "Lúa" || da.Plans[0].VarietyName != "OM18" || da.Plans[0].SeasonYear != 2026 {
+		t.Errorf("dòng kế hoạch: %+v", da.Plans[0])
+	}
+	db := detail(b.Id)
+	if db.SeasonCount != 1 || len(db.Plans) != 2 || !ids(db.Plans)[p1.Plan.Id] || !ids(db.Plans)[p3.Plan.Id] {
+		t.Errorf("kế hoạch của B: %d vụ, %+v", db.SeasonCount, db.Plans)
+	}
+	if dc := detail(c.Id); dc.SeasonCount != 0 || len(dc.Plans) != 0 || dc.QrLots == nil || len(dc.QrLots) != 0 {
+		t.Errorf("C không tham gia kế hoạch nào: %+v, lô %v", dc.Plans, dc.QrLots)
+	}
+
+	// Lô truy xuất có hộ (ChiTietHo): mã QR đang hiệu lực của hợp đồng thuộc kế hoạch có thành viên; mã đã thu hồi bỏ.
+	var creator uuid.UUID
+	if err := e.pool.QueryRow(context.Background(), `SELECT id FROM "user" ORDER BY created_at LIMIT 1`).Scan(&creator); err != nil {
 		t.Fatal(err)
 	}
-	if len(taken) != 1 || taken[0].ParcelId != p1 || taken[0].StaffName != "Nguyễn Văn Thử" {
-		t.Fatalf("thửa đã có người: %+v", taken)
+	partner, contract, contract2 := uuid.New(), uuid.New(), uuid.New()
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO partner (id, htx_id, code, kind, name, created_by, created_at, updated_by, updated_at)
+		  VALUES ($1, $2, 'BM-0001', 'buyer', 'Công ty Thử', $3, now(), $3, now())`, []any{partner, htxA, creator}},
+		{`INSERT INTO sales_contract (id, htx_id, code, buyer_partner_id, buyer_name, buyer_email, plan_id, product, product_name,
+		  unit, qty, price, amount, deliver_from, deliver_to, status, created_by, created_at, updated_by, updated_at)
+		  VALUES ($1, $2, $3, $4, 'Công ty Thử', 'mua@example.test', $5, 'main', 'Lúa', 'tấn', 1, 1, 1, '2027-03-01', '2027-03-10',
+		  'pending', $6, now(), $6, now())`, []any{contract, htxA, "HD-1", partner, p1.Plan.Id, creator}},
+		{`INSERT INTO sales_contract (id, htx_id, code, buyer_partner_id, buyer_name, buyer_email, plan_id, product, product_name,
+		  unit, qty, price, amount, deliver_from, deliver_to, status, created_by, created_at, updated_by, updated_at)
+		  VALUES ($1, $2, $3, $4, 'Công ty Thử', 'mua@example.test', $5, 'main', 'Lúa', 'tấn', 1, 1, 1, '2026-08-01', '2026-08-10',
+		  'pending', $6, now(), $6, now())`, []any{contract2, htxA, "HD-2", partner, p2.Plan.Id, creator}},
+		{`INSERT INTO qr_code (id, htx_id, contract_id, code, revoked_at, created_by, created_at) VALUES
+		  ($1, $2, $3, 'DX-OLD', now(), $5, now() - interval '2 day'),
+		  ($4, $2, $3, 'DX-2627-01', NULL, $5, now() - interval '1 day')`, []any{uuid.New(), htxA, contract, uuid.New(), creator}},
+		{`INSERT INTO qr_code (id, htx_id, contract_id, code, created_by, created_at) VALUES ($1, $2, $3, 'HT-2026-02', $4, now())`,
+			[]any{uuid.New(), htxA, contract2, creator}},
+	} {
+		if _, err := e.pool.Exec(context.Background(), q.sql, q.args...); err != nil {
+			t.Fatalf("%s: %v", q.sql, err)
+		}
 	}
-	in2.TransferParcels = ptr(true)
-	b := e.create(e.mA, htxA, in2)
-	if len(b.Parcels) != 2 {
-		t.Fatalf("chuyển thửa: %+v", b.Parcels)
+	if got := detail(a.Id).QrLots; len(got) != 2 || got[0] != "HT-2026-02" || got[1] != "DX-2627-01" {
+		t.Errorf("lô của A (p1, p2, mới nhất trước, bỏ mã thu hồi): %v", got)
 	}
-	var opts api.StaffParcelOptionList
-	e.ok(get("/v1/staff/parcel-options", e.sA, htxA), http.StatusOK, &opts)
-	if len(opts.Items) != 2 || *opts.Items[0].StaffName != "Trần Thị Mẫu" {
-		t.Errorf("thửa và người phụ trách: %+v", opts)
+	if got := detail(b.Id).QrLots; len(got) != 1 || got[0] != "DX-2627-01" {
+		t.Errorf("lô của B (chỉ p1): %v", got)
 	}
-	if n := e.count(`SELECT count(*) FROM parcel_assignment WHERE parcel_id = $1`, p1); n != 2 {
-		t.Errorf("lịch sử thửa: %d", n)
+	if got := detail(c.Id).QrLots; len(got) != 0 {
+		t.Errorf("C không có lô: %v", got)
 	}
-	var d api.StaffProfile
-	e.ok(get("/v1/staff/"+a.Id.String(), e.mA, htxA), http.StatusOK, &d)
-	if len(d.Parcels) != 0 {
-		t.Errorf("người cũ còn thửa: %+v", d.Parcels)
+
+	// Ngừng tham gia: hồ sơ còn kế hoạch đã lập, nhưng không chọn được ở kế hoạch mới.
+	e.ok(post("/v1/staff/"+a.Id.String()+"/status", e.mA, htxA, api.StatusInput{Status: api.RecordStatusInactive}), http.StatusOK, nil)
+	if da := detail(a.Id); da.SeasonCount != 2 || len(da.Plans) != 2 {
+		t.Errorf("ngừng tham gia mất kế hoạch: %+v", da.Plans)
 	}
-	// Thửa của HTX khác không chọn được.
-	other := input("Hồ sơ HTX B", "0911000001", "079000000001")
-	other.ParcelIds = []uuid.UUID{p1}
-	if got := e.invalid(post("/v1/staff", e.mB, htxB, other))["parcelIds"]; got != "Thửa không hợp lệ" {
-		t.Errorf("thửa HTX khác: %q", got)
+	if n := e.count(`SELECT count(*) FROM plan_member WHERE staff_id = $1 AND htx_id = $2`, a.Id, htxA); n != 2 {
+		t.Errorf("plan_member của A sau khi ngừng: %d", n)
 	}
+	var opts api.PlanMemberOptionList
+	e.ok(get("/v1/plans/member-options", e.mA, htxA), http.StatusOK, &opts)
+	if len(opts.Items) != 2 || opts.Items[0].Id == a.Id || opts.Items[1].Id == a.Id {
+		t.Errorf("thành viên để chọn sau khi ngừng: %+v", opts.Items)
+	}
+	// HTX B không đọc được kế hoạch tham gia của thành viên HTX A.
+	e.fail(get("/v1/staff/"+b.Id.String(), e.mB, htxB), http.StatusNotFound, shared.CodeNotFound)
+}
+
+// catalog tạo qua API Admin: mùa vụ 2026, lúa OM18, quy trình 2 bước Đang dùng.
+func (e *env) catalog() (winter, summer api.Season, om18 api.Variety, qt api.ProcessDetail) {
+	e.t.Helper()
+	admin := func(method, path string, body, out any) {
+		e.t.Helper()
+		code, res := e.send(req{method: method, path: path, token: e.admin, write: method != http.MethodGet, body: body})
+		if code < 200 || code > 299 {
+			e.t.Fatalf("%s %s: status %d: %s", method, path, code, res)
+		}
+		if out != nil {
+			if err := json.Unmarshal(res, out); err != nil {
+				e.t.Fatalf("body %q: %v", res, err)
+			}
+		}
+	}
+	var defaults api.CreateSeasonYear
+	admin(http.MethodGet, "/v1/admin/catalog/seasons/defaults?year=2026", nil, &defaults)
+	admin(http.MethodPost, "/v1/admin/catalog/seasons/year", defaults, nil)
+	var seasons api.SeasonList
+	admin(http.MethodGet, "/v1/admin/catalog/seasons?year=2026", nil, &seasons)
+	for _, s := range seasons.Items {
+		switch s.Kind {
+		case api.SeasonKindWinterSpring:
+			winter = s
+		case api.SeasonKindSummerAutumn:
+			summer = s
+		}
+	}
+	var rice api.Crop
+	admin(http.MethodPost, "/v1/admin/catalog/crops", api.CropInput{Name: "Lúa", CropGroup: api.CropGroupRice}, &rice)
+	admin(http.MethodPost, "/v1/admin/catalog/varieties", api.VarietyInput{
+		CropId: rice.Id, Name: "OM18", HarvestMode: api.HarvestModeSingle, Lifecycle: api.CropLifecycleShort,
+		SeasonKinds: []api.SeasonKind{api.SeasonKindWinterSpring, api.SeasonKindSummerAutumn}, YieldUnit: api.YieldUnitTon, StrawTonPerHa: ptr("6"),
+	}, &om18)
+	step := func(name string, day int) api.ProcessStep {
+		return api.ProcessStep{Name: name, Kind: api.ProcessStepKindOther, DayRef: api.ProcessDayRefStart, DayOffset: day, DayTo: &day,
+			Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
+	}
+	var p api.ProcessDetail
+	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Name: "qt-lua-om18", Code: ptr("qt-lua-om18"), CropId: &rice.Id,
+		VarietyId: &om18.Id, Stages: &[]string{"Làm đất", "Thu hoạch"}}, &p)
+	path := "/v1/admin/catalog/processes/" + p.Id.String()
+	admin(http.MethodPut, path+"/content", api.SaveProcessContent{BaseVersion: 1, Stages: []api.ProcessStage{
+		{Name: "Làm đất", Steps: []api.ProcessStep{step("Sạ giống", 0)}},
+		{Name: "Thu hoạch", Steps: []api.ProcessStep{step("Thu hoạch", 5)}},
+	}}, nil)
+	admin(http.MethodPost, path+"/publish", nil, &qt)
+	return winter, summer, om18, qt
+}
+
+func date(s string) openapi_types.Date {
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		panic(err)
+	}
+	return openapi_types.Date{Time: t}
 }
 
 // G5-05: tổ gồm tên, tổ trưởng, thành viên; chỉ Quản lý HTX thêm, sửa; cán bộ thuộc nhiều tổ.

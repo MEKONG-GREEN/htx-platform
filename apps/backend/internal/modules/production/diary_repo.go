@@ -11,12 +11,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 )
 
 // SQL nhật ký (FN-15) và máy móc sử dụng dùng chung với đợt thu (FN-16).
 
 const stepSelect = `
-SELECT d.id, d.plan_id, d.position, d.stage_name, d.name, d.guide, d.due_on, d.photo_required, d.machine_type_id,
+SELECT d.id, d.plan_id, d.position, d.stage_name, d.name, d.guide, d.due_on, d.due_until, d.photo_required, d.machine_type_id,
        d.machine_type_name, d.suggested_materials, d.is_harvest, d.status, d.done_on, d.area_ha::text, d.deviation, d.note,
        d.confirmed_at, u.full_name, d.adjusted_after_close,
        (SELECT count(*) FROM diary_photo ph WHERE ph.step_id = d.id)
@@ -26,19 +28,21 @@ func scanStep(row pgx.Row) (api.DiaryStep, error) {
 	var (
 		st          api.DiaryStep
 		due         time.Time
+		until       *time.Time
 		done        *time.Time
 		area        *string
 		sugg        []byte
 		status      string
 		confirmedBy *string
 	)
-	err := row.Scan(&st.Id, &st.PlanId, &st.Position, &st.StageName, &st.Name, &st.Guide, &due, &st.PhotoRequired,
+	err := row.Scan(&st.Id, &st.PlanId, &st.Position, &st.StageName, &st.Name, &st.Guide, &due, &until, &st.PhotoRequired,
 		&st.MachineTypeId, &st.MachineTypeName, &sugg, &st.IsHarvest, &status, &done, &area, &st.Deviation, &st.Note,
 		&st.ConfirmedAt, &confirmedBy, &st.AdjustedAfterClose, &st.PhotoCount)
 	if err != nil {
 		return st, err
 	}
-	st.DueOn, st.DoneOn, st.Status, st.ConfirmedByName = date(due), optDate(done), api.DiaryStepStatus(status), confirmedBy
+	st.DueOn, st.DueUntil, st.DoneOn = date(due), optDate(until), optDate(done)
+	st.Status, st.ConfirmedByName = api.DiaryStepStatus(status), confirmedBy
 	if area != nil {
 		a := fmtQty(rat(*area))
 		st.AreaHa = &a
@@ -206,7 +210,7 @@ INSERT INTO diary_material (step_id, htx_id, material_id, material_name, unit, q
 // work là nội dung đã kiểm của một lần xác nhận hoặc sửa bước.
 type work struct {
 	doneOn    time.Time
-	area      string
+	area      *string // nil với kế hoạch vật nuôi
 	deviation bool
 	note      *string
 	materials []api.MaterialUse
@@ -288,6 +292,9 @@ func (r *repository) insertPhoto(ctx context.Context, tx pgx.Tx, htxID, actor, s
 	if _, err := tx.Exec(ctx, `
 INSERT INTO diary_photo (id, htx_id, step_id, object_key, taken_at, lat, lng, created_by, created_at)
 VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8, $9)`, in.Id, htxID, stepID, key, in.TakenAt, in.Lat, in.Lng, actor, now); err != nil {
+		if idTaken(err, "diary_photo_pkey") {
+			return apperr.New(shared.CodeConflict).Wrap(err)
+		}
 		return fmt.Errorf("production: lưu ảnh: %w", err)
 	}
 	return nil
@@ -300,15 +307,12 @@ func (r *repository) markUploaded(ctx context.Context, htxID, id uuid.UUID, now 
 	return nil
 }
 
-// photoExists cho biết id ảnh đã có (ở bất kỳ HTX nào): khai báo ảnh gửi lại từ outbox không tạo bản trùng.
-func (r *repository) photoExists(ctx context.Context, q querier, id uuid.UUID) (uuid.UUID, bool, error) {
-	var htx uuid.UUID
-	err := q.QueryRow(ctx, `SELECT htx_id FROM diary_photo WHERE id = $1`, id).Scan(&htx)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, false, nil
+// photoExists cho biết id ảnh đã có trong HTX: khai báo ảnh gửi lại từ outbox không tạo bản trùng.
+// Id đã có ở HTX khác thì insertPhoto trả CONFLICT từ khóa chính.
+func (r *repository) photoExists(ctx context.Context, q querier, htxID, id uuid.UUID) (bool, error) {
+	var exists bool
+	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM diary_photo WHERE htx_id = $1 AND id = $2)`, htxID, id).Scan(&exists); err != nil {
+		return false, fmt.Errorf("production: đọc ảnh: %w", err)
 	}
-	if err != nil {
-		return uuid.Nil, false, fmt.Errorf("production: đọc ảnh: %w", err)
-	}
-	return htx, true, nil
+	return exists, nil
 }

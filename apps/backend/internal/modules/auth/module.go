@@ -7,11 +7,13 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	platformauth "github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/mail"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/ratelimit"
 )
 
 // Deps là phụ thuộc của module.
@@ -24,6 +26,9 @@ type Deps struct {
 	Secret []byte
 	// Dispatch chạy việc gửi email sau khi trả lời; nil là chạy trong goroutine riêng. Test truyền hàm chạy ngay.
 	Dispatch func(func())
+	// AccountRateLimit bật giới hạn theo tài khoản cho đăng nhập và quên mật khẩu (cmd/api bật; test module khác
+	// đăng nhập nhiều lần nên để tắt).
+	AccountRateLimit bool
 }
 
 // New dựng module.
@@ -35,7 +40,12 @@ func New(d Deps) (*Handler, error) {
 	if d.Dispatch != nil {
 		svc.dispatch = d.Dispatch
 	}
-	return NewHandler(svc, d.Tokens), nil
+	h := NewHandler(svc, d.Tokens)
+	if d.AccountRateLimit {
+		h.loginLimiter = ratelimit.New(LoginPerAccountPerMinute, time.Minute)
+		h.forgotLimiter = ratelimit.New(ForgotPasswordPerAccount, ForgotPasswordWindow)
+	}
+	return h, nil
 }
 
 // deriveKey tách khóa theo mục đích từ một bí mật chung.

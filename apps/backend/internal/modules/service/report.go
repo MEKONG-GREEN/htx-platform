@@ -12,6 +12,7 @@ import (
 	"github.com/xuri/excelize/v2"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/vnfmt"
 )
 
 // MachineReport là BaoCaoMay (FN-20 B3): phiếu có loại máy, chưa hủy (BR-04), làm trong năm; tiền theo đơn giá lưu
@@ -106,7 +107,12 @@ func amountDiv(amt int64, days string) int64 {
 	if d.Sign() == 0 {
 		return 0
 	}
-	return amount(new(big.Rat).Inv(d), amt)
+	// Ngày công ≥ 0,1 nên bình quân ≤ 10 × tổng tiền; nếu vẫn vượt trần thì trả trần thay vì số tràn.
+	avg, ok := amount(new(big.Rat).Inv(d), amt)
+	if !ok {
+		return maxAmount
+	}
+	return avg
 }
 
 // MachineReportXLSX là "Xuất Excel" của BaoCaoMay.
@@ -125,16 +131,16 @@ func (s *service) MachineReportXLSX(ctx context.Context, htxID uuid.UUID, year *
 		{"Báo cáo máy móc năm " + strconv.Itoa(r.Year)},
 		{"Số lần làm dịch vụ", r.Count},
 		{"Lần thuê máy ngoài", r.RentedCount},
-		{"Tiền thu được (đồng)", r.Amount},
+		{"Tiền thu được (đồng)", vnfmt.MoneyCell(r.Amount)},
 		{},
 		{"Loại máy", "Số lần", "Máy nội bộ", "Thuê ngoài", "Ngày công", "Đơn giá bình quân (đồng/ngày công)", "Thành tiền (đồng)"},
 	}
 	for _, it := range r.Items {
-		avg := ""
+		var avg any = ""
 		if it.AvgUnitPrice != nil {
-			avg = *it.AvgUnitPrice
+			avg = vnfmt.MoneyCell(*it.AvgUnitPrice)
 		}
-		rows = append(rows, []any{it.Name, it.Count, it.OwnCount, it.RentedCount, it.WorkDays, avg, it.Amount})
+		rows = append(rows, []any{it.Name, it.Count, it.OwnCount, it.RentedCount, it.WorkDays, avg, vnfmt.MoneyCell(it.Amount)})
 	}
 	for i, row := range rows {
 		cell, err := excelize.CoordinatesToCellName(1, i+1)

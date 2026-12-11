@@ -14,12 +14,13 @@ import (
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/doccode"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
 )
 
-// Phiếu xuất kho (FN-19) và công nợ vật tư của Cán bộ HTX (FN-13 BR-03, G5-06).
+// Phiếu xuất kho (FN-19) và công nợ vật tư của Thành viên HTX (FN-13 BR-03, G5-06).
 
 type issueLine struct {
 	material   api.Material
@@ -49,10 +50,10 @@ func (s *service) validateIssue(ctx context.Context, htxID uuid.UUID, in api.Iss
 	if !in.Purpose.Valid() {
 		fe.Add("purpose", "Chọn mục đích xuất")
 	}
-	// Người nhận (cho kế hoạch, khác) hoặc cán bộ mua (bán); cán bộ ngừng không chọn được ở phiếu mới (FN-13 AC-02).
+	// Người nhận (cho kế hoạch, khác) hoặc thành viên mua (bán); thành viên ngừng không chọn được ở phiếu mới (FN-13 AC-02).
 	staffMsg := "Chọn người nhận hàng"
 	if in.Purpose == api.IssuePurposeSale {
-		staffMsg = "Chọn cán bộ HTX"
+		staffMsg = "Chọn thành viên HTX"
 	}
 	if in.StaffId == nil {
 		fe.Add("staffId", staffMsg)
@@ -63,6 +64,8 @@ func (s *service) validateIssue(ctx context.Context, htxID uuid.UUID, in api.Iss
 	} else {
 		v.staff = st
 	}
+	// Xuất cho kế hoạch: vật tư thuộc nhóm dùng được cho loại kế hoạch (vật nuôi, cây trồng).
+	var planDomain *api.ProcessDomain
 	switch in.Purpose {
 	case api.IssuePurposePlan:
 		if in.PlanId == nil {
@@ -83,6 +86,8 @@ func (s *service) validateIssue(ctx context.Context, htxID uuid.UUID, in api.Iss
 		}
 		name := p.CropName + " " + p.VarietyName
 		v.planID, v.planName = &p.Id, &name
+		d := api.ProcessDomain(p.Kind)
+		planDomain = &d
 		if in.StepId == nil {
 			fe.Add("stepId", "Chọn bước quy trình")
 			break
@@ -127,8 +132,11 @@ func (s *service) validateIssue(ctx context.Context, htxID uuid.UUID, in api.Iss
 		p := fmt.Sprintf("lines.%d.", i)
 		line := issueLine{materialID: l.MaterialId, position: i + 1, inputIndex: i}
 		m, ok := mats[l.MaterialId]
-		if !ok {
+		switch {
+		case !ok:
 			fe.Add(p+"materialId", "Chọn vật tư")
+		case planDomain != nil && !catalog.MaterialGroupAllowed(*planDomain, m.Group):
+			fe.Add(p+"materialId", catalog.MaterialGroupMessage(*planDomain))
 		}
 		line.material = m
 		if q, ok := parseQty(l.Qty); !ok || q.Sign() <= 0 {
@@ -137,15 +145,20 @@ func (s *service) validateIssue(ctx context.Context, htxID uuid.UUID, in api.Iss
 			line.qty = q
 		}
 		if in.Purpose == api.IssuePurposeSale {
-			// Bán cho cán bộ HTX: thành tiền = số lượng × giá bán (BR-02).
+			// Bán cho thành viên HTX: thành tiền = số lượng × giá bán (BR-02).
 			if l.UnitPrice == nil || strings.TrimSpace(*l.UnitPrice) == "" {
 				fe.Add(p+"unitPrice", "Nhập giá bán")
 			} else if n, ok := parseMoney(*l.UnitPrice); !ok {
 				fe.Add(p+"unitPrice", "Giá bán không hợp lệ")
 			} else if line.qty != nil {
-				a := amount(line.qty, n)
+				a, ok := amount(line.qty, n)
+				if ok {
+					*v.total, ok = addAmount(*v.total, a)
+				}
+				if !ok {
+					fe.Add(p+"qty", amountTooLarge)
+				}
 				line.price, line.amt = &n, &a
-				*v.total += a
 			}
 		}
 		v.lines = append(v.lines, line)
@@ -191,7 +204,7 @@ func (s *service) CreateIssue(ctx context.Context, htxID uuid.UUID, actor Actor,
 	now := s.now()
 	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM stock_issue WHERE id = $1)`, id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM stock_issue WHERE htx_id = $1 AND id = $2)`, htxID, id).Scan(&exists); err != nil {
 			return fmt.Errorf("inventory: kiểm phiếu xuất: %w", err)
 		}
 		if exists {
@@ -214,18 +227,18 @@ INSERT INTO stock_issue (id, htx_id, code, issued_on, purpose, plan_id, plan_nam
   reason, payment, total, note, created_by, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`, id, htxID, code, v.issuedOn, string(v.purpose),
 			v.planID, v.planName, v.stepID, v.stepName, v.staff.Id, v.staff.FullName, v.reason, payment, v.total, v.note, actor.ID, now); err != nil {
-			return fmt.Errorf("inventory: lưu phiếu xuất: %w", err)
+			return idTaken(fmt.Errorf("inventory: lưu phiếu xuất: %w", err), "stock_issue_pkey")
 		}
+		b := &pgx.Batch{}
 		for _, l := range v.lines {
-			if _, err := tx.Exec(ctx, `
+			b.Queue(`
 INSERT INTO stock_issue_line (id, issue_id, htx_id, position, material_id, material_name, unit, qty, unit_price, amount)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9, $10)`, uuid.Must(uuid.NewV7()), id, htxID, l.position, l.materialID,
-				l.material.Name, l.material.Unit, l.qty.FloatString(3), l.price, l.amt); err != nil {
-				return fmt.Errorf("inventory: ghi dòng phiếu xuất: %w", err)
-			}
-			if err := move(ctx, tx, htxID, actor.ID, l.materialID, new(big.Rat).Neg(l.qty), "issue", id, v.issuedOn, now); err != nil {
-				return err
-			}
+				l.material.Name, l.material.Unit, l.qty.FloatString(3), l.price, l.amt)
+			queueMove(b, htxID, actor.ID, l.materialID, new(big.Rat).Neg(l.qty), "issue", id, v.issuedOn, now)
+		}
+		if err := sendBatch(ctx, tx, b, "ghi dòng phiếu xuất"); err != nil {
+			return err
 		}
 		lines := make([]map[string]any, 0, len(v.lines))
 		for _, l := range v.lines {
@@ -260,6 +273,16 @@ func (s *service) CancelIssue(ctx context.Context, htxID uuid.UUID, actor Actor,
 		if cancelled {
 			return apperr.New(shared.CodeDocumentCancelled)
 		}
+		// Phiếu bán do dịch vụ lập (FN-20, G6-05) chỉ hủy, sửa ở phiếu dịch vụ; hủy ở đây làm dịch vụ lệch với kho.
+		// Liên kết nằm ở service_ticket.issue_id; module dịch vụ ghi liên kết sau khi khóa kho nên đọc ở đây không bị chen.
+		var fromService bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM service_ticket WHERE htx_id = $1 AND issue_id = $2)`, htxID, id).
+			Scan(&fromService); err != nil {
+			return fmt.Errorf("inventory: kiểm phiếu dịch vụ của phiếu xuất: %w", err)
+		}
+		if fromService {
+			return apperr.New(shared.CodeIssueFromService)
+		}
 		if _, err := reverse(ctx, tx, htxID, actor.ID, id, vnToday(now), now); err != nil {
 			return err
 		}
@@ -292,7 +315,7 @@ func (s *service) AddPayment(ctx context.Context, htxID uuid.UUID, actor Actor, 
 	now := s.now()
 	err := s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM debt_payment WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM debt_payment WHERE htx_id = $1 AND id = $2)`, htxID, in.Id).Scan(&exists); err != nil {
 			return fmt.Errorf("inventory: kiểm khoản thu: %w", err)
 		}
 		if exists {
@@ -326,7 +349,7 @@ FROM stock_issue i WHERE i.htx_id = $1 AND i.id = $2`, htxID, issueID).Scan(&pur
 		if _, err := tx.Exec(ctx, `
 INSERT INTO debt_payment (id, htx_id, issue_id, amount, paid_on, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 			in.Id, htxID, issueID, amt, day(in.PaidOn.Time), actor.ID, now); err != nil {
-			return fmt.Errorf("inventory: ghi đã thu: %w", err)
+			return idTaken(fmt.Errorf("inventory: ghi đã thu: %w", err), "debt_payment_pkey")
 		}
 		return audit(ctx, tx, htxID, actor.ID, "issue.payment", "stock_issue", issueID, nil, nil,
 			map[string]any{"paymentId": in.Id, "amount": amt, "paidOn": day(in.PaidOn.Time).Format(time.DateOnly)}, now)
@@ -437,7 +460,7 @@ FROM stock_issue_line WHERE htx_id = $1 AND issue_id = ANY($2) ORDER BY issue_id
 	return out, nil
 }
 
-// Issues là DSPhieuXuat: tìm theo số phiếu, kế hoạch, cán bộ; tab theo mục đích (FN-19 B1).
+// Issues là DSPhieuXuat: tìm theo số phiếu, kế hoạch, thành viên; tab theo mục đích (FN-19 B1).
 func (s *service) Issues(ctx context.Context, htxID uuid.UUID, f ListFilter, purpose *api.IssuePurpose) (api.IssueList, error) {
 	page, size := httpx.Paging(f.Page, f.PageSize)
 	out := api.IssueList{Items: []api.IssueSummary{}, Page: page, PageSize: size}
@@ -453,8 +476,17 @@ WHERE i.htx_id = $1 AND ($2 = '' OR i.code ILIKE $2 OR i.plan_name ILIKE $2 OR i
 	if err := s.repo.pool.QueryRow(ctx, `SELECT count(*) FROM stock_issue i`+where, args...).Scan(&out.Total); err != nil {
 		return out, fmt.Errorf("inventory: đếm phiếu xuất: %w", err)
 	}
+	// Số trên chip tab: theo ô tìm kiếm, không theo tab đang chọn.
+	if err := s.repo.pool.QueryRow(ctx, `
+SELECT count(*), count(*) FILTER (WHERE i.purpose = 'plan'), count(*) FILTER (WHERE i.purpose = 'sale'),
+       count(*) FILTER (WHERE i.purpose = 'other')
+FROM stock_issue i WHERE i.htx_id = $1 AND ($2 = '' OR i.code ILIKE $2 OR i.plan_name ILIKE $2 OR i.staff_name ILIKE $2)`,
+		htxID, httpx.LikePattern(f.Q)).Scan(&out.Counts.All, &out.Counts.Plan, &out.Counts.Sale, &out.Counts.Other); err != nil {
+		return out, fmt.Errorf("inventory: đếm phiếu xuất theo tab: %w", err)
+	}
 	rows, err := s.repo.pool.Query(ctx, `
-SELECT i.id, i.code, i.issued_on, i.purpose, COALESCE(i.plan_name, i.staff_name), i.step_name, i.total, i.cancelled_at IS NOT NULL
+SELECT i.id, i.code, i.issued_on, i.purpose, COALESCE(i.plan_name, i.staff_name), i.step_name, i.total, i.payment,
+       i.cancelled_at IS NOT NULL
 FROM stock_issue i`+where+`
 ORDER BY i.issued_on DESC, i.code DESC LIMIT $4 OFFSET $5`, append(args, size, (page-1)*size)...)
 	if err != nil {
@@ -466,9 +498,14 @@ ORDER BY i.issued_on DESC, i.code DESC LIMIT $4 OFFSET $5`, append(args, size, (
 			issued  time.Time
 			purpose string
 			total   *int64
+			payment *string
 		)
-		err := row.Scan(&it.Id, &it.Code, &issued, &purpose, &it.Target, &it.StepName, &total, &it.Cancelled)
+		err := row.Scan(&it.Id, &it.Code, &issued, &purpose, &it.Target, &it.StepName, &total, &payment, &it.Cancelled)
 		it.IssuedOn, it.Purpose = date(issued), api.IssuePurpose(purpose)
+		if payment != nil {
+			ps := api.PaymentStatus(*payment)
+			it.Payment = &ps
+		}
 		if total != nil {
 			t := money(*total)
 			it.Total = &t
@@ -495,7 +532,7 @@ ORDER BY i.issued_on DESC, i.code DESC LIMIT $4 OFFSET $5`, append(args, size, (
 	return out, nil
 }
 
-// StaffDebt là công nợ của cán bộ = phiếu bán Ghi nợ − đã thu (FN-13 BR-03), cộng dịch vụ thuê máy Ghi nợ (FN-20 BR-03);
+// StaffDebt là công nợ của thành viên = phiếu bán Ghi nợ − đã thu (FN-13 BR-03), cộng dịch vụ thuê máy Ghi nợ (FN-20 BR-03);
 // phiếu đã hủy không tính.
 func (s *service) StaffDebt(ctx context.Context, htxID, staffID uuid.UUID) (api.StaffDebt, error) {
 	out := api.StaffDebt{StaffId: staffID, Items: []api.DebtItem{}}

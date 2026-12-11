@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"regexp"
@@ -51,6 +52,16 @@ func (r *repository) inTx(ctx context.Context, htxID uuid.UUID, fn func(tx pgx.T
 		return fmt.Errorf("inventory: commit: %w", err)
 	}
 	return nil
+}
+
+// idTaken đổi lỗi trùng khóa chính pkey (id do máy gửi đã thuộc HTX khác) thành CONFLICT; lỗi khác giữ nguyên.
+// Kiểm trùng id trước khi ghi chỉ xem trong HTX của mình, nên id của HTX khác dừng ở đây.
+func idTaken(err error, pkey string) error {
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "23505" && pe.ConstraintName == pkey {
+		return apperr.New(shared.CodeConflict).Wrap(err)
+	}
+	return err
 }
 
 func audit(ctx context.Context, q querier, htxID, actor uuid.UUID, action, entity string, id uuid.UUID, reason *string, before, after any, now time.Time) error {
@@ -109,11 +120,35 @@ WHERE htx_id = $1 AND ($2::uuid[] IS NULL OR material_id = ANY($2)) GROUP BY mat
 	return out, nil
 }
 
-func move(ctx context.Context, tx pgx.Tx, htxID, actor, material uuid.UUID, qty *big.Rat, kind string, doc uuid.UUID, on, now time.Time) error {
-	if _, err := tx.Exec(ctx, `
+const insertMovement = `
 INSERT INTO stock_movement (id, htx_id, material_id, qty, kind, doc_id, moved_on, created_by, created_at)
-VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9)`, uuid.Must(uuid.NewV7()), htxID, material, qty.FloatString(3), kind, doc, on, actor, now); err != nil {
+VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9)`
+
+func move(ctx context.Context, tx pgx.Tx, htxID, actor, material uuid.UUID, qty *big.Rat, kind string, doc uuid.UUID, on, now time.Time) error {
+	if _, err := tx.Exec(ctx, insertMovement, uuid.Must(uuid.NewV7()), htxID, material, qty.FloatString(3), kind, doc, on, actor, now); err != nil {
 		return fmt.Errorf("inventory: ghi biến động kho: %w", err)
+	}
+	return nil
+}
+
+// queueMove xếp một dòng biến động kho vào batch (cùng câu với move).
+func queueMove(b *pgx.Batch, htxID, actor, material uuid.UUID, qty *big.Rat, kind string, doc uuid.UUID, on, now time.Time) {
+	b.Queue(insertMovement, uuid.Must(uuid.NewV7()), htxID, material, qty.FloatString(3), kind, doc, on, actor, now)
+}
+
+// sendBatch gửi b trong tx một lượt và kiểm kết quả từng câu; lỗi bọc với what.
+func sendBatch(ctx context.Context, tx pgx.Tx, b *pgx.Batch, what string) error {
+	br := tx.SendBatch(ctx, b)
+	for range b.Len() {
+		if _, err := br.Exec(); err != nil {
+			if cerr := br.Close(); cerr != nil {
+				err = errors.Join(err, cerr)
+			}
+			return fmt.Errorf("inventory: %s: %w", what, err)
+		}
+	}
+	if err := br.Close(); err != nil {
+		return fmt.Errorf("inventory: %s: %w", what, err)
 	}
 	return nil
 }
@@ -208,12 +243,29 @@ func parseMoney(s string) (int64, bool) {
 	return n, err == nil
 }
 
-// amount = số lượng × đơn giá, làm tròn nửa lên tới đồng (FN-18 BR-01, FN-19 BR-02).
-func amount(qty *big.Rat, price int64) int64 {
+// maxAmount là trần thành tiền và tổng phiếu (đồng), cùng trần với hợp đồng bán; vượt thì báo "Thành tiền quá lớn".
+const maxAmount = 999_999_999_999_999
+
+const amountTooLarge = "Thành tiền quá lớn"
+
+// amount = số lượng × đơn giá, làm tròn nửa lên tới đồng (FN-18 BR-01, FN-19 BR-02); ok = false khi vượt maxAmount.
+func amount(qty *big.Rat, price int64) (int64, bool) {
 	r := new(big.Rat).Mul(qty, new(big.Rat).SetInt64(price))
 	num := new(big.Int).Mul(r.Num(), big.NewInt(2))
 	num.Add(num, r.Denom())
-	return new(big.Int).Quo(num, new(big.Int).Mul(r.Denom(), big.NewInt(2))).Int64()
+	a := new(big.Int).Quo(num, new(big.Int).Mul(r.Denom(), big.NewInt(2)))
+	if !a.IsInt64() || a.Int64() > maxAmount {
+		return 0, false
+	}
+	return a.Int64(), true
+}
+
+// addAmount cộng thành tiền một dòng vào tổng phiếu; ok = false khi tổng vượt maxAmount (hai số đều ≤ trần nên không tràn).
+func addAmount(total, a int64) (int64, bool) {
+	if total+a > maxAmount {
+		return total, false
+	}
+	return total + a, true
 }
 
 func rat(s string) *big.Rat {

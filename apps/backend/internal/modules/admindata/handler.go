@@ -38,9 +38,11 @@ type Handler struct {
 func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerFunc) {
 	a := r.Group("/v1/admin", requireUser, requireAdmin)
 	a.GET("/data/diary/groups", h.diaryGroups)
+	// "/data/diary/export" phải khai tường minh: nếu không gin khớp vào /data/diary/:id (id = "export") và trả 404.
+	a.GET("/data/diary/export", func(c *gin.Context) { h.exportSection(c, api.AdminDataSectionKeyDiary) })
 	a.GET("/data/diary/:id", h.diaryStep)
 	a.GET("/data/:section", h.table)
-	a.GET("/data/:section/export", h.export)
+	a.GET("/data/:section/export", func(c *gin.Context) { h.exportSection(c, sectionParam(c)) })
 	a.POST("/data/reviews", httpx.Write(http.StatusCreated, false, func(c *gin.Context, actor, _ uuid.UUID, in api.ReviewRequestInput) (api.ReviewRequest, error) {
 		return h.svc.RequestReview(c.Request.Context(), actor, in)
 	}))
@@ -86,7 +88,7 @@ func (h *Handler) Register(r gin.IRouter, requireUser, requireAdmin gin.HandlerF
 }
 
 func parseFilter(q *httpx.Query) Filter {
-	f := Filter{HtxID: q.UUID("htxId"), SeasonID: q.UUID("seasonId"), CropID: q.UUID("cropId"), PlanID: q.UUID("planId"),
+	f := Filter{HtxID: q.UUID("htxId"), SeasonID: q.UUID("seasonId"), CropID: q.UUID("cropId"), LivestockID: q.UUID("livestockId"), PlanID: q.UUID("planId"),
 		Group: q.Str("group"), Flag: q.Str("flag"), From: q.Date("from"), To: q.Date("to"), Q: q.Str("q")}
 	if t := q.Str("tab"); t != nil {
 		f.Tab = *t
@@ -113,13 +115,13 @@ func (h *Handler) table(c *gin.Context) {
 
 const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-func (h *Handler) export(c *gin.Context) {
+// exportSection xuất tệp của mục key theo bộ lọc trên query.
+func (h *Handler) exportSection(c *gin.Context, key api.AdminDataSectionKey) {
 	actor, ok := httpx.Actor(c)
 	if !ok {
 		return
 	}
 	q := &httpx.Query{C: c}
-	key := sectionParam(c)
 	f := parseFilter(q)
 	format := ExportFormat("")
 	if v := q.Str("format"); v != nil {

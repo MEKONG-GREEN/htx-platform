@@ -14,7 +14,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
 )
 
-// Tổ (FN-13 luồng phụ, G5-05): tên, tổ trưởng, thành viên là Cán bộ HTX; một cán bộ thuộc nhiều tổ (quyết định 08/12).
+// Tổ (FN-13 luồng phụ, G5-05): tên, tổ trưởng, thành viên là Thành viên HTX; một thành viên thuộc nhiều tổ (quyết định 08/12).
 // Chỉ Quản lý HTX thêm, sửa.
 
 func (s *service) Teams(ctx context.Context, htxID uuid.UUID) (api.TeamList, error) {
@@ -186,7 +186,7 @@ func (r *repository) teamsOf(ctx context.Context, htxID, staffID uuid.UUID) ([]a
 SELECT t.id, t.name FROM team t JOIN team_member m ON m.team_id = t.id
 WHERE t.htx_id = $1 AND m.staff_id = $2 ORDER BY t.name`, htxID, staffID)
 	if err != nil {
-		return nil, fmt.Errorf("staff: đọc tổ của cán bộ: %w", err)
+		return nil, fmt.Errorf("staff: đọc tổ của thành viên: %w", err)
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.TeamRef, error) {
 		var t api.TeamRef
@@ -194,10 +194,32 @@ WHERE t.htx_id = $1 AND m.staff_id = $2 ORDER BY t.name`, htxID, staffID)
 		return t, err
 	})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, fmt.Errorf("staff: đọc tổ của cán bộ: %w", err)
+		return nil, fmt.Errorf("staff: đọc tổ của thành viên: %w", err)
 	}
 	if out == nil {
 		out = []api.TeamRef{}
+	}
+	return out, nil
+}
+
+// qrLotsOf trả mã QR đang hiệu lực của hợp đồng bán thuộc kế hoạch có thành viên tham gia (ChiTietHo "Lô truy xuất
+// có hộ"). Đọc thẳng plan_member, sales_contract, qr_code như production đọc staff_profile để tránh vòng phụ thuộc.
+func (r *repository) qrLotsOf(ctx context.Context, htxID, staffID uuid.UUID) ([]string, error) {
+	rows, err := r.pool.Query(ctx, `
+SELECT q.code FROM qr_code q
+JOIN sales_contract c ON c.id = q.contract_id AND c.htx_id = q.htx_id
+WHERE q.htx_id = $1 AND q.revoked_at IS NULL
+  AND EXISTS (SELECT 1 FROM plan_member m WHERE m.htx_id = $1 AND m.plan_id = c.plan_id AND m.staff_id = $2)
+ORDER BY q.created_at DESC, q.code`, htxID, staffID)
+	if err != nil {
+		return nil, fmt.Errorf("staff: đọc lô truy xuất của thành viên: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("staff: đọc lô truy xuất của thành viên: %w", err)
+	}
+	if out == nil {
+		out = []string{}
 	}
 	return out, nil
 }

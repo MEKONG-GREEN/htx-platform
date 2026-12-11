@@ -1,4 +1,4 @@
-// Package doccode cấp số chứng từ theo HTX: mã Cán bộ HTX CB-0001, đối tác DT-0001 (không theo năm) và phiếu kho
+// Package doccode cấp số chứng từ theo HTX: mã Thành viên HTX TV-0001, đối tác DT-0001 (không theo năm) và phiếu kho
 // PN-2026-0001, PX-2026-0001, KK-2026-0001 (theo năm, FN-18 B2). Bảng doc_counter tăng trong cùng transaction với
 // chứng từ nên rollback thì số không bị nhảy.
 package doccode
@@ -13,7 +13,7 @@ import (
 
 // Loại chứng từ.
 const (
-	Staff     = "CB"
+	Staff     = "TV"
 	Partner   = "DT"
 	Receipt   = "PN"
 	Issue     = "PX"
@@ -26,7 +26,7 @@ const (
 	Weigh      = "CT-PCK"
 )
 
-// Next cấp số tiếp theo. year = 0 với mã không theo năm (CB, DT, HD).
+// Next cấp số tiếp theo. year = 0 với mã không theo năm (TV, DT, HD).
 func Next(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, kind string, year int) (string, error) {
 	var n int
 	if err := tx.QueryRow(ctx, `

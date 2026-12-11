@@ -1,6 +1,6 @@
 // Package weather là lịch thời tiết theo vị trí trụ sở HTX (BRD v1.8 FN-29): lượng mưa thực đo trong tháng, dự
 // báo 7 ngày tới, chi tiết một ngày theo buổi. Nguồn dữ liệu qua interface Provider (nhà cung cấp do Dev Lead chọn,
-// Mục IX.1); hiện có MockProvider cho máy dev. Bản lấy được lưu ở weather_snapshot: còn mới thì dùng lại, không lấy
+// Mục IX.1): MockProvider cho máy dev, OpenMeteoProvider (Open-Meteo.com, gói miễn phí chỉ để thử, G3-06). Bản lấy được lưu ở weather_snapshot: còn mới thì dùng lại, không lấy
 // được bản mới thì trả bản gần nhất kèm thời điểm (luồng ngoại lệ).
 package weather
 
@@ -25,6 +25,7 @@ type Location struct {
 type MonthData struct {
 	Observed []api.WeatherObservedDay `json:"observed"`
 	Forecast []api.WeatherForecastDay `json:"forecast"`
+	Source   api.WeatherSource        `json:"source"`
 }
 
 // DayData là chi tiết một ngày (chưa có tên địa điểm, giờ cập nhật).
@@ -35,10 +36,13 @@ type DayData struct {
 	TempMinC int                `json:"tempMinC"`
 	RainMm   string             `json:"rainMm"`
 	Parts    []api.WeatherPart  `json:"parts"`
+	Source   api.WeatherSource  `json:"source"`
 }
 
 // Provider lấy thời tiết từ nhà cung cấp. Ngày tính theo giờ Việt Nam; today là hôm nay.
 type Provider interface {
+	// Source là nguồn số liệu, app ghi dưới lịch (Open-Meteo bắt buộc ghi nguồn, CC BY 4.0).
+	Source() api.WeatherSource
 	// Month trả mưa thực đo các ngày trước today trong tháng và ForecastDays ngày dự báo từ today.
 	Month(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error)
 	// Day trả chi tiết một ngày; ngày ngoài khoảng có số liệu trả ErrOutOfRange.
@@ -59,5 +63,6 @@ func New(pool *pgxpool.Pool, htxs HtxLocations, provider Provider, logger *slog.
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Handler{svc: &service{repo: &repository{pool: pool}, htxs: htxs, provider: provider, logger: logger, now: now}}
+	return &Handler{svc: &service{repo: &repository{pool: pool}, htxs: htxs, provider: provider, logger: logger, now: now,
+		guard: newFetchGuard(now)}}
 }

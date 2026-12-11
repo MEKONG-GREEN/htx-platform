@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -29,6 +30,9 @@ const (
 	defaultRefreshTTL = 30 * 24 * time.Hour
 	// minJWTSecretLen: HS256 cần khóa ít nhất 256 bit.
 	minJWTSecretLen = 32
+	// sampleJWTSecret là khóa mẫu công khai trong .env.example; production phải từ chối.
+	sampleJWTSecret     = "dev-only-secret-change-me-dev-only-secret"
+	devOnlySecretPrefix = "dev-only"
 )
 
 // Base là cấu hình mọi lệnh đều cần (api, migrate, worker).
@@ -43,10 +47,13 @@ type API struct {
 	Base
 	Port        int
 	CORSOrigins []string
-	Auth        Auth
-	Mail        Mail
+	// TrustedProxies là IP hoặc CIDR của reverse proxy được tin header X-Forwarded-For khi lấy IP client (giới hạn
+	// request theo IP). Biến API_TRUSTED_PROXIES; trống là không tin ai (chỉ ở dev/test; production bắt buộc).
+	TrustedProxies []string
+	Auth           Auth
+	Mail           Mail
 	// WeatherProvider là nguồn thời tiết (FN-29): trống là tắt (API trả WEATHER_UNAVAILABLE), "mock" là số liệu
-	// giả để dev/thử nghiệm (cấm ở production). Nhà cung cấp thật thêm khi chốt.
+	// giả để dev, "openmeteo" là Open-Meteo gói miễn phí (chỉ để thử nghiệm, G3-06). Cả hai cấm ở production.
 	WeatherProvider string
 	// Storage là kho ảnh S3/MinIO (FN-15 ảnh nhật ký, G4-11).
 	Storage Storage
@@ -74,8 +81,9 @@ func (s Storage) Enabled() bool { return s.Endpoint != nil }
 
 // Nguồn thời tiết.
 const (
-	WeatherOff  = ""
-	WeatherMock = "mock"
+	WeatherOff       = ""
+	WeatherMock      = "mock"
+	WeatherOpenMeteo = "openmeteo"
 )
 
 // Mail là cấu hình gửi email qua SMTP. Host trống nghĩa là tắt gửi email (kênh ngoài thiếu cấu hình thì tắt,
@@ -131,7 +139,7 @@ func LoadBase(getenv Getenv) (Base, error) {
 	return b, errors.Join(errs...)
 }
 
-// LoadAPI đọc cấu hình của API: Base cộng API_PORT, API_CORS_ORIGINS, API_JWT_SECRET (bắt buộc),
+// LoadAPI đọc cấu hình của API: Base cộng API_PORT, API_CORS_ORIGINS, API_TRUSTED_PROXIES, API_JWT_SECRET (bắt buộc),
 // API_ACCESS_TOKEN_TTL_SECONDS, API_REFRESH_TOKEN_TTL_DAYS.
 func LoadAPI(getenv Getenv) (API, error) {
 	base, err := LoadBase(getenv)
@@ -166,7 +174,16 @@ func LoadAPI(getenv Getenv) (API, error) {
 		c.CORSOrigins = append(c.CORSOrigins, o)
 	}
 
-	auth, err := loadAuth(getenv)
+	proxies, err := parseTrustedProxies(getenv("API_TRUSTED_PROXIES"), base.Env == EnvProduction)
+	errs = append(errs, err)
+	c.TrustedProxies = proxies
+	if err == nil && len(proxies) == 0 && base.Env == EnvProduction {
+		// Production chạy sau máy chủ web/reverse proxy: không tin proxy nào thì mọi người dùng chung một IP và giới
+		// hạn request theo IP chặn nhầm tất cả (H1).
+		errs = append(errs, errors.New("API_TRUSTED_PROXIES: bắt buộc khi APP_ENV=production, khai IP máy chủ web/reverse proxy để lấy đúng IP người dùng"))
+	}
+
+	auth, err := loadAuth(getenv, base.Env)
 	errs = append(errs, err)
 	c.Auth = auth
 
@@ -195,10 +212,61 @@ func LoadAPI(getenv Getenv) (API, error) {
 			errs = append(errs, errors.New("WEATHER_PROVIDER=mock: không dùng số liệu giả khi APP_ENV=production"))
 		}
 		c.WeatherProvider = w
+	case WeatherOpenMeteo:
+		if base.Env == EnvProduction {
+			errs = append(errs, errors.New("WEATHER_PROVIDER=openmeteo: gói miễn phí Open-Meteo chỉ để thử nghiệm, production cần gói thương mại"))
+		}
+		c.WeatherProvider = w
 	default:
-		errs = append(errs, fmt.Errorf("WEATHER_PROVIDER=%q: chỉ nhận trống hoặc mock", w))
+		errs = append(errs, fmt.Errorf("WEATHER_PROVIDER=%q: chỉ nhận trống, mock hoặc openmeteo", w))
 	}
 	return c, errors.Join(errs...)
+}
+
+// Dải proxy tin cậy rộng nhất được nhận ở production: IPv4 tối thiểu /8, IPv6 tối thiểu /16. Dải rộng hơn (kể cả
+// 0.0.0.0/0, ::/0) là tin mọi nguồn, ai cũng giả được X-Forwarded-For để né giới hạn request theo IP.
+const (
+	minTrustedPrefixV4 = 8
+	minTrustedPrefixV6 = 16
+	ipv4InIPv6Bits     = 96
+)
+
+// parseTrustedProxies đọc danh sách IP/CIDR cách nhau dấu phẩy; mục sai thì báo lỗi (không bỏ qua âm thầm). Ở
+// production chặn dải quá rộng (catchAllPrefix).
+func parseTrustedProxies(raw string, production bool) ([]string, error) {
+	var out []string
+	var errs []error
+	for p := range strings.SplitSeq(raw, ",") {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		prefix, err := netip.ParsePrefix(p)
+		if err != nil {
+			if _, err := netip.ParseAddr(p); err != nil {
+				errs = append(errs, fmt.Errorf("API_TRUSTED_PROXIES: %q phải là IP hoặc CIDR (ví dụ 10.0.0.0/8)", p))
+				continue
+			}
+		} else if production && catchAllPrefix(prefix) {
+			errs = append(errs, fmt.Errorf("API_TRUSTED_PROXIES: %q quá rộng khi APP_ENV=production (IPv4 tối thiểu /%d, IPv6 tối thiểu /%d), "+
+				"chỉ khai IP hoặc dải của máy chủ web/reverse proxy", p, minTrustedPrefixV4, minTrustedPrefixV6))
+			continue
+		}
+		out = append(out, p)
+	}
+	return out, errors.Join(errs...)
+}
+
+// catchAllPrefix báo dải rộng hơn /8 (IPv4, kể cả IPv4 viết dạng ::ffff:a.b.c.d) hoặc /16 (IPv6).
+func catchAllPrefix(p netip.Prefix) bool {
+	switch {
+	case p.Addr().Is4():
+		return p.Bits() < minTrustedPrefixV4
+	case p.Addr().Is4In6():
+		return p.Bits()-ipv4InIPv6Bits < minTrustedPrefixV4
+	default:
+		return p.Bits() < minTrustedPrefixV6
+	}
 }
 
 // loadStorage đọc S3_ENDPOINT, S3_PUBLIC_ENDPOINT, S3_BUCKET, S3_REGION (mặc định us-east-1), S3_ACCESS_KEY,
@@ -279,7 +347,7 @@ func loadMail(getenv Getenv) (Mail, error) {
 	return m, errors.Join(errs...)
 }
 
-func loadAuth(getenv Getenv) (Auth, error) {
+func loadAuth(getenv Getenv, env string) (Auth, error) {
 	var errs []error
 	a := Auth{AccessTTL: defaultAccessTTL, RefreshTTL: defaultRefreshTTL}
 
@@ -287,6 +355,8 @@ func loadAuth(getenv Getenv) (Auth, error) {
 	secret := strings.TrimSpace(getenv("API_JWT_SECRET"))
 	if len(secret) < minJWTSecretLen {
 		errs = append(errs, fmt.Errorf("API_JWT_SECRET: bắt buộc, ít nhất %d ký tự (máy dev: nạp .env ở gốc repo)", minJWTSecretLen))
+	} else if env == EnvProduction && isSampleJWTSecret(secret) {
+		errs = append(errs, errors.New("API_JWT_SECRET: không dùng khóa mẫu dev-only khi APP_ENV=production, sinh khóa ngẫu nhiên"))
 	} else {
 		a.JWTSecret = []byte(secret)
 	}
@@ -308,6 +378,11 @@ func loadAuth(getenv Getenv) (Auth, error) {
 		}
 	}
 	return a, errors.Join(errs...)
+}
+
+// isSampleJWTSecret nhận ra khóa mẫu công khai của .env.example (hoặc khóa bắt đầu bằng "dev-only").
+func isSampleJWTSecret(secret string) bool {
+	return secret == sampleJWTSecret || strings.HasPrefix(strings.ToLower(secret), devOnlySecretPrefix)
 }
 
 // parseLevel nhận tên mức log của slog và tên quen dùng khác (trace, fatal) cho biến API_LOG_LEVEL.

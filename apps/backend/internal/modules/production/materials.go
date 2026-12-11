@@ -15,7 +15,7 @@ import (
 )
 
 // Dữ liệu kế hoạch cho module khác (G5): kho vật tư cần bước quy trình và định mức vật tư (FN-19 B3, FN-17 BR-04),
-// Cán bộ HTX cần kế hoạch trên thửa phụ trách (FN-13 luồng phụ).
+// Thành viên HTX cần kế hoạch đã tham gia (FN-13 luồng phụ).
 
 // StocktakeChecker trả có lần kiểm kê đã lưu trong khoảng [from, to] (FN-17 BR-05). Module kho vật tư thỏa.
 type StocktakeChecker interface {
@@ -72,19 +72,16 @@ GROUP BY dm.material_id`, htxID, planID)
 	return out, nil
 }
 
-// PlansOnParcels trả kế hoạch có dùng một trong các thửa, mới nhất trước.
-func (s *service) PlansOnParcels(ctx context.Context, htxID uuid.UUID, parcelIDs []uuid.UUID) ([]api.StaffPlan, error) {
+// PlansOfMember trả kế hoạch Thành viên HTX tham gia, mới nhất trước.
+func (s *service) PlansOfMember(ctx context.Context, htxID, staffID uuid.UUID) ([]api.StaffPlan, error) {
 	out := []api.StaffPlan{}
-	if len(parcelIDs) == 0 {
-		return out, nil
-	}
 	rows, err := s.repo.pool.Query(ctx, `
 SELECT p.id, p.crop_name, p.variety_name, p.season_kind, p.season_year, p.status
 FROM plan p
-WHERE p.htx_id = $1 AND EXISTS (SELECT 1 FROM plan_parcel pp WHERE pp.plan_id = p.id AND pp.htx_id = $1 AND pp.parcel_id = ANY($2))
-ORDER BY p.season_year DESC, p.starts_on DESC, p.crop_name`, htxID, parcelIDs)
+WHERE p.htx_id = $1 AND EXISTS (SELECT 1 FROM plan_member m WHERE m.plan_id = p.id AND m.htx_id = $1 AND m.staff_id = $2)
+ORDER BY p.season_year DESC, p.starts_on DESC, p.crop_name`, htxID, staffID)
 	if err != nil {
-		return nil, fmt.Errorf("production: đọc kế hoạch theo thửa: %w", err)
+		return nil, fmt.Errorf("production: đọc kế hoạch của thành viên: %w", err)
 	}
 	for rows.Next() {
 		var (
@@ -92,20 +89,20 @@ ORDER BY p.season_year DESC, p.starts_on DESC, p.crop_name`, htxID, parcelIDs)
 			kind, status string
 		)
 		if err := rows.Scan(&p.Id, &p.CropName, &p.VarietyName, &kind, &p.SeasonYear, &status); err != nil {
-			return nil, fmt.Errorf("production: đọc kế hoạch theo thửa: %w", err)
+			return nil, fmt.Errorf("production: đọc kế hoạch của thành viên: %w", err)
 		}
 		p.SeasonKind, p.Status = api.SeasonKind(kind), api.PlanStatus(status)
 		out = append(out, p)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("production: đọc kế hoạch theo thửa: %w", err)
+		return nil, fmt.Errorf("production: đọc kế hoạch của thành viên: %w", err)
 	}
 	return out, nil
 }
 
 func (r *repository) materialPlans(ctx context.Context, htxID uuid.UUID, planID *uuid.UUID, includeClosed bool) ([]api.PlanOption, error) {
 	rows, err := r.pool.Query(ctx, `
-SELECT id, crop_name, variety_name, season_kind, season_year, area_ha::text, status FROM plan
+SELECT id, kind, head_count, crop_name, variety_name, season_kind, season_year, area_ha::text, status FROM plan
 WHERE htx_id = $1 AND ($2::uuid IS NULL OR id = $2) AND ($3 OR status <> 'closed')
 ORDER BY season_year DESC, starts_on DESC, crop_name, variety_name`, htxID, planID, includeClosed)
 	if err != nil {
@@ -118,7 +115,7 @@ ORDER BY season_year DESC, starts_on DESC, crop_name, variety_name`, htxID, plan
 			p            api.PlanOption
 			kind, status string
 		)
-		if err := rows.Scan(&p.Id, &p.CropName, &p.VarietyName, &kind, &p.SeasonYear, &p.AreaHa, &status); err != nil {
+		if err := rows.Scan(&p.Id, &p.Kind, &p.HeadCount, &p.CropName, &p.VarietyName, &kind, &p.SeasonYear, &p.AreaHa, &status); err != nil {
 			return nil, fmt.Errorf("production: đọc kế hoạch: %w", err)
 		}
 		p.SeasonKind, p.Status, p.AreaHa, p.Steps = api.SeasonKind(kind), api.PlanStatus(status), fmtQty(rat(p.AreaHa)), []api.PlanStepOption{}
@@ -161,7 +158,8 @@ WHERE htx_id = $1 AND plan_id = ANY($2) ORDER BY plan_id, position`, htxID, ids)
 		st.DueOn = date(due)
 		st.Materials = make([]api.PlanStepMaterial, 0, len(mats))
 		for _, m := range mats {
-			// Định mức = lượng/ha × diện tích kế hoạch (FN-04 BR-02).
+			// Định mức = lượng/ha × diện tích kế hoạch (FN-04 BR-02). Kế hoạch vật nuôi không có diện tích nên định mức là 0:
+			// màn không gợi ý số lượng theo ha cho kế hoạch vật nuôi.
 			norm := new(big.Rat).Mul(rat(m.QtyPerHa), area)
 			st.Materials = append(st.Materials, api.PlanStepMaterial{
 				MaterialId: m.MaterialId, MaterialName: m.MaterialName, Unit: m.Unit, QtyPerHa: fmtQty(rat(m.QtyPerHa)), Norm: fmtQty(norm),
@@ -195,4 +193,9 @@ func (s *service) requireStocktake(ctx context.Context, q querier, htxID, season
 		return apperr.New(shared.CodeStocktakeRequired)
 	}
 	return nil
+}
+
+// PlanMembers trả thành viên tham gia của các kế hoạch.
+func (s *service) PlanMembers(ctx context.Context, htxID uuid.UUID, planIDs []uuid.UUID) (map[uuid.UUID][]api.PlanMember, error) {
+	return s.repo.planMembers(ctx, s.repo.pool, htxID, planIDs)
 }

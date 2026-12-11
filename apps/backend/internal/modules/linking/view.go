@@ -36,7 +36,7 @@ func (s *service) View(ctx context.Context, htxID uuid.UUID, a Actor, id uuid.UU
 		return api.LinkView{}, apperr.New(shared.CodeForbidden)
 	case r.eff != string(api.LinkStatusActive) || !r.ownerActive || !r.ownerModule || !r.viewerModule:
 		return api.LinkView{}, apperr.New(shared.CodeLinkStatus)
-	case !r.granted || !slices.Contains(r.types, string(typ)):
+	case !slices.Contains(r.types, string(typ)):
 		return api.LinkView{}, apperr.New(shared.CodeForbidden)
 	}
 	out := api.LinkView{Link: s.toAPI(r, htxID, a), Type: typ, Rows: []api.LinkRow{}, Lots: []api.LinkLot{}}

@@ -4,7 +4,7 @@
 //     bán (BR-02, AC-01). Hai bên ký: Quản lý HTX ký trên app (BR-07), bên mua ký qua link email + OTP, không cần tài
 //     khoản (AC-02). Đủ hai chữ ký thì Đã ký, bản PDF có chữ ký gửi email hai bên. Sửa hợp đồng Đã ký thì về Chờ ký
 //     (BR-03, AC-03). Hủy hợp đồng đã ký cần bên mua xác nhận qua link (G6-09). "Đã giao đủ" → Hoàn thành (BR-06).
-//   - FN-23 Thu gom rơm: phiếu CT-TG theo thửa, 6 bước, phiếu cân CT-PCK theo điểm tập kết, cuộn mẫu, duyệt lô.
+//   - FN-23 Thu gom rơm: phiếu CT-TG theo thành viên tham gia kế hoạch, 6 bước, phiếu cân CT-PCK theo điểm tập kết, cuộn mẫu, duyệt lô.
 //   - FN-24 Bảng giá phụ phẩm theo tỉnh của HTX (chỉ đọc).
 //
 // Link ký và OTP chỉ lưu HMAC; không ghi log mã link, OTP, email. Email gửi sau khi commit (như G2, tới khi có outbox).
@@ -32,6 +32,7 @@ type Plans interface {
 	SalesPlans(ctx context.Context, htxID uuid.UUID) ([]production.SalesPlan, error)
 	SalesPlan(ctx context.Context, htxID, id uuid.UUID) (production.SalesPlan, error)
 	CurrentSeason(ctx context.Context, htxID uuid.UUID) (*api.SeasonWindow, error)
+	PlanMembers(ctx context.Context, htxID uuid.UUID, planIDs []uuid.UUID) (map[uuid.UUID][]api.PlanMember, error)
 }
 
 // Catalog là phần danh mục module cần; catalog.Service thỏa.
@@ -47,12 +48,6 @@ type Catalog interface {
 type Htx interface {
 	Profile(ctx context.Context, htxID uuid.UUID, canEdit bool) (api.HtxProfile, error)
 	ManagerIDs(ctx context.Context, htxID uuid.UUID) ([]uuid.UUID, error)
-}
-
-// Staff là phần Cán bộ HTX module cần; staff.Service thỏa.
-type Staff interface {
-	ParcelOptions(ctx context.Context, htxID uuid.UUID) (api.StaffParcelOptionList, error)
-	UserIDs(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 }
 
 // Notifier tạo thông báo; notification.Service thỏa. Nil là không gửi.
@@ -78,7 +73,6 @@ type Deps struct {
 	Plans   Plans
 	Catalog Catalog
 	Htx     Htx
-	Staff   Staff
 	Notify  Notifier
 	Mailer  mail.Sender
 	Storage Storage
@@ -106,7 +100,7 @@ func New(d Deps) *Handler {
 	}
 	m := hmac.New(sha256.New, d.Secret)
 	m.Write([]byte("htx/contract-link"))
-	return &Handler{svc: &service{repo: &repository{pool: d.Pool}, plans: d.Plans, cat: d.Catalog, htx: d.Htx, staff: d.Staff,
+	return &Handler{svc: &service{repo: &repository{pool: d.Pool}, plans: d.Plans, cat: d.Catalog, htx: d.Htx,
 		notify: d.Notify, mailer: d.Mailer, store: d.Storage, qr: d.Qr, logger: d.Logger, key: m.Sum(nil), web: d.WebURL, now: d.Now,
 		dispatch: d.Dispatch}}
 }

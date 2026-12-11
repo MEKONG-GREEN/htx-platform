@@ -43,13 +43,19 @@ SELECT (SELECT count(*) FROM htx WHERE status = 'active'),
 		if out.PlanAreaHa, out.Sowing, err = s.sowing(ctx, season.Id); err != nil {
 			return out, err
 		}
+		if err := s.pool.QueryRow(ctx, `
+SELECT count(*), COALESCE(sum(head_count), 0) FROM plan WHERE season_id = $1 AND kind = 'livestock'`, season.Id).
+			Scan(&out.LivestockPlans, &out.LivestockHeads); err != nil {
+			return out, fmt.Errorf("admindata: đếm kế hoạch vật nuôi: %w", err)
+		}
 	}
 	out.Activities, err = s.activities(ctx, nil, dashboardActivities)
 	return out, err
 }
 
 // sowing là diện tích kế hoạch của mùa (AC-01: mọi kế hoạch của mọi HTX) và % xuống giống theo HTX (G8-01: bước nhật ký
-// đầu tiên đã xác nhận, diện tích của bước hoặc của kế hoạch).
+// đầu tiên đã xác nhận, diện tích của bước hoặc của kế hoạch). Chỉ kế hoạch cây trồng: kế hoạch vật nuôi không xuống
+// giống, không có diện tích.
 func (s *service) sowing(ctx context.Context, seasonID uuid.UUID) (string, []api.AdminSowingHtx, error) {
 	rows, err := s.pool.Query(ctx, `
 WITH first AS (
@@ -60,7 +66,7 @@ WITH first AS (
 SELECT h.id, h.name, sum(p.area_ha)::text,
        COALESCE(sum(COALESCE(f.area_ha, p.area_ha)) FILTER (WHERE f.status = 'confirmed' AND f.done_on <= $2), 0)::text
 FROM plan p JOIN htx h ON h.id = p.htx_id LEFT JOIN first f ON f.plan_id = p.id
-WHERE p.season_id = $1
+WHERE p.season_id = $1 AND p.kind = 'crop'
 GROUP BY h.id, h.name ORDER BY h.name`, seasonID, vnToday(s.now()))
 	if err != nil {
 		return "", nil, fmt.Errorf("admindata: đọc xuống giống: %w", err)
@@ -183,10 +189,10 @@ WHERE m.htx_id = $1 GROUP BY m.material_id`, htxID)
 
 func (s *service) overviewPlans(ctx context.Context, htxID, seasonID uuid.UUID, today time.Time, out *api.HtxOverview) error {
 	rows, err := s.pool.Query(ctx, `
-SELECT p.id, p.crop_name || ' · ' || p.variety_name, p.variety_name, p.area_ha::text,
+SELECT p.id, p.crop_name || ' · ' || p.variety_name, p.variety_name, p.area_ha::text, COALESCE(p.head_count, 0),
        count(d.id) FILTER (WHERE d.status = 'confirmed'), count(d.id),
        count(d.id) FILTER (WHERE d.due_on <= $3), count(d.id) FILTER (WHERE d.due_on <= $3 AND d.status = 'confirmed'),
-       count(d.id) FILTER (WHERE d.status = 'confirmed' AND d.done_on <= d.due_on)
+       count(d.id) FILTER (WHERE d.status = 'confirmed' AND (d.due_until IS NULL OR d.done_on <= d.due_until))
 FROM plan p LEFT JOIN diary_step d ON d.plan_id = p.id AND d.htx_id = p.htx_id
 WHERE p.htx_id = $1 AND p.season_id = $2
 GROUP BY p.id ORDER BY p.starts_on, p.id`, htxID, seasonID, today)
@@ -202,11 +208,13 @@ GROUP BY p.id ORDER BY p.starts_on, p.id`, htxID, seasonID, today)
 			p                   api.HtxPlanProgress
 			variety, a          string
 			due, dueDone, early int
+			heads               int
 		)
-		if err := rows.Scan(&p.PlanId, &p.Label, &variety, &a, &p.Done, &p.Total, &due, &dueDone, &early); err != nil {
+		if err := rows.Scan(&p.PlanId, &p.Label, &variety, &a, &heads, &p.Done, &p.Total, &due, &dueDone, &early); err != nil {
 			return fmt.Errorf("admindata: đọc kế hoạch HTX: %w", err)
 		}
 		out.Plans++
+		out.LivestockHeads += heads
 		area.Add(area, rat(a))
 		if !seen[variety] {
 			seen[variety] = true

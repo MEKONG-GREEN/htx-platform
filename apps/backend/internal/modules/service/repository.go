@@ -112,14 +112,22 @@ func parseMoney(s string) (int64, bool) {
 	return n, err == nil && n >= 0
 }
 
-// amount = số lượng × đơn giá, làm tròn đồng (BR-01).
-func amount(qty *big.Rat, price int64) int64 {
+// maxAmount là trần thành tiền (đồng), cùng trần với hợp đồng bán; vượt thì báo "Thành tiền quá lớn".
+const maxAmount = 999_999_999_999_999
+
+const amountTooLarge = "Thành tiền quá lớn"
+
+// amount = số lượng × đơn giá, làm tròn đồng (BR-01); ok = false khi vượt maxAmount.
+func amount(qty *big.Rat, price int64) (int64, bool) {
 	v := new(big.Rat).Mul(qty, new(big.Rat).SetInt64(price))
 	q, r := new(big.Int).QuoRem(v.Num(), v.Denom(), new(big.Int))
 	if new(big.Int).Mul(r, big.NewInt(2)).Cmp(v.Denom()) >= 0 {
 		q.Add(q, big.NewInt(1))
 	}
-	return q.Int64()
+	if !q.IsInt64() || q.Int64() > maxAmount {
+		return 0, false
+	}
+	return q.Int64(), true
 }
 
 func rat(s string) *big.Rat {

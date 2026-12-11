@@ -61,22 +61,46 @@ API nghe cổng `API_PORT` (mặc định 4000). Kiểm tra: `curl -s localhost:
 
 ## Biến môi trường
 
-| Biến                             | Bắt buộc              | Ý nghĩa                                                                               |
-| -------------------------------- | --------------------- | ------------------------------------------------------------------------------------- |
-| `APP_ENV`                        | không (`development`) | `development` (log dạng chữ), `test`, `production` (log JSON, bắt buộc đủ biến)       |
-| `API_DATABASE_URL`               | có                    | `postgresql://user:pass@host:port/db`                                                 |
-| `API_PORT`                       | không (4000)          | Cổng HTTP                                                                             |
-| `API_CORS_ORIGINS`               | có khi production     | Origin được gọi API từ trình duyệt, cách nhau dấu phẩy; không nhận `*`                |
-| `API_LOG_LEVEL`                  | không (`info`)        | `trace`/`debug`, `info`, `warn`, `error`/`fatal`                                      |
-| `API_JWT_SECRET`                 | có                    | Khóa ký access token (HS256), ít nhất 32 ký tự; cũng dùng để dẫn khóa băm OTP         |
-| `API_ACCESS_TOKEN_TTL_SECONDS`   | không (900)           | Hạn access token, 60–3600 giây                                                        |
-| `API_REFRESH_TOKEN_TTL_DAYS`     | không (30)            | Hạn refresh token, 1–365 ngày                                                         |
-| `SMTP_HOST`                      | không                 | Máy chủ SMTP gửi OTP; trống thì tắt gửi email (quên mật khẩu trả `EMAIL_UNAVAILABLE`) |
-| `SMTP_PORT`                      | không (587)           | Cổng SMTP; dùng STARTTLS khi máy chủ hỗ trợ                                           |
-| `SMTP_FROM`                      | có khi có `SMTP_HOST` | Người gửi, ví dụ `App HTX <no-reply@ten-mien>`                                        |
-| `SMTP_USERNAME`, `SMTP_PASSWORD` | không                 | Đăng nhập SMTP; phải có cả hai hoặc bỏ trống cả hai                                   |
+| Biến                             | Bắt buộc              | Ý nghĩa                                                                                     |
+| -------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
+| `APP_ENV`                        | không (`development`) | `development` (log dạng chữ), `test`, `production` (log JSON, bắt buộc đủ biến)             |
+| `API_DATABASE_URL`               | có                    | `postgresql://user:pass@host:port/db`                                                       |
+| `API_PORT`                       | không (4000)          | Cổng HTTP                                                                                   |
+| `API_CORS_ORIGINS`               | có khi production     | Origin được gọi API từ trình duyệt, cách nhau dấu phẩy; không nhận `*`                      |
+| `API_LOG_LEVEL`                  | không (`info`)        | `trace`/`debug`, `info`, `warn`, `error`/`fatal`                                            |
+| `API_TRUSTED_PROXIES`            | có khi production     | IP/CIDR reverse proxy được tin `X-Forwarded-For`, cách nhau dấu phẩy; trống là không tin ai |
+| `API_JWT_SECRET`                 | có                    | Khóa ký access token (HS256), ít nhất 32 ký tự; cũng dùng để dẫn khóa băm OTP               |
+| `API_ACCESS_TOKEN_TTL_SECONDS`   | không (900)           | Hạn access token, 60–3600 giây                                                              |
+| `API_REFRESH_TOKEN_TTL_DAYS`     | không (30)            | Hạn refresh token, 1–365 ngày                                                               |
+| `SMTP_HOST`                      | không                 | Máy chủ SMTP gửi OTP; trống thì tắt gửi email (quên mật khẩu trả `EMAIL_UNAVAILABLE`)       |
+| `SMTP_PORT`                      | không (587)           | Cổng SMTP; dùng STARTTLS khi máy chủ hỗ trợ                                                 |
+| `SMTP_FROM`                      | có khi có `SMTP_HOST` | Người gửi, ví dụ `App HTX <no-reply@ten-mien>`                                              |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | không                 | Đăng nhập SMTP; phải có cả hai hoặc bỏ trống cả hai                                         |
 
 Sai hoặc thiếu biến thì lệnh dừng ngay và in tên biến (không in giá trị). DB không kết nối được lúc khởi động thì `api` dừng.
+
+## Giới hạn request
+
+Chống dội request và dò mật khẩu (mỗi lần đăng nhập băm Argon2id ~19 MiB). Bộ đếm nằm trong bộ nhớ từng tiến trình
+API (`internal/platform/ratelimit`); vượt giới hạn trả `429 RATE_LIMITED` kèm header `Retry-After` (giây).
+
+| Endpoint                                               | Giới hạn              | Khóa                     | Hằng số                                      |
+| ------------------------------------------------------ | --------------------- | ------------------------ | -------------------------------------------- |
+| `POST /v1/auth/login`                                  | 20 lần/phút           | IP client                | `httpserver.LoginPerIPPerMinute`             |
+| `POST /v1/auth/login`                                  | 5 lần/phút            | SĐT chuẩn hóa            | `auth.LoginPerAccountPerMinute`              |
+| `POST /v1/auth/refresh`                                | 60 lần/phút           | IP client                | `httpserver.RefreshPerIPPerMinute`           |
+| `POST /v1/auth/password/forgot`, `verify-otp`, `reset` | 10 lần/phút mỗi route | IP client                | `httpserver.PasswordPerIPPerMinute`          |
+| `POST /v1/auth/password/forgot`                        | 3 lần/10 phút         | SĐT hoặc email chuẩn hóa | `auth.ForgotPasswordPerAccount`, `...Window` |
+| `/v1/public/...` (truy xuất QR, link hợp đồng)         | 60 lần/phút           | IP client                | `httpserver.PublicPerIPPerMinute`            |
+
+- IP client là `c.ClientIP()`: chỉ đọc `X-Forwarded-For` khi request đến từ proxy trong `API_TRUSTED_PROXIES`.
+- Production: máy chủ web (Next.js) gọi API thay trình duyệt và chuyển IP người dùng qua `X-Forwarded-For`, nên
+  `API_TRUSTED_PROXIES` phải có IP máy chủ web (và reverse proxy nếu có). Thiếu biến này khi `APP_ENV=production`
+  thì `api` dừng lúc khởi động; nếu không, mọi người dùng chung một quota IP.
+- Đăng nhập sai 5 lần thì khóa 15 phút; kiểm khóa, so mật khẩu và ghi lần sai chạy trong một transaction giữ khóa
+  dòng user (`SELECT ... FOR UPDATE`), nên lần thử song song không vượt được 5 lần.
+- Tối đa 8 lần băm mật khẩu chạy cùng lúc (`maxConcurrentHashes`); chờ quá 10 giây trả `RATE_LIMITED`.
+- Test dựng router không truyền `RateLimits` và `auth.Deps.AccountRateLimit` thì không giới hạn; `cmd/api` bật cả hai.
 
 ## Kiểm tra trước khi commit
 

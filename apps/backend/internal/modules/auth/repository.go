@@ -28,15 +28,17 @@ type userRecord struct {
 	FailedLoginCount   int
 	LockedUntil        *time.Time
 	MustChangePassword bool
+	// LastLoginAt: lần đăng nhập bằng mật khẩu gần nhất (Login); nil khi chưa đăng nhập lần nào.
+	LastLoginAt *time.Time
 }
 
 const userColumns = `id, full_name, phone, email, password_hash, is_platform_admin, status = 'active',
-       failed_login_count, locked_until, must_change_password`
+       failed_login_count, locked_until, must_change_password, last_login_at`
 
 func scanUser(row pgx.Row) (*userRecord, error) {
 	var u userRecord
 	err := row.Scan(&u.ID, &u.FullName, &u.Phone, &u.Email, &u.PasswordHash, &u.IsPlatformAdmin, &u.Active,
-		&u.FailedLoginCount, &u.LockedUntil, &u.MustChangePassword)
+		&u.FailedLoginCount, &u.LockedUntil, &u.MustChangePassword, &u.LastLoginAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -58,10 +60,15 @@ func (r *repository) userByID(ctx context.Context, id uuid.UUID) (*userRecord, e
 	return scanUser(r.pool.QueryRow(ctx, `SELECT `+userColumns+` FROM "user" WHERE id = $1`, id))
 }
 
-// recordFailedLogin tăng số lần sai trong một câu lệnh (không mất lượt khi nhiều request song song);
-// đủ maxFailed thì khóa tới lockUntil và đếm lại từ 0. Trả locked và số lần thử còn lại. Khóa cũ đã hết hạn
-// (locked_until <= now) không tính là đang khóa.
-func (r *repository) recordFailedLogin(ctx context.Context, id uuid.UUID, maxFailed int, lockUntil, now time.Time) (locked bool, remaining int, err error) {
+// userForLogin đọc user và khóa dòng (FOR UPDATE) trong tx: các lần kiểm mật khẩu song song vào cùng tài khoản
+// chạy lần lượt, lần sau thấy số lần sai và khóa của lần trước (H6).
+func userForLogin(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*userRecord, error) {
+	return scanUser(tx.QueryRow(ctx, `SELECT `+userColumns+` FROM "user" WHERE id = $1 FOR UPDATE`, id))
+}
+
+// recordFailedLogin tăng số lần sai; đủ maxFailed thì khóa tới lockUntil và đếm lại từ 0. Trả locked và số lần thử
+// còn lại. Khóa cũ đã hết hạn (locked_until <= now) không tính là đang khóa. Gọi trong tx đã khóa dòng user.
+func recordFailedLogin(ctx context.Context, tx pgx.Tx, id uuid.UUID, maxFailed int, lockUntil, now time.Time) (locked bool, remaining int, err error) {
 	const q = `
 UPDATE "user" SET
   failed_login_count = CASE WHEN failed_login_count + 1 >= $2 THEN 0 ELSE failed_login_count + 1 END,
@@ -70,14 +77,14 @@ UPDATE "user" SET
 WHERE id = $1
 RETURNING locked_until IS NOT NULL AND locked_until > $4, failed_login_count`
 	var count int
-	if err := r.pool.QueryRow(ctx, q, id, maxFailed, lockUntil, now).Scan(&locked, &count); err != nil {
+	if err := tx.QueryRow(ctx, q, id, maxFailed, lockUntil, now).Scan(&locked, &count); err != nil {
 		return false, 0, fmt.Errorf("auth: ghi lần đăng nhập sai: %w", err)
 	}
 	return locked, maxFailed - count, nil
 }
 
-func (r *repository) resetFailedLogins(ctx context.Context, id uuid.UUID, now time.Time) error {
-	_, err := r.pool.Exec(ctx, `UPDATE "user" SET failed_login_count = 0, locked_until = NULL, updated_at = $2 WHERE id = $1`, id, now)
+func resetFailedLogins(ctx context.Context, tx pgx.Tx, id uuid.UUID, now time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE "user" SET failed_login_count = 0, locked_until = NULL, updated_at = $2 WHERE id = $1`, id, now)
 	if err != nil {
 		return fmt.Errorf("auth: xóa đếm đăng nhập sai: %w", err)
 	}

@@ -2,6 +2,7 @@ package sales
 
 import (
 	"context"
+	"fmt"
 	"sort"
 
 	"github.com/google/uuid"
@@ -43,11 +44,11 @@ func (s *service) Prices(ctx context.Context, htxID uuid.UUID) (api.PriceBoard, 
 		}
 		prices = list.Items
 	}
-	return priceBoard(out, byproducts.Items, prices, vnToday(s.now()).Format("2006-01-02")), nil
+	return priceBoard(out, byproducts.Items, prices, vnToday(s.now()).Format("2006-01-02"))
 }
 
 // priceBoard gom giá theo (loại phụ phẩm, điểm giao). today dạng yyyy-MM-dd.
-func priceBoard(out api.PriceBoard, byproducts []api.Byproduct, prices []api.ByproductPrice, today string) api.PriceBoard {
+func priceBoard(out api.PriceBoard, byproducts []api.Byproduct, prices []api.ByproductPrice, today string) (api.PriceBoard, error) {
 	type key struct {
 		id    uuid.UUID
 		point api.DeliveryPoint
@@ -86,7 +87,10 @@ func priceBoard(out api.PriceBoard, byproducts []api.Byproduct, prices []api.Byp
 			if n := len(past); n > 0 {
 				item.Current = point(past[n-1])
 				if n > 1 {
-					t := trend(mustInt(past[n-1].Price), mustInt(past[n-2].Price))
+					t, err := priceTrend(past[n-1], past[n-2])
+					if err != nil {
+						return out, err
+					}
 					item.Trend = &t
 				}
 				for _, p := range past[max(0, n-priceHistory):] {
@@ -99,7 +103,20 @@ func priceBoard(out api.PriceBoard, byproducts []api.Byproduct, prices []api.Byp
 			out.Items = append(out.Items, api.PriceItem{ByproductId: b.Id, Name: b.Name, Unit: b.Unit, History: []api.PricePoint{}})
 		}
 	}
-	return out
+	return out, nil
+}
+
+// priceTrend so giá hiện tại với lần giá trước; giá sai định dạng báo lỗi thay vì coi là 0.
+func priceTrend(cur, prev api.ByproductPrice) (api.PriceTrend, error) {
+	c, err := moneyInt(cur.Price)
+	if err != nil {
+		return "", fmt.Errorf("sales: giá phụ phẩm hiện tại: %w", err)
+	}
+	p, err := moneyInt(prev.Price)
+	if err != nil {
+		return "", fmt.Errorf("sales: giá phụ phẩm lần trước: %w", err)
+	}
+	return trend(c, p), nil
 }
 
 // trend là biến động so với lần giá trước (FN-24 B2): ▲ / ▼ / =.

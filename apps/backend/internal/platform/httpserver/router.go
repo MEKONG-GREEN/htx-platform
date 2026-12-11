@@ -3,6 +3,7 @@
 package httpserver
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -20,6 +21,11 @@ const maxBodyBytes = 1 << 20
 type Options struct {
 	Logger      *slog.Logger
 	CORSOrigins []string
+	// TrustedProxies là IP/CIDR của reverse proxy được tin X-Forwarded-For (API_TRUSTED_PROXIES); rỗng là không tin
+	// ai, IP client là địa chỉ kết nối.
+	TrustedProxies []string
+	// RateLimits là giới hạn theo IP; rỗng là không giới hạn (test). cmd/api truyền DefaultRateLimits().
+	RateLimits []RateLimit
 }
 
 // NewRouter trả router có middleware chung; module tự đăng ký route của mình lên đó.
@@ -28,8 +34,11 @@ func NewRouter(opts Options) *gin.Engine {
 	r := gin.New()
 	r.HandleMethodNotAllowed = false
 	r.ContextWithFallback = true
-	// Không tin X-Forwarded-For từ client; reverse proxy phía trước tự ghi log IP.
-	_ = r.SetTrustedProxies(nil)
+	// Chỉ tin X-Forwarded-For từ proxy khai báo; không khai thì không tin ai (client tự ghi header để né giới hạn).
+	// Cấu hình đã kiểm lúc khởi động (config.LoadAPI), sai ở đây là lỗi lập trình.
+	if err := r.SetTrustedProxies(opts.TrustedProxies); err != nil {
+		panic(fmt.Sprintf("httpserver: TrustedProxies không hợp lệ: %v", err))
+	}
 
 	r.Use(
 		requestID(),
@@ -38,6 +47,7 @@ func NewRouter(opts Options) *gin.Engine {
 		cors(opts.CORSOrigins),
 		bodyLimit(maxBodyBytes),
 		writeErrors(opts.Logger),
+		rateLimitByIP(opts.RateLimits),
 	)
 	r.NoRoute(func(c *gin.Context) {
 		_ = c.Error(apperr.New(shared.CodeNotFound))

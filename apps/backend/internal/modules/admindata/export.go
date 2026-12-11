@@ -11,6 +11,7 @@ import (
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auditlog"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/vnfmt"
 )
 
 // ExportFormat là định dạng tệp xuất.
@@ -33,8 +34,9 @@ var statusLabels = map[string]string{
 	"module_off": "Module QR tắt", "none": "Chưa tạo", "low": "Sắp hết", "out": "Đã dùng hết",
 	"paid": "Đã thu", "unpaid": "Chưa thu", "new": "Mới giao", "received": "Đã nhận", "submitted": "Chờ duyệt", "approved": "Xong",
 	"ton": "tấn", "kg": "kg", "fruit": "trái", "bunch": "bó",
-	"plan": "Cấp cho kế hoạch", "sale": "Bán cho Cán bộ HTX", "other": "Khác",
+	"plan": "Cấp cho kế hoạch", "sale": "Bán cho Thành viên HTX", "other": "Khác",
 	"fertilizer": "Phân bón", "pesticide": "Thuốc BVTV", "seed": "Giống", "fuel": "Nhiên liệu", "collection": "Vật tư thu gom",
+	"feed": "Thức ăn", "vet_medicine": "Vắc-xin/Thuốc",
 	"purchase": "Mua", "supplied": "Mekong Green cấp", "support": "Hỗ trợ",
 	"material": "Vật tư", "plow": "Cày, xới", "pump": "Bơm nước", "harvest": "Thu hoạch", "custom": "Khác",
 }
@@ -103,7 +105,7 @@ func toCSV(cols []col, rows []row, season *uuid.UUID) ([]byte, error) {
 	for _, r := range rows {
 		rec := []string{r.id.String(), r.htxID.String(), r.htxReg, sid}
 		for _, c := range cols {
-			rec = append(rec, r.cells[c.key])
+			rec = append(rec, csvSafe(r.cells[c.key]))
 		}
 		if err := w.Write(rec); err != nil {
 			return nil, fmt.Errorf("admindata: xuất CSV: %w", err)
@@ -129,7 +131,11 @@ func toXLSX(cols []col, rows []row) ([]byte, error) {
 		line := make([]any, 0, len(cols))
 		for _, c := range cols {
 			v := r.cells[c.key]
-			if c.kind == kStatus {
+			switch {
+			case c.kind == kMoney:
+				line = append(line, vnfmt.MoneyCell(v))
+				continue
+			case c.kind == kStatus:
 				if l, ok := statusLabels[v]; ok {
 					v = l
 				}

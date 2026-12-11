@@ -6,8 +6,12 @@ import (
 	"context"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/auth"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/db"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/doccode"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/pgtest"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/seed"
 )
@@ -57,7 +61,8 @@ FROM "user" u WHERE phone = '0912000111'`).Scan(&hash, &admin, &email, &membersh
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first != (seed.DemoSummary{Htx: 2, Users: 4, Memberships: 3, StaffProfiles: 4}) {
+	if first != (seed.DemoSummary{Htx: 2, Users: 4, Memberships: 3, StaffProfiles: 4,
+		Livestock: 3, LivestockBreeds: 4, MachineTypes: 1}) {
 		t.Errorf("lần đầu = %+v", first)
 	}
 	again, err := seed.Demo(ctx, pool, "mau-khac")
@@ -67,6 +72,20 @@ FROM "user" u WHERE phone = '0912000111'`).Scan(&hash, &admin, &email, &membersh
 	if again != (seed.DemoSummary{}) {
 		t.Errorf("lần hai phải không thêm gì: %+v", again)
 	}
+	// Lỗi 09/12: thêm thành viên đầu tiên sau seed bị cấp lại TV-0001 (trùng mã, lỗi 500).
+	for htx, want := range map[uuid.UUID]string{seed.HtxCayTrom: "TV-0004", seed.HtxTanPhu: "TV-0002"} {
+		var code string
+		if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			var err error
+			code, err = doccode.Next(ctx, tx, htx, doccode.Staff, 0)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if code != want {
+			t.Errorf("mã thành viên tiếp theo của %s = %s, muốn %s", htx, code, want)
+		}
+	}
 	var perms, modules int
 	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM user_permission), (SELECT count(*) FROM htx_module WHERE enabled)`).Scan(&perms, &modules); err != nil {
 		t.Fatal(err)
@@ -75,5 +94,49 @@ FROM "user" u WHERE phone = '0912000111'`).Scan(&hash, &admin, &email, &membersh
 	// Cây Trôm bật 10 module, Tân Phú 5.
 	if perms != 5 || modules != 15 {
 		t.Errorf("quyền = %d, module bật = %d", perms, modules)
+	}
+
+	// Danh mục vật nuôi mẫu (ADR 0013): 2 cấp Vật nuôi → Giống, loại máy lĩnh vực Chăn nuôi không có nhóm cây.
+	rows, err := pool.Query(ctx, `SELECT l.name, b.name, b.raising_days_min, b.raising_days_max, b.yield_unit
+FROM livestock_breed b JOIN livestock l ON l.id = b.livestock_id ORDER BY l.name, b.name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type breed struct {
+		livestock, name  string
+		minDays, maxDays int
+		unit             string
+	}
+	got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (breed, error) {
+		var b breed
+		err := r.Scan(&b.livestock, &b.name, &b.minDays, &b.maxDays, &b.unit)
+		return b, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []breed{
+		{"Bò", "Bò lai Sind", 365, 540, "ton"},
+		{"Bò", "Bò vàng", 365, 450, "ton"},
+		{"Gà", "Gà ta", 90, 120, "kg"},
+		{"Heo", "Heo thịt", 150, 180, "kg"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("giống vật nuôi = %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("giống vật nuôi %d = %+v, muốn %+v", i, got[i], want[i])
+		}
+	}
+	var machine, domain string
+	var allCrops bool
+	var groups int
+	if err := pool.QueryRow(ctx, `SELECT name, domain, all_crops, cardinality(crop_groups) FROM machine_type WHERE domain = 'livestock'`).
+		Scan(&machine, &domain, &allCrops, &groups); err != nil {
+		t.Fatal(err)
+	}
+	if machine != "Máy băm cỏ" || domain != "livestock" || allCrops || groups != 0 {
+		t.Errorf("loại máy Chăn nuôi = %q %q %v %d", machine, domain, allCrops, groups)
 	}
 }

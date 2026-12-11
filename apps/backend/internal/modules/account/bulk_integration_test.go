@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -19,7 +20,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 )
 
-var bulkHeader = []string{"Họ tên", "SĐT", "Email", "Vai trò", "Mã HTX (số ĐKKD)", "Chức vụ", "Mật khẩu"}
+var bulkHeader = []string{"Họ tên", "SĐT", "Email", "Vai trò", "Mã HTX (số ĐKKD)", "Chức vụ"}
 
 // xlsx tạo file Excel một sheet với tên sheet và các dòng cho trước.
 func xlsx(t *testing.T, sheet string, rows [][]string) []byte {
@@ -96,7 +97,7 @@ func (e *env) bulkCreate(file []byte) api.BulkResult {
 }
 
 func staffRow(i int) []string {
-	return []string{fmt.Sprintf("Cán bộ %03d", i), fmt.Sprintf("0913%06d", i), "", "Cán bộ HTX", "dk-a", "Thủ kho", ""}
+	return []string{fmt.Sprintf("Cán bộ %03d", i), fmt.Sprintf("0913%06d", i), "", "Cán bộ HTX", "dk-a", "Thủ kho"}
 }
 
 func (e *env) userID(phone string) uuid.UUID {
@@ -109,7 +110,7 @@ func (e *env) userID(phone string) uuid.UUID {
 }
 
 // FN-08 AC-02: OTP Tắt, file 100 dòng → không gửi email nào, cả 100 tài khoản đăng nhập được bằng mật khẩu trong
-// file kết quả (BR-06), không bắt đổi mật khẩu (BR-05).
+// file kết quả (BR-06), mật khẩu tạm: lần đầu phải đổi.
 func TestFN08AC02BulkWithOtpOffNoEmailAndPasswordsWork(t *testing.T) {
 	e := setup(t)
 	e.setOtp(false)
@@ -140,7 +141,7 @@ SELECT count(*) FILTER (WHERE u.must_change_password), count(*) FILTER (WHERE m.
 FROM "user" u JOIN membership m ON m.user_id = u.id WHERE u.phone LIKE '0913%'`).Scan(&mustChange, &storekeeper); err != nil {
 		t.Fatal(err)
 	}
-	if mustChange != 0 || storekeeper != 100 {
+	if mustChange != 100 || storekeeper != 100 { // mật khẩu tạm: lần đầu phải đổi
 		t.Errorf("bắt đổi mật khẩu = %d, thủ kho = %d", mustChange, storekeeper)
 	}
 }
@@ -152,13 +153,13 @@ func TestFN08AC04BulkDuplicatePhoneKeepsValidRows(t *testing.T) {
 	rows := [][]string{
 		bulkHeader,
 		staffRow(1),
-		{"Trùng hệ thống", "0900000102", "", "Cán bộ HTX", "DK-A", "Kế toán", ""},
+		{"Trùng hệ thống", "0900000102", "", "Cán bộ HTX", "DK-A", "Kế toán"},
 		staffRow(2),
-		{"Trùng trong file", "0913000001", "", "Cán bộ HTX", "DK-A", "", ""},
-		{"Sai mã HTX", "0913000009", "", "Quản lý HTX", "DK-ZZ", "", ""},
-		{"Thiếu vai trò", "0913000010", "", "", "DK-A", "", ""},
-		{"Mật khẩu yếu", "0913000011", "", "Admin", "", "", "abc"},
-		{"Admin mới", "0913000012", "", "Admin", "", "", "matkhau123"},
+		{"Trùng trong file", "0913000001", "", "Cán bộ HTX", "DK-A", ""},
+		{"Sai mã HTX", "0913000009", "", "Quản lý HTX", "DK-ZZ", ""},
+		{"Thiếu vai trò", "0913000010", "", "", "DK-A", ""},
+		{"SĐT sai", "0000000000", "", "Admin", "", ""},
+		{"Admin mới", "0913000012", "", "Admin", "", ""},
 	}
 	out := e.bulkCreate(xlsx(t, "Tài khoản", rows))
 	if out.Total != 8 || out.Created != 3 || len(out.Errors) != 5 {
@@ -181,16 +182,6 @@ func TestFN08AC04BulkDuplicatePhoneKeepsValidRows(t *testing.T) {
 	errRows := readXlsx(t, *out.ErrorFile, "Dòng lỗi")
 	if len(errRows) != 6 || errRows[0][len(errRows[0])-1] != "Lý do" {
 		t.Errorf("file dòng lỗi = %v", errRows)
-	}
-	for _, r := range errRows {
-		for _, c := range r {
-			if c == "abc" {
-				t.Error("file dòng lỗi chứa mật khẩu")
-			}
-		}
-	}
-	if !e.passwordWorks(e.userID("0913000012"), "matkhau123") {
-		t.Error("mật khẩu Admin đặt trong file không dùng được")
 	}
 	var exports int
 	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_log WHERE action = 'access.export' AND user_id = $1`, adminID).Scan(&exports); err != nil || exports != 1 {
@@ -242,6 +233,19 @@ func TestBulkRejectsWholeFileAndCheckWritesNothing(t *testing.T) {
 	if err := json.Unmarshal(r.body, &check); err != nil {
 		t.Fatal(err)
 	}
+	// SĐT toàn 0 và email sai tên miền bị báo lỗi ở bước kiểm, không cho nạp.
+	badRow := staffRow(9)
+	badRow[1], badRow[2] = "0000000000", "abc@xyz"
+	rb := e.upload("/v1/admin/accounts/bulk/check", xlsx(t, "Tài khoản", [][]string{bulkHeader, badRow}))
+	var badCheck api.BulkCheck
+	if err := json.Unmarshal(rb.body, &badCheck); err != nil || rb.code != http.StatusOK {
+		t.Fatalf("check: %d %s", rb.code, rb.body)
+	}
+	if badCheck.Valid != 0 || len(badCheck.Errors) != 1 ||
+		!strings.Contains(badCheck.Errors[0].Message, "Số điện thoại không hợp lệ") ||
+		!strings.Contains(badCheck.Errors[0].Message, "Email không hợp lệ") {
+		t.Errorf("check SĐT, email sai = %+v", badCheck)
+	}
 	// OTP đang Bật: cả hai dòng thiếu email; dòng 3 trùng SĐT dòng 2.
 	if check.Total != 2 || check.Valid != 0 || len(check.Errors) != 2 {
 		t.Errorf("check = %+v", check)
@@ -266,5 +270,58 @@ func TestBulkTemplate(t *testing.T) {
 	if guide := readXlsx(t, r.body, "Hướng dẫn"); len(guide) < 8 {
 		t.Errorf("hướng dẫn = %v", guide)
 	}
+	// Cột Mã HTX chọn từ sheet Danh sách HTX ("<số ĐKKD> - <tên HTX>", xếp theo tên).
+	list := readXlsx(t, r.body, "Danh sách HTX")
+	if len(list) != 3 || list[1][0] != "DK-A - HTX Thử A" || list[2][0] != "DK-B - HTX Thử B" {
+		t.Errorf("danh sách HTX = %v", list)
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(r.body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	dvs, err := f.GetDataValidations("Tài khoản")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var htxList string
+	for _, dv := range dvs {
+		if strings.HasPrefix(dv.Sqref, "E2:") {
+			htxList = dv.Formula1
+		}
+	}
+	if !strings.Contains(htxList, "'Danh sách HTX'!$A$2:$A$3") {
+		t.Errorf("danh sách chọn Mã HTX = %q", htxList)
+	}
+	// Mỗi cột nhập liệu có lời hướng dẫn hiện khi chọn ô.
+	hints := map[string]bool{}
+	for _, dv := range dvs {
+		if dv.PromptTitle != nil && dv.Prompt != nil && *dv.Prompt != "" {
+			hints[dv.Sqref[:1]] = true
+		}
+	}
+	for _, col := range []string{"A", "B", "C", "D", "E", "F"} {
+		if !hints[col] {
+			t.Errorf("cột %s chưa có hướng dẫn nhập", col)
+		}
+	}
+	if guide := readXlsx(t, r.body, "Hướng dẫn"); !strings.Contains(fmt.Sprint(guide), "Ví dụ") {
+		t.Errorf("hướng dẫn thiếu dòng ví dụ: %v", guide)
+	}
 	e.fail(http.MethodGet, "/v1/admin/accounts/bulk/template", e.manager, nil, http.StatusForbidden, shared.CodeForbidden)
+}
+
+// File mẫu cũ còn cột Mật khẩu vẫn tải lên được; mật khẩu trong file bị bỏ qua, hệ thống tạo mật khẩu tạm.
+func TestBulkOldTemplatePasswordIgnored(t *testing.T) {
+	e := setup(t)
+	e.setOtp(false)
+	head := append(append([]string{}, bulkHeader...), "Mật khẩu")
+	row := append(staffRow(1), "matkhau123")
+	out := e.bulkCreate(xlsx(t, "Tài khoản", [][]string{head, row}))
+	if out.Created != 1 {
+		t.Fatalf("kết quả = %+v", out)
+	}
+	if e.passwordWorks(e.userID(row[1]), "matkhau123") {
+		t.Error("mật khẩu trong file cũ vẫn được dùng")
+	}
 }

@@ -54,6 +54,10 @@ func Stock(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, ids []uuid.UUID) (ma
 
 // SellInTx lập phiếu xuất bán cho cán bộ: chặn bán quá tồn (FN-19 BR-01) bằng lỗi ở trường s.QtyField; trả số phiếu.
 func SellInTx(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, s Sale, now time.Time) (string, error) {
+	total, ok := amount(s.Qty, s.UnitPrice)
+	if !ok {
+		return "", httpx.InvalidField(s.QtyField, amountTooLarge)
+	}
 	bal, err := balances(ctx, tx, htxID, []uuid.UUID{s.Material.Id})
 	if err != nil {
 		return "", err
@@ -66,7 +70,6 @@ func SellInTx(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, s Sale, now time.
 	if err != nil {
 		return "", err
 	}
-	total := amount(s.Qty, s.UnitPrice)
 	if _, err := tx.Exec(ctx, `
 INSERT INTO stock_issue (id, htx_id, code, issued_on, purpose, staff_id, staff_name, payment, total, note, created_by, created_at)
 VALUES ($1, $2, $3, $4, 'sale', $5, $6, $7, $8, $9, $10, $11)`, s.ID, htxID, code, s.IssuedOn, s.StaffID, s.StaffName, string(s.Payment),

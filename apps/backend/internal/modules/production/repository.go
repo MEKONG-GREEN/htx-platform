@@ -46,7 +46,7 @@ func (r *repository) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 }
 
 // lockHtx khóa kế hoạch của một HTX trong transaction: hai người lưu cùng lúc không cùng qua bước kiểm đất còn
-// trống, thửa chồng thời gian (FN-14 AC-01, AC-05).
+// trống (FN-14 AC-01).
 func lockHtx(ctx context.Context, tx pgx.Tx, htxID uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('production.plan'), hashtext($1::text))`, htxID); err != nil {
 		return fmt.Errorf("production: khóa kế hoạch HTX: %w", err)
@@ -119,10 +119,10 @@ type planRow struct {
 
 const planSelect = `
 SELECT p.id, p.season_id, p.season_kind, p.season_year, p.crop_id, p.crop_name, p.crop_group, p.variety_id, p.variety_name,
-       p.land_type_id, p.land_type_name, p.area_ha::text, p.starts_on, p.ends_on, p.process_id, p.process_code,
-       p.process_version, p.expected_yield::text, p.yield_unit, p.harvest_mode, p.intercrop, p.status,
+       p.area_ha::text, p.starts_on, p.ends_on, p.process_id, p.process_code,
+       p.process_version, p.expected_yield::text, p.yield_unit, p.harvest_mode, p.status,
        p.adjusted_after_close, p.occupied_from, p.occupied_to, p.closed_at, p.skipped_steps, p.harvest_finished_at,
-       p.harvest_finished_manual,
+       p.harvest_finished_manual, p.kind, p.livestock_id, p.livestock_breed_id, p.head_count,
        (SELECT count(*) FROM diary_step d WHERE d.plan_id = p.id),
        (SELECT count(*) FROM diary_step d WHERE d.plan_id = p.id AND d.status = 'confirmed'),
        (SELECT count(*) FROM diary_step d WHERE d.plan_id = p.id AND d.status = 'pending' AND d.due_on <= $2),
@@ -134,18 +134,20 @@ func scanPlan(row pgx.Row) (planRow, error) {
 		p                planRow
 		starts, ends     time.Time
 		kind, unit, mode string
-		status           string
+		status, planKind string
 		area, expected   string
 	)
 	err := row.Scan(&p.Id, &p.SeasonId, &kind, &p.SeasonYear, &p.CropId, &p.CropName, &p.CropGroup, &p.VarietyId, &p.VarietyName,
-		&p.LandTypeId, &p.LandTypeName, &area, &starts, &ends, &p.ProcessId, &p.ProcessCode,
-		&p.ProcessVersion, &expected, &unit, &mode, &p.Intercrop, &status,
+		&area, &starts, &ends, &p.ProcessId, &p.ProcessCode,
+		&p.ProcessVersion, &expected, &unit, &mode, &status,
 		&p.AdjustedAfterClose, &p.occupiedFrom, &p.occupiedTo, &p.closedAt, &p.skippedSteps, &p.harvestFinishedAt, &p.harvestFinishedManual,
+		&planKind, &p.LivestockId, &p.LivestockBreedId, &p.HeadCount,
 		&p.StepCount, &p.DoneCount, &p.DueCount, &p.batchCount)
 	if err != nil {
 		return p, err
 	}
 	p.SeasonKind, p.YieldUnit, p.HarvestMode, p.Status = api.SeasonKind(kind), api.YieldUnit(unit), api.HarvestMode(mode), api.PlanStatus(status)
+	p.Kind = api.PlanKind(planKind)
 	p.AreaHa, p.ExpectedYield = fmtQty(rat(area)), fmtQty(rat(expected))
 	p.StartsOn, p.EndsOn = date(starts), date(ends)
 	return p, nil
@@ -182,67 +184,74 @@ func (r *repository) plan(ctx context.Context, q querier, htxID, id uuid.UUID, t
 	return p, nil
 }
 
-// usedArea cộng diện tích các kế hoạch cùng loại đất của HTX chiếm đất chồng khoảng [from, to], trừ kế hoạch
-// exclude và kế hoạch Xen canh (dùng chung thửa với kế hoạch chính, không chiếm thêm đất; G4-15).
-func (r *repository) usedArea(ctx context.Context, q querier, htxID, landType uuid.UUID, from, to time.Time, exclude *uuid.UUID) (string, error) {
+// usedArea cộng diện tích các kế hoạch của HTX chiếm đất chồng khoảng [from, to], trừ kế hoạch exclude.
+func (r *repository) usedArea(ctx context.Context, q querier, htxID uuid.UUID, from, to time.Time, exclude *uuid.UUID) (string, error) {
 	var s string
 	err := q.QueryRow(ctx, `
 SELECT COALESCE(sum(area_ha), 0)::text FROM plan
-WHERE htx_id = $1 AND land_type_id = $2 AND NOT intercrop AND occupied_from <= $4 AND occupied_to >= $3
-  AND ($5::uuid IS NULL OR id <> $5)`, htxID, landType, from, to, exclude).Scan(&s)
+WHERE htx_id = $1 AND occupied_from <= $3 AND occupied_to >= $2
+  AND ($4::uuid IS NULL OR id <> $4)`, htxID, from, to, exclude).Scan(&s)
 	if err != nil {
 		return "", fmt.Errorf("production: cộng diện tích đã xếp: %w", err)
 	}
 	return s, nil
 }
 
-// busyParcels trả kế hoạch khác đang chiếm từng thửa trong khoảng [from, to] (BR-03). onlyMain: chỉ kế hoạch không
-// Xen canh.
-func (r *repository) busyParcels(ctx context.Context, q querier, htxID uuid.UUID, from, to time.Time, exclude *uuid.UUID, onlyMain bool) (map[uuid.UUID]string, error) {
+// activeMembers trả Thành viên HTX đang tham gia để chọn ở kế hoạch (bảng staff_profile của module staff, chỉ đọc).
+func (r *repository) activeMembers(ctx context.Context, q querier, htxID uuid.UUID) ([]api.PlanMemberOption, error) {
 	rows, err := q.Query(ctx, `
-SELECT pp.parcel_id, p.crop_name || ' · ' || p.variety_name FROM plan_parcel pp JOIN plan p ON p.id = pp.plan_id
-WHERE pp.htx_id = $1 AND p.htx_id = $1 AND p.occupied_from <= $3 AND p.occupied_to >= $2
-  AND ($4::uuid IS NULL OR p.id <> $4) AND (NOT $5 OR NOT p.intercrop)
-ORDER BY p.starts_on`, htxID, from, to, exclude, onlyMain)
+SELECT id, code, full_name, hamlet, livestock_area_ha::text FROM staff_profile
+WHERE htx_id = $1 AND status = 'active' ORDER BY full_name, code`, htxID)
 	if err != nil {
-		return nil, fmt.Errorf("production: đọc thửa đã xếp: %w", err)
+		return nil, fmt.Errorf("production: đọc thành viên HTX: %w", err)
 	}
-	defer rows.Close()
-	out := map[uuid.UUID]string{}
-	for rows.Next() {
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.PlanMemberOption, error) {
 		var (
-			id    uuid.UUID
-			label string
+			m     api.PlanMemberOption
+			barns *string
 		)
-		if err := rows.Scan(&id, &label); err != nil {
-			return nil, fmt.Errorf("production: đọc thửa đã xếp: %w", err)
+		err := row.Scan(&m.Id, &m.Code, &m.FullName, &m.Hamlet, &barns)
+		if barns != nil {
+			x := fmtQty(rat(*barns))
+			m.LivestockAreaHa = &x
 		}
-		if _, ok := out[id]; !ok {
-			out[id] = label
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("production: đọc thửa đã xếp: %w", err)
+		return m, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("production: đọc thành viên HTX: %w", err)
 	}
 	return out, nil
 }
 
-func (r *repository) planParcels(ctx context.Context, q querier, htxID, planID uuid.UUID) ([]api.PlanParcelInput, error) {
-	rows, err := q.Query(ctx, `SELECT parcel_id, area_ha::text FROM plan_parcel WHERE htx_id = $1 AND plan_id = $2 ORDER BY parcel_id`, htxID, planID)
-	if err != nil {
-		return nil, fmt.Errorf("production: đọc thửa của kế hoạch: %w", err)
+// planMembers trả thành viên tham gia của các kế hoạch, sắp theo tên.
+func (r *repository) planMembers(ctx context.Context, q querier, htxID uuid.UUID, planIDs []uuid.UUID) (map[uuid.UUID][]api.PlanMember, error) {
+	out := map[uuid.UUID][]api.PlanMember{}
+	if len(planIDs) == 0 {
+		return out, nil
 	}
-	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (api.PlanParcelInput, error) {
-		var (
-			p api.PlanParcelInput
-			a string
-		)
-		err := row.Scan(&p.ParcelId, &a)
-		p.AreaHa = fmtQty(rat(a))
-		return p, err
-	})
+	rows, err := q.Query(ctx, `
+SELECT m.plan_id, m.staff_id, s.code, s.full_name, m.area_ha::text, m.head_count
+FROM plan_member m JOIN staff_profile s ON s.id = m.staff_id AND s.htx_id = m.htx_id
+WHERE m.htx_id = $1 AND m.plan_id = ANY($2)
+ORDER BY s.full_name, s.code`, htxID, planIDs)
 	if err != nil {
-		return nil, fmt.Errorf("production: đọc thửa của kế hoạch: %w", err)
+		return nil, fmt.Errorf("production: đọc thành viên của kế hoạch: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			planID uuid.UUID
+			m      api.PlanMember
+			a      string
+		)
+		if err := rows.Scan(&planID, &m.StaffId, &m.Code, &m.FullName, &a, &m.HeadCount); err != nil {
+			return nil, fmt.Errorf("production: đọc thành viên của kế hoạch: %w", err)
+		}
+		m.AreaHa = fmtQty(rat(a))
+		out[planID] = append(out[planID], m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("production: đọc thành viên của kế hoạch: %w", err)
 	}
 	return out, nil
 }
@@ -289,4 +298,10 @@ func hasDiary(p planRow) bool { return p.DoneCount > 0 || p.batchCount > 0 }
 func isCode(err error, code shared.ErrorCode) bool {
 	var e *apperr.Error
 	return errors.As(err, &e) && e.Code == code
+}
+
+// idTaken báo INSERT trùng khóa chính constraint (id đã có ở HTX khác, vì bước kiểm trước đó chỉ xem HTX mình).
+func idTaken(err error, constraint string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == constraint
 }

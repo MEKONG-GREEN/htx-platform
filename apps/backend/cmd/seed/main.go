@@ -111,6 +111,7 @@ func run() error {
 		return err
 	}
 	logger.Info("đã thêm dữ liệu mẫu (bản ghi đã có được giữ nguyên)",
-		"htx", sum.Htx, "tai_khoan", sum.Users, "membership", sum.Memberships, "ho_so_can_bo", sum.StaffProfiles)
+		"htx", sum.Htx, "tai_khoan", sum.Users, "membership", sum.Memberships, "ho_so_can_bo", sum.StaffProfiles,
+		"vat_nuoi", sum.Livestock, "giong_vat_nuoi", sum.LivestockBreeds, "loai_may", sum.MachineTypes)
 	return nil
 }

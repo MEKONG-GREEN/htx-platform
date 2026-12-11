@@ -26,28 +26,24 @@ WITH fr AS (
   SELECT h.id AS htx_id, COALESCE(hs.starts_on, se.starts_on) AS f, COALESCE(hs.ends_on, se.ends_on) AS t
   FROM htx h CROSS JOIN season se LEFT JOIN htx_season hs ON hs.htx_id = h.id AND hs.season_id = se.id WHERE se.id = $1
 ), lv AS (
-  SELECT DISTINCT ON (htx_id) id, htx_id FROM htx_land_version ORDER BY htx_id, created_at DESC, id DESC
-), pp AS (
-  SELECT p.htx_id, p.id AS plan_id, p.starts_on, p.ends_on, x.parcel_id
-  FROM plan p JOIN plan_parcel x ON x.plan_id = p.id AND x.htx_id = p.htx_id WHERE p.season_id = $1
+  SELECT DISTINCT ON (htx_id) id, htx_id, total_area_ha FROM htx_land_version ORDER BY htx_id, created_at DESC, id DESC
+), sp AS (
+  SELECT p.htx_id, p.id AS plan_id FROM plan p WHERE p.season_id = $1
 ), due AS (
   SELECT d.* FROM diary_step d JOIN plan p ON p.id = d.plan_id AND p.htx_id = d.htx_id WHERE p.season_id = $1 AND d.due_on <= $2
 )
 SELECT h.id, h.name,
   EXISTS (SELECT 1 FROM terms_acceptance ta WHERE ta.htx_id = h.id) AND btrim(h.registration_no) <> ''
     AND h.commune_code IS NOT NULL AND btrim(COALESCE(h.representative, '')) <> ''
-    AND EXISTS (SELECT 1 FROM lv JOIN htx_land_area a ON a.version_id = lv.id WHERE lv.htx_id = h.id AND a.area_ha > 0),
-  EXISTS (SELECT 1 FROM pp WHERE pp.htx_id = h.id)
-    AND NOT EXISTS (SELECT 1 FROM pp JOIN parcel pa ON pa.id = pp.parcel_id
-                    WHERE pp.htx_id = h.id AND (pa.lat IS NULL OR pa.lng IS NULL OR btrim(pa.code) = '' OR pa.area_ha <= 0)),
+    AND EXISTS (SELECT 1 FROM lv WHERE lv.htx_id = h.id AND lv.total_area_ha > 0),
+  EXISTS (SELECT 1 FROM sp WHERE sp.htx_id = h.id)
+    AND NOT EXISTS (SELECT 1 FROM sp WHERE sp.htx_id = h.id AND NOT EXISTS (
+          SELECT 1 FROM plan_member m WHERE m.htx_id = sp.htx_id AND m.plan_id = sp.plan_id)),
   EXISTS (SELECT 1 FROM membership m JOIN "user" u ON u.id = m.user_id
           WHERE m.htx_id = h.id AND m.role = 'manager' AND m.status = 'active' AND u.status = 'active')
-    AND EXISTS (SELECT 1 FROM pp WHERE pp.htx_id = h.id)
-    AND NOT EXISTS (SELECT 1 FROM pp WHERE pp.htx_id = h.id AND NOT EXISTS (
-          SELECT 1 FROM parcel_assignment a WHERE a.htx_id = pp.htx_id AND a.parcel_id = pp.parcel_id
-            AND a.from_on <= pp.ends_on AND (a.to_on IS NULL OR a.to_on > pp.starts_on))),
-  (SELECT COALESCE(sum(p.area_ha), 0)::text FROM plan p WHERE p.htx_id = h.id AND p.season_id = $1 AND NOT p.intercrop),
-  (SELECT COALESCE(sum(a.area_ha), 0)::text FROM lv JOIN htx_land_area a ON a.version_id = lv.id WHERE lv.htx_id = h.id),
+    AND EXISTS (SELECT 1 FROM staff_profile s WHERE s.htx_id = h.id AND s.status = 'active'),
+  (SELECT COALESCE(sum(p.area_ha), 0)::text FROM plan p WHERE p.htx_id = h.id AND p.season_id = $1),
+  (SELECT COALESCE(sum(lv.total_area_ha), 0)::text FROM lv WHERE lv.htx_id = h.id),
   (SELECT count(*) FROM due WHERE due.htx_id = h.id),
   (SELECT count(*) FROM due WHERE due.htx_id = h.id AND due.status = 'confirmed'
      AND (due.machine_type_id IS NULL OR EXISTS (SELECT 1 FROM machine_usage mu WHERE mu.htx_id = due.htx_id AND mu.diary_step_id = due.id))

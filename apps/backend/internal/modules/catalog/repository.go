@@ -35,6 +35,11 @@ func (r *repository) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 // audit ghi audit_log trong cùng transaction với thay đổi: người, thời điểm, giá trị cũ, mới (BRD VII). Danh mục
 // dùng chung không thuộc HTX nên htx_id để trống.
 func audit(ctx context.Context, tx pgx.Tx, actor uuid.UUID, action, entity string, entityID uuid.UUID, before, after any, now time.Time) error {
+	return auditKey(ctx, tx, actor, action, entity, entityID.String(), before, after, now)
+}
+
+// auditKey ghi audit_log cho mục có khóa dạng chuỗi (mã nhóm cây rice, vegetable, fruit hoặc UUID).
+func auditKey(ctx context.Context, tx pgx.Tx, actor uuid.UUID, action, entity, key string, before, after any, now time.Time) error {
 	b, err := jsonOrNil(before)
 	if err != nil {
 		return err
@@ -45,7 +50,7 @@ func audit(ctx context.Context, tx pgx.Tx, actor uuid.UUID, action, entity strin
 	}
 	if _, err := tx.Exec(ctx, `
 INSERT INTO audit_log (htx_id, user_id, action, entity, entity_id, before, after, created_at)
-VALUES (NULL, $1, $2, $3, $4, $5, $6, $7)`, actor, action, entity, entityID.String(), b, a, now); err != nil {
+VALUES (NULL, $1, $2, $3, $4, $5, $6, $7)`, actor, action, entity, key, b, a, now); err != nil {
 		return fmt.Errorf("catalog: ghi audit_log: %w", err)
 	}
 	return nil

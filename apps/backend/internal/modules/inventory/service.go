@@ -80,7 +80,7 @@ type service struct {
 var _ Service = (*service)(nil)
 
 var groupOrder = []api.MaterialGroup{api.MaterialGroupFertilizer, api.MaterialGroupPesticide, api.MaterialGroupSeed,
-	api.MaterialGroupFuel, api.MaterialGroupCollection}
+	api.MaterialGroupFuel, api.MaterialGroupCollection, api.MaterialGroupFeed, api.MaterialGroupVetMedicine}
 
 // warehouseName trả tên kho của HTX, tạo kho "Kho <tên HTX>" khi mở lần đầu (1 kho mỗi HTX, quyết định 08/12).
 func (s *service) warehouseName(ctx context.Context, htxID uuid.UUID) (string, error) {

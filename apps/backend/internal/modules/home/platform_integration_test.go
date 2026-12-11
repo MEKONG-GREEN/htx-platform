@@ -1,7 +1,7 @@
 //go:build integration
 
 // Test e2e phần Nền tảng trên app (BRD v1.8 G3): hồ sơ HTX, điều khoản, thửa (FN-12), vai trò lần trước (FN-11),
-// trang chủ (FN-28), thông báo, thời tiết (FN-29) và loại đất do Admin quản lý (Q-07). Route dựng như cmd/api.
+// trang chủ (FN-28), thông báo, thời tiết (FN-29). Route dựng như cmd/api.
 package home_test
 
 import (
@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
@@ -39,14 +40,17 @@ import (
 
 // Dữ liệu giả, không phải người thật.
 var (
-	htxA      = uuid.MustParse("0193c000-0000-7000-8000-00000000000a")
-	htxB      = uuid.MustParse("0193c000-0000-7000-8000-00000000000b")
-	adminID   = uuid.MustParse("0193c000-0000-7000-8000-000000000301")
-	managerA  = uuid.MustParse("0193c000-0000-7000-8000-000000000101")
-	staffA    = uuid.MustParse("0193c000-0000-7000-8000-000000000102")
-	managerB  = uuid.MustParse("0193c000-0000-7000-8000-000000000201")
-	landLua   = uuid.MustParse("01938a00-0000-7000-8000-000000000001")
-	landHoaMa = uuid.MustParse("01938a00-0000-7000-8000-000000000003")
+	htxA     = uuid.MustParse("0193c000-0000-7000-8000-00000000000a")
+	htxB     = uuid.MustParse("0193c000-0000-7000-8000-00000000000b")
+	adminID  = uuid.MustParse("0193c000-0000-7000-8000-000000000301")
+	managerA = uuid.MustParse("0193c000-0000-7000-8000-000000000101")
+	staffA   = uuid.MustParse("0193c000-0000-7000-8000-000000000102")
+	managerB = uuid.MustParse("0193c000-0000-7000-8000-000000000201")
+	// Cây trồng trong danh mục (FN-02) để khai diện tích sản xuất.
+	cropRice   = uuid.MustParse("0193c000-0000-7000-8000-000000000401")
+	cropMelon  = uuid.MustParse("0193c000-0000-7000-8000-000000000402")
+	cropDurian = uuid.MustParse("0193c000-0000-7000-8000-000000000403")
+	cropHidden = uuid.MustParse("0193c000-0000-7000-8000-000000000404")
 )
 
 // now: 10:00 ngày 08/12/2026 giờ Việt Nam.
@@ -100,6 +104,10 @@ func setup(t *testing.T) *env {
 	exec(`INSERT INTO membership (id, user_id, htx_id, role) VALUES ($1, $2, $3, 'manager'), ($4, $5, $3, 'staff'), ($6, $7, $8, 'manager')`,
 		uuid.Must(uuid.NewV7()), managerA, htxA, staffMembership, staffA, uuid.Must(uuid.NewV7()), managerB, htxB)
 	exec(`INSERT INTO user_permission (membership_id, module, level) VALUES ($1, 'sales', 'edit'), ($1, 'inventory', 'view')`, staffMembership)
+	exec(`INSERT INTO crop (id, name, crop_group, hidden, created_by, updated_by) VALUES
+	  ($1, 'Lúa', 'rice', false, $5, $5), ($2, 'Dưa hấu', 'vegetable', false, $5, $5),
+	  ($3, 'Sầu riêng', 'fruit', false, $5, $5), ($4, 'Cây đã ẩn', 'fruit', true, $5, $5)`,
+		cropRice, cropMelon, cropDurian, cropHidden, adminID)
 
 	secret := []byte("khoa-ky-token-cho-test-du-32-ky-tu!!")
 	tokens, err := auth.NewTokens(secret, 15*time.Minute, 24*time.Hour)
@@ -132,7 +140,7 @@ func setup(t *testing.T) *env {
 		authHandler.RegisterMe(r, idem)
 		cat := catalog.New(pool, nowFn)
 		cat.Register(r, requireUser, requireAdmin)
-		h := htx.New(pool, nowFn, cat.Service())
+		h := htx.New(pool, nowFn)
 		view, edit := guard.RequireMember(shared.LevelView), guard.RequireMember(shared.LevelEdit)
 		h.RegisterProfile(r, requireUser, htx.HtxGuards{View: view, Edit: edit, AcceptTerms: guard.RequireManagerBeforeTerms(), Idempotency: idem})
 		notifications.Register(r, requireUser, view, idem)
@@ -242,11 +250,16 @@ func (e *env) accept(token string, h uuid.UUID) {
 		body: api.AcceptTermsInput{Version: terms.Version}}, http.StatusOK, nil)
 }
 
-func profileInput(areas ...api.LandAreaInput) api.HtxProfileInput {
+// profileInput là khai báo HTX với diện tích lúa riceHa; trống là chưa nhập dòng diện tích nào.
+func profileInput(riceHa string) api.HtxProfileInput {
+	areas := []api.LandUseAreaInput{}
+	if riceHa != "" {
+		areas = append(areas, api.LandUseAreaInput{CropId: cropRice, AreaHa: riceHa})
+	}
 	return api.HtxProfileInput{
 		RegistrationNo: "DK-A", ProvinceCode: "92", CommuneCode: "92001", Hamlet: ptr("Ấp Tân Thạnh"),
 		Representative: "Người Đại Diện", RepresentativePhone: "0912345678", HouseholdCount: ptr(42),
-		HqLat: ptr("10.035"), HqLng: ptr("105.78"), LandAreas: areas,
+		HqLat: ptr("10.035"), HqLng: ptr("105.78"), Areas: areas,
 	}
 }
 
@@ -260,7 +273,7 @@ func (e *env) saveProfile(in api.HtxProfileInput) api.HtxProfile {
 // FN-12 ngoại lệ, BR-05: chưa đồng ý điều khoản thì chưa nhập liệu được; lưu phiên bản và thời điểm đồng ý.
 func TestFN12Terms(t *testing.T) {
 	e := setup(t)
-	in := profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "10"})
+	in := profileInput("10")
 	e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(), body: in},
 		http.StatusForbidden, shared.CodeTermsNotAccepted)
 
@@ -288,23 +301,41 @@ func TestFN12Terms(t *testing.T) {
 	}
 }
 
-// FN-12 AC-01: tổng diện tích tự cập nhật khi sửa diện tích từng loại; BR-03: mỗi lần đổi là một phiên bản.
+// FN-12 AC-01: khai diện tích theo cây trồng trong danh mục, tổng là tổng các dòng; BR-03: mỗi lần đổi là một phiên bản.
 func TestFN12AC01(t *testing.T) {
 	e := setup(t)
 	e.accept(e.mA, htxA)
-	p := e.saveProfile(profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "10.5"}, api.LandAreaInput{LandTypeId: landHoaMa, AreaHa: "2.25"}))
+	p := e.saveProfile(profileInput("12.75"))
 	if p.TotalAreaHa != "12.75" || p.DeclaredAt == nil || p.HouseholdCount == nil || *p.HouseholdCount != 42 {
 		t.Fatalf("lần đầu: tổng %s, khai báo %v", p.TotalAreaHa, p.DeclaredAt)
 	}
-	p = e.saveProfile(profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "11"}, api.LandAreaInput{LandTypeId: landHoaMa, AreaHa: "2.25"}))
+	p = e.saveProfile(profileInput("13.25"))
 	if p.TotalAreaHa != "13.25" {
 		t.Fatalf("sau khi sửa: tổng %s", p.TotalAreaHa)
 	}
 	// Lưu lại không đổi diện tích thì không thêm phiên bản.
-	e.saveProfile(profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "11.000"}, api.LandAreaInput{LandTypeId: landHoaMa, AreaHa: "2.25"}))
+	e.saveProfile(profileInput("13.250"))
+	// Thêm cây (gửi không theo thứ tự): tổng cộng các dòng, đọc ra theo nhóm cây Lúa, Hoa màu, Cây ăn trái.
+	in := profileInput("86.5")
+	in.Areas = append([]api.LandUseAreaInput{
+		{CropId: cropDurian, AreaHa: "24"},
+		{CropId: cropMelon, AreaHa: "12.5"},
+	}, in.Areas...)
+	p = e.saveProfile(in)
+	want := []api.LandUseArea{
+		{CropId: cropRice, CropName: "Lúa", CropGroup: api.CropGroupRice, AreaHa: "86.5"},
+		{CropId: cropMelon, CropName: "Dưa hấu", CropGroup: api.CropGroupVegetable, AreaHa: "12.5"},
+		{CropId: cropDurian, CropName: "Sầu riêng", CropGroup: api.CropGroupFruit, AreaHa: "24"},
+	}
+	if p.TotalAreaHa != "123" || !reflect.DeepEqual(p.Areas, want) {
+		t.Fatalf("theo cây trồng: tổng %s, dòng %+v", p.TotalAreaHa, p.Areas)
+	}
+	// Cùng các dòng, khác thứ tự: không thêm phiên bản.
+	e.saveProfile(in)
 	var h api.LandAreaHistory
 	e.ok(req{method: http.MethodGet, path: "/v1/htx/land-areas/history", token: e.sA, htx: &htxA}, http.StatusOK, &h)
-	if len(h.Items) != 2 || h.Items[0].TotalHa != "13.25" || h.Items[1].TotalHa != "12.75" || h.Items[0].CreatedByName != "Quản lý A" {
+	if len(h.Items) != 3 || h.Items[0].TotalHa != "123" || h.Items[1].TotalHa != "13.25" || h.Items[2].TotalHa != "12.75" ||
+		h.Items[0].CreatedByName != "Quản lý A" {
 		t.Fatalf("lịch sử diện tích: %+v", h.Items)
 	}
 }
@@ -313,21 +344,46 @@ func TestFN12AC01(t *testing.T) {
 func TestFN12Validation(t *testing.T) {
 	e := setup(t)
 	e.accept(e.mA, htxA)
-	bad := profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "10"}, api.LandAreaInput{LandTypeId: landHoaMa, AreaHa: ""})
+	bad := profileInput("")
 	bad.RegistrationNo = "DK-B"
 	bad.RepresentativePhone = "0912"
 	got := e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(), body: bad},
 		http.StatusBadRequest, shared.CodeValidationFailed)
 	want := map[string]string{
 		"representativePhone": "Số điện thoại phải đủ 10 số",
-		"landAreas.1.areaHa":  "Chưa nhập diện tích hoa màu",
+		"areas":               "Nhập diện tích ít nhất một loại",
 	}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %q, muốn %q (tất cả: %v)", k, got[k], v, got)
 		}
 	}
-	bad = profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "10"})
+	// Diện tích bằng 0 hoặc quá 3 chữ số lẻ thì chặn.
+	for _, area := range []string{"0", "1.2345", "abc"} {
+		got = e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(), body: profileInput(area)},
+			http.StatusBadRequest, shared.CodeValidationFailed)
+		if got["areas.0.areaHa"] != "Diện tích phải là số lớn hơn 0, tối đa 3 chữ số lẻ" {
+			t.Errorf("diện tích %q: %v", area, got)
+		}
+	}
+	// Một cây hai dòng thì chặn ở dòng sau; cây không có trong danh mục hoặc đang ẩn thì chặn.
+	bad = profileInput("10")
+	bad.Areas = append(bad.Areas, api.LandUseAreaInput{CropId: cropRice, AreaHa: "2"})
+	got = e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(), body: bad},
+		http.StatusBadRequest, shared.CodeValidationFailed)
+	if got["areas.1.cropId"] != "Cây này đã có ở dòng trên" {
+		t.Errorf("trùng cây: %v", got)
+	}
+	for _, crop := range []uuid.UUID{cropHidden, uuid.Must(uuid.NewV7())} {
+		bad = profileInput("10")
+		bad.Areas = append(bad.Areas, api.LandUseAreaInput{CropId: crop, AreaHa: "2"})
+		got = e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(), body: bad},
+			http.StatusBadRequest, shared.CodeValidationFailed)
+		if got["areas.1.cropId"] != "Cây trồng không có trong danh mục" {
+			t.Errorf("cây %s: %v", crop, got)
+		}
+	}
+	bad = profileInput("10")
 	bad.RegistrationNo = "DK-B"
 	got = e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(), body: bad},
 		http.StatusBadRequest, shared.CodeValidationFailed)
@@ -350,65 +406,7 @@ func TestFN12AC03(t *testing.T) {
 		t.Errorf("quản lý: canEdit %v, termsAccepted %v", p.CanEdit, p.TermsAccepted)
 	}
 	e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.sA, htx: &htxA, key: newKey(),
-		body: profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "1"})}, http.StatusForbidden, shared.CodeForbidden)
-	e.fail(req{method: http.MethodPost, path: "/v1/htx/parcels", token: e.sA, htx: &htxA, key: newKey(),
-		body: api.CreateParcel{Id: uuid.Must(uuid.NewV7()), Name: "Thửa 1", LandTypeId: landLua, AreaHa: "1"}},
-		http.StatusForbidden, shared.CodeForbidden)
-}
-
-// FN-12 B4, BR-04: thửa có mã tự sinh, một loại đất, ngừng chứ không xóa; Idempotency-Key chống tạo trùng.
-func TestFN12Parcels(t *testing.T) {
-	e := setup(t)
-	e.accept(e.mA, htxA)
-	id := uuid.Must(uuid.NewV7())
-	in := api.CreateParcel{Id: id, Name: "Thửa số 12", Hamlet: ptr("Ấp 3"), LandTypeId: landLua, AreaHa: "1.2", Lat: ptr("10.03"), Lng: ptr("105.7")}
-	path := "/v1/htx/parcels"
-	e.fail(req{method: http.MethodPost, path: path, token: e.mA, htx: &htxA, body: in}, http.StatusBadRequest, shared.CodeIdempotencyKeyRequired)
-
-	key := newKey()
-	first := e.send(e.router, req{method: http.MethodPost, path: path, token: e.mA, htx: &htxA, key: key, body: in})
-	again := e.send(e.router, req{method: http.MethodPost, path: path, token: e.mA, htx: &htxA, key: key, body: in})
-	if first.code != http.StatusCreated || again.code != http.StatusCreated || !sameJSON(first.body, again.body) {
-		t.Fatalf("gửi lại cùng khóa: %d %s / %d %s", first.code, first.body, again.code, again.body)
-	}
-	var p api.Parcel
-	if err := json.Unmarshal(first.body, &p); err != nil || p.Code != "T001" || p.Id != id || p.LandTypeName != "Lúa" {
-		t.Fatalf("thửa: %+v, %v", p, err)
-	}
-	// Khóa đã dùng cho request khác thì CONFLICT.
-	e.fail(req{method: http.MethodPost, path: path, token: e.mA, htx: &htxA, key: key, body: api.CreateParcel{Id: uuid.Must(uuid.NewV7()), Name: "Khác", LandTypeId: landLua, AreaHa: "1"}},
-		http.StatusConflict, shared.CodeConflict)
-
-	var p2 api.Parcel
-	e.ok(req{method: http.MethodPost, path: path, token: e.mA, htx: &htxA, key: newKey(),
-		body: api.CreateParcel{Id: uuid.Must(uuid.NewV7()), Name: "Khu đồng Bắc", LandTypeId: landHoaMa, AreaHa: "0.5"}}, http.StatusCreated, &p2)
-	if p2.Code != "T002" {
-		t.Errorf("mã thửa thứ hai: %s", p2.Code)
-	}
-	got := e.fail(req{method: http.MethodPost, path: path, token: e.mA, htx: &htxA, key: newKey(),
-		body: api.CreateParcel{Id: uuid.Must(uuid.NewV7()), Name: "", AreaHa: "0"}}, http.StatusBadRequest, shared.CodeValidationFailed)
-	if got["name"] != "Nhập tên hoặc số thửa" || got["landTypeId"] != "Chọn loại đất" || got["areaHa"] != "Nhập diện tích thửa lớn hơn 0" {
-		t.Errorf("thửa thiếu dữ liệu: %v", got)
-	}
-
-	var upd api.Parcel
-	e.ok(req{method: http.MethodPut, path: path + "/" + id.String(), token: e.mA, htx: &htxA, key: newKey(),
-		body: api.ParcelInput{Name: "Thửa số 12", LandTypeId: landHoaMa, AreaHa: "1.5"}}, http.StatusOK, &upd)
-	if upd.AreaHa != "1.5" || upd.LandTypeName != "Hoa màu" || upd.Code != "T001" {
-		t.Errorf("sửa thửa: %+v", upd)
-	}
-	e.ok(req{method: http.MethodPut, path: path + "/" + id.String() + "/status", token: e.mA, htx: &htxA, key: newKey(),
-		body: api.StatusInput{Status: api.RecordStatusInactive}}, http.StatusOK, &upd)
-	var list api.ParcelList
-	e.ok(req{method: http.MethodGet, path: path, token: e.sA, htx: &htxA}, http.StatusOK, &list)
-	if len(list.Items) != 2 || list.Items[0].Code != "T001" || list.Items[0].Status != api.RecordStatusInactive {
-		t.Errorf("danh sách thửa: %+v", list.Items)
-	}
-	var prof api.HtxProfile
-	e.ok(req{method: http.MethodGet, path: "/v1/htx/profile", token: e.sA, htx: &htxA}, http.StatusOK, &prof)
-	if prof.ParcelCount != 1 {
-		t.Errorf("số thửa đang dùng: %d", prof.ParcelCount)
-	}
+		body: profileInput("1")}, http.StatusForbidden, shared.CodeForbidden)
 }
 
 // Người của HTX khác không đọc, không ghi được dữ liệu Nền tảng của HTX A.
@@ -416,33 +414,22 @@ func TestPlatformCrossHtx(t *testing.T) {
 	e := setup(t)
 	e.accept(e.mA, htxA)
 	e.accept(e.mB, htxB)
-	parcel := uuid.Must(uuid.NewV7())
-	e.ok(req{method: http.MethodPost, path: "/v1/htx/parcels", token: e.mA, htx: &htxA, key: newKey(),
-		body: api.CreateParcel{Id: parcel, Name: "Thửa A", LandTypeId: landLua, AreaHa: "1"}}, http.StatusCreated, nil)
 
 	for _, q := range []req{
 		{method: http.MethodGet, path: "/v1/me/home"},
 		{method: http.MethodGet, path: "/v1/htx/profile"},
 		{method: http.MethodGet, path: "/v1/htx/terms"},
 		{method: http.MethodGet, path: "/v1/htx/land-areas/history"},
-		{method: http.MethodGet, path: "/v1/htx/parcels"},
 		{method: http.MethodGet, path: "/v1/notifications"},
 		{method: http.MethodGet, path: "/v1/weather/month?year=2026&month=12"},
 		{method: http.MethodGet, path: "/v1/weather/day?date=2026-12-08"},
-		{method: http.MethodPut, path: "/v1/htx/profile", key: newKey(), body: profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "1"})},
+		{method: http.MethodPut, path: "/v1/htx/profile", key: newKey(), body: profileInput("1")},
 		{method: http.MethodPost, path: "/v1/htx/terms", key: newKey(), body: api.AcceptTermsInput{Version: "x"}},
-		{method: http.MethodPost, path: "/v1/htx/parcels", key: newKey(), body: api.CreateParcel{Id: uuid.Must(uuid.NewV7()), Name: "X", LandTypeId: landLua, AreaHa: "1"}},
-		{method: http.MethodPut, path: "/v1/htx/parcels/" + parcel.String(), key: newKey(), body: api.ParcelInput{Name: "X", LandTypeId: landLua, AreaHa: "1"}},
 		{method: http.MethodPost, path: "/v1/notifications/read", key: newKey(), body: api.MarkReadInput{All: ptr(true)}},
 	} {
 		q.token, q.htx = e.mB, &htxA
 		e.fail(q, http.StatusForbidden, shared.CodeForbidden)
 	}
-	// Quản lý B gửi id thửa của HTX A dưới HTX B: không thấy thửa.
-	e.fail(req{method: http.MethodPut, path: "/v1/htx/parcels/" + parcel.String(), token: e.mB, htx: &htxB, key: newKey(),
-		body: api.ParcelInput{Name: "X", LandTypeId: landLua, AreaHa: "1"}}, http.StatusNotFound, shared.CodeNotFound)
-	e.fail(req{method: http.MethodPut, path: "/v1/htx/parcels/" + parcel.String() + "/status", token: e.mB, htx: &htxB, key: newKey(),
-		body: api.StatusInput{Status: api.RecordStatusInactive}}, http.StatusNotFound, shared.CodeNotFound)
 	// Admin nền tảng không dùng route của app HTX.
 	e.fail(req{method: http.MethodGet, path: "/v1/me/home", token: e.admin, htx: &htxA}, http.StatusForbidden, shared.CodeForbidden)
 	// Vai trò lần trước: chỉ HTX của chính mình.
@@ -545,7 +532,7 @@ func TestFN29Weather(t *testing.T) {
 	e.fail(month, http.StatusUnprocessableEntity, shared.CodeHqLocationRequired)
 
 	e.accept(e.mA, htxA)
-	e.saveProfile(profileInput(api.LandAreaInput{LandTypeId: landLua, AreaHa: "10"}))
+	e.saveProfile(profileInput("10"))
 	// Chưa cấu hình nguồn, chưa có bản lưu: 503.
 	e.failOn(e.routerNoWeather, month, http.StatusServiceUnavailable, shared.CodeWeatherUnavailable)
 
@@ -577,39 +564,14 @@ func TestFN29Weather(t *testing.T) {
 	e.fail(req{method: http.MethodGet, path: "/v1/weather/day?date=2026-12-15", token: e.sA, htx: &htxA}, http.StatusBadRequest, shared.CodeValidationFailed)
 }
 
-// Q-07: loại đất là danh mục do Admin quản lý; HTX chỉ thấy loại đang hiện.
-func TestLandTypeCatalog(t *testing.T) {
+// FN-12 B2: tỉnh, xã cho Quản lý HTX chọn địa chỉ.
+func TestAdmUnitCatalog(t *testing.T) {
 	e := setup(t)
-	var lt api.LandType
-	e.ok(req{method: http.MethodPost, path: "/v1/admin/catalog/land-types", token: e.admin, body: api.LandTypeInput{Name: "Thủy sản"}}, http.StatusCreated, &lt)
-	got := e.fail(req{method: http.MethodPost, path: "/v1/admin/catalog/land-types", token: e.admin, body: api.LandTypeInput{Name: "thủy sản"}},
-		http.StatusBadRequest, shared.CodeValidationFailed)
-	if got["name"] != "Loại đất thủy sản đã có" {
-		t.Errorf("trùng tên: %v", got)
-	}
-	e.fail(req{method: http.MethodPost, path: "/v1/admin/catalog/land-types", token: e.mA, body: api.LandTypeInput{Name: "X"}},
-		http.StatusForbidden, shared.CodeForbidden)
-	e.ok(req{method: http.MethodPut, path: "/v1/admin/catalog/land-types/" + lt.Id.String() + "/visibility", token: e.admin,
-		body: api.Visibility{Hidden: true}}, http.StatusOK, nil)
-	var pub, all api.LandTypeList
-	e.ok(req{method: http.MethodGet, path: "/v1/catalog/land-types", token: e.sA}, http.StatusOK, &pub)
-	e.ok(req{method: http.MethodGet, path: "/v1/admin/catalog/land-types", token: e.admin}, http.StatusOK, &all)
-	if len(pub.Items) != 3 || len(all.Items) != 4 {
-		t.Errorf("HTX thấy %d loại, Admin thấy %d", len(pub.Items), len(all.Items))
-	}
-	// Tỉnh, xã cho Quản lý HTX chọn địa chỉ (FN-12 B2).
 	var prov api.AdmUnitList
 	e.ok(req{method: http.MethodGet, path: "/v1/catalog/provinces", token: e.mA}, http.StatusOK, &prov)
 	e.ok(req{method: http.MethodGet, path: "/v1/catalog/provinces/92/communes", token: e.mA}, http.StatusOK, &prov)
 	if len(prov.Items) != 1 || prov.Items[0].Name != "Xã Thử" {
 		t.Errorf("xã: %+v", prov.Items)
-	}
-	// Loại đất ẩn không chọn được khi khai báo.
-	e.accept(e.mA, htxA)
-	got = e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(),
-		body: profileInput(api.LandAreaInput{LandTypeId: lt.Id, AreaHa: "1"})}, http.StatusBadRequest, shared.CodeValidationFailed)
-	if got["landAreas.0.landTypeId"] != "Chọn loại đất" {
-		t.Errorf("loại đất ẩn: %v", got)
 	}
 }
 
@@ -621,4 +583,63 @@ func sameJSON(a, b []byte) bool {
 	ja, _ := json.Marshal(x)
 	jb, _ := json.Marshal(y)
 	return bytes.Equal(ja, jb)
+}
+
+// Tổng diện tích vượt cột NUMERIC(12,3) của htx_land_version: báo lỗi nhập, không lỗi hệ thống.
+func TestFN12TotalAreaTooLarge(t *testing.T) {
+	e := setup(t)
+	e.accept(e.mA, htxA)
+	in := profileInput("999999999")
+	in.Areas = append(in.Areas, api.LandUseAreaInput{CropId: cropMelon, AreaHa: "999999999"})
+	got := e.fail(req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(), body: in},
+		http.StatusBadRequest, shared.CodeValidationFailed)
+	if got["areas"] != "Tổng diện tích tối đa 999999999.999 ha" {
+		t.Errorf("tổng diện tích quá lớn: %v", got)
+	}
+}
+
+// Cây bị Admin xóa khỏi danh mục trong lúc HTX đang lưu diện tích: lỗi nhập ở đúng dòng cây, không lỗi hệ thống 500.
+func TestFN12CropDeletedDuringSave(t *testing.T) {
+	e := setup(t)
+	e.accept(e.mA, htxA)
+	ctx := context.Background()
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	if _, err := tx.Exec(ctx, `DELETE FROM crop WHERE id = $1`, cropMelon); err != nil {
+		t.Fatal(err)
+	}
+	in := profileInput("10")
+	in.Areas = append(in.Areas, api.LandUseAreaInput{CropId: cropMelon, AreaHa: "2"})
+	done := make(chan resp, 1)
+	go func() {
+		done <- e.send(e.router, req{method: http.MethodPut, path: "/v1/htx/profile", token: e.mA, htx: &htxA, key: newKey(), body: in})
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var waiting int
+		if err := e.pool.QueryRow(ctx, `
+SELECT count(*) FROM pg_stat_activity
+WHERE datname = current_database() AND wait_event_type = 'Lock' AND strpos(query, 'INSERT INTO htx_land_use') > 0`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("lưu diện tích không chờ khóa cây")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r := <-done
+	var b errBody
+	if r.code != http.StatusBadRequest || json.Unmarshal(r.body, &b) != nil || b.Code != shared.CodeValidationFailed ||
+		len(b.Details) != 1 || b.Details[0].Path != "areas.1.cropId" {
+		t.Fatalf("status %d, muốn 400 areas.1.cropId: %s", r.code, r.body)
+	}
 }

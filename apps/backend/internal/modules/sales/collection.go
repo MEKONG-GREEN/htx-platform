@@ -11,14 +11,14 @@ import (
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/production"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/doccode"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/vnfmt"
 )
 
-// FN-23 Thu gom rơm: phiếu CT-TG theo thửa, 6 bước (B3), tiến độ = số bước Xong / 6 (BR-06).
+// FN-23 Thu gom rơm: phiếu CT-TG theo thành viên tham gia kế hoạch (bỏ thửa 09/12), 6 bước (B3), tiến độ = số bước Xong / 6 (BR-06).
 
 const (
 	stepWeigh = 5 // Cân mẫu và kiểm tra: tự Xong khi lô được duyệt Đạt.
@@ -34,69 +34,59 @@ func (s *service) strawSetup(ctx context.Context, on time.Time) (*api.ByproductP
 	return s.strawParamAt(ctx, b, on)
 }
 
-// parcelOption là thửa có rơm của một kế hoạch lúa đã gặt, có cán bộ phụ trách.
-type parcelOption struct {
-	api.CollectionParcelOption
-}
-
-// collectionParcels trả thửa có rơm trong vụ đang chạy (G6-20): kế hoạch lúa đã có đợt thu (thửa đã gặt), thửa có cán bộ
-// phụ trách (FN-13), dự báo theo BR-03.
-func (s *service) collectionParcels(ctx context.Context, htxID uuid.UUID, param *api.ByproductParam) ([]parcelOption, *api.SeasonWindow, error) {
+// collectionMembers trả rơm theo thành viên trong vụ đang chạy (G6-20): kế hoạch lúa đã có đợt thu, mỗi Thành viên HTX
+// tham gia kế hoạch một dòng, dự báo theo diện tích của thành viên (BR-03; bỏ thửa 09/12).
+func (s *service) collectionMembers(ctx context.Context, htxID uuid.UUID, param *api.ByproductParam) ([]api.CollectionMemberOption, error) {
 	season, err := s.plans.CurrentSeason(ctx, htxID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	plans, err := s.plans.SalesPlans(ctx, htxID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var rice []production.SalesPlan
-	var vids []uuid.UUID
+	var (
+		rice      []production.SalesPlan
+		vids, ids []uuid.UUID
+	)
 	for _, p := range plans {
-		if p.CropGroup != api.CropGroupRice || p.LastHarvest == nil {
+		// Rơm chỉ của kế hoạch lúa; kế hoạch vật nuôi không có rơm.
+		if p.Kind == api.PlanKindLivestock || p.CropGroup != api.CropGroupRice || p.LastHarvest == nil {
 			continue
 		}
 		if season != nil && (p.SeasonKind != season.Kind || p.SeasonYear != season.Year) {
 			continue
 		}
-		rice, vids = append(rice, p), append(vids, p.VarietyID)
+		rice, vids, ids = append(rice, p), append(vids, p.VarietyID), append(ids, p.ID)
 	}
+	out := []api.CollectionMemberOption{}
 	if len(rice) == 0 {
-		return []parcelOption{}, season, nil
+		return out, nil
 	}
 	varieties, err := s.cat.VarietiesByID(ctx, vids)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	parcels, err := s.staff.ParcelOptions(ctx, htxID)
+	members, err := s.plans.PlanMembers(ctx, htxID, ids)
 	if err != nil {
-		return nil, nil, err
-	}
-	byID := map[uuid.UUID]api.StaffParcelOption{}
-	for _, p := range parcels.Items {
-		byID[p.Id] = p
+		return nil, err
 	}
 	var kg *string
 	if param != nil {
 		kg = param.AvgKgPerUnit
 	}
-	out := []parcelOption{}
 	for _, p := range rice {
 		harvested := date(*p.LastHarvest)
-		for _, pid := range p.ParcelIDs {
-			pc, ok := byID[pid]
-			if !ok || pc.StaffId == nil || pc.StaffName == nil {
-				continue
-			}
-			rolls, ton := strawForecast(pc.AreaHa, varieties[p.VarietyID].StrawTonPerHa, kg)
-			out = append(out, parcelOption{api.CollectionParcelOption{
+		for _, m := range members[p.ID] {
+			rolls, ton := strawForecast(m.AreaHa, varieties[p.VarietyID].StrawTonPerHa, kg)
+			out = append(out, api.CollectionMemberOption{
 				PlanId: p.ID, PlanName: p.CropName + " " + p.VarietyName, SeasonKind: p.SeasonKind, SeasonYear: p.SeasonYear,
-				ParcelId: pc.Id, ParcelCode: pc.Code, ParcelName: pc.Name, AreaHa: pc.AreaHa, StaffId: *pc.StaffId, StaffName: *pc.StaffName,
+				AreaHa: m.AreaHa, StaffId: m.StaffId, StaffName: m.FullName,
 				HarvestedOn: &harvested, ForecastRolls: rolls, ForecastTon: ton,
-			}})
+			})
 		}
 	}
-	return out, season, nil
+	return out, nil
 }
 
 func (s *service) CollectionOptions(ctx context.Context, htxID uuid.UUID) (api.CollectionOptions, error) {
@@ -104,48 +94,44 @@ func (s *service) CollectionOptions(ctx context.Context, htxID uuid.UUID) (api.C
 	if err != nil {
 		return api.CollectionOptions{}, err
 	}
-	opts, _, err := s.collectionParcels(ctx, htxID, param)
+	opts, err := s.collectionMembers(ctx, htxID, param)
 	if err != nil {
 		return api.CollectionOptions{}, err
 	}
-	out := api.CollectionOptions{Parcels: make([]api.CollectionParcelOption, 0, len(opts)),
-		StrawReady: param != nil && param.AvgKgPerUnit != nil && param.MinSamples != nil}
-	for _, o := range opts {
-		out.Parcels = append(out.Parcels, o.CollectionParcelOption)
-	}
-	return out, nil
+	return api.CollectionOptions{Members: opts,
+		StrawReady: param != nil && param.AvgKgPerUnit != nil && param.MinSamples != nil}, nil
 }
 
-// CreateCollection: "Tạo phiếu" (FN-23 B2). Số cuộn vượt dự báo của thửa thì chặn (quyết định 08/12).
+// CreateCollection: "Tạo phiếu" (FN-23 B2). Số cuộn vượt dự báo của thành viên thì chặn (quyết định 08/12).
 func (s *service) CreateCollection(ctx context.Context, htxID uuid.UUID, actor Actor, in api.CollectionInput) (api.CollectionTicket, error) {
 	today := vnToday(s.now())
 	param, err := s.strawSetup(ctx, today)
 	if err != nil {
 		return api.CollectionTicket{}, err
 	}
-	opts, _, err := s.collectionParcels(ctx, htxID, param)
+	opts, err := s.collectionMembers(ctx, htxID, param)
 	if err != nil {
 		return api.CollectionTicket{}, err
 	}
 	var fe httpx.FieldErrors
-	var opt *parcelOption
+	var opt *api.CollectionMemberOption
 	for i := range opts {
-		if opts[i].PlanId == in.PlanId && opts[i].ParcelId == in.ParcelId {
+		if opts[i].PlanId == in.PlanId && opts[i].StaffId == in.StaffId {
 			opt = &opts[i]
 		}
 	}
 	switch {
 	case param == nil || param.AvgKgPerUnit == nil:
-		fe.Add("parcelId", "Chưa có thông số quy đổi rơm (FN-04), liên hệ Admin")
+		fe.Add("staffId", "Chưa có thông số quy đổi rơm (FN-04), liên hệ Admin")
 	case opt == nil:
-		fe.Add("parcelId", "Chọn thửa ruộng có rơm")
+		fe.Add("staffId", "Chọn thành viên có rơm của kế hoạch")
 	}
 	switch {
 	case in.ExpectedRolls <= 0:
 		fe.Add("expectedRolls", "Nhập số cuộn dự kiến")
 	case opt != nil && opt.ForecastRolls != nil && in.ExpectedRolls > *opt.ForecastRolls:
-		fe.Add("expectedRolls", fmt.Sprintf("Vượt dự báo của thửa (khoảng %s cuộn với %s ha). Kiểm tra lại.",
-			vnMoney(int64(*opt.ForecastRolls)), vnQty(opt.AreaHa)))
+		fe.Add("expectedRolls", fmt.Sprintf("Vượt dự báo của thành viên (khoảng %s cuộn với %s ha). Kiểm tra lại.",
+			vnfmt.Int(int64(*opt.ForecastRolls)), vnQty(opt.AreaHa)))
 	}
 	if in.AppointmentOn.IsZero() {
 		fe.Add("appointmentOn", "Chọn ngày hẹn thu")
@@ -162,7 +148,7 @@ func (s *service) CreateCollection(ctx context.Context, htxID uuid.UUID, actor A
 	now := s.now()
 	err = s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM collection_ticket WHERE id = $1)`, in.Id).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM collection_ticket WHERE htx_id = $1 AND id = $2)`, htxID, in.Id).Scan(&exists); err != nil {
 			return fmt.Errorf("sales: kiểm id phiếu: %w", err)
 		}
 		if exists {
@@ -173,39 +159,30 @@ func (s *service) CreateCollection(ctx context.Context, htxID uuid.UUID, actor A
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-INSERT INTO collection_ticket (id, htx_id, code, plan_id, parcel_id, parcel_name, staff_id, staff_name, area_ha, expected_rolls,
+INSERT INTO collection_ticket (id, htx_id, code, plan_id, staff_id, staff_name, area_ha, expected_rolls,
   appointment_on, vehicle, created_by, created_at, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $13, $14)`,
-			in.Id, htxID, code, opt.PlanId, opt.ParcelId, opt.ParcelName, opt.StaffId, opt.StaffName, opt.AreaHa, in.ExpectedRolls,
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $11, $12)`,
+			in.Id, htxID, code, opt.PlanId, opt.StaffId, opt.StaffName, opt.AreaHa, in.ExpectedRolls,
 			day(in.AppointmentOn.Time), string(in.Vehicle), actor.ID, now); err != nil {
+			if idTaken(err, "collection_ticket_pkey") {
+				return apperr.New(shared.CodeConflict).Wrap(err)
+			}
 			return fmt.Errorf("sales: lưu phiếu thu gom: %w", err)
 		}
 		return audit(ctx, tx, htxID, &actor.ID, "collection.create", "collection_ticket", in.Id, nil, nil,
-			map[string]any{"code": code, "parcelId": opt.ParcelId, "expectedRolls": in.ExpectedRolls}, now)
+			map[string]any{"code": code, "staffId": opt.StaffId, "expectedRolls": in.ExpectedRolls}, now)
 	})
 	if err != nil {
 		return api.CollectionTicket{}, err
 	}
-	out, err := s.Collection(ctx, htxID, in.Id)
-	if err != nil {
-		return out, err
-	}
-	// B2: cán bộ phụ trách nhận thông báo lịch hẹn.
-	if users, err := s.staff.UserIDs(ctx, htxID, []uuid.UUID{out.StaffId}); err != nil {
-		s.logger.ErrorContext(ctx, "đọc tài khoản cán bộ để thông báo thất bại", "err", err)
-	} else if u, ok := users[out.StaffId]; ok {
-		s.notifyUsers(ctx, htxID, []uuid.UUID{u}, notification.Draft{Type: api.NotificationTypeCollectionAppointment,
-			Title: "Lịch hẹn thu rơm · " + out.Code,
-			Body:  out.ParcelName + " · " + vnMoney(int64(out.ExpectedRolls)) + " cuộn · hẹn thu " + vnDate(out.AppointmentOn.Time),
-			Link:  "PhieuThuGom?id=" + out.Id.String()})
-	}
-	return out, nil
+	// B2 "thành viên nhận thông báo lịch hẹn" bỏ (09/12): Thành viên HTX không dùng app; cán bộ tự báo thành viên.
+	return s.Collection(ctx, htxID, in.Id)
 }
 
 // --- đọc ---
 
 const ticketCols = `
-SELECT t.id, t.code, t.plan_id, t.parcel_id, t.parcel_name, t.staff_id, t.staff_name, t.area_ha::text, t.expected_rolls,
+SELECT t.id, t.code, t.plan_id, t.staff_id, t.staff_name, t.area_ha::text, t.expected_rolls,
        t.appointment_on, t.vehicle, t.status, t.received_rolls, t.created_at,
        b.id, b.code, b.status, b.weighed_on,
        (SELECT avg(ws.weight_kg)::numeric(10,3)::text FROM weigh_sample ws WHERE ws.htx_id = t.htx_id AND ws.batch_id = b.id)
@@ -222,7 +199,7 @@ func scanTicket(row pgx.Row) (api.CollectionTicket, error) {
 		batchStatus *string
 		weighed     *time.Time
 	)
-	err := row.Scan(&t.Id, &t.Code, &t.PlanId, &t.ParcelId, &t.ParcelName, &t.StaffId, &t.StaffName, &t.AreaHa, &t.ExpectedRolls,
+	err := row.Scan(&t.Id, &t.Code, &t.PlanId, &t.StaffId, &t.StaffName, &t.AreaHa, &t.ExpectedRolls,
 		&appt, &vehicle, &status, &t.ReceivedRolls, &t.CreatedAt, &t.BatchId, &t.BatchCode, &batchStatus, &weighed, &t.AvgKg)
 	if err != nil {
 		return t, err

@@ -22,11 +22,13 @@ type Filter struct {
 	HtxID    *uuid.UUID
 	SeasonID *uuid.UUID
 	CropID   *uuid.UUID
-	PlanID   *uuid.UUID
-	Group    *string
-	Flag     *string
-	From, To *time.Time
-	Q        *string
+	// LivestockID lọc kế hoạch vật nuôi (Kế hoạch, Nhật ký, Thành viên HTX), như CropID với cây trồng.
+	LivestockID *uuid.UUID
+	PlanID      *uuid.UUID
+	Group       *string
+	Flag        *string
+	From, To    *time.Time
+	Q           *string
 }
 
 // query là bộ lọc đã chuẩn hóa để chạy SQL.

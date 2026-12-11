@@ -10,7 +10,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -54,10 +53,6 @@ var (
 	managerA = uuid.MustParse("0193c000-0000-7000-8000-000000000101")
 	staffA   = uuid.MustParse("0193c000-0000-7000-8000-000000000102")
 	managerB = uuid.MustParse("0193c000-0000-7000-8000-000000000201")
-	landLua  = uuid.MustParse("01938a00-0000-7000-8000-000000000001")
-	p1       = uuid.MustParse("0193d000-0000-7000-8000-000000000001")
-	p2       = uuid.MustParse("0193d000-0000-7000-8000-000000000002")
-	pB       = uuid.MustParse("0193d000-0000-7000-8000-0000000000b1")
 )
 
 const buyerEmail = "mua@example.test"
@@ -162,8 +157,9 @@ type env struct {
 	qtLua  api.ProcessDetail
 	straw  api.Byproduct
 	plan   api.PlanDetail
-	worker api.StaffProfile
-	svc    sales.Service
+	// worker tham gia kế hoạch 1; partner tham gia kế hoạch 1 và 2.
+	worker, partner api.StaffProfile
+	svc             sales.Service
 }
 
 func setup(t *testing.T) *env {
@@ -213,19 +209,11 @@ func setup(t *testing.T) *env {
 	      FROM (VALUES ($1::uuid, $2::uuid), ($3::uuid, $4::uuid)) AS x(h, u)`, htxA, managerA, htxB, managerB)
 	land := func(h, by uuid.UUID, area string) {
 		v := uuid.Must(uuid.NewV7())
-		exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, created_by, created_at) VALUES ($1, $2, '2026-11-01', $3, now())`, v, h, by)
-		exec(`INSERT INTO htx_land_area (version_id, htx_id, land_type_id, area_ha) VALUES ($1, $2, $3, $4::numeric)`, v, h, landLua, area)
+		exec(`INSERT INTO htx_land_version (id, htx_id, effective_on, total_area_ha, created_by, created_at)
+		      VALUES ($1, $2, '2026-11-01', $3::numeric, $4, now())`, v, h, area, by)
 	}
 	land(htxA, managerA, "100")
 	land(htxB, managerB, "20")
-	parcel := func(id, h uuid.UUID, seq int, area string, by uuid.UUID) {
-		exec(`INSERT INTO parcel (id, htx_id, seq, code, name, land_type_id, area_ha, lat, lng, created_by, created_at, updated_by, updated_at)
-		      VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, 10.5, 105.3, $8, now(), $8, now())`, id, h, seq, fmt.Sprintf("T%03d", seq),
-			fmt.Sprintf("Thửa %d", seq), landLua, area, by)
-	}
-	parcel(p1, htxA, 1, "10", managerA)
-	parcel(p2, htxA, 2, "5", managerA)
-	parcel(pB, htxB, 1, "20", managerB)
 
 	secret := []byte("khoa-ky-token-cho-test-du-32-ky-tu!!")
 	tokens, err := auth.NewTokens(secret, 15*time.Minute, 24*time.Hour)
@@ -251,7 +239,7 @@ func setup(t *testing.T) *env {
 	requireUser, requireAdmin := auth.RequireUser(tokens), guard.RequirePlatformAdmin()
 	cat := catalog.New(pool, nowFn)
 	cat.Register(r, requireUser, requireAdmin)
-	h := htx.New(pool, nowFn, cat.Service())
+	h := htx.New(pool, nowFn)
 	prod := production.New(production.Deps{Pool: pool, Catalog: cat.Service(), Htx: h.Service(), Storage: store, Now: nowFn,
 		Stocktakes: inventory.StocktakeChecker(pool)})
 	prod.Register(r, requireUser, production.Guards{
@@ -265,7 +253,7 @@ func setup(t *testing.T) *env {
 	})
 	notes := notification.New(pool, nowFn)
 	qrh := qr.New(qr.Deps{Pool: pool, Plans: prod.Service(), Htx: h.Service(), Storage: store, WebURL: "https://web.test", Now: nowFn})
-	sh := sales.New(sales.Deps{Pool: pool, Plans: prod.Service(), Catalog: cat.Service(), Htx: h.Service(), Staff: st.Service(),
+	sh := sales.New(sales.Deps{Pool: pool, Plans: prod.Service(), Catalog: cat.Service(), Htx: h.Service(),
 		Notify: notes.Service(), Mailer: mailer, Storage: store, Qr: qrh.Service(), Logger: logger, Secret: secret,
 		WebURL: "https://web.test", Now: nowFn, Dispatch: func(f func()) { f() }})
 	qrh.SetContracts(sh.Service())
@@ -277,8 +265,8 @@ func setup(t *testing.T) *env {
 		View: guard.Require(shared.ModuleQr, shared.LevelView), Edit: guard.Require(shared.ModuleQr, shared.LevelEdit), Idempotency: idem,
 	})
 	qrh.RegisterPublic(r)
-	report.New(report.Deps{Pool: pool, Seasons: prod.Service(), Straw: sh.Service(), Staff: st.Service(), Notify: notes.Service(), Now: nowFn}).
-		Register(r, requireUser, report.Guards{View: guard.Require(shared.ModuleReport, shared.LevelView), Idempotency: idem})
+	report.New(report.Deps{Pool: pool, Seasons: prod.Service(), Straw: sh.Service(), Now: nowFn}).
+		Register(r, requireUser, report.Guards{View: guard.Require(shared.ModuleReport, shared.LevelView)})
 	e := &env{svc: sh.Service(),
 		t: t, pool: pool, router: r, clock: &clock, mailer: mailer, store: store, logs: logs,
 		admin: sign(adminID, true), mA: sign(managerA, false), sA: sign(staffA, false), mB: sign(managerB, false),
@@ -311,11 +299,11 @@ func (e *env) catalog() {
 		SeasonKinds: []api.SeasonKind{api.SeasonKindWinterSpring}, YieldUnit: api.YieldUnitTon, StrawTonPerHa: ptr("6"),
 	}, &e.om18)
 	step := func(name string, day int) api.ProcessStep {
-		return api.ProcessStep{Name: name, DayOffset: day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
+		return api.ProcessStep{Name: name, Kind: api.ProcessStepKindOther, DayRef: api.ProcessDayRefStart, DayOffset: day, DayTo: &day, Guide: "Làm theo hướng dẫn kỹ thuật", Materials: []api.ProcessStepMaterial{}}
 	}
 	var p api.ProcessDetail
-	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Code: "qt-lua-om18", CropId: rice.Id, VarietyId: &e.om18.Id,
-		Stages: []string{"Làm đất", "Thu hoạch"}}, &p)
+	admin(http.MethodPost, "/v1/admin/catalog/processes", api.CreateProcess{Name: "qt-lua-om18", Code: ptr("qt-lua-om18"), CropId: &rice.Id, VarietyId: &e.om18.Id,
+		Stages: &[]string{"Làm đất", "Thu hoạch"}}, &p)
 	path := "/v1/admin/catalog/processes/" + p.Id.String()
 	admin(http.MethodPut, path+"/content", api.SaveProcessContent{BaseVersion: 1, Stages: []api.ProcessStage{
 		{Name: "Làm đất", Steps: []api.ProcessStep{step("Sạ giống", 0)}},
@@ -328,15 +316,21 @@ func (e *env) catalog() {
 	}, nil)
 }
 
-// production: kế hoạch lúa OM18 Đông Xuân trên thửa 1 (10 ha, dự kiến 60 tấn), thửa 1 giao cho một Cán bộ HTX.
+// production: kế hoạch lúa OM18 Đông Xuân 10 ha (dự kiến 60 tấn) gồm thành viên Thử 6 ha và Mẫu 4 ha.
 func (e *env) production() {
+	member := func(name, phone, cccd string) api.StaffProfile {
+		var out api.StaffProfile
+		e.ok(write(http.MethodPost, "/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: name,
+			Phone: &phone, NationalId: &cccd}), http.StatusCreated, &out)
+		return out
+	}
+	e.worker = member("Nguyễn Văn Thử", "0911000001", "079000000001")
+	e.partner = member("Trần Thị Mẫu", "0911000002", "079000000002")
 	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{
-		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: e.om18.Id, ProcessId: e.qtLua.Id,
-		Parcels: []api.PlanParcelInput{{ParcelId: p1, AreaHa: "10"}}, StartsOn: d("2026-11-20"), EndsOn: d("2027-03-10"), ExpectedYield: "60",
+		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: &e.om18.Id, ProcessId: e.qtLua.Id,
+		Members:  []api.PlanMemberInput{{StaffId: e.worker.Id, AreaHa: ptr("6")}, {StaffId: e.partner.Id, AreaHa: ptr("4")}},
+		StartsOn: d("2026-11-20"), EndsOn: d("2027-03-10"), ExpectedYield: "60",
 	}), http.StatusCreated, &e.plan)
-	phone, cccd := "0911000001", "079000000001"
-	e.ok(write(http.MethodPost, "/v1/staff", e.mA, htxA, api.StaffInput{Id: ptr(uuid.Must(uuid.NewV7())), FullName: "Nguyễn Văn Thử",
-		Phone: &phone, NationalId: &cccd, ParcelIds: []uuid.UUID{p1}}), http.StatusCreated, &e.worker)
 }
 
 // harvest thêm một đợt thu của kế hoạch (dữ liệu nền; FN-16 đã có test riêng).
@@ -446,6 +440,14 @@ func d(s string) openapi_types.Date {
 
 func ptr[T any](v T) *T { return &v }
 
+// val đọc chuỗi tùy chọn; nil là "<nil>" để so sánh trong test.
+func val(s *string) string {
+	if s == nil {
+		return "<nil>"
+	}
+	return *s
+}
+
 func (e *env) count(sql string, args ...any) int {
 	e.t.Helper()
 	var n int
@@ -479,13 +481,13 @@ func (e *env) firstStep(plan uuid.UUID) uuid.UUID {
 	return id
 }
 
-// data dựng nền cho báo cáo: kế hoạch 1 (thửa 1, 10 ha, Cán bộ HTX phụ trách) đã xuống giống 21/11 (hạn 20/11 nên
-// Xong trễ), bước Thu hoạch hạn 25/11 chưa ghi; kế hoạch 2 (thửa 2, 5 ha, chưa có người phụ trách) bắt đầu 01/12.
+// data dựng nền cho báo cáo: kế hoạch 1 (10 ha: Thử 6, Mẫu 4) đã xuống giống 21/11 (hạn 20/11 nên Xong trễ), bước
+// Thu hoạch hạn 25/11 chưa ghi; kế hoạch 2 (5 ha, chỉ Mẫu) bắt đầu 01/12. Phần của thành viên theo diện tích của họ.
 func (e *env) data() (plan2 api.PlanDetail) {
 	e.t.Helper()
 	e.ok(write(http.MethodPost, "/v1/plans", e.mA, htxA, api.PlanInput{
-		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: e.om18.Id, ProcessId: e.qtLua.Id,
-		Parcels: []api.PlanParcelInput{{ParcelId: p2, AreaHa: "5"}}, StartsOn: d("2026-12-01"), EndsOn: d("2027-03-20"), ExpectedYield: "30",
+		Id: ptr(uuid.Must(uuid.NewV7())), SeasonId: e.winter.Id, VarietyId: &e.om18.Id, ProcessId: e.qtLua.Id,
+		Members: []api.PlanMemberInput{{StaffId: e.partner.Id, AreaHa: ptr("5")}}, StartsOn: d("2026-12-01"), EndsOn: d("2027-03-20"), ExpectedYield: "30",
 	}), http.StatusCreated, &plan2)
 	e.exec(`UPDATE diary_step SET status = 'confirmed', done_on = '2026-11-21', confirmed_at = now(), confirmed_by = $2 WHERE id = $1`,
 		e.firstStep(e.plan.Plan.Id), managerA)
@@ -500,18 +502,24 @@ func TestSowingAndDiary(t *testing.T) {
 	if sw.Season.SeasonId != e.winter.Id || sw.PlanHa != "15" || sw.SownHa != "10" || sw.SownYesterdayHa != "10" {
 		t.Fatalf("xuống giống: %+v", sw)
 	}
-	if len(sw.ByStaff) != 2 || *sw.ByStaff[0].Staff.Name != "Nguyễn Văn Thử" || sw.ByStaff[0].SownHa != "10" ||
-		sw.ByStaff[1].Staff.StaffId != nil || sw.ByStaff[1].PlanHa != "5" || sw.ByStaff[1].SownHa != "0" {
-		t.Fatalf("theo cán bộ: %+v", sw.ByStaff)
+	// Thử: 6 ha của kế hoạch 1 (đã xuống giống); Mẫu: 4 ha kế hoạch 1 (đã xuống giống) + 5 ha kế hoạch 2.
+	if len(sw.ByStaff) != 2 || *sw.ByStaff[0].Staff.StaffId != e.worker.Id || *sw.ByStaff[0].Staff.Name != "Nguyễn Văn Thử" ||
+		sw.ByStaff[0].PlanHa != "6" || sw.ByStaff[0].SownHa != "6" ||
+		*sw.ByStaff[1].Staff.StaffId != e.partner.Id || sw.ByStaff[1].PlanHa != "9" || sw.ByStaff[1].SownHa != "4" {
+		t.Fatalf("theo thành viên: %+v", sw.ByStaff)
 	}
 	if n := len(sw.Points); n != 12 || sw.Points[0].Date != d("2026-11-20") || *sw.Points[0].ActualHa != "0" ||
 		*sw.Points[1].ActualHa != "10" || sw.Points[11].PlanHa != "15" {
 		t.Fatalf("điểm biểu đồ: %+v", sw.Points)
 	}
-	// Lọc theo cán bộ chỉ còn kế hoạch của người đó.
+	// Lọc theo thành viên chỉ còn kế hoạch có người đó, và chỉ phần của người đó.
 	e.report("/v1/reports/sowing?staffId="+e.worker.Id.String(), &sw)
-	if sw.PlanHa != "10" || len(sw.ByStaff) != 1 {
-		t.Fatalf("lọc cán bộ: %+v", sw)
+	if sw.PlanHa != "10" || len(sw.ByStaff) != 1 || *sw.ByStaff[0].Staff.StaffId != e.worker.Id || sw.ByStaff[0].PlanHa != "6" {
+		t.Fatalf("lọc thành viên: %+v", sw)
+	}
+	e.report("/v1/reports/sowing?staffId="+e.partner.Id.String(), &sw)
+	if sw.PlanHa != "15" || len(sw.ByStaff) != 1 || sw.ByStaff[0].PlanHa != "9" || sw.ByStaff[0].SownHa != "4" {
+		t.Fatalf("lọc thành viên Mẫu: %+v", sw)
 	}
 
 	var dr api.DiaryReport
@@ -519,11 +527,14 @@ func TestSowingAndDiary(t *testing.T) {
 	if dr.Due != 4 || dr.OnTime != 0 || dr.Late != 1 || dr.Missing != 3 {
 		t.Fatalf("nhật ký: %+v", dr)
 	}
-	if len(dr.ByStaff) != 2 || dr.ByStaff[0].Late != 1 || dr.ByStaff[0].Missing != 1 || dr.ByStaff[1].Missing != 2 {
-		t.Fatalf("nhật ký theo cán bộ: %+v", dr.ByStaff)
+	// Bước của kế hoạch tính cho mọi thành viên tham gia: Thử (kế hoạch 1), Mẫu (kế hoạch 1 và 2).
+	if len(dr.ByStaff) != 2 || dr.ByStaff[0].Late != 1 || dr.ByStaff[0].Missing != 1 ||
+		dr.ByStaff[1].Late != 1 || dr.ByStaff[1].Missing != 3 {
+		t.Fatalf("nhật ký theo thành viên: %+v", dr.ByStaff)
 	}
-	// Chỉ bước Thu hoạch của kế hoạch 1 quá 7 ngày (hạn 25/11, hôm nay 08/12).
-	if len(dr.Overdue) != 1 || dr.Overdue[0].Steps != 1 || dr.Overdue[0].MaxDays != 13 {
+	// Chỉ bước Thu hoạch của kế hoạch 1 quá 7 ngày (hạn 25/11, hôm nay 08/12), của cả hai thành viên.
+	if len(dr.Overdue) != 2 || dr.Overdue[0].Steps != 1 || dr.Overdue[0].MaxDays != 13 || *dr.Overdue[0].Staff.StaffId != e.worker.Id ||
+		dr.Overdue[1].Steps != 1 || *dr.Overdue[1].Staff.StaffId != e.partner.Id {
 		t.Fatalf("quá 7 ngày: %+v", dr.Overdue)
 	}
 	if len(dr.Weeks) != 8 || dr.Weeks[7].Due != 1 || dr.Weeks[6].Due != 2 || len(dr.ByPlan) != 2 || dr.ByPlan[0].Confirmed != 1 {
@@ -576,22 +587,28 @@ func TestYieldMechanizationStraw(t *testing.T) {
 
 	var yr api.YieldReport
 	e.report("/v1/reports/yield", &yr)
-	if len(yr.Items) != 1 || yr.Items[0].PerHa != "6" || yr.Items[0].Unit != api.YieldUnitTon || len(yr.Totals) != 1 || yr.Totals[0].AreaHa != "10" {
+	// 60 tấn của kế hoạch 1 chia theo diện tích thành viên: Thử 36 tấn / 6 ha, Mẫu 24 tấn / 4 ha.
+	if len(yr.Items) != 2 || val(yr.Items[0].PerHa) != "6" || yr.Items[0].Unit != api.YieldUnitTon || val(yr.Items[0].AreaHa) != "6" ||
+		yr.Items[0].Kind != api.PlanKindCrop || yr.Items[0].HeadOut != nil ||
+		yr.Items[0].Quantity != "36" || *yr.Items[0].Staff.StaffId != e.worker.Id || val(yr.Items[1].AreaHa) != "4" || yr.Items[1].Quantity != "24" ||
+		len(yr.Totals) != 1 || val(yr.Totals[0].AreaHa) != "10" {
 		t.Fatalf("năng suất: %+v", yr)
 	}
 	if len(yr.History) != 1 || yr.History[0].PerHa != "6" {
 		t.Fatalf("năng suất các vụ: %+v", yr.History)
 	}
+	// Thử: 60 kg giống / 6 ha; Mẫu: 40 kg / 9 ha; cả HTX: 100 kg / 15 ha.
 	if len(yr.Materials) != 3 || yr.Materials[0].SeedKgPerHa != "10" || yr.Materials[0].FertilizerKgPerHa != "20" ||
+		yr.Materials[1].SeedKgPerHa != "4.444" || yr.Materials[1].FertilizerKgPerHa != "8.889" ||
 		yr.Materials[2].Staff.StaffId != nil || yr.Materials[2].SeedKgPerHa != "6.667" {
 		t.Fatalf("vật tư trên 1 ha: %+v", yr.Materials)
 	}
 
 	ticket := uuid.Must(uuid.NewV7())
-	e.exec(`INSERT INTO collection_ticket (id, htx_id, code, plan_id, parcel_id, parcel_name, staff_id, staff_name, area_ha, expected_rolls,
+	e.exec(`INSERT INTO collection_ticket (id, htx_id, code, plan_id, staff_id, staff_name, area_ha, expected_rolls,
 	        appointment_on, vehicle, status, received_rolls, created_by, created_at, updated_by, updated_at)
-	        VALUES ($1, $2, 'TG-0001', $3, $4, 'Thửa 1', $5, 'Nguyễn Văn Thử', 10, 50, '2026-12-03', 'htx', 'done', 40, $6, now(), $6, now())`,
-		ticket, htxA, e.plan.Plan.Id, p1, e.worker.Id, managerA)
+	        VALUES ($1, $2, 'TG-0001', $3, $4, 'Nguyễn Văn Thử', 6, 50, '2026-12-03', 'htx', 'done', 40, $5, now(), $5, now())`,
+		ticket, htxA, e.plan.Plan.Id, e.worker.Id, managerA)
 	e.exec(`INSERT INTO collection_step (ticket_id, htx_id, step_no, done_on, done_at) VALUES ($1, $2, 6, '2026-12-05', now())`, ticket, htxA)
 	var st api.StrawReport
 	e.report("/v1/reports/straw", &st)
@@ -606,8 +623,10 @@ func TestYieldMechanizationStraw(t *testing.T) {
 		ss.StrawTon != "0.8" || len(ss.Harvest) != 1 || ss.Harvest[0].Quantity != "60" {
 		t.Fatalf("thống kê vụ: %+v", ss)
 	}
-	if len(ss.ByStaff) != 2 || !ss.ByStaff[0].Harvested || ss.ByStaff[0].StrawTon != "0.8" || ss.ByStaff[1].Harvested {
-		t.Fatalf("thống kê theo cán bộ: %+v", ss.ByStaff)
+	// Rơm theo phiếu thu gom của thành viên; giống, phân, sản lượng theo phần diện tích.
+	if len(ss.ByStaff) != 2 || !ss.ByStaff[0].Harvested || ss.ByStaff[0].StrawTon != "0.8" || ss.ByStaff[0].SeedKg != "60" ||
+		!ss.ByStaff[1].Harvested || ss.ByStaff[1].StrawTon != "0" || ss.ByStaff[1].SeedKg != "40" || ss.ByStaff[1].FertilizerKg != "80" {
+		t.Fatalf("thống kê theo thành viên: %+v", ss.ByStaff)
 	}
 }
 
@@ -689,8 +708,8 @@ func TestSalesAndLedger(t *testing.T) {
 }
 
 // Quyền: người không có module Báo cáo bị chặn; người HTX khác không đọc được; HTX khác chỉ thấy số của mình.
-// "Gửi nhắc lại" gửi Cán bộ HTX chưa xuống giống đủ, mỗi ngày một lần.
-func TestReportAccessAndRemind(t *testing.T) {
+// "Gửi nhắc lại" bỏ (09/12): Thành viên HTX không dùng app.
+func TestReportAccess(t *testing.T) {
 	e := setup(t)
 	e.data()
 	e.fail(get("/v1/reports/sowing", e.sA, htxA), http.StatusForbidden, shared.CodeForbidden)
@@ -708,21 +727,85 @@ func TestReportAccessAndRemind(t *testing.T) {
 	} else if r.code != http.StatusNotFound {
 		t.Fatalf("HTX B: %d %s", r.code, r.body)
 	}
+	e.fail(write(http.MethodPost, "/v1/reports/sowing/remind", e.mA, htxA, map[string]string{"seasonId": e.winter.Id.String()}),
+		http.StatusNotFound, shared.CodeNotFound)
+}
 
-	// Thửa 2 giao cho cán bộ (có tài khoản Cán bộ A): người này mới xuống giống 10 / 15 ha.
-	e.exec(`UPDATE staff_profile SET user_id = $1 WHERE id = $2`, staffA, e.worker.Id)
-	e.exec(`INSERT INTO parcel_assignment (id, htx_id, parcel_id, staff_id, from_on, created_by, created_at) VALUES ($1, $2, $3, $4, '2026-11-01', $5, now())`,
-		uuid.Must(uuid.NewV7()), htxA, p2, e.worker.Id, managerA)
-	var res api.SowingRemindResult
-	e.ok(write(http.MethodPost, "/v1/reports/sowing/remind", e.mA, htxA, api.SowingRemindInput{SeasonId: e.winter.Id}), http.StatusOK, &res)
-	if res.Sent != 1 {
-		t.Fatalf("nhắc: %+v", res)
+// BCTieuThu theo vụ (Diệu chốt 10/12): giá trị theo giá bình quân phiếu nhập Mua tới ngày xuất, theo tháng, theo kế hoạch;
+// so với định mức của bước đã đến hạn; vật tư chưa có giá không tính tiền; phiếu hủy và phiếu nhập không phải Mua bỏ qua.
+func TestConsumption(t *testing.T) {
+	e := setup(t)
+	e.data()
+	step1 := e.firstStep(e.plan.Plan.Id)
+	npk, ure := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	e.exec(`INSERT INTO material (id, name, material_group, unit, created_by, updated_by) VALUES
+	        ($1, 'NPK thử', 'fertilizer', 'bao', $3, $3), ($2, 'Urê thử', 'fertilizer', 'bao', $3, $3)`, npk, ure, adminID)
+	// Định mức: bước đầu (hạn 20/11, đã đến hạn) NPK 2 bao/ha × 10 ha = 20 bao.
+	e.exec(`UPDATE diary_step SET suggested_materials = jsonb_build_array(jsonb_build_object('materialId', $1::text,
+	        'materialName', 'NPK thử', 'unit', 'bao', 'qtyPerHa', '2')) WHERE id = $2`, npk, step1)
+	receipt := func(on, source string, qty, price int64, cancelled bool) {
+		id := uuid.Must(uuid.NewV7())
+		var (
+			at     *time.Time
+			reason *string
+		)
+		if cancelled {
+			at, reason = ptr(now), ptr("Nhập nhầm")
+		}
+		e.exec(`INSERT INTO stock_receipt (id, htx_id, code, received_on, source, total, cancelled_at, cancel_reason, created_by, created_at, updated_by,
+		        updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $9, now())`, id, htxA, "PN-"+id.String()[24:], on, source, qty*price,
+			at, reason, managerA)
+		e.exec(`INSERT INTO stock_receipt_line (id, receipt_id, htx_id, position, material_id, material_name, unit, qty, unit_price, amount)
+		        VALUES ($1, $2, $3, 1, $4, 'NPK thử', 'bao', $5, $6, $7)`, uuid.Must(uuid.NewV7()), id, htxA, npk, qty, price, qty*price)
 	}
-	e.ok(write(http.MethodPost, "/v1/reports/sowing/remind", e.mA, htxA, api.SowingRemindInput{SeasonId: e.winter.Id}), http.StatusOK, &res)
-	if res.Sent != 0 {
-		t.Fatalf("nhắc lại trong ngày: %+v", res)
+	receipt("2026-11-01", "purchase", 10, 100000, false)
+	receipt("2026-11-02", "purchase", 10, 999000, true) // phiếu hủy: không vào giá
+	receipt("2026-12-05", "purchase", 10, 130000, false)
+	issue := func(on string, step *uuid.UUID, mat uuid.UUID, name string, qty int, cancelled bool) {
+		id := uuid.Must(uuid.NewV7())
+		var (
+			at     *time.Time
+			reason *string
+		)
+		if cancelled {
+			at, reason = ptr(now), ptr("Nhập nhầm")
+		}
+		e.exec(`INSERT INTO stock_issue (id, htx_id, code, issued_on, purpose, plan_id, diary_step_id, staff_id, staff_name, cancelled_at, cancel_reason,
+		        created_by, created_at) VALUES ($1, $2, $3, $4, 'plan', $5, $6, $7, 'Thử', $8, $9, $10, now())`, id, htxA, "PX-"+id.String()[24:], on,
+			e.plan.Plan.Id, step, e.worker.Id, at, reason, managerA)
+		e.exec(`INSERT INTO stock_issue_line (id, issue_id, htx_id, position, material_id, material_name, unit, qty)
+		        VALUES ($1, $2, $3, 1, $4, $5, 'bao', $6)`, uuid.Must(uuid.NewV7()), id, htxA, mat, name, qty)
 	}
-	if n := e.count(`SELECT count(*) FROM notification WHERE user_id = $1 AND type = 'crop_calendar'`, staffA); n != 1 {
-		t.Fatalf("thông báo: %d", n)
+	issue("2026-11-25", &step1, npk, "NPK thử", 12, false) // giá 100.000 → 1.200.000
+	issue("2026-12-06", nil, npk, "NPK thử", 10, false)    // giá bình quân (100.000 + 130.000)/2 → 1.150.000
+	issue("2026-12-06", nil, npk, "NPK thử", 50, true)     // phiếu hủy
+	issue("2026-12-07", nil, ure, "Urê thử", 5, false)     // chưa có giá
+
+	var r api.ConsumptionReport
+	e.report("/v1/reports/consumption?seasonId="+e.winter.Id.String(), &r)
+	if r.Value != "2350000" || r.PlanCount != 2 || len(r.Unpriced) != 1 || r.Unpriced[0] != "Urê thử" {
+		t.Fatalf("tổng: %+v", r)
+	}
+	// Định mức đến hạn 20 bao × 115.000 = 2.300.000; đã xuất 2.350.000 → +2%.
+	if r.DeviationPct == nil || *r.DeviationPct != 2 || r.TopOver == nil || *r.TopOver != "NPK thử" {
+		t.Fatalf("so với định mức: %+v %+v", r.DeviationPct, r.TopOver)
+	}
+	if len(r.Items) != 2 || r.Items[0].MaterialName != "NPK thử" || r.Items[0].Issued != "22" || r.Items[0].NormDue != "20" ||
+		r.Items[0].Norm != "20" || r.Items[0].Value == nil || *r.Items[0].Value != "2350000" || r.Items[1].Value != nil || r.Items[1].Issued != "5" {
+		t.Fatalf("theo vật tư: %+v", r.Items)
+	}
+	if len(r.ByMonth) != 2 || r.ByMonth[0] != (api.ConsumptionMonth{Month: "2026-11", Value: "1200000"}) ||
+		r.ByMonth[1] != (api.ConsumptionMonth{Month: "2026-12", Value: "1150000"}) {
+		t.Fatalf("theo tháng: %+v", r.ByMonth)
+	}
+	if len(r.ByPlan) != 2 || r.ByPlan[0].PlanId != e.plan.Plan.Id || r.ByPlan[0].Value != "2350000" || r.ByPlan[0].Steps != 1 ||
+		r.ByPlan[1].Value != "0" {
+		t.Fatalf("theo kế hoạch: %+v", r.ByPlan)
+	}
+	// HTX B không thấy phiếu của HTX A.
+	var other api.ConsumptionReport
+	e.ok(get("/v1/reports/consumption", e.mB, htxB), http.StatusOK, &other)
+	if other.Value != "0" || len(other.Items) != 0 {
+		t.Fatalf("HTX B thấy dữ liệu HTX A: %+v", other)
 	}
 }

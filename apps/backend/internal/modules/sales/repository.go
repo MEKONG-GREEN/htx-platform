@@ -176,19 +176,6 @@ func date(t time.Time) openapi_types.Date { return openapi_types.Date{Time: day(
 // vnDate là dd/MM/yyyy theo giờ Việt Nam (email, PDF).
 func vnDate(t time.Time) string { return t.In(vnZone).Format("02/01/2006") }
 
-// vnMoney là "1.800.000".
-func vnMoney(n int64) string {
-	s := strconv.FormatInt(n, 10)
-	out := make([]byte, 0, len(s)+len(s)/3)
-	for i := range len(s) {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			out = append(out, '.')
-		}
-		out = append(out, s[i])
-	}
-	return string(out)
-}
-
 // vnQty là số lượng kiểu Việt Nam: "120,5".
 func vnQty(s string) string {
 	b := []byte(s)
@@ -198,4 +185,10 @@ func vnQty(s string) string {
 		}
 	}
 	return string(b)
+}
+
+// idTaken báo INSERT trùng khóa chính constraint (id đã có ở HTX khác, vì bước kiểm trước đó chỉ xem HTX mình).
+func idTaken(err error, constraint string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == constraint
 }
