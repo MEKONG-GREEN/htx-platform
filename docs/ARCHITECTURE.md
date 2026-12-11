@@ -31,7 +31,7 @@ Sau guard, repository lọc mọi truy vấn theo `htx_id`. Mỗi endpoint có t
 
 ## Đăng nhập
 
-SĐT + mật khẩu (Argon2id, FN-09). Access token JWT 15 phút; refresh token ngẫu nhiên, DB chỉ lưu hash, xoay vòng theo máy. Dùng lại refresh token cũ thì thu hồi mọi phiên của máy đó. Sai mật khẩu 5 lần thì khóa 15 phút. Web giữ token trong cookie httpOnly và gọi API từ phía server Next.js.
+SĐT + mật khẩu (Argon2id, FN-09). Access token JWT 15 phút; refresh token ngẫu nhiên, DB chỉ lưu hash, xoay vòng theo máy. Gửi lại refresh token đã bị thay (quá 15 giây sau khi xoay) thì coi là lộ token, thu hồi mọi phiên của máy đó; token bị thu hồi vì đăng xuất, đổi mật khẩu chỉ bị từ chối. Sai mật khẩu 5 lần thì khóa 15 phút. Web giữ token trong cookie httpOnly và gọi API từ phía server Next.js.
 
 - Mật khẩu tạm (`user.must_change_password`): access token mang cờ `pwc`, chỉ gọi được đổi mật khẩu và đăng xuất; endpoint khác trả `PASSWORD_CHANGE_REQUIRED`.
 - Quên mật khẩu (FN-10): OTP 6 số gửi email, hiệu lực 5 phút, gửi lại sau 60 giây, tối đa 5 mã mỗi giờ, sai 5 lần thì mã hết dùng; DB chỉ lưu HMAC của OTP. OTP đúng đổi được mã đặt lại mật khẩu dùng một lần (10 phút). Không trả lời khác nhau theo việc tài khoản có tồn tại hay không.

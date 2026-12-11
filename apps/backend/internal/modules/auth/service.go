@@ -48,8 +48,11 @@ const (
 	// tăng theo số request (H6). Chờ quá hashWaitTimeout thì trả RATE_LIMITED.
 	maxConcurrentHashes = 8
 	hashWaitTimeout     = 10 * time.Second
-	defaultDevice       = "unknown"
-	sendMailTimeout     = 30 * time.Second
+	// RefreshReuseGrace: refresh token vừa bị thay trong khoảng này mà gửi lại thì coi là hai request làm mới song song
+	// của cùng một máy (vd nhiều request web cùng lúc khi access token hết hạn), chỉ từ chối, không thu hồi phiên.
+	RefreshReuseGrace = 15 * time.Second
+	defaultDevice     = "unknown"
+	sendMailTimeout   = 30 * time.Second
 )
 
 // Service là nghiệp vụ đăng nhập.
@@ -301,7 +304,7 @@ func (s *service) Refresh(ctx context.Context, refreshToken string) (api.LoginRe
 		return api.LoginResponse{}, validation(api.FieldError{Path: "refreshToken", Message: "Thiếu refresh token"})
 	}
 	now := s.now()
-	userID, deviceID, ok, reused, err := s.repo.rotateSession(ctx, platformauth.HashRefresh(refreshToken), now)
+	userID, deviceID, ok, reused, err := s.repo.rotateSession(ctx, platformauth.HashRefresh(refreshToken), now, RefreshReuseGrace)
 	if err != nil {
 		return api.LoginResponse{}, err
 	}
@@ -309,7 +312,7 @@ func (s *service) Refresh(ctx context.Context, refreshToken string) (api.LoginRe
 		if err := s.repo.revokeDeviceSessions(ctx, userID, deviceID, now); err != nil {
 			return api.LoginResponse{}, err
 		}
-		s.logger.WarnContext(ctx, "dùng lại refresh token đã thu hồi, thu hồi mọi phiên của máy", "user_id", userID)
+		s.logger.WarnContext(ctx, "dùng lại refresh token đã bị thay, thu hồi mọi phiên của máy", "user_id", userID)
 	}
 	if !ok {
 		return api.LoginResponse{}, apperr.New(shared.CodeUnauthenticated)

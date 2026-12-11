@@ -117,11 +117,13 @@ func (r *repository) createSession(ctx context.Context, s sessionRecord) error {
 	return nil
 }
 
-// rotateSession thu hồi refresh token còn hiệu lực trong một câu lệnh, để hai request cùng token chỉ một cái thắng.
-// Không thu hồi được mà token đã bị thu hồi trước đó thì reused = true (nghi lộ token).
-func (r *repository) rotateSession(ctx context.Context, tokenHash string, now time.Time) (userID uuid.UUID, deviceID string, ok, reused bool, err error) {
+// rotateSession thu hồi refresh token còn hiệu lực trong một câu lệnh, để hai request cùng token chỉ một cái thắng, và
+// đánh dấu token đã bị thay (rotated_at). Không thu hồi được mà token đã bị thay trước đó quá reuseGrace thì
+// reused = true (nghi lộ token). Token bị thu hồi vì lý do khác (đăng xuất, đổi mật khẩu, Admin khóa) hoặc vừa bị thay
+// trong reuseGrace (hai request làm mới song song của cùng một máy) chỉ bị từ chối.
+func (r *repository) rotateSession(ctx context.Context, tokenHash string, now time.Time, reuseGrace time.Duration) (userID uuid.UUID, deviceID string, ok, reused bool, err error) {
 	err = r.pool.QueryRow(ctx, `
-UPDATE refresh_session SET revoked_at = $2
+UPDATE refresh_session SET revoked_at = $2, rotated_at = $2
 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > $2
 RETURNING user_id, device_id`, tokenHash, now).Scan(&userID, &deviceID)
 	if err == nil {
@@ -130,16 +132,16 @@ RETURNING user_id, device_id`, tokenHash, now).Scan(&userID, &deviceID)
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, "", false, false, fmt.Errorf("auth: xoay phiên: %w", err)
 	}
-	var revokedAt *time.Time
-	err = r.pool.QueryRow(ctx, `SELECT user_id, device_id, revoked_at FROM refresh_session WHERE token_hash = $1`, tokenHash).
-		Scan(&userID, &deviceID, &revokedAt)
+	var rotatedAt *time.Time
+	err = r.pool.QueryRow(ctx, `SELECT user_id, device_id, rotated_at FROM refresh_session WHERE token_hash = $1`, tokenHash).
+		Scan(&userID, &deviceID, &rotatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, "", false, false, nil
 	}
 	if err != nil {
 		return uuid.Nil, "", false, false, fmt.Errorf("auth: đọc phiên: %w", err)
 	}
-	return userID, deviceID, false, revokedAt != nil, nil
+	return userID, deviceID, false, rotatedAt != nil && now.Sub(*rotatedAt) > reuseGrace, nil
 }
 
 func (r *repository) revokeDeviceSessions(ctx context.Context, userID uuid.UUID, deviceID string, now time.Time) error {

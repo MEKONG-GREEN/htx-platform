@@ -380,10 +380,49 @@ func TestRefreshRotatesAndDetectsReuse(t *testing.T) {
 	if rotated.RefreshToken == login.RefreshToken || len(rotated.Memberships) != 1 {
 		t.Fatalf("rotated = %+v", rotated)
 	}
-	// Dùng lại token cũ: từ chối và thu hồi cả token mới của máy đó.
+	// Gửi lại token cũ ngay sau khi xoay (request làm mới song song của cùng máy): chỉ từ chối, token mới vẫn dùng được.
 	e.expect(e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: login.RefreshToken}), http.StatusUnauthorized, shared.CodeUnauthenticated)
-	e.expect(e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: rotated.RefreshToken}), http.StatusUnauthorized, shared.CodeUnauthenticated)
+	r = e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: rotated.RefreshToken})
+	e.expect(r, http.StatusOK, "")
+	var latest api.LoginResponse
+	r.json(t, &latest)
+
+	// Quá thời gian ân hạn mà token đã bị thay còn được gửi lại: nghi lộ token, thu hồi mọi phiên của máy đó.
+	e.agoRotated(login.RefreshToken, authmodule.RefreshReuseGrace+time.Second)
+	e.expect(e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: login.RefreshToken}), http.StatusUnauthorized, shared.CodeUnauthenticated)
+	e.expect(e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: latest.RefreshToken}), http.StatusUnauthorized, shared.CodeUnauthenticated)
 	e.expect(e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: "rac"}), http.StatusUnauthorized, shared.CodeUnauthenticated)
+}
+
+// agoRotated lùi mốc xoay của refresh token về quá khứ d (giả thời gian trôi).
+func (e *env) agoRotated(refreshToken string, d time.Duration) {
+	e.t.Helper()
+	tag, err := e.pool.Exec(context.Background(),
+		`UPDATE refresh_session SET rotated_at = rotated_at - $2::interval WHERE token_hash = $1 AND rotated_at IS NOT NULL`,
+		auth.HashRefresh(refreshToken), d)
+	if err != nil || tag.RowsAffected() != 1 {
+		e.t.Fatalf("lùi rotated_at: %v (%d dòng)", err, tag.RowsAffected())
+	}
+}
+
+// Token bị thu hồi vì đăng xuất (không phải bị thay) gửi lại sau khi đăng nhập lại cùng máy: chỉ từ chối, không thu
+// hồi phiên mới (lỗi cũ: coi là lộ token và đăng xuất người dùng).
+func TestRefreshWithLoggedOutTokenKeepsNewSession(t *testing.T) {
+	e := setup(t)
+	device := ptr("may-1")
+	login := func() api.LoginResponse {
+		r := e.do(http.MethodPost, "/v1/auth/login", "", nil, api.LoginRequest{Phone: staffA.phone, Password: password, DeviceId: device})
+		e.expect(r, http.StatusOK, "")
+		var out api.LoginResponse
+		r.json(t, &out)
+		return out
+	}
+	old := login()
+	e.expect(e.do(http.MethodPost, "/v1/auth/logout", old.AccessToken, nil, api.RefreshRequest{RefreshToken: old.RefreshToken}), http.StatusNoContent, "")
+	fresh := login()
+
+	e.expect(e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: old.RefreshToken}), http.StatusUnauthorized, shared.CodeUnauthenticated)
+	e.expect(e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: fresh.RefreshToken}), http.StatusOK, "")
 }
 
 func TestLogoutRevokesOnlyOwnRefreshToken(t *testing.T) {
