@@ -1,9 +1,28 @@
+import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import { authLogout, authRefresh } from '@htx/api-client';
 import type { LoginResponse } from '@htx/shared';
 import { shouldClearSessionOnRefreshError, validHtx } from '@/logic/auth';
 
 const KEY = 'htx.session';
+const DEVICE_KEY = 'htx.device';
+
+let device: string | null = null;
+
+/**
+ * Mã máy gửi khi đăng nhập: tạo một lần cho mỗi bản cài, lưu trong SecureStore. API phát hiện refresh token bị lộ thì
+ * thu hồi mọi phiên của mã máy đó; dùng chung một mã cho mọi điện thoại cùng hệ điều hành thì đăng xuất cả máy khác.
+ */
+export async function deviceId(): Promise<string> {
+  if (device) return device;
+  device = await SecureStore.getItemAsync(DEVICE_KEY);
+  if (!device) {
+    device = `${Platform.OS}-${Crypto.randomUUID()}`;
+    await SecureStore.setItemAsync(DEVICE_KEY, device);
+  }
+  return device;
+}
 
 export interface Session {
   accessToken: string;

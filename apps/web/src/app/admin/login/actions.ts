@@ -17,7 +17,9 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   const parsed = LoginRequestSchema.safeParse({
     phone,
     password: form.get('password'),
-    deviceId: 'web',
+    // Mỗi lần đăng nhập là một máy riêng: API phát hiện refresh token bị lộ thì chỉ thu hồi phiên của trình duyệt này,
+    // không đăng xuất mọi trình duyệt khác của người dùng.
+    deviceId: `web-${crypto.randomUUID()}`,
   });
   if (!parsed.success)
     return { error: parsed.error.issues[0]?.message ?? vi.error.VALIDATION_FAILED, phone };

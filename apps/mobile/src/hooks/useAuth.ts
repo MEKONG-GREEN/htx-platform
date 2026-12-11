@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Platform } from 'react-native';
 import {
   authChangePassword,
   authForgotPassword,
@@ -9,9 +8,7 @@ import {
   authVerifyOtp,
 } from '@htx/api-client';
 import { LoginRequestSchema, vi } from '@htx/shared';
-import { saveSession } from '@/lib/session';
-
-const deviceId = `${Platform.OS}-app`;
+import { deviceId, saveSession } from '@/lib/session';
 
 /**
  * Đăng nhập (FN-09). Đăng nhập, quên mật khẩu chỉ chạy khi có mạng nên không đi qua outbox.
@@ -22,7 +19,7 @@ export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { phone: string; password: string }) => {
-      const parsed = LoginRequestSchema.safeParse({ ...input, deviceId });
+      const parsed = LoginRequestSchema.safeParse({ ...input, deviceId: await deviceId() });
       if (!parsed.success)
         throw new Error(parsed.error.issues[0]?.message ?? vi.error.VALIDATION_FAILED);
       const { data } = await authLogin(parsed.data);
@@ -74,7 +71,7 @@ export function useSetPassword() {
       const { data } = await authChangePassword({
         ...(input.currentPassword ? { currentPassword: input.currentPassword } : {}),
         newPassword: input.newPassword,
-        deviceId,
+        deviceId: await deviceId(),
       });
       return saveSession(data);
     },
