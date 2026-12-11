@@ -10,6 +10,7 @@ import {
   Field,
   FormGrid,
   Input,
+  MoneyInput,
   Select,
   Strip,
   dangerButton,
@@ -227,31 +228,16 @@ export function PriceForm({
           />
         </Field>
         <Field label={t.price} required error={err.price} htmlFor="price">
-          <Input
-            name="price"
-            inputMode="numeric"
-            unit={vi.catalog.material.priceUnit}
-            bad={!!err.price}
-          />
+          <MoneyInput name="price" unit={vi.catalog.material.priceUnit} bad={!!err.price} />
         </Field>
         <Field label={t.effectiveOn} required error={err.effectiveOn} htmlFor="effectiveOn">
           <Input name="effectiveOn" type="date" defaultValue={today} bad={!!err.effectiveOn} />
         </Field>
         <Field label={t.marketMin} error={err.marketMin} htmlFor="marketMin">
-          <Input
-            name="marketMin"
-            inputMode="numeric"
-            unit={vi.catalog.material.priceUnit}
-            bad={!!err.marketMin}
-          />
+          <MoneyInput name="marketMin" unit={vi.catalog.material.priceUnit} bad={!!err.marketMin} />
         </Field>
         <Field label={t.marketMax} error={err.marketMax} htmlFor="marketMax">
-          <Input
-            name="marketMax"
-            inputMode="numeric"
-            unit={vi.catalog.material.priceUnit}
-            bad={!!err.marketMax}
-          />
+          <MoneyInput name="marketMax" unit={vi.catalog.material.priceUnit} bad={!!err.marketMax} />
         </Field>
       </FormGrid>
       <DrawerFooter cancelHref={cancelHref} saveLabel={t.priceSave} pending={pending} />

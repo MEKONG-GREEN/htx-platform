@@ -6,6 +6,7 @@ import {
   adminAccountsBulkCheck,
   adminAccountsBulkCreate,
 } from '@htx/api-client';
+import { vi } from '@htx/shared';
 import { type FormState, adminAuth, formError } from '@/lib/admin';
 
 /** Trạng thái màn Tạo hàng loạt: kết quả kiểm file hoặc kết quả tạo (file kết quả chỉ có ở đây, BR-06). */
@@ -18,7 +19,7 @@ export interface BulkState extends FormState {
 export async function submitBulk(_prev: BulkState, form: FormData): Promise<BulkState> {
   const file = form.get('file');
   if (!(file instanceof Blob) || file.size === 0) {
-    return { errors: { file: 'Chọn file Excel theo mẫu' } };
+    return { errors: { file: vi.bulk.fileRequired } };
   }
   const opts = await adminAuth();
   try {

@@ -17,7 +17,7 @@ export function LoginForm() {
           autoComplete="username"
           defaultValue={state.phone}
           placeholder={vi.auth.phonePlaceholder}
-          className="h-12 rounded-md border border-border px-3 text-base font-normal"
+          className="h-12 rounded-md border-[1.5px] border-border bg-surface px-3 text-base font-normal outline-none focus:border-primary"
           required
         />
       </label>
@@ -27,7 +27,7 @@ export function LoginForm() {
           name="password"
           type="password"
           autoComplete="current-password"
-          className="h-12 rounded-md border border-border px-3 text-base font-normal"
+          className="h-12 rounded-md border-[1.5px] border-border bg-surface px-3 text-base font-normal outline-none focus:border-primary"
           required
         />
       </label>
@@ -42,7 +42,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="h-12 rounded-md bg-primary font-bold text-white hover:bg-primary-pressed disabled:opacity-60"
+        className="mt-2 h-12 cursor-pointer rounded-md bg-primary font-bold text-white hover:bg-primary-pressed disabled:opacity-60"
       >
         {pending ? vi.common.loading : vi.auth.submit}
       </button>

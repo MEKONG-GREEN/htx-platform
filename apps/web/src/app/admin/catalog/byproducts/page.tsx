@@ -5,7 +5,7 @@ import {
   adminCatalogListByproducts,
   adminCatalogListProvinces,
 } from '@htx/api-client';
-import { VN_TIME_ZONE, formatDate, formatNumber, formatVnd, vi } from '@htx/shared';
+import { formatDate, formatNumber, formatVndPer, groupMoneyInput, todayVn, vi } from '@htx/shared';
 import {
   ActionCell,
   Badge,
@@ -71,7 +71,7 @@ export default async function ByproductsPage({
     show === 'visible' ? !b.hidden : show === 'hidden' ? b.hidden : true,
   );
   const visible = all.items.filter((b) => !b.hidden).length;
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: VN_TIME_ZONE }).format(new Date());
+  const today = todayVn();
 
   const done = one(sp.done);
   const n = one(sp.n) ?? '';
@@ -154,12 +154,10 @@ export default async function ByproductsPage({
                   <Cell first>{p.byproductName}</Cell>
                   <Cell>{p.provinceName}</Cell>
                   <Cell>{vi.catalog.deliveryPoint[p.deliveryPoint]}</Cell>
-                  <Cell>
-                    {formatVnd(BigInt(p.price))}/{p.unit.toLowerCase()}
-                  </Cell>
+                  <Cell>{formatVndPer(BigInt(p.price), p.unit)}</Cell>
                   <Cell>
                     {p.marketMin && p.marketMax
-                      ? `${formatVnd(BigInt(p.marketMin))} – ${formatVnd(BigInt(p.marketMax))}`
+                      ? `${groupMoneyInput(p.marketMin)} – ${formatVndPer(BigInt(p.marketMax), p.unit)}`
                       : undefined}
                   </Cell>
                   <Cell>

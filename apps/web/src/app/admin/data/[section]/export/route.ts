@@ -8,6 +8,7 @@ const KEYS = [
   'htxId',
   'seasonId',
   'cropId',
+  'livestockId',
   'planId',
   'group',
   'flag',

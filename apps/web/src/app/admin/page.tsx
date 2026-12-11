@@ -1,17 +1,15 @@
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApiClientError, authMemberships } from '@htx/api-client';
 import { MODULES, vi } from '@htx/shared';
-import { ACCESS_COOKIE, authHeaders } from '@/lib/api';
+import { adminAuth } from '@/lib/admin';
 import { logoutAction } from './login/actions';
 
 export default async function AdminHome() {
-  const token = (await cookies()).get(ACCESS_COOKIE)?.value;
-  if (!token) redirect('/admin/login');
+  const auth = await adminAuth();
 
   let memberships;
   try {
-    memberships = (await authMemberships(authHeaders(token))).data;
+    memberships = (await authMemberships(auth)).data;
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) redirect('/admin/login');
     throw err;

@@ -13,11 +13,11 @@ import {
 } from '@htx/api-client';
 import { MODULES, type Position } from '@htx/shared';
 import { redirect } from 'next/navigation';
-import { type FormState, adminAuth, field, formError, load } from '@/lib/admin';
+import { type FormState, adminAuth, field, formError, load, safeAdminPath } from '@/lib/admin';
 
 /** Kết quả tạo tài khoản hoặc đặt lại mật khẩu: mật khẩu chỉ hiện một lần trong drawer (FN-08 BR-06). */
 export interface AccountState extends FormState {
-  result?: { name: string; password?: string | null; emailSent: boolean };
+  result?: { name: string; phone?: string; password?: string | null; emailSent: boolean };
 }
 
 function permissions(form: FormData): PermissionGrants {
@@ -62,12 +62,18 @@ export async function createAccount(_prev: AccountState, form: FormData): Promis
         ...profile(form),
         phone: field(form, 'phone') ?? '',
         htxId: field(form, 'htxId') ?? null,
-        password: field(form, 'password') ?? null,
+        // Công tắc OTP Tắt: hệ thống tự tạo mật khẩu tạm, hiện cho Admin một lần.
+        password: null,
       },
       opts,
     );
     return {
-      result: { name: data.account.fullName, password: data.password, emailSent: data.emailSent },
+      result: {
+        name: data.account.fullName,
+        phone: data.account.phone,
+        password: data.password,
+        emailSent: data.emailSent,
+      },
     };
   } catch (err) {
     return formError(err);
@@ -101,15 +107,12 @@ export async function setAccountStatus(form: FormData): Promise<void> {
   redirectBack(form, status === 'active' ? 'unlocked' : 'locked', name);
 }
 
-/** Đặt lại mật khẩu một tài khoản; mật khẩu (khi công tắc OTP Tắt) hiện một lần trong drawer. */
+/** Đặt lại mật khẩu một tài khoản; công tắc OTP Tắt thì hệ thống tạo mật khẩu tạm, hiện một lần trong drawer. */
 export async function resetPassword(_prev: AccountState, form: FormData): Promise<AccountState> {
   const id = field(form, 'id') ?? '';
   const opts = await adminAuth();
   try {
-    const { data } = await adminAccountsResetPassword(
-      { accountIds: [id], password: field(form, 'password') ?? null },
-      opts,
-    );
+    const { data } = await adminAccountsResetPassword({ accountIds: [id], password: null }, opts);
     const r = data.items[0];
     return {
       result: { name: r?.fullName ?? '', password: r?.password, emailSent: !!r?.emailSent },
@@ -133,7 +136,7 @@ export async function resendActivation(_prev: AccountState, form: FormData): Pro
 
 /** Về trang danh sách (giữ bộ lọc trong `back`), bỏ tham số mở drawer, thêm thông báo. */
 function redirectBack(form: FormData, done: string, name: string): never {
-  const path = field(form, 'path') ?? '/admin/accounts';
+  const path = safeAdminPath(field(form, 'path'), '/admin/accounts');
   const q = new URLSearchParams(field(form, 'back') ?? '');
   for (const k of ['new', 'edit']) q.delete(k);
   q.set('done', done);

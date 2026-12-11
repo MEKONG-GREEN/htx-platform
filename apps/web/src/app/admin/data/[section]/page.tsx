@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import {
   type AdminDataTableParams,
   adminCatalogListCrops,
+  adminCatalogListLivestock,
   adminCatalogListSeasons,
   adminDataDiaryStep,
   adminDataTable,
@@ -54,6 +55,7 @@ export default async function WebDL({ params, searchParams }: PageProps<'/admin/
     htxId: one(sp.htxId),
     seasonId: one(sp.seasonId),
     cropId: one(sp.cropId),
+    livestockId: one(sp.livestockId),
     planId: one(sp.planId),
     group: one(sp.group),
     flag: one(sp.flag),
@@ -66,11 +68,13 @@ export default async function WebDL({ params, searchParams }: PageProps<'/admin/
   const reviewing = one(sp.review) === '1';
   const done = one(sp.done);
   const seasonal = SEASONAL.includes(section);
-  const [table, htx, seasons, crops, plans] = await Promise.all([
+  const bySubject = section === 'plans' || section === 'staff' || section === 'diary';
+  const [table, htx, seasons, crops, livestock, plans] = await Promise.all([
     load((o) => adminDataTable(section, { ...f, page }, o)),
     load((o) => adminHtxList({ pageSize: 100 }, o)),
     seasonal ? load((o) => adminCatalogListSeasons({}, o)) : undefined,
-    section === 'plans' || section === 'staff' ? load((o) => adminCatalogListCrops(o)) : undefined,
+    bySubject ? load((o) => adminCatalogListCrops(o)) : undefined,
+    bySubject ? load((o) => adminCatalogListLivestock(o)) : undefined,
     section === 'diary'
       ? load((o) =>
           adminDataTable('plans', { htxId: f.htxId, seasonId: f.seasonId, pageSize: 100 }, o),
@@ -111,6 +115,14 @@ export default async function WebDL({ params, searchParams }: PageProps<'/admin/
       label: t.filterCrop,
       value: f.cropId,
       options: crops.items.map((c) => ({ value: c.id, label: c.name })),
+    });
+  if (livestock)
+    fields.push({
+      kind: 'select',
+      name: 'livestockId',
+      label: t.filterLivestock,
+      value: f.livestockId,
+      options: livestock.items.map((c) => ({ value: c.id, label: c.name })),
     });
   if (plans)
     fields.push({

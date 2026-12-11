@@ -90,7 +90,7 @@ export default async function WebDLNhatKyHTX({
 
   return (
     <>
-      <PageTop title={t.groupTitle} crumb={`${t.navData} / ${t.section.diary}`} />
+      <PageTop title={t.groupTitle} crumb={[t.navData, { label: t.section.diary, href: LIST }]} />
       <Content>
         <Filters
           fields={[

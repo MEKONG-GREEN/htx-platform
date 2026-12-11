@@ -2,149 +2,94 @@
 
 import { redirect } from 'next/navigation';
 import {
+  type ProcessDetail,
+  type SaveProcessContent,
   adminCatalogCloseProcess,
   adminCatalogCreateProcess,
-  adminCatalogGetProcess,
+  adminCatalogDiscardProcessDraft,
   adminCatalogPublishProcess,
   adminCatalogSaveProcessContent,
   adminDataFeedbackSeen,
-  type ProcessStage,
-  type ProcessStep,
-  type ProcessStepMaterial,
 } from '@htx/api-client';
-import { vi } from '@htx/shared';
-import { type FormState, adminAuth, field, formError, href, intField, mutate } from '@/lib/admin';
+import { type FormState, adminAuth, field, formError, href, mutate } from '@/lib/admin';
 
 const LIST = '/admin/catalog/processes';
 
+/**
+ * Tạo quy trình: cây trồng và giống cây (tùy chọn), hoặc vật nuôi và giống vật nuôi (tùy chọn); tên quy trình, tên
+ * mốc gốc; xong mở trình sửa.
+ */
 export async function createProcess(_prev: FormState, form: FormData): Promise<FormState> {
   const opts = await adminAuth();
-  const input = {
-    code: field(form, 'code') ?? '',
-    cropId: field(form, 'cropId') ?? '',
-    varietyId: field(form, 'varietyId'),
-    stages: (field(form, 'stages') ?? '')
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean),
-  };
+  const livestock = field(form, 'domain') === 'livestock';
   let id: string;
   try {
-    id = (await adminCatalogCreateProcess(input, opts)).data.id;
+    const res = await adminCatalogCreateProcess(
+      {
+        name: field(form, 'name') ?? '',
+        anchorName: field(form, 'anchorName'),
+        ...(livestock
+          ? {
+              livestockId: field(form, 'livestockId') ?? '',
+              livestockBreedId: field(form, 'livestockBreedId'),
+            }
+          : { cropId: field(form, 'cropId') ?? '', varietyId: field(form, 'varietyId') }),
+      },
+      opts,
+    );
+    id = res.data.id;
   } catch (err) {
     return formError(err);
   }
   redirect(href(`${LIST}/${id}`, { done: 'created' }));
 }
 
+export interface SaveResult extends FormState {
+  process?: ProcessDetail;
+}
+
+/**
+ * Lưu nội dung SOP vào bản nháp (trình sửa gọi sau mỗi thao tác). Bản mới nhất đã phát hành thì API tạo bản nháp
+ * N+1; HTX chỉ thấy khi Phát hành bản mới.
+ */
+export async function saveContent(id: string, input: SaveProcessContent): Promise<SaveResult> {
+  const opts = await adminAuth();
+  try {
+    return { process: (await adminCatalogSaveProcessContent(id, input, opts)).data };
+  } catch (err) {
+    return formError(err);
+  }
+}
+
+/** Phát hành bản nháp; xong quay về danh sách tab Đang dùng kèm thông báo. */
 export async function publishProcess(form: FormData): Promise<void> {
   const id = field(form, 'id') ?? '';
   await mutate(
     (o) => adminCatalogPublishProcess(id, o),
-    href(`${LIST}/${id}`, { done: 'published' }),
+    href(LIST, {
+      status: 'active',
+      done: 'published',
+      name: field(form, 'name'),
+      v: field(form, 'version'),
+    }),
+  );
+}
+
+/** Hủy bản nháp; quy trình chưa phát hành bản nào thì bị xóa, quay về danh sách. */
+export async function discardDraft(form: FormData): Promise<void> {
+  const id = field(form, 'id') ?? '';
+  const fresh = field(form, 'fresh') === '1';
+  await mutate(
+    (o) => adminCatalogDiscardProcessDraft(id, o),
+    fresh
+      ? href(LIST, { status: 'draft', done: 'deleted', name: field(form, 'name') })
+      : href(`${LIST}/${id}`, { done: 'discarded' }),
   );
 }
 
 export async function closeProcess(form: FormData): Promise<void> {
   const id = field(form, 'id') ?? '';
   await mutate((o) => adminCatalogCloseProcess(id, o), href(`${LIST}/${id}`, { done: 'closed' }));
-}
-
-/** Bỏ các trường chỉ để hiển thị trước khi gửi lại nội dung. */
-function clean(stages: ProcessStage[]): ProcessStage[] {
-  return stages.map((st) => ({
-    name: st.name,
-    steps: st.steps.map((s) => ({
-      name: s.name,
-      dayOffset: s.dayOffset,
-      machineTypeId: s.machineTypeId,
-      photoRequired: s.photoRequired,
-      guide: s.guide,
-      materials: s.materials.map((m) => ({ materialId: m.materialId, qtyPerHa: m.qtyPerHa })),
-    })),
-  }));
-}
-
-/**
- * Lưu một bước (thêm, sửa, xóa) bằng cách gửi lại toàn bộ nội dung bản mới nhất kèm baseVersion. Bản nháp thì sửa
- * tại chỗ; bản đã phát hành thì API tạo bản mới, kế hoạch đang chạy giữ bản cũ (FN-05 BR-01).
- */
-export async function saveStep(_prev: FormState, form: FormData): Promise<FormState> {
-  const opts = await adminAuth();
-  const id = field(form, 'id') ?? '';
-  const baseVersion = intField(form, 'baseVersion') ?? 0;
-  const fromStage = intField(form, 'fromStage');
-  const fromStep = intField(form, 'fromStep');
-  const remove = field(form, 'remove') === '1';
-
-  let detail;
-  try {
-    detail = (await adminCatalogGetProcess(id, opts)).data;
-  } catch (err) {
-    return formError(err);
-  }
-  if (detail.version !== baseVersion) return { message: vi.error.CONFLICT };
-  const stages = clean(detail.stages);
-  if (fromStage !== undefined && fromStep !== undefined)
-    stages[fromStage]?.steps.splice(fromStep, 1);
-
-  let target = { stage: -1, step: -1 };
-  if (!remove) {
-    let materials: ProcessStepMaterial[];
-    try {
-      materials = JSON.parse(field(form, 'materials') ?? '[]') as ProcessStepMaterial[];
-    } catch {
-      materials = [];
-    }
-    const step: ProcessStep = {
-      name: field(form, 'name') ?? '',
-      dayOffset: intField(form, 'dayOffset') ?? -1,
-      machineTypeId: field(form, 'machineTypeId'),
-      photoRequired: field(form, 'photoRequired') === 'true',
-      guide: field(form, 'guide') ?? '',
-      materials: materials.map((m) => ({
-        materialId: m.materialId,
-        qtyPerHa: m.qtyPerHa.trim().replace(',', '.'),
-      })),
-    };
-    const si = intField(form, 'stage') ?? 0;
-    const steps = stages[si]?.steps;
-    if (!steps) return { errors: { stage: vi.catalog.process.stage } };
-    // Giữ chỗ cũ nếu không đổi giai đoạn; đổi giai đoạn thì xếp theo ngày thứ.
-    let at =
-      si === fromStage && fromStep !== undefined
-        ? fromStep
-        : steps.findIndex((s) => s.dayOffset > step.dayOffset);
-    if (at < 0 || at > steps.length) at = steps.length;
-    steps.splice(at, 0, step);
-    target = { stage: si, step: at };
-  }
-
-  let saved;
-  try {
-    saved = (await adminCatalogSaveProcessContent(id, { baseVersion, stages }, opts)).data;
-  } catch (err) {
-    const state = formError(err);
-    const prefix = `stages[${target.stage}].steps[${target.step}].`;
-    const errors: Record<string, string> = {};
-    for (const [k, v] of Object.entries(state.errors ?? {})) {
-      if (k.startsWith(prefix)) {
-        const rest = k.slice(prefix.length);
-        errors[rest.startsWith('materials') ? 'materials' : rest] = v;
-      } else if (k === `stages[${target.stage}].name` || k === 'stages') {
-        errors.stage = v;
-      }
-    }
-    return Object.keys(errors).length
-      ? { errors, message: state.message }
-      : { message: state.message };
-  }
-  redirect(
-    href(`${LIST}/${id}`, {
-      done: saved.published && saved.version > baseVersion ? 'version' : 'draft',
-      v: saved.version,
-    }),
-  );
 }
 
 /** Tab Góp ý (G8-13): Admin đánh dấu góp ý Mới → Đã xem. */

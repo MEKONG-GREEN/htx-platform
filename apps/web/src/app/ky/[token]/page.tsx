@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ApiClientError, publicContractGet, type PublicContract } from '@htx/api-client';
-import { formatDate, formatNumber, formatVnd, vi } from '@htx/shared';
+import { formatDate, formatNumber, formatVnd, formatVndPer, vi } from '@htx/shared';
 import '@/lib/api';
 import { Badge, Card, Kv, Notice, PublicShell } from '@/components/public/ui';
 import { CancelForm, SignForm } from './sign-form';
@@ -80,8 +80,7 @@ function ContractKv({ contract: c }: { contract: PublicContract }) {
           c.productName,
           formatNumber(c.qty),
           c.unit,
-          formatNumber(c.price),
-          c.priceUnit,
+          formatVndPer(BigInt(c.price), c.priceUnit),
         )}
       />
       <Kv label={vi.buyerSign.value} value={formatVnd(BigInt(c.amount))} />

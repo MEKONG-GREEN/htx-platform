@@ -1,6 +1,7 @@
 'use client';
 
 import { ENUMS, vi } from '@htx/shared';
+import { useState } from 'react';
 import {
   Chips,
   DangerZone,
@@ -14,7 +15,7 @@ import {
   dangerButton,
   useDrawerForm,
 } from '@/components/admin/form';
-import { createCrop, saveVariety, setVarietyHidden } from './actions';
+import { saveVariety, setVarietyHidden } from './actions';
 
 const t = vi.catalog.variety;
 const c = vi.catalog;
@@ -40,16 +41,22 @@ const opts = <K extends string>(keys: readonly K[], labels: Record<K, string>) =
 export function VarietyForm({
   value,
   crops,
+  defaultCropId,
   back,
   cancelHref,
 }: {
   value?: VarietyValue;
-  crops: { id: string; name: string; cropGroup: string }[];
+  crops: { id: string; name: string; cropGroup: string; cropGroupName: string }[];
+  /** Cây chọn sẵn cho giống mới (cây đang chọn ở cột trái). */
+  defaultCropId?: string;
   back: string;
   cancelHref: string;
 }) {
   const { state, onSubmit, pending } = useDrawerForm(saveVariety);
   const err = state.errors ?? {};
+  const [cropId, setCropId] = useState(value?.cropId ?? defaultCropId ?? '');
+  // Backend bắt buộc hệ số rơm khi cây trồng thuộc nhóm lúa (catalog/variety.go).
+  const strawRequired = crops.find((cr) => cr.id === cropId)?.cropGroup === 'rice';
   return (
     <>
       <form id="variety" onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -64,12 +71,13 @@ export function VarietyForm({
           <Field label={t.crop} required error={err.cropId} htmlFor="cropId">
             <Select
               name="cropId"
-              defaultValue={value?.cropId}
+              defaultValue={value?.cropId ?? defaultCropId}
               placeholder={t.cropPh}
               bad={!!err.cropId}
+              onChange={setCropId}
               options={crops.map((cr) => ({
                 value: cr.id,
-                label: `${cr.name} · ${c.cropGroup[cr.cropGroup as keyof typeof c.cropGroup] ?? cr.cropGroup}`,
+                label: `${cr.name} · ${cr.cropGroupName}`,
               }))}
             />
           </Field>
@@ -103,6 +111,7 @@ export function VarietyForm({
           </Field>
           <Field
             label={t.strawLabel}
+            required={strawRequired}
             error={err.strawTonPerHa}
             hint={t.strawHint}
             htmlFor="strawTonPerHa"
@@ -164,30 +173,5 @@ export function VarietyForm({
         form="variety"
       />
     </>
-  );
-}
-
-export function CropForm({ back, cancelHref }: { back: string; cancelHref: string }) {
-  const { state, onSubmit, pending } = useDrawerForm(createCrop);
-  const err = state.errors ?? {};
-  return (
-    <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-      <input type="hidden" name="back" value={back} />
-      <ErrorBanner errors={state.errors} message={state.message} />
-      <FormGrid>
-        <Field label={t.cropName} required error={err.name} wide htmlFor="name">
-          <Input name="name" placeholder={t.cropNamePh} bad={!!err.name} />
-        </Field>
-        <Field label={t.cropGroupLabel} required error={err.cropGroup} wide>
-          <Chips
-            name="cropGroup"
-            defaultValue="rice"
-            options={opts(ENUMS.cropGroup, c.cropGroup)}
-            bad={!!err.cropGroup}
-          />
-        </Field>
-      </FormGrid>
-      <DrawerFooter cancelHref={cancelHref} saveLabel={t.cropSave} pending={pending} />
-    </form>
   );
 }

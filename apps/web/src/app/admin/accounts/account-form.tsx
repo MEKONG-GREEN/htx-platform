@@ -42,7 +42,31 @@ export interface HtxOption {
   enabledModules: ModuleKey[];
 }
 
-/** Kết quả một lần: mật khẩu (công tắc OTP Tắt) hoặc trạng thái gửi email. */
+/** Thông tin đăng nhập giao cho người dùng khi công tắc OTP Tắt: số điện thoại và mật khẩu tạm (hiện một lần). */
+function LoginInfo({ phone, password }: { phone?: string; password: string }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-primary-border bg-primary-soft px-3.5 py-3">
+      <b className="text-[13px]">{t.loginInfo}</b>
+      <dl className="m-0 grid grid-cols-[120px_1fr] items-center gap-x-3 gap-y-1.5 text-[13px]">
+        {phone ? (
+          <>
+            <dt className="text-text-muted">{t.loginPhone}</dt>
+            <dd className="m-0 font-bold select-all">{phone}</dd>
+          </>
+        ) : null}
+        <dt className="text-text-muted">{t.tempPassword}</dt>
+        <dd className="m-0">
+          <code className="rounded bg-surface px-2 py-1 text-base font-bold tracking-wider select-all">
+            {password}
+          </code>
+        </dd>
+      </dl>
+      <span className="text-xs text-text-muted">{t.loginNote}</span>
+    </div>
+  );
+}
+
+/** Kết quả một lần: thông tin đăng nhập (công tắc OTP Tắt) hoặc trạng thái gửi email. */
 function Result({
   state,
   title,
@@ -58,12 +82,7 @@ function Result({
     <div className="flex flex-1 flex-col gap-3 px-6 py-5" role="status">
       <b className="text-[15px] text-primary">✓ {title}</b>
       {r.password ? (
-        <>
-          <span className="text-[13px] text-text-secondary">{t.resultPassword}</span>
-          <code className="rounded-md bg-background px-3.5 py-2.5 text-lg font-bold tracking-wider select-all">
-            {r.password}
-          </code>
-        </>
+        <LoginInfo phone={r.phone} password={r.password} />
       ) : (
         <span className="text-[13px] text-text-secondary">
           {r.emailSent ? t.resultEmailSent : t.resultEmailFailed}
@@ -235,7 +254,7 @@ function AccountForm({
           </Field>
           <Field
             label={t.email}
-            required={otpOn && !value}
+            required={otpOn && (!value || !!value.email)}
             error={err.email}
             hint={otpOn ? t.emailHintOn : t.emailHintOff}
             htmlFor="email"
@@ -257,7 +276,7 @@ function AccountForm({
             />
           </Field>
           {role !== 'admin' && !fixedHtx ? (
-            <Field label={t.htx} required error={err.htxId} htmlFor="htxId">
+            <Field label={t.htx} required={!value} error={err.htxId} htmlFor="htxId">
               {value ? (
                 <span className="adm-inp py-2.5 text-text-muted">{value.htxName}</span>
               ) : (
@@ -284,17 +303,6 @@ function AccountForm({
               />
             </Field>
           ) : null}
-          {!value && !otpOn ? (
-            <Field
-              label={t.password}
-              wide
-              hint={t.passwordHint}
-              error={err.password}
-              htmlFor="password"
-            >
-              <Input name="password" type="text" bad={!!err.password} />
-            </Field>
-          ) : null}
           {role !== 'admin' && htx ? (
             <Field label={t.viewHtx} wide error={err.viewHtxIds} hint={t.viewHtxHint}>
               <input type="hidden" name="viewHtx.shown" value="1" />
@@ -319,7 +327,7 @@ function AccountForm({
               </div>
             </Field>
           ) : null}
-          <Field label={t.permissions} wide error={err.permissions}>
+          <Field label={t.permissions} required={role === 'staff'} wide error={err.permissions}>
             {role === 'admin' ? (
               <span className="text-[13px] text-text-muted">{t.adminPerms}</span>
             ) : role === 'manager' ? (
@@ -370,8 +378,6 @@ function AccountActions({
   const run = (action: (f: FormData) => void) => () => {
     const f = new FormData();
     f.set('id', value.id);
-    const pw = document.getElementById('reset-password');
-    if (pw instanceof HTMLInputElement && pw.value) f.set('password', pw.value);
     startTransition(() => action(f));
   };
   const done = reset.result ?? resend.result;
@@ -379,17 +385,14 @@ function AccountActions({
   return (
     <div className="flex flex-none flex-col gap-2.5 border-t border-divider px-6 py-3.5">
       {done ? (
-        <div role="status" className="rounded-md bg-primary-soft px-3.5 py-2.5 text-[13px]">
-          <b>{t.resetDone}</b>{' '}
+        <div role="status" className="flex flex-col gap-2 text-[13px]">
+          <b className="text-primary">✓ {t.resetDone}</b>
           {done.password ? (
-            <>
-              {t.resultPassword}{' '}
-              <code className="font-bold tracking-wider select-all">{done.password}</code>
-            </>
-          ) : done.emailSent ? (
-            t.resultEmailSent
+            <LoginInfo phone={value.phone} password={done.password} />
           ) : (
-            t.resultEmailFailed
+            <span className="text-text-secondary">
+              {done.emailSent ? t.resultEmailSent : t.resultEmailFailed}
+            </span>
           )}
         </div>
       ) : null}
@@ -399,14 +402,6 @@ function AccountActions({
         </div>
       ) : null}
       <DangerZone note={t.resetNote}>
-        {otpOn ? null : (
-          <input
-            id="reset-password"
-            placeholder={t.password}
-            aria-label={t.password}
-            className="adm-inp w-40 py-1.5"
-          />
-        )}
         <button
           type="button"
           onClick={run(resetAction)}

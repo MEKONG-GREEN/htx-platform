@@ -8,7 +8,7 @@ import {
   adminHtxSetStatus,
   adminHtxUpdate,
 } from '@htx/api-client';
-import { CORE_MODULES, MODULES, type ModuleKey } from '@htx/shared';
+import { MODULES } from '@htx/shared';
 import { redirect } from 'next/navigation';
 import { type FormState, adminAuth, field, formError, load } from '@/lib/admin';
 
@@ -20,9 +20,7 @@ export async function loadCommunes(provinceCode: string): Promise<AdmUnit[]> {
 
 function input(form: FormData): HtxInput {
   const picked = form.getAll('modules').map(String);
-  const modules = MODULES.filter(
-    (m) => picked.includes(m) || (CORE_MODULES as readonly ModuleKey[]).includes(m),
-  );
+  const modules = MODULES.filter((m) => picked.includes(m));
   return {
     name: field(form, 'name') ?? '',
     registrationNo: field(form, 'registrationNo') ?? '',
@@ -36,7 +34,10 @@ function input(form: FormData): HtxInput {
   };
 }
 
-/** Tạo hoặc sửa HTX (FN-06 B2, luồng phụ). Tạo xong vào trang HTX với thông báo bước tiếp (B3). */
+/**
+ * Tạo hoặc sửa HTX (FN-06 B2, luồng phụ). Tạo xong về danh sách HTX, tô dòng mới và báo bước tiếp (WebHTXXong);
+ * sửa xong cũng về danh sách, tô dòng vừa sửa.
+ */
 export async function saveHtx(_prev: FormState, form: FormData): Promise<FormState> {
   const id = field(form, 'id');
   const opts = await adminAuth();
@@ -45,10 +46,10 @@ export async function saveHtx(_prev: FormState, form: FormData): Promise<FormSta
     const body = input(form);
     if (id) {
       await adminHtxUpdate(id, body, opts);
-      next = `/admin/htx/${id}?tab=profile&done=saved`;
+      next = `/admin/htx?done=saved&id=${encodeURIComponent(id)}`;
     } else {
       const { data } = await adminHtxCreate(body, opts);
-      next = `/admin/htx/${data.id}?done=created`;
+      next = `/admin/htx?done=created&id=${encodeURIComponent(data.id)}`;
     }
   } catch (err) {
     return formError(err);
@@ -61,12 +62,14 @@ export async function setHtxStatus(form: FormData): Promise<void> {
   const id = field(form, 'id') ?? '';
   const status = field(form, 'status') === 'active' ? 'active' : 'inactive';
   const opts = await adminAuth();
+  const base = `/admin/htx/${encodeURIComponent(id)}?tab=profile`;
+  let done: string;
   try {
     await adminHtxSetStatus(id, { status }, opts);
+    done = `done=${status === 'active' ? 'activated' : 'deactivated'}`;
   } catch (err) {
-    formError(err);
+    const message = formError(err).message ?? '';
+    done = `done=error&n=${encodeURIComponent(message)}`;
   }
-  redirect(
-    `/admin/htx/${id}?tab=profile&done=${status === 'active' ? 'activated' : 'deactivated'}`,
-  );
+  redirect(`${base}&${done}`);
 }

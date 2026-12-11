@@ -1,6 +1,6 @@
 'use client';
 
-import { ENUMS, vi } from '@htx/shared';
+import { ENUMS, type MachineDomain, vi } from '@htx/shared';
 import type { MachineType, Material } from '@htx/api-client';
 import {
   Chips,
@@ -10,11 +10,13 @@ import {
   Field,
   FormGrid,
   Input,
+  MoneyInput,
   Select,
   Strip,
   dangerButton,
   useDrawerForm,
 } from '@/components/admin/form';
+import { useState } from 'react';
 import { saveMachineType, saveMaterial, setHidden } from './actions';
 
 const t = vi.catalog.material;
@@ -69,7 +71,7 @@ export function MaterialForm({
           <Field label={t.name} required wide error={err.name} htmlFor="name">
             <Input name="name" defaultValue={value?.name} placeholder={t.namePh} bad={!!err.name} />
           </Field>
-          <Field label={t.group} required wide error={err.group}>
+          <Field label={t.group} required wide error={err.group} hint={t.groupHint}>
             <Chips
               name="group"
               defaultValue={value?.group ?? 'fertilizer'}
@@ -81,9 +83,8 @@ export function MaterialForm({
             <Input name="unit" defaultValue={value?.unit} placeholder={t.unitPh} bad={!!err.unit} />
           </Field>
           <Field label={t.price} error={err.referencePrice} htmlFor="referencePrice">
-            <Input
+            <MoneyInput
               name="referencePrice"
-              inputMode="numeric"
               defaultValue={value?.referencePrice}
               unit={t.priceUnit}
               bad={!!err.referencePrice}
@@ -126,19 +127,27 @@ export function MaterialForm({
   );
 }
 
-/** Thêm, sửa loại máy: khâu canh tác, nhóm cây áp dụng hoặc Mọi cây, đơn vị đo công việc (FN-03). */
+/**
+ * Thêm, sửa loại máy: lĩnh vực (bắt buộc), khâu canh tác, đơn vị đo công việc (FN-03). Máy Trồng trọt chọn nhóm cây
+ * áp dụng hoặc Mọi cây; máy Chăn nuôi không chọn nhóm cây.
+ */
 export function MachineForm({
   value,
+  cropGroups,
+  defaultDomain,
   back,
   cancelHref,
 }: {
   value?: MachineType;
+  cropGroups: { code: string; name: string }[];
+  defaultDomain?: MachineDomain;
   back: string;
   cancelHref: string;
 }) {
   const { state, onSubmit, pending } = useDrawerForm(saveMachineType);
   const err = state.errors ?? {};
   const groups = value ? (value.allCrops ? ['all'] : value.cropGroups) : [];
+  const [domain, setDomain] = useState<string>(value?.domain ?? defaultDomain ?? 'crop');
   return (
     <>
       <form id="machine" onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -152,6 +161,15 @@ export function MachineForm({
               defaultValue={value?.name}
               placeholder={t.machineNamePh}
               bad={!!err.name}
+            />
+          </Field>
+          <Field label={t.domain} required wide error={err.domain}>
+            <Chips
+              name="domain"
+              defaultValue={domain}
+              options={opts(ENUMS.machineDomain, c.machineDomain)}
+              bad={!!err.domain}
+              onChange={setDomain}
             />
           </Field>
           <Field label={t.stage} required error={err.farmingStage} htmlFor="farmingStage">
@@ -171,15 +189,20 @@ export function MachineForm({
               bad={!!err.workUnit}
             />
           </Field>
-          <Field label={t.cropGroups} required wide error={err.cropGroups}>
-            <Chips
-              name="cropGroups"
-              multiple
-              defaultValue={groups}
-              options={[{ value: 'all', label: t.allCrops }, ...opts(ENUMS.cropGroup, c.cropGroup)]}
-              bad={!!err.cropGroups}
-            />
-          </Field>
+          {domain === 'livestock' ? null : (
+            <Field label={t.cropGroups} required wide error={err.cropGroups}>
+              <Chips
+                name="cropGroups"
+                multiple
+                defaultValue={groups}
+                options={[
+                  { value: 'all', label: t.allCrops },
+                  ...cropGroups.map((g) => ({ value: g.code, label: g.name })),
+                ]}
+                bad={!!err.cropGroups}
+              />
+            </Field>
+          )}
           {value ? (
             <DangerZone note={value.hidden ? t.machineShowNote : t.machineDelNote}>
               <button type="submit" form={`hide-${value.id}`} className={dangerButton}>

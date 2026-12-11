@@ -6,6 +6,8 @@ import {
   adminCatalogListProvinces,
   adminDataHtxOverview,
   adminHtxGet,
+  adminHtxList,
+  adminLinkViewable,
 } from '@htx/api-client';
 import { MODULES, type ModuleKey, formatArea, vi } from '@htx/shared';
 import { Activities, Bars, Kpis, Panel } from '@/components/admin/dash';
@@ -19,6 +21,7 @@ import {
   PageTop,
   Pager,
   Row,
+  SearchBox,
   Spacer,
   TabLink,
   Table,
@@ -30,6 +33,7 @@ import { WebSuaNguoiDung, WebThemNguoiDung } from '../../accounts/account-form';
 import { modulesText, roleText, statusBadge } from '../../accounts/account-row';
 import { otpEnabled } from '../../accounts/data';
 import { WebSuaHTX } from '../htx-form';
+import { HtxHead } from './htx-head';
 
 const t = vi.htxAdmin;
 const d = vi.adminData;
@@ -41,10 +45,9 @@ function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-/** FN-06 B4, FN-07: vào HTX, tab Người dùng (thêm, sửa quyền, khóa) và tab Hồ sơ, module. */
 /**
- * Trang một HTX: tab Tổng quan, Module (artboard WebHTXTongQuan, FN-06 B4), Người dùng (WebHTXChiTiet, FN-07 B1) và
- * hồ sơ. Lưu HTX xong hiện WebHTXXong: "Bật N / 10 module · Bước tiếp: vào HTX, thêm người dùng" (B3).
+ * Trang một HTX theo thiết kế: thẻ đầu trang (WebHTXTongQuan) và 3 tab Tổng quan, Người dùng (WebHTXChiTiet, FN-07),
+ * Module (mở drawer WebSuaHTX). Tạo HTX xong về danh sách (WebHTXXong).
  */
 export default async function WebHTXChiTiet({
   params,
@@ -60,12 +63,15 @@ export default async function WebHTXChiTiet({
   const editHtx = one(sp.edit) === 'htx';
   const editUser = one(sp.user);
   const isNew = one(sp.new) === '1';
+  const q = one(sp.q) || undefined;
   const self0 = `/admin/htx/${id}`;
 
-  const [htx, users, otpOn] = await Promise.all([
+  const [htx, users, otpOn, viewable, allHtx] = await Promise.all([
     load((o) => adminHtxGet(id, o)),
-    load((o) => adminAccountsList({ htxId: id, status, page }, o)),
+    load((o) => adminAccountsList({ htxId: id, status, q, page }, o)),
     otpEnabled(),
+    load((o) => adminLinkViewable(id, o)),
+    load((o) => adminHtxList({ pageSize: 100 }, o)),
   ]);
   const [provinces, communes, editing, overview] = await Promise.all([
     editHtx ? load((o) => adminCatalogListProvinces(o)) : Promise.resolve({ items: [] }),
@@ -75,7 +81,7 @@ export default async function WebHTXChiTiet({
     editUser ? load((o) => adminAccountsGet(editUser, o)) : Promise.resolve(undefined),
     tab === 'overview' ? load((o) => adminDataHtxOverview(id, o)) : Promise.resolve(undefined),
   ]);
-  const base = { tab, status, page: page > 1 ? page : undefined };
+  const base = { tab, status, q, page: page > 1 ? page : undefined };
   const self = href(self0, base);
   const back = queryString(base);
   const fixedHtx = {
@@ -87,51 +93,52 @@ export default async function WebHTXChiTiet({
   const done = one(sp.done);
   const n = one(sp.n) ?? '';
   const toast =
-    done === 'created'
-      ? {
-          title: t.doneCreated(htx.name),
-          sub: t.doneCreatedSub(htx.enabledModules.length, MODULES.length),
-        }
-      : done === 'saved'
-        ? { title: n ? a.doneSaved(n) : t.doneSaved(htx.name) }
-        : done === 'deactivated'
-          ? { title: t.doneDeactivated(htx.name) }
-          : done === 'activated'
-            ? { title: t.doneActivated(htx.name) }
-            : done === 'locked'
-              ? { title: a.doneLocked(n) }
-              : done === 'unlocked'
-                ? { title: a.doneUnlocked(n) }
-                : undefined;
+    done === 'saved'
+      ? { title: n ? a.doneSaved(n) : t.doneSaved(htx.name) }
+      : done === 'deactivated'
+        ? { title: t.doneDeactivated(htx.name) }
+        : done === 'activated'
+          ? { title: t.doneActivated(htx.name) }
+          : done === 'locked'
+            ? { title: a.doneLocked(n) }
+            : done === 'unlocked'
+              ? { title: a.doneUnlocked(n) }
+              : undefined;
 
   return (
     <>
-      <PageTop title={htx.name} crumb={`${vi.admin.navManage} / ${t.title}`} />
+      <PageTop
+        title={htx.name}
+        crumb={[vi.admin.navManage, { label: t.title, href: '/admin/htx' }]}
+      />
       <Content>
-        <Toolbar>
-          <TabLink href={href(self0, { tab: 'overview' })} on={tab === 'overview'}>
-            {d.tabOverview}
-          </TabLink>
-          <TabLink href={self0} on={!tab}>
-            {t.tabUsers} {users.counts.all}
-          </TabLink>
-          <TabLink href={href(self0, { tab: 'profile' })} on={tab === 'profile'}>
-            {t.tabProfile}
-          </TabLink>
-          <Badge tone={htx.status === 'active' ? 'ok' : 'neu'}>
-            {htx.status === 'active' ? t.active : t.inactive}
-          </Badge>
-          <Spacer />
-          {tab === 'overview' ? null : tab ? (
-            <Link href={href(self0, { ...base, edit: 'htx' })} className="adm-btn">
-              {t.titleEdit}
-            </Link>
-          ) : htx.status === 'active' ? (
-            <Link href={href(self0, { ...base, new: 1 })} className="adm-btn">
-              {a.addUser}
-            </Link>
-          ) : null}
-        </Toolbar>
+        <HtxHead
+          id={htx.id}
+          name={htx.name}
+          sub={t.headSub(htx.registrationNo, htx.address, htx.representative)}
+          stats={[
+            {
+              title: t.statModules,
+              value: t.moduleCount(htx.enabledModules.length, MODULES.length),
+            },
+            { title: t.statUsers, value: String(users.counts.all) },
+            { title: t.statViewable, value: t.viewableValue(viewable.items.length) },
+          ]}
+          tabs={[
+            {
+              label: d.tabOverview,
+              href: href(self0, { tab: 'overview' }),
+              on: tab === 'overview',
+            },
+            { label: `${t.tabUsers} ${users.counts.all}`, href: self0, on: !tab },
+            {
+              label: t.tabModules(htx.enabledModules.length, MODULES.length),
+              href: href(self0, { tab: 'profile', edit: 'htx' }),
+              on: tab === 'profile',
+            },
+          ]}
+          others={allHtx.items.map((h) => ({ id: h.id, name: h.name }))}
+        />
         {htx.activeManagerCount === 0 ? (
           <p
             role="alert"
@@ -143,36 +150,26 @@ export default async function WebHTXChiTiet({
         {overview ? (
           <HtxOverviewTab o={overview} />
         ) : tab ? (
-          <dl className="grid grid-cols-[180px_1fr] gap-x-4 gap-y-2.5 rounded-lg bg-surface p-6 shadow-sm">
-            <dt className="text-text-muted">{t.regNo}</dt>
-            <dd>{htx.registrationNo}</dd>
-            <dt className="text-text-muted">{t.representative}</dt>
-            <dd>
-              {htx.representative ?? vi.admin.none} · {htx.representativePhone ?? vi.admin.none}
-            </dd>
-            <dt className="text-text-muted">{t.address}</dt>
-            <dd>{htx.address}</dd>
-            <dt className="text-text-muted">{t.modules}</dt>
-            <dd className="flex flex-wrap gap-1.5">
-              {MODULES.map((m) => (
-                <Badge key={m} tone={htx.enabledModules.includes(m) ? 'ok' : 'neu'}>
-                  {vi.module[m]}
-                </Badge>
-              ))}
-            </dd>
-          </dl>
+          <ModulesTab htx={htx} editHref={href(self0, { ...base, edit: 'htx' })} />
         ) : (
           <>
             <Toolbar>
-              <TabLink href={self0} on={!status}>
+              <SearchBox placeholder={t.searchUsers} value={q} keep={{ status }} />
+              <TabLink href={href(self0, { q })} on={!status}>
                 {vi.admin.all} {users.counts.all}
               </TabLink>
-              <TabLink href={href(self0, { status: 'active' })} on={status === 'active'}>
+              <TabLink href={href(self0, { q, status: 'active' })} on={status === 'active'}>
                 {a.tabActive} {users.counts.active}
               </TabLink>
-              <TabLink href={href(self0, { status: 'inactive' })} on={status === 'inactive'}>
+              <TabLink href={href(self0, { q, status: 'inactive' })} on={status === 'inactive'}>
                 {a.tabLocked} {users.counts.inactive}
               </TabLink>
+              <Spacer />
+              {htx.status === 'active' ? (
+                <Link href={href(self0, { ...base, new: 1 })} className="adm-btn">
+                  {a.addUser}
+                </Link>
+              ) : null}
             </Toolbar>
             <Table
               cols={a.userCols}
@@ -214,7 +211,7 @@ export default async function WebHTXChiTiet({
       {toast ? <Toast {...toast} closeHref={self} /> : null}
       {done === 'error' ? <Toast title={n} closeHref={self} error /> : null}
       {editHtx ? (
-        <Drawer title={t.titleEdit} sub={t.sub} closeHref={self}>
+        <Drawer title={t.editTitle(htx.name)} sub={t.sub} closeHref={self}>
           <WebSuaHTX
             value={htx}
             provinces={provinces.items}
@@ -269,7 +266,13 @@ function HtxOverviewTab({ o }: { o: Awaited<ReturnType<typeof adminDataHtxOvervi
           {
             title: d.kpiPlans(seasonKind),
             value: d.kpiPlansValue(o.plans),
-            sub: [formatArea(o.planAreaHa), o.varieties.join(', ')].filter(Boolean).join(' · '),
+            sub: [
+              formatArea(o.planAreaHa),
+              o.livestockHeads > 0 ? vi.adminData.heads(String(o.livestockHeads)) : undefined,
+              o.varieties.join(', '),
+            ]
+              .filter(Boolean)
+              .join(' · '),
           },
           {
             title: d.kpiDiary,
@@ -298,5 +301,43 @@ function HtxOverviewTab({ o }: { o: Awaited<ReturnType<typeof adminDataHtxOvervi
         </Panel>
       </div>
     </>
+  );
+}
+
+/** Tab Module: công tắc từng module (chỉ xem) và trạng thái HTX; sửa trong drawer WebSuaHTX. */
+function ModulesTab({
+  htx,
+  editHref,
+}: {
+  htx: Awaited<ReturnType<typeof adminHtxGet>>['data'];
+  editHref: string;
+}) {
+  return (
+    <section className="flex flex-col gap-3 rounded-lg bg-surface px-[18px] py-4 shadow-sm">
+      <div className="flex items-center gap-2.5">
+        <h3 className="m-0 flex-1 text-[15px] font-bold">{t.modules}</h3>
+        <Badge tone={htx.status === 'active' ? 'ok' : 'neu'}>
+          {htx.status === 'active' ? t.active : t.inactive}
+        </Badge>
+        <Link href={editHref} className="adm-btn">
+          {t.titleEdit}
+        </Link>
+      </div>
+      <ul className="m-0 grid list-none grid-cols-2 overflow-hidden rounded-md border-[1.5px] border-border p-0">
+        {MODULES.map((m, i) => {
+          const on = htx.enabledModules.includes(m);
+          return (
+            <li
+              key={m}
+              className={`flex items-center gap-2 px-3 py-[9px] text-[13px] ${i > 1 ? 'border-t border-divider' : ''} ${i % 2 === 0 ? 'border-r border-divider' : ''}`}
+            >
+              <span className={`flex-1 ${on ? '' : 'text-text-muted'}`}>{vi.module[m]}</span>
+              <Badge tone={on ? 'ok' : 'neu'}>{on ? t.on : t.off}</Badge>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="m-0 text-xs text-text-muted">{t.moduleHint}</p>
+    </section>
   );
 }

@@ -1,21 +1,49 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { vi } from '@htx/shared';
+import { ADMIN_DATA_SECTIONS, vi } from '@htx/shared';
+import { ToastAutoClose } from './toast-auto-close';
 
-/** Thanh trên: đường dẫn và tên màn. */
+/** Một mục trên đường dẫn: chữ hoặc liên kết về trang đó. */
+export type Crumb = string | { label: string; href: string };
+
+/** Nhóm thanh bên không có trang riêng: bấm trên đường dẫn thì về trang đầu của nhóm, như thứ tự thanh bên. */
+const GROUP_HREF: Record<string, string> = {
+  [vi.adminData.navOverview]: '/admin/overview',
+  [vi.admin.navManage]: '/admin/htx',
+  [vi.adminData.navData]: `/admin/data/${ADMIN_DATA_SECTIONS[0]}`,
+  [vi.admin.crumbCatalog]: '/admin/catalog/seasons',
+};
+
+const toLink = (c: Crumb): { label: string; href?: string } =>
+  typeof c === 'string' ? { label: c, href: GROUP_HREF[c] } : c;
+
+/** Thanh trên: đường dẫn (mục nào có trang thì bấm được) và tên màn. */
 export function PageTop({
   title,
   crumb = vi.admin.crumbCatalog,
 }: {
   title: string;
-  crumb?: string;
+  crumb?: Crumb | Crumb[];
 }) {
+  const items = Array.isArray(crumb) ? crumb : [crumb];
   return (
     <header className="flex h-[72px] flex-none items-center gap-4 border-b border-divider bg-surface px-7">
       <div className="flex flex-1 flex-col leading-tight">
-        <small className="text-xs text-text-muted">
-          {crumb} / {title}
-        </small>
+        <nav aria-label={vi.admin.breadcrumb} className="text-xs text-text-muted">
+          {items.map(toLink).map(({ label, href }) => (
+            <span key={label}>
+              {href ? (
+                <Link href={href} className="hover:text-primary hover:underline">
+                  {label}
+                </Link>
+              ) : (
+                label
+              )}
+              {' / '}
+            </span>
+          ))}
+          <span aria-current="page">{title}</span>
+        </nav>
         <b className="text-xl tracking-tight">{title}</b>
       </div>
     </header>
@@ -217,7 +245,7 @@ export function Pager({
   );
 }
 
-/** Thông báo xong việc góc trên phải (mẫu "Xong" trong thiết kế). */
+/** Thông báo xong việc góc trên phải (mẫu "Xong" trong thiết kế). Tự đóng sau 3 giây; thông báo lỗi giữ đến khi bấm ×. */
 export function Toast({
   title,
   sub,
@@ -237,6 +265,7 @@ export function Toast({
       role={error ? 'alert' : 'status'}
       className={`absolute top-[88px] right-7 z-30 flex w-[400px] flex-col gap-1.5 rounded-lg border-l-4 bg-surface px-4 py-3.5 shadow-lg ${error ? 'border-danger' : 'border-primary'}`}
     >
+      {error ? null : <ToastAutoClose closeHref={closeHref} />}
       <div className="flex items-start gap-2">
         <b className={`flex-1 text-[15px] ${error ? 'text-danger' : 'text-primary'}`}>
           {error ? title : `✓ ${title}`}
@@ -259,45 +288,4 @@ export function Toast({
   );
 }
 
-/** Drawer 620px bên phải, nền mờ; đóng bằng link về danh sách. */
-export function Drawer({
-  title,
-  sub,
-  closeHref,
-  children,
-}: {
-  title: string;
-  sub?: string;
-  closeHref: string;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <Link
-        href={closeHref}
-        className="absolute inset-0 z-10 bg-sidebar/40"
-        aria-label={vi.admin.close}
-      />
-      <div
-        role="dialog"
-        aria-label={title}
-        className="absolute top-0 right-0 bottom-0 z-20 flex w-[620px] flex-col bg-surface shadow-xl"
-      >
-        <div className="flex h-[72px] flex-none items-center gap-3 border-b border-divider px-6">
-          <div className="flex flex-1 flex-col leading-tight">
-            <b className="text-lg">{title}</b>
-            {sub ? <small className="text-xs text-text-muted">{sub}</small> : null}
-          </div>
-          <Link
-            href={closeHref}
-            className="flex size-9 items-center justify-center rounded-md border-[1.5px] border-border text-lg text-text-muted"
-            aria-label={vi.admin.close}
-          >
-            ×
-          </Link>
-        </div>
-        {children}
-      </div>
-    </>
-  );
-}
+export { Drawer } from './drawer';

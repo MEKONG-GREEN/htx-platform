@@ -24,7 +24,14 @@ export default async function WebTongQuan() {
               value: String(d.accounts),
               sub: t.kpiAccountsSub(d.htxAccounts, d.adminAccounts),
             },
-            { title: t.kpiArea, value: formatArea(d.planAreaHa), sub: season },
+            {
+              title: t.kpiArea,
+              value: formatArea(d.planAreaHa),
+              sub:
+                d.livestockPlans > 0
+                  ? `${season} · ${t.kpiLivestock(d.livestockPlans, d.livestockHeads)}`
+                  : season,
+            },
             {
               title: t.kpiLinks,
               value: String(d.pendingLinks),

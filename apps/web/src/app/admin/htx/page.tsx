@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import {
+  type HtxSummary,
+  adminCatalogListCommunes,
   adminCatalogListProvinces,
-  adminCatalogListSeasons,
-  adminDataCompleteness,
+  adminHtxGet,
   adminHtxList,
 } from '@htx/api-client';
-import { MODULES, scorePct, vi } from '@htx/shared';
+import { MODULES, vi } from '@htx/shared';
 import {
   ActionCell,
   Badge,
@@ -20,23 +21,29 @@ import {
   Spacer,
   TabLink,
   Table,
+  Toast,
   Toolbar,
 } from '@/components/admin/ui';
-import { Filters } from '../data/filters';
 import { href, load } from '@/lib/admin';
-import { WebThemHTX } from './htx-form';
+import { WebSuaHTX, WebThemHTX } from './htx-form';
 
 const t = vi.htxAdmin;
 const LIST = '/admin/htx';
 const TEMPLATE =
-  'minmax(0,1.5fr) minmax(0,.9fr) minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1fr) 90px';
+  'minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.1fr) 160px';
 
 function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-/** FN-06 B1: danh sách HTX, lọc Tất cả / Đang hoạt động / Ngừng, thêm HTX trong drawer. */
-/** Artboard WebHTX: danh sách HTX (FN-06 B1). */
+/** Trạng thái theo thiết kế WebHTX: Ngừng / Chưa có người dùng (BR-05) / Hoạt động. */
+function statusBadge(h: HtxSummary) {
+  if (h.status !== 'active') return <Badge tone="neu">{t.inactive}</Badge>;
+  if (h.userCount === 0) return <Badge tone="info">{t.noUsers}</Badge>;
+  return <Badge tone="ok">{t.active}</Badge>;
+}
+
+/** Artboard WebHTX (FN-06 B1): danh sách HTX, lọc Tất cả / Đang hoạt động / Ngừng; thêm, sửa HTX trong drawer. */
 export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) {
   const sp = await searchParams;
   const statusParam = one(sp.status);
@@ -44,11 +51,25 @@ export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) 
   const q = one(sp.q);
   const page = Math.max(1, Number(one(sp.page)) || 1);
   const isNew = one(sp.new) === '1';
-  if (one(sp.tab) === 'completeness') return <Completeness seasonId={one(sp.seasonId)} />;
-  const [list, provinces] = await Promise.all([
+  const editId = one(sp.edit);
+  // WebHTXXong: tạo xong quay về danh sách, dòng HTX mới ở đầu, tô sáng, kèm thông báo bước tiếp.
+  // Sửa xong cũng về danh sách, tô dòng vừa sửa, báo "Đã lưu HTX …".
+  const done = one(sp.done);
+  const doneId = done === 'created' || done === 'saved' ? one(sp.id) : undefined;
+  const [list, provinces, editing, doneHtx] = await Promise.all([
     load((o) => adminHtxList({ status, q, page }, o)),
-    isNew ? load((o) => adminCatalogListProvinces(o)) : Promise.resolve({ items: [] }),
+    isNew || editId ? load((o) => adminCatalogListProvinces(o)) : Promise.resolve({ items: [] }),
+    editId ? load((o) => adminHtxGet(editId, o)) : Promise.resolve(undefined),
+    doneId ? load((o) => adminHtxGet(doneId, o)) : Promise.resolve(undefined),
   ]);
+  const created = done === 'created' ? doneHtx : undefined;
+  const saved = done === 'saved' ? doneHtx : undefined;
+  const rows: HtxSummary[] = created
+    ? [created, ...list.items.filter((h) => h.id !== created.id)]
+    : list.items;
+  const communes = editing?.provinceCode
+    ? await load((o) => adminCatalogListCommunes(editing.provinceCode ?? '', o))
+    : { items: [] };
   const base = { status, q, page: page > 1 ? page : undefined };
   const self = href(LIST, base);
   return (
@@ -65,9 +86,6 @@ export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) 
           </TabLink>
           <TabLink href={href(LIST, { q, status: 'inactive' })} on={status === 'inactive'}>
             {t.tabInactive} {list.counts.inactive}
-          </TabLink>
-          <TabLink href={href(LIST, { tab: 'completeness' })} on={false}>
-            {vi.adminData.tabCompleteness}
           </TabLink>
           <Spacer />
           <Link href={href(LIST, { ...base, new: 1 })} className="adm-btn">
@@ -86,27 +104,25 @@ export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) 
             />
           }
         >
-          {list.items.length === 0 ? <EmptyRow text={vi.common.empty} /> : null}
-          {list.items.map((h) => (
-            <Row key={h.id} template={TEMPLATE}>
+          {rows.length === 0 ? <EmptyRow text={vi.common.empty} /> : null}
+          {rows.map((h) => (
+            <Row key={h.id} template={TEMPLATE} highlight={h.id === editId || h.id === doneHtx?.id}>
               <Cell first>{h.name}</Cell>
               <Cell>{h.registrationNo}</Cell>
               <Cell>{h.address}</Cell>
               <Cell>
                 <span title={h.enabledModules.map((m) => vi.module[m]).join(', ')}>
-                  {t.moduleCount(h.enabledModules.length, MODULES.length)} ·{' '}
-                  {h.enabledModules.map((m) => vi.module[m]).join(', ')}
+                  {t.moduleCount(h.enabledModules.length, MODULES.length)}
                 </span>
               </Cell>
-              <Cell>{h.userCount > 0 ? h.userCount : <Badge tone="info">{t.noUsers}</Badge>}</Cell>
-              <Cell>
-                <Badge tone={h.status === 'active' ? 'ok' : 'neu'}>
-                  {h.status === 'active' ? t.active : t.inactive}
-                </Badge>
-              </Cell>
+              <Cell>{h.userCount}</Cell>
+              <Cell>{statusBadge(h)}</Cell>
               <ActionCell>
                 <Link href={`${LIST}/${h.id}?tab=overview`} className="adm-link">
                   {t.enter}
+                </Link>
+                <Link href={href(LIST, { ...base, edit: h.id })} className="adm-link">
+                  {vi.admin.edit}
                 </Link>
               </ActionCell>
             </Row>
@@ -118,80 +134,26 @@ export default async function WebHTX({ searchParams }: PageProps<'/admin/htx'>) 
           <WebThemHTX provinces={provinces.items} communes={[]} cancelHref={self} />
         </Drawer>
       ) : null}
-    </>
-  );
-}
-
-const d = vi.adminData;
-const C_TEMPLATE = 'minmax(0,1.5fr) minmax(0,.7fr) repeat(7,minmax(0,1fr)) 16px';
-
-/**
- * Tab "Mức độ đầy đủ dữ liệu" (FN-31 B6, BR-04, G8-07): mỗi HTX một dòng, % = số hạng mục đạt / 7 (hạng mục 4, 5
- * theo tỷ lệ), theo mùa vụ (mặc định mùa đang chạy).
- */
-async function Completeness({ seasonId }: { seasonId?: string }) {
-  const [c, seasons] = await Promise.all([
-    load((o) => adminDataCompleteness({ seasonId }, o)),
-    load((o) => adminCatalogListSeasons({}, o)),
-  ]);
-  const season = c.season
-    ? vi.catalog.season.name(vi.catalog.seasonKind[c.season.kind], c.season.year)
-    : d.noSeason;
-  return (
-    <>
-      <PageTop title={t.title} crumb={vi.admin.navManage} />
-      <Content>
-        <Toolbar>
-          <TabLink href={LIST} on={false}>
-            {vi.admin.all}
-          </TabLink>
-          <TabLink href={href(LIST, { tab: 'completeness' })} on>
-            {d.tabCompleteness}
-          </TabLink>
-          <Spacer />
-          <Filters
-            fields={[
-              {
-                kind: 'select',
-                name: 'seasonId',
-                label: d.filterSeason,
-                value: seasonId ?? c.season?.id,
-                all: false,
-                options: seasons.items.map((s) => ({
-                  value: s.id,
-                  label: vi.catalog.season.name(vi.catalog.seasonKind[s.kind], s.year),
-                })),
-              },
-            ]}
-            keep={{ tab: 'completeness' }}
-            resetHref={href(LIST, { tab: 'completeness' })}
+      {created ? (
+        <Toast
+          title={t.doneCreated(created.name)}
+          sub={t.doneCreatedSub(created.enabledModules.length, MODULES.length)}
+          next={t.doneCreatedNext(created.enabledModules.length)}
+          closeHref={self}
+        />
+      ) : null}
+      {saved ? <Toast title={t.doneSaved(saved.name)} closeHref={self} /> : null}
+      {editing ? (
+        <Drawer title={t.editTitle(editing.name)} sub={t.sub} closeHref={self}>
+          <WebSuaHTX
+            key={editing.id}
+            value={editing}
+            provinces={provinces.items}
+            communes={communes.items}
+            cancelHref={self}
           />
-        </Toolbar>
-        <p className="m-0 text-[13px] text-text-muted">{d.completenessNote(season)}</p>
-        <Table cols={[...d.completenessCols, ...d.completenessItem]} template={C_TEMPLATE}>
-          {c.items.length === 0 ? <EmptyRow text={vi.common.empty} /> : null}
-          {c.items.map((r) => (
-            <Row key={r.htxId} template={C_TEMPLATE}>
-              <Cell first>{r.htxName}</Cell>
-              <Cell>
-                <b>{r.pct}%</b>
-              </Cell>
-              {r.items.map((i) => (
-                <Cell key={i.item}>
-                  <Badge tone={i.met ? 'ok' : 'err'}>
-                    {i.item === 4 || i.item === 5
-                      ? `${scorePct(i.score)}%`
-                      : i.met
-                        ? d.met
-                        : d.notMet}
-                  </Badge>
-                </Cell>
-              ))}
-              <span />
-            </Row>
-          ))}
-        </Table>
-      </Content>
+        </Drawer>
+      ) : null}
     </>
   );
 }

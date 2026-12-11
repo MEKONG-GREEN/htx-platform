@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, type ReactNode, startTransition, useActionState } from 'react';
-import { vi } from '@htx/shared';
+import { type FormEvent, type ReactNode, startTransition, useActionState, useId } from 'react';
+import { groupMoneyInput, vi } from '@htx/shared';
 
 type FormAction = (prev: FormState, form: FormData) => Promise<FormState>;
 interface FormState {
@@ -24,7 +24,10 @@ export function useDrawerForm(fn: FormAction) {
   return { state, action, onSubmit, pending };
 }
 
-/** Banner đỏ đầu drawer khi API trả lỗi. */
+/**
+ * Banner đỏ đầu drawer khi API trả lỗi: số chỗ cần sửa kèm từng câu lỗi, vì máy chủ có thể trả lỗi cho trường không có
+ * ô trên form (nếu chỉ ghi "đã tô đỏ" thì người dùng không biết ô nào).
+ */
 export function ErrorBanner({
   errors,
   message,
@@ -41,6 +44,13 @@ export function ErrorBanner({
     >
       <span>
         <b className="text-danger">{vi.admin.errorBanner}</b> {n ? vi.admin.errorCount(n) : message}
+        {n && errors ? (
+          <ul className="mt-1 list-disc pl-5">
+            {[...new Set(Object.values(errors))].map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        ) : null}
       </span>
     </div>
   );
@@ -83,12 +93,26 @@ export function Field({
   htmlFor?: string;
   children: ReactNode;
 }) {
+  const labelId = useId();
+  const text = (
+    <>
+      {label}
+      {required ? <span className="ml-0.5 text-danger">*</span> : null}
+    </>
+  );
+  // Không có ô nhập đích (nhóm chip, nhiều ô): khung là nhóm có tên theo nhãn, nhãn không dùng thẻ <label>.
+  const group = htmlFor ? {} : { role: 'group', 'aria-labelledby': labelId };
   return (
-    <div className={`flex flex-col gap-1.5 ${wide ? 'col-span-2' : ''}`}>
-      <label htmlFor={htmlFor} className="text-[13px] font-bold">
-        {label}
-        {required ? <span className="ml-0.5 text-danger">*</span> : null}
-      </label>
+    <div className={`flex flex-col gap-1.5 ${wide ? 'col-span-2' : ''}`} {...group}>
+      {htmlFor ? (
+        <label id={labelId} htmlFor={htmlFor} className="text-[13px] font-bold">
+          {text}
+        </label>
+      ) : (
+        <span id={labelId} className="text-[13px] font-bold">
+          {text}
+        </span>
+      )}
       {children}
       {error ? (
         <span className="text-xs font-semibold text-danger">{error}</span>
@@ -128,6 +152,51 @@ export function Input({
         inputMode={inputMode}
         defaultValue={defaultValue}
         placeholder={placeholder}
+        aria-invalid={bad || undefined}
+        className="min-w-0 flex-1 bg-transparent py-2.5 outline-none placeholder:text-text-disabled"
+      />
+      {unit ? <span className="flex-none text-text-muted">{unit}</span> : null}
+    </div>
+  );
+}
+
+/** Nhóm lại chữ số khi gõ ("850000" → "850.000"), giữ con trỏ sau đúng chữ số vừa gõ. */
+function regroupMoney(e: FormEvent<HTMLInputElement>) {
+  const el = e.currentTarget;
+  const caret = el.selectionStart ?? el.value.length;
+  const digitsBefore = el.value.slice(0, caret).replace(/\D/g, '').length;
+  const next = groupMoneyInput(el.value);
+  if (next === el.value) return;
+  el.value = next;
+  let pos = 0;
+  for (let seen = 0; pos < next.length && seen < digitsBefore; pos++) {
+    if (/\d/.test(next.charAt(pos))) seen++;
+  }
+  el.setSelectionRange(pos, pos);
+}
+
+/** Ô nhập tiền (số nguyên đồng): hiện dấu chấm hàng nghìn; Server Action đọc bằng moneyField (bỏ dấu chấm). */
+export function MoneyInput({
+  name,
+  defaultValue,
+  unit,
+  bad,
+}: {
+  name: string;
+  defaultValue?: string;
+  unit?: string;
+  bad?: boolean;
+}) {
+  return (
+    <div className={`adm-inp flex items-center gap-2 ${bad ? 'adm-inp-bad' : ''}`}>
+      <input
+        id={name}
+        name={name}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        defaultValue={groupMoneyInput(defaultValue)}
+        onInput={regroupMoney}
         aria-invalid={bad || undefined}
         className="min-w-0 flex-1 bg-transparent py-2.5 outline-none placeholder:text-text-disabled"
       />
@@ -179,18 +248,27 @@ export function Chips({
   defaultValue,
   multiple,
   bad,
+  label,
+  onChange,
 }: {
   name: string;
   options: readonly { value: string; label: string }[];
   defaultValue?: string | string[];
   multiple?: boolean;
   bad?: boolean;
+  /** Tên nhóm khi dùng ngoài Field (trong Field, khung Field đã là nhóm có tên). */
+  label?: string;
+  /** Gọi với giá trị vừa chọn (chỉ dùng cho chọn một). */
+  onChange?: (value: string) => void;
 }) {
   const selected = new Set(
     Array.isArray(defaultValue) ? defaultValue : defaultValue ? [defaultValue] : [],
   );
   return (
-    <div className="flex flex-wrap gap-2" role="group">
+    <div
+      className="flex flex-wrap gap-2"
+      {...(label ? { role: 'group', 'aria-label': label } : {})}
+    >
       {options.map((o) => (
         <label key={o.value} className="cursor-pointer">
           <input
@@ -198,6 +276,7 @@ export function Chips({
             name={name}
             value={o.value}
             defaultChecked={selected.has(o.value)}
+            onChange={onChange ? (e) => onChange(e.target.value) : undefined}
             className="peer sr-only"
           />
           <span

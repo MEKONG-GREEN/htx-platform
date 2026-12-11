@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { adminCatalogListSeasons, adminCatalogSeasonDefaults } from '@htx/api-client';
-import { type SeasonStatus, formatDate, vi } from '@htx/shared';
+import { type SeasonStatus, formatDate, todayVn, vi } from '@htx/shared';
 import {
   ActionCell,
   Badge,
@@ -33,7 +33,7 @@ function one(v: string | string[] | undefined): string | undefined {
 export default async function SeasonsPage({ searchParams }: PageProps<'/admin/catalog/seasons'>) {
   const sp = await searchParams;
   const all = await load((o) => adminCatalogListSeasons(undefined, o));
-  const thisYear = new Date().getFullYear();
+  const thisYear = Number(todayVn().slice(0, 4));
   const yearParam = Number(one(sp.year));
   const year =
     Number.isInteger(yearParam) && yearParam > 0

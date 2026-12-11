@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { ApiClientError, publicTraceGet, type PublicTrace, type TraceStep } from '@htx/api-client';
-import { formatArea, formatDate, vi } from '@htx/shared';
+import { formatArea, formatDate, formatNumber, vi } from '@htx/shared';
 import '@/lib/api';
 import { Card, Kv, Notice, PublicShell } from '@/components/public/ui';
 
@@ -44,6 +44,8 @@ export default async function TracePage({ params }: PageProps<'/t/[code]'>) {
   const t = trace;
   const season = vi.catalog.season.name(vi.catalog.seasonKind[t.seasonKind], t.seasonYear);
   const gps = t.lat && t.lng ? `${t.lat}, ${t.lng}` : undefined;
+  // Lô hàng của kế hoạch vật nuôi: số con thay diện tích, ngày xuất chuồng thay ngày thu hoạch.
+  const herd = t.kind === 'livestock' ? vi.trace.livestock : undefined;
   const first = t.steps.slice(0, FIRST_STEPS);
   const rest = t.steps.slice(FIRST_STEPS);
 
@@ -61,14 +63,21 @@ export default async function TracePage({ params }: PageProps<'/t/[code]'>) {
       <Card>
         <Kv label={vi.trace.supplier} value={vi.trace.supplierValue(t.htxName, t.registrationNo)} />
         <Kv
-          label={vi.trace.area}
-          value={vi.trace.areaValue(t.address, formatArea(t.areaHa), gps)}
+          label={herd ? herd.area : vi.trace.area}
+          value={
+            herd
+              ? herd.areaValue(t.address, formatNumber(String(t.headCount ?? 0)), gps)
+              : vi.trace.areaValue(t.address, formatArea(t.areaHa), gps)
+          }
         />
-        <Kv label={vi.trace.varietySeason} value={`${t.planName} · ${season}`} />
+        <Kv
+          label={herd ? herd.breedSeason : vi.trace.varietySeason}
+          value={`${t.planName} · ${season}`}
+        />
         <Kv label={vi.trace.buyer} value={t.buyerName} />
         <Kv label={vi.trace.distributor} value={t.distributorName} />
         <Kv
-          label={vi.trace.harvest}
+          label={herd ? herd.harvest : vi.trace.harvest}
           value={
             t.harvestFrom
               ? t.harvestTo && t.harvestTo !== t.harvestFrom
@@ -79,7 +88,7 @@ export default async function TracePage({ params }: PageProps<'/t/[code]'>) {
         />
       </Card>
       <Card>
-        <h2 className="mb-2 font-extrabold">{vi.trace.diary}</h2>
+        <h2 className="mb-2 font-extrabold">{(herd ?? vi.trace).diary}</h2>
         {t.steps.length === 0 ? (
           <p className="text-sm text-text-muted">{vi.trace.noDiary}</p>
         ) : (
@@ -92,7 +101,7 @@ export default async function TracePage({ params }: PageProps<'/t/[code]'>) {
         {rest.length > 0 ? (
           <details className="group">
             <summary className="cursor-pointer list-none py-2 text-sm group-open:hidden">
-              <span className="text-text-muted">{vi.trace.more(rest.length)}</span>{' '}
+              <span className="text-text-muted">{(herd ?? vi.trace).more(rest.length)}</span>{' '}
               <span className="font-bold text-primary">{vi.trace.showAll(t.steps.length)}</span>
             </summary>
             <ol className="flex flex-col">

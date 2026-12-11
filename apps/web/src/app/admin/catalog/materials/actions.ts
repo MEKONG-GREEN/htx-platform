@@ -8,7 +8,7 @@ import {
   adminCatalogUpdateMachineType,
   adminCatalogUpdateMaterial,
 } from '@htx/api-client';
-import type { CropGroup, FarmingStage, MaterialGroup, WorkUnit } from '@htx/shared';
+import type { FarmingStage, MachineDomain, MaterialGroup, WorkUnit } from '@htx/shared';
 import { type FormState, backTo, decimalField, field, moneyField, mutate } from '@/lib/admin';
 
 const LIST = '/admin/catalog/materials';
@@ -30,13 +30,16 @@ export async function saveMaterial(_prev: FormState, form: FormData): Promise<Fo
 
 export async function saveMachineType(_prev: FormState, form: FormData): Promise<FormState> {
   const id = field(form, 'id');
-  const groups = form.getAll('cropGroups').map(String);
+  const domain = (field(form, 'domain') ?? '') as MachineDomain;
+  // Máy Chăn nuôi không chọn nhóm cây (API bỏ qua nhóm cây của máy Chăn nuôi).
+  const groups = domain === 'livestock' ? [] : form.getAll('cropGroups').map(String);
   const allCrops = groups.includes('all');
   const input = {
     name: field(form, 'name') ?? '',
+    domain,
     farmingStage: (field(form, 'farmingStage') ?? '') as FarmingStage,
     allCrops,
-    cropGroups: (allCrops ? [] : groups) as CropGroup[],
+    cropGroups: allCrops ? [] : groups,
     workUnit: (field(form, 'workUnit') ?? '') as WorkUnit,
   };
   return mutate(

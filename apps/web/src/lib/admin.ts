@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApiClientError } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { ACCESS_COOKIE, authHeaders } from './api';
+import { ACCESS_COOKIE, REFRESH_COOKIE, authHeaders } from './api';
 
 /** Lỗi trả về form: câu theo trường (path của API, ví dụ "seasons[1].startsOn") và câu chung. */
 export interface FormState {
@@ -13,7 +13,11 @@ export interface FormState {
 
 /** Header Authorization của Admin đang đăng nhập; chưa đăng nhập thì về trang đăng nhập. */
 export async function adminAuth(): Promise<{ headers: HeadersInit }> {
-  const token = (await cookies()).get(ACCESS_COOKIE)?.value;
+  const jar = await cookies();
+  const token = jar.get(ACCESS_COOKIE)?.value;
+  // Còn refresh token mà không có access token: proxy chưa làm mới được vì API trục trặc tạm thời. Báo lỗi để
+  // người dùng thử lại (app/admin/error.tsx), không đưa về trang đăng nhập.
+  if (!token && jar.has(REFRESH_COOKIE)) throw new Error(vi.form.offline);
   if (!token) redirect('/admin/login');
   return authHeaders(token);
 }
@@ -66,6 +70,16 @@ export function field(form: FormData, name: string): string | undefined {
   return t === '' ? undefined : t;
 }
 
+/**
+ * Đường dẫn quay về lấy từ ô ẩn của form: chỉ nhận trang trong /admin/ (không nhận "//", "\" để tránh
+ * chuyển hướng ra ngoài); sai thì dùng `fallback`.
+ */
+export function safeAdminPath(raw: string | undefined, fallback: string): string {
+  if (!raw || !raw.startsWith('/admin/') || raw.includes('//') || raw.includes('\\'))
+    return fallback;
+  return raw;
+}
+
 /** Số nhập kiểu Việt (dấu phẩy thập phân, dấu chấm hàng nghìn) đổi về chuỗi API ("15,5" → "15.5"; không có dấu phẩy thì giữ nguyên). */
 export function decimalField(form: FormData, name: string): string | undefined {
   const v = field(form, name);
@@ -102,7 +116,7 @@ export function queryString(query: Record<string, string | number | undefined>):
 /** URL danh sách sau khi lưu: giữ bộ lọc trong `back`, bỏ tham số mở drawer, thêm done và tên. */
 export function backTo(path: string, form: FormData, done: string, name?: string): string {
   const q = new URLSearchParams(field(form, 'back') ?? '');
-  for (const k of ['new', 'edit', 'newCrop', 'params', 'newPrice']) q.delete(k);
+  for (const k of ['new', 'edit', 'params', 'newPrice']) q.delete(k);
   q.set('done', done);
   if (name) q.set('n', name);
   return `${path}?${q}`;

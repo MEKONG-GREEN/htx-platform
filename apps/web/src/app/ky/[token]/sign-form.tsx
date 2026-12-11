@@ -48,14 +48,43 @@ function OtpField({
     });
   }
 
+  const sendLabel = pending
+    ? vi.buyerSign.sending
+    : wait > 0
+      ? vi.buyerSign.resendIn(wait)
+      : sentTo
+        ? vi.buyerSign.resend
+        : vi.buyerSign.sendOtp;
+
+  // Chưa gửi mã: chỉ hiện nút gửi mã (bước 1). Đã gửi: hiện ô nhập mã kèm nút gửi lại (bước 2).
+  if (!sentTo) {
+    return (
+      <div className="flex flex-col gap-1 text-sm font-bold">
+        <p>{vi.buyerSign.otp}</p>
+        <button
+          type="button"
+          onClick={send}
+          disabled={pending}
+          className="h-12 w-full rounded-md border border-primary-border bg-primary-soft px-3 font-bold text-primary disabled:opacity-60"
+        >
+          {sendLabel}
+        </button>
+        <p className="text-sm font-normal text-text-muted">{vi.buyerSign.otpHint(email)}</p>
+        {error ? <p className={errorText}>{error}</p> : null}
+        {message ? <p className={errorText}>{message}</p> : null}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-1 text-sm font-bold">
-      <label htmlFor="otp">{vi.buyerSign.otp}</label>
+      <label htmlFor="otp">{vi.buyerSign.otpEnter}</label>
       <div className="flex gap-2">
         <input
           id="otp"
           inputMode="numeric"
           autoComplete="one-time-code"
+          autoFocus
           maxLength={6}
           value={value}
           onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
@@ -68,21 +97,13 @@ function OtpField({
           disabled={pending || wait > 0}
           className="h-12 flex-none rounded-md border border-primary-border bg-primary-soft px-3 font-bold text-primary disabled:opacity-60"
         >
-          {pending
-            ? vi.buyerSign.sending
-            : wait > 0
-              ? vi.buyerSign.resendIn(wait)
-              : sentTo
-                ? vi.buyerSign.resend
-                : vi.buyerSign.sendOtp}
+          {sendLabel}
         </button>
       </div>
       {error ? (
         <p className={errorText}>{error}</p>
       ) : (
-        <p className="text-sm font-normal text-text-muted">
-          {sentTo ? vi.buyerSign.otpSent(sentTo) : vi.buyerSign.otpHint(email)}
-        </p>
+        <p className="text-sm font-normal text-text-muted">{vi.buyerSign.otpSent(sentTo)}</p>
       )}
       {message ? <p className={errorText}>{message}</p> : null}
     </div>
@@ -143,24 +164,26 @@ export function SignForm({
         );
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-extrabold">{vi.buyerSign.buyerBlock(buyerName)}</h2>
-        <button
-          type="button"
-          onClick={() => setStrokes([])}
-          disabled={strokes.length === 0 || pending}
-          className="text-sm font-bold text-primary disabled:text-text-disabled"
-        >
-          {vi.buyerSign.resign}
-        </button>
-      </div>
+      <h2 className="font-extrabold">{vi.buyerSign.buyerBlock(buyerName)}</h2>
       <div className="flex flex-col gap-1">
         <SignaturePad strokes={strokes} onChange={setStrokes} invalid={Boolean(errors.signature)} />
-        {errors.signature ? (
-          <p className={errorText}>{errors.signature}</p>
-        ) : (
-          <p className="text-sm text-text-muted">{vi.buyerSign.signBox}</p>
-        )}
+        <div className="flex items-center justify-between gap-2">
+          {errors.signature ? (
+            <p className={errorText}>{errors.signature}</p>
+          ) : (
+            <p className="text-sm text-text-muted">{vi.buyerSign.signBox}</p>
+          )}
+          {strokes.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setStrokes([])}
+              disabled={pending}
+              className="min-h-11 shrink-0 rounded-md border border-primary px-3 text-sm font-bold text-primary disabled:border-border disabled:text-text-disabled"
+            >
+              {vi.buyerSign.clearSignature}
+            </button>
+          ) : null}
+        </div>
       </div>
       <label className="flex flex-col gap-1 text-sm font-bold">
         {vi.buyerSign.signerName}

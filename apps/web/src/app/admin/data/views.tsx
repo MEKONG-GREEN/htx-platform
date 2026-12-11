@@ -72,14 +72,25 @@ type Override = Partial<Record<string, ((c: Record<string, string>) => ReactNode
 const qtyUnit = (q: string | undefined, u: string | undefined) =>
   q ? `${adminCell('qty', '', q)} ${adminValue('unit', u ?? '')}`.trim() : undefined;
 
+/** Kế hoạch, đợt xuất chuồng của vật nuôi có số con thay diện tích. */
+const areaOrHeads = (c: Record<string, string>) =>
+  c.head_count
+    ? t.heads(adminCell('qty', '', c.head_count) ?? c.head_count)
+    : adminCell('qty', 'area_ha', c.area_ha);
+
 // Ghép, đổi cách hiện cột theo thiết kế WebDL*; null là ẩn cột (vẫn có trong file xuất).
 const OVERRIDES: Record<string, Override> = {
   plans: {
     crop: (c) => [c.crop, c.variety].filter(Boolean).join(' '),
     variety: null,
+    area_ha: areaOrHeads,
+    head_count: null,
     starts_on: (c) => shortRange(c.starts_on ?? '', c.ends_on ?? ''),
     ends_on: null,
-    process: (c) => c.process?.replace(/ · (\d+)$/, ' · bản $1'),
+    process: (c) =>
+      c.process?.replace(/^(.*) · (\d+)$/, (_m, name: string, v: string) =>
+        t.processVersion(name, v),
+      ),
     expected_yield: (c) => qtyUnit(c.expected_yield, c.yield_unit),
     yield_unit: null,
     diary: (c) => (
@@ -94,7 +105,13 @@ const OVERRIDES: Record<string, Override> = {
     photos: (c) => (c.photos && c.photos !== '0' ? t.photos(c.photos) : undefined),
     plan_id: null,
   },
-  harvest: { quantity: (c) => qtyUnit(c.quantity, c.unit), unit: null, plan_id: null },
+  harvest: {
+    area_ha: areaOrHeads,
+    head_count: null,
+    quantity: (c) => qtyUnit(c.quantity, c.unit),
+    unit: null,
+    plan_id: null,
+  },
   contracts: {
     product: (c) => [c.product, qtyUnit(c.qty, c.unit)].filter(Boolean).join(' · '),
     qty: null,
@@ -115,7 +132,8 @@ const OVERRIDES: Record<string, Override> = {
 };
 
 const LABEL: Record<string, Record<string, string>> = {
-  plans: { crop: t.col.crop_variety, starts_on: t.col.sowing },
+  plans: { crop: t.col.crop_variety, starts_on: t.col.sowing, area_ha: t.col.area_heads },
+  harvest: { area_ha: t.col.area_heads },
   consumption: { issued: t.col.plan_issued },
 };
 

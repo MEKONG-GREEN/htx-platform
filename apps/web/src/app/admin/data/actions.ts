@@ -2,7 +2,7 @@
 
 import { type ReviewEntity, adminDataRequestReview } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { type FormState, field, mutate } from '@/lib/admin';
+import { type FormState, field, mutate, safeAdminPath } from '@/lib/admin';
 
 const ENTITIES: readonly ReviewEntity[] = ['diary_step'];
 
@@ -17,6 +17,6 @@ export async function requestReview(_prev: FormState, form: FormData): Promise<F
   back.set('done', 'review');
   return mutate(
     (o) => adminDataRequestReview({ entity, entityId, note }, o),
-    `${field(form, 'path') ?? '/admin/data/diary'}?${back}`,
+    `${safeAdminPath(field(form, 'path'), '/admin/data/diary')}?${back}`,
   );
 }

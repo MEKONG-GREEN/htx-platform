@@ -2,9 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import type { AdmUnit, HtxDetail } from '@htx/api-client';
-import { CORE_MODULES, MODULES, type ModuleKey, vi } from '@htx/shared';
+import { MODULES, type ModuleKey, formatDate, vi } from '@htx/shared';
 import {
-  Chips,
   DangerZone,
   DrawerFooter,
   ErrorBanner,
@@ -19,11 +18,62 @@ import {
 import { loadCommunes, saveHtx, setHtxStatus } from './actions';
 
 const t = vi.htxAdmin;
-const core = CORE_MODULES as readonly ModuleKey[];
 
 /**
- * Form HTX (FN-06): địa chỉ theo ĐVHC 2025, module tùy chọn; 3 module lõi luôn bật. Trạng thái lỗi (artboard
- * WebHTXLoi) là ErrorBanner và ô tô đỏ; lưu xong (WebHTXXong) chuyển sang trang HTX kèm bước tiếp.
+ * Lưới công tắc module (thiết kế WebThemHTX, WebSuaHTX): 2 cột, mỗi dòng tên module, công tắc, chữ Bật/Tắt.
+ * Mọi module tắt được; server chặn khi không bật module nào.
+ */
+function ModuleToggles({ defaultOn, bad }: { defaultOn: readonly ModuleKey[]; bad?: boolean }) {
+  const [on, setOn] = useState<ReadonlySet<ModuleKey>>(() => new Set(defaultOn));
+  const toggle = (m: ModuleKey) =>
+    setOn((cur) => {
+      const next = new Set(cur);
+      if (next.has(m)) next.delete(m);
+      else next.add(m);
+      return next;
+    });
+  return (
+    <div
+      role="group"
+      aria-label={t.modules}
+      className={`grid grid-cols-2 overflow-hidden rounded-md border-[1.5px] ${bad ? 'border-danger' : 'border-border'}`}
+    >
+      {MODULES.map((m, i) => {
+        const checked = on.has(m);
+        return (
+          <label
+            key={m}
+            className={`flex min-w-0 items-center gap-2 px-3 py-[9px] text-[13px] ${i > 1 ? 'border-t border-divider' : ''} ${i % 2 === 0 ? 'border-r border-divider' : ''} cursor-pointer`}
+          >
+            <span className="flex-1">{vi.module[m]}</span>
+            <input
+              type="checkbox"
+              name="modules"
+              value={m}
+              checked={checked}
+              onChange={() => toggle(m)}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className={`relative h-5 w-9 flex-none rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary-border ${checked ? 'bg-primary' : 'bg-border'}`}
+            >
+              <span
+                className={`absolute top-0.5 size-4 rounded-full bg-surface shadow-sm transition-[left] ${checked ? 'left-[18px]' : 'left-0.5'}`}
+              />
+            </span>
+            <span className="w-7 text-xs font-bold text-text-muted">{checked ? t.on : t.off}</span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Form HTX (FN-06) theo thiết kế WebThemHTX / WebSuaHTX: thông tin chung, địa chỉ theo ĐVHC 2025, lưới công tắc
+ * module (bật ít nhất một module). Trạng thái lỗi (WebHTXLoi) là ErrorBanner và ô tô đỏ; lưu xong (WebHTXXong)
+ * chuyển sang trang HTX kèm bước tiếp.
  */
 function HtxForm({
   value,
@@ -44,12 +94,16 @@ function HtxForm({
     startLoading(async () => {
       setCommunes(await loadCommunes(code));
     });
-  const optional = MODULES.filter((m) => !core.includes(m));
   return (
     <>
       <form id="htx" onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
         {value ? <input type="hidden" name="id" value={value.id} /> : null}
         <ErrorBanner errors={state.errors} message={state.message} />
+        {value ? (
+          <Strip grey>{t.lastEdit(formatDate(value.createdAt))}</Strip>
+        ) : (
+          <Strip>{t.hintNew}</Strip>
+        )}
         {value?.legacyAddress && !value.provinceCode ? (
           <Strip grey>{t.legacyAddress(value.legacyAddress)}</Strip>
         ) : null}
@@ -120,24 +174,9 @@ function HtxForm({
               bad={!!err.streetAddress}
             />
           </Field>
-          <Field
-            label={t.modules}
-            wide
-            error={err.modules}
-            hint={value ? t.moduleOffNote : t.coreNote}
-          >
-            <div className="flex flex-wrap gap-2">
-              {core.map((m) => (
-                <span key={m} className="adm-chip adm-chip-on inline-flex items-center opacity-80">
-                  {vi.module[m]} · {t.core}
-                </span>
-              ))}
-            </div>
-            <Chips
-              name="modules"
-              multiple
-              defaultValue={value ? value.enabledModules : optional}
-              options={optional.map((m) => ({ value: m, label: vi.module[m] }))}
+          <Field label={t.modules} required wide error={err.modules} hint={t.moduleHint}>
+            <ModuleToggles
+              defaultOn={value ? (value.enabledModules as ModuleKey[]) : MODULES}
               bad={!!err.modules}
             />
           </Field>

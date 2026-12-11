@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ADMIN_DATA_SECTIONS, vi } from '@htx/shared';
@@ -10,7 +11,6 @@ const CATALOG = [
   { href: '/admin/catalog/varieties', label: vi.catalog.variety.nav },
   { href: '/admin/catalog/materials', label: vi.catalog.material.nav },
   { href: '/admin/catalog/byproducts', label: vi.catalog.byproduct.nav },
-  { href: '/admin/catalog/land-types', label: vi.catalog.landType.nav },
 ];
 
 const OVERVIEW = [{ href: '/admin/overview', label: vi.adminData.navDashboard }];
@@ -34,11 +34,16 @@ export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
   ];
   return (
     <aside className="flex w-[248px] flex-none flex-col gap-0.5 bg-sidebar px-3 py-3.5 text-sidebar-text">
-      <div className="flex items-center gap-2.5 px-2.5 pt-1 pb-2.5 text-surface">
-        <span className="flex size-9 items-center justify-center rounded-md bg-brand text-[15px] font-extrabold">
-          MG
-        </span>
-        <b className="text-[15px] leading-tight">
+      <div className="flex items-center gap-2 px-1.5 pt-1 pb-2.5 text-surface">
+        <Image
+          src="/images/logo-white.png"
+          alt={vi.admin.company}
+          width={50}
+          height={34}
+          priority
+          className="flex-none"
+        />
+        <b className="text-[14px] leading-tight whitespace-nowrap">
           {vi.admin.appName}
           <small className="block text-xs font-medium text-primary-border">
             {vi.admin.company}

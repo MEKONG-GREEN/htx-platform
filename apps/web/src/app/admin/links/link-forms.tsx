@@ -105,7 +105,7 @@ export function ReviewLinkForm({
           </Field>
           <Field
             label={t.dataTypes}
-            required={open}
+            required={open && decision === 'approve'}
             wide
             error={err.dataTypes}
             hint={open ? t.dataHint : undefined}
