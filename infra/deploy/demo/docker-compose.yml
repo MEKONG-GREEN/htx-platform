@@ -63,6 +63,8 @@ services:
       API_PORT: '4000'
       API_DATABASE_URL: *db-url
       API_CORS_ORIGINS: ${PUBLIC_URL:?đặt PUBLIC_URL trong infra/deploy/demo/.env}
+      # Địa chỉ web công khai: nội dung mã QR ({PUBLIC_WEB_URL}/t/<mã>) và link hợp đồng gửi bên mua; bắt buộc khi production.
+      PUBLIC_WEB_URL: ${PUBLIC_URL}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-info}
       # Proxy được tin X-Forwarded-For (lấy IP người dùng cho giới hạn theo IP). API không mở cổng ra ngoài, chỉ
       # Caddy và web trong mạng compose gọi tới, nên tin dải mạng riêng; bắt buộc khi APP_ENV=production.

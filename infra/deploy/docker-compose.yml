@@ -56,6 +56,8 @@ services:
     environment:
       API_DATABASE_URL: postgresql://htx:${POSTGRES_PASSWORD}@postgres:5432/htx
       API_CORS_ORIGINS: https://${DOMAIN:?}
+      # Địa chỉ web công khai: nội dung mã QR ({PUBLIC_WEB_URL}/t/<mã>) và link hợp đồng gửi bên mua; bắt buộc khi production.
+      PUBLIC_WEB_URL: https://${DOMAIN}
       API_LOG_LEVEL: info
       # Proxy được tin X-Forwarded-For (lấy IP người dùng cho giới hạn theo IP). API không mở cổng ra ngoài, chỉ
       # Caddy và web trong mạng compose gọi tới, nên tin dải mạng riêng; bắt buộc khi APP_ENV=production.
