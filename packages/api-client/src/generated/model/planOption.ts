@@ -5,6 +5,7 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { PlanKind } from './planKind';
 import type { PlanStatus } from './planStatus';
 import type { PlanStepOption } from './planStepOption';
 import type { Quantity } from './quantity';
@@ -12,11 +13,15 @@ import type { SeasonKind } from './seasonKind';
 
 export interface PlanOption {
   id: string;
+  kind: PlanKind;
+  /** Tên cây trồng; kế hoạch vật nuôi là tên vật nuôi */
   cropName: string;
   varietyName: string;
   seasonKind: SeasonKind;
   seasonYear: number;
   areaHa: Quantity;
+  /** Số con của kế hoạch vật nuôi (khi đó areaHa là 0 và định mức vật tư theo ha không áp dụng, norm là 0) */
+  headCount?: number;
   status: PlanStatus;
   steps: PlanStepOption[];
 }

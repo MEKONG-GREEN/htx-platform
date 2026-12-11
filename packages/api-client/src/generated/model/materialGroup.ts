@@ -7,7 +7,7 @@
  */
 
 /**
- * Nhóm vật tư (FN-03 mô tả)
+ * Nhóm vật tư (FN-03 mô tả). feed (Thức ăn), vet_medicine (Vắc-xin/Thuốc) chỉ dùng cho vật nuôi; vật nuôi chỉ dùng feed, vet_medicine, fuel
  */
 export type MaterialGroup = typeof MaterialGroup[keyof typeof MaterialGroup];
 
@@ -18,4 +18,6 @@ export const MaterialGroup = {
   seed: 'seed',
   fuel: 'fuel',
   collection: 'collection',
+  feed: 'feed',
+  vet_medicine: 'vet_medicine',
 } as const;

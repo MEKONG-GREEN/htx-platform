@@ -5,11 +5,14 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { MachineDomain } from './machineDomain';
 import type { PageParameter } from './pageParameter';
 import type { PageSizeParameter } from './pageSizeParameter';
 import type { QParameter } from './qParameter';
 
 export type AdminCatalogListMachineTypesParams = {
+  /** Lọc theo lĩnh vực; bỏ trống là mọi lĩnh vực */
+  domain?: MachineDomain;
   /** Tìm theo tên hoặc mã, không phân biệt hoa thường */
   q?: QParameter;
   /** @minimum 1 */

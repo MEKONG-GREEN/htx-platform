@@ -8,16 +8,31 @@
 
 export interface CreateProcess {
   /**
-     * Mã quy trình, ví dụ QT-LUA-OM18
+     * Tên quy trình, ví dụ Xoài - Quy trình chăm sóc
+     * @maxLength 150
+     */
+  name: string;
+  /**
+     * Tên mốc gốc; không có là Ngày bắt đầu
+     * @maxLength 60
+     */
+  anchorName?: string;
+  /**
+     * Mã quy trình, ví dụ QT-LUA-OM18; không có thì server tự đặt
      * @maxLength 40
      */
-  code: string;
-  cropId: string;
+  code?: string;
+  /** Quy trình cây trồng; gửi đúng một trong cropId, livestockId */
+  cropId?: string;
   /** Không bắt buộc; có thì phải thuộc cây đã chọn */
   varietyId?: string;
+  /** Quy trình vật nuôi; gửi đúng một trong cropId, livestockId */
+  livestockId?: string;
+  /** Không bắt buộc; có thì phải thuộc vật nuôi đã chọn */
+  livestockBreedId?: string;
   /**
-     * Tên các giai đoạn theo thứ tự
+     * Tên các giai đoạn theo thứ tự; không có là một giai đoạn Giai đoạn 1
      * @items.maxLength 100
      */
-  stages: string[];
+  stages?: string[];
 }

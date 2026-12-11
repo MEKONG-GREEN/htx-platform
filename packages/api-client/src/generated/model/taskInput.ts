@@ -16,9 +16,8 @@ export interface TaskInput {
   title: string;
   /** @maxLength 500 */
   requirement?: string;
-  /** Giao cho một cán bộ; chọn đúng một trong staffId, teamId */
-  staffId?: string;
-  teamId?: string;
+  /** Tài khoản Cán bộ HTX đang hoạt động của HTX nhận việc; thiếu thì báo lỗi ở trường này */
+  assigneeId?: string;
   dueOn: string;
   priority: TaskPriority;
   resultKind: TaskResultKind;

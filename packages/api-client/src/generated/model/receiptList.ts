@@ -6,10 +6,12 @@
  * OpenAPI spec version: 1
  */
 import type { ReceiptSummary } from './receiptSummary';
+import type { ReceiptTabCounts } from './receiptTabCounts';
 
 export interface ReceiptList {
   items: ReceiptSummary[];
   total: number;
+  counts: ReceiptTabCounts;
   page: number;
   pageSize: number;
 }

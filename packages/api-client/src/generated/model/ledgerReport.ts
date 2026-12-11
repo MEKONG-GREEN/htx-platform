@@ -20,7 +20,7 @@ export interface LedgerReport {
   profit: SignedMoney;
   areaHa: Quantity;
   profitPerHa: SignedMoney;
-  /** Sản lượng thành viên khai báo (đợt thu) theo đơn vị */
+  /** Sản lượng thành viên khai báo (đợt thu) theo đơn vị, chỉ kế hoạch cây trồng */
   production: UnitQuantity[];
   mainKg?: Quantity;
   avgPrice?: Money;

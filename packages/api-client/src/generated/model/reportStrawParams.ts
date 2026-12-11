@@ -11,6 +11,6 @@ import type { ReportStaffParameter } from './reportStaffParameter';
 export type ReportStrawParams = {
   /** Vụ; bỏ trống là vụ đang chạy, không có thì vụ gần nhất có kế hoạch */
   seasonId?: ReportSeasonParameter;
-  /** Lọc theo Cán bộ HTX phụ trách */
+  /** Lọc theo Thành viên HTX phụ trách */
   staffId?: ReportStaffParameter;
 };

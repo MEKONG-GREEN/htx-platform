@@ -5,7 +5,7 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
-import type { LandArea } from './landArea';
+import type { LandUseArea } from './landUseArea';
 import type { Quantity } from './quantity';
 
 export interface HtxProfile {
@@ -51,13 +51,12 @@ export interface HtxProfile {
      */
   declaredAt: string | null;
   termsAccepted: boolean;
-  /** Diện tích hiện hành theo loại */
-  landAreas: LandArea[];
   /** @nullable */
   landEffectiveOn: string | null;
+  /** Tổng diện tích canh tác hiện hành (ha), bằng tổng các dòng `areas`; 0 là chưa khai */
   totalAreaHa: Quantity;
-  /** Số thửa đang dùng */
-  parcelCount: number;
+  /** Diện tích sản xuất theo cây trồng của phiên bản hiện hành (KhaiBaoHTX), sắp theo nhóm cây rồi tên; phiên bản khai trước 09/12 chỉ có tổng nên rỗng */
+  areas: LandUseArea[];
   /** Người xem là Quản lý HTX (FN-12 BR-02, AC-03) */
   canEdit: boolean;
 }

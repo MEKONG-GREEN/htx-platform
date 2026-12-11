@@ -35,7 +35,7 @@ export interface ServiceTicket {
   payment: PaymentStatus;
   paid: Money;
   remaining?: Money;
-  /** Phiếu xuất "Bán cho cán bộ" của dịch vụ bán vật tư (G6-05) */
+  /** Phiếu xuất "Bán cho thành viên" của dịch vụ bán vật tư (G6-05) */
   issueId?: string;
   issueCode?: string;
   note?: string;

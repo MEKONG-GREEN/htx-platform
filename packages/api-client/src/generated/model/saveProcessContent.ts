@@ -10,5 +10,15 @@ import type { ProcessStage } from './processStage';
 export interface SaveProcessContent {
   /** Số bản mới nhất client đang sửa */
   baseVersion: number;
+  /**
+     * Không có là giữ tên cũ
+     * @maxLength 150
+     */
+  name?: string;
+  /**
+     * Không có là giữ tên mốc gốc cũ
+     * @maxLength 60
+     */
+  anchorName?: string;
   stages: ProcessStage[];
 }

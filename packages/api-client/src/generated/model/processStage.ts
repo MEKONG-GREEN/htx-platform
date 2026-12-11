@@ -10,5 +10,9 @@ import type { ProcessStep } from './processStep';
 export interface ProcessStage {
   /** @maxLength 100 */
   name: string;
+  /** Khoảng ngày của giai đoạn (tùy chọn), tính từ mốc gốc, âm là trước mốc */
+  dayFrom?: number;
+  /** Không có là mở; chỉ có khi có dayFrom, lớn hơn hoặc bằng dayFrom */
+  dayTo?: number;
   steps: ProcessStep[];
 }

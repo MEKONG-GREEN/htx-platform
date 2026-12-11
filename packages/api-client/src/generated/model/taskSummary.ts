@@ -12,9 +12,8 @@ import type { TaskStatus } from './taskStatus';
 export interface TaskSummary {
   id: string;
   title: string;
-  /** Tên cán bộ hoặc tên tổ được giao */
+  /** Tên Cán bộ HTX được giao */
   recipientName: string;
-  isTeam: boolean;
   dueOn: string;
   priority: TaskPriority;
   resultKind: TaskResultKind;

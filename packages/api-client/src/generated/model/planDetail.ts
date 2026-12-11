@@ -7,12 +7,12 @@
  */
 import type { DiaryStep } from './diaryStep';
 import type { LandFree } from './landFree';
-import type { PlanParcel } from './planParcel';
+import type { PlanMember } from './planMember';
 import type { PlanSummary } from './planSummary';
 
 export interface PlanDetail {
   plan: PlanSummary;
-  parcels: PlanParcel[];
+  members: PlanMember[];
   landFree: LandFree;
   /** Đã có bước nhật ký xác nhận; chỉ sửa được thời gian (AC-03) */
   hasDiary: boolean;

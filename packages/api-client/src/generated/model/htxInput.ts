@@ -42,6 +42,6 @@ export interface HtxInput {
      * @nullable
      */
   streetAddress?: string | null;
-  /** Module bật; module lõi luôn bật dù có gửi hay không */
+  /** Module bật; ít nhất một module */
   modules: ModuleKey[];
 }

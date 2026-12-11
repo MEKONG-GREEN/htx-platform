@@ -12,9 +12,17 @@ export interface ApiClientConfig {
    * request được gửi lại một lần. Không gọi cho các đường /v1/auth/*.
    */
   refreshSession?: () => Promise<boolean>;
+  /**
+   * IP người dùng gửi kèm qua X-Forwarded-For (web gọi API từ máy chủ Next.js). Trả undefined thì không gửi.
+   * Giá trị phải đã kiểm là IP hợp lệ (clientIpFromHeaders của @htx/shared).
+   */
+  getClientIp?: () => string | null | undefined | Promise<string | null | undefined>;
 }
 
 let config: ApiClientConfig = { baseUrl: '' };
+
+/** Mã lỗi chung khi API không trả mã (lỗi không có thân JSON, thân JSON hỏng). */
+const GENERIC_ERROR_CODE = 'INTERNAL_ERROR';
 
 export function configureApiClient(next: ApiClientConfig): void {
   config = next;
@@ -37,6 +45,8 @@ async function send(url: string, options: RequestInit): Promise<Response> {
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
   const htxId = config.getHtxId?.();
   if (htxId && !headers.has('X-Htx-Id')) headers.set('X-Htx-Id', htxId);
+  const clientIp = await config.getClientIp?.();
+  if (clientIp && !headers.has('X-Forwarded-For')) headers.set('X-Forwarded-For', clientIp);
   // FormData (tải file lên) để fetch tự đặt multipart/form-data kèm boundary.
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -61,16 +71,32 @@ export async function htxFetch<T>(url: string, options: RequestInit = {}): Promi
     return { data: await res.blob(), status: res.status, headers: res.headers } as T;
   }
   const text = await res.text();
-  const data: unknown = text ? JSON.parse(text) : undefined;
+  const parsed = parseJson(text);
 
   if (!res.ok) {
-    const err = (data ?? {}) as { code?: string; message?: string; details?: unknown };
+    // Thân không phải JSON (trang HTML 502/503/504 của proxy): vẫn ném ApiClientError kèm mã HTTP.
+    const body = parsed.ok ? parsed.value : undefined;
+    const err = (body ?? {}) as { code?: string; message?: string; details?: unknown };
     throw new ApiClientError(
       res.status,
-      err.code ?? 'INTERNAL_ERROR',
+      err.code ?? GENERIC_ERROR_CODE,
       err.message ?? res.statusText,
       err.details,
     );
   }
-  return { data, status: res.status, headers: res.headers } as T;
+  if (!parsed.ok) {
+    throw new ApiClientError(res.status, GENERIC_ERROR_CODE, 'Invalid JSON in API response');
+  }
+  return { data: parsed.value, status: res.status, headers: res.headers } as T;
+}
+
+type ParsedBody = { ok: true; value: unknown } | { ok: false };
+
+function parseJson(text: string): ParsedBody {
+  if (!text) return { ok: true, value: undefined };
+  try {
+    return { ok: true, value: JSON.parse(text) as unknown };
+  } catch {
+    return { ok: false };
+  }
 }

@@ -5,8 +5,10 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { AdminDataCropParameter } from './adminDataCropParameter';
 import type { AdminDataFromParameter } from './adminDataFromParameter';
 import type { AdminDataHtxParameter } from './adminDataHtxParameter';
+import type { AdminDataLivestockParameter } from './adminDataLivestockParameter';
 import type { AdminDataPlanParameter } from './adminDataPlanParameter';
 import type { AdminDataSeasonParameter } from './adminDataSeasonParameter';
 import type { AdminDataToParameter } from './adminDataToParameter';
@@ -14,10 +16,14 @@ import type { AdminDataToParameter } from './adminDataToParameter';
 export type AdminDataDiaryGroupsParams = {
   /** "Đổi HTX": chỉ xem một HTX */
   htxId?: AdminDataHtxParameter;
-  /** Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa */
+  /** Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Thành viên HTX), các mục khác là mọi mùa */
   seasonId?: AdminDataSeasonParameter;
   /** Kế hoạch (Nhật ký) */
   planId?: AdminDataPlanParameter;
+  /** Cây trồng (Kế hoạch, Nhật ký, Thành viên HTX) */
+  cropId?: AdminDataCropParameter;
+  /** Vật nuôi (Kế hoạch, Nhật ký, Thành viên HTX); dùng thay cropId */
+  livestockId?: AdminDataLivestockParameter;
   /** Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm) */
   from?: AdminDataFromParameter;
   /** Đến ngày, tính cả ngày này */

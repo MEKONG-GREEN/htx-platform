@@ -3,8 +3,6 @@
 
 export const MODULES = ['plan', 'diary', 'staff', 'inventory', 'service', 'sales', 'qr', 'task', 'linking', 'report'] as const;
 
-export const CORE_MODULES = ['plan', 'diary', 'inventory'] as const;
-
 export const PERMISSION_LEVELS = ['none', 'view', 'edit'] as const;
 
 export const ROLES = ['manager', 'staff'] as const;
@@ -40,7 +38,6 @@ export const ENUMS = {
   contractProduct: ['main', 'straw'],
   contractStatus: ['pending', 'signed', 'completed', 'cancelled'],
   contractTab: ['pending', 'signed', 'completed'],
-  cropGroup: ['rice', 'vegetable', 'fruit'],
   cropLifecycle: ['short', 'perennial'],
   debtKind: ['issue', 'service'],
   deliveryPoint: ['field', 'collection_point', 'htx_warehouse'],
@@ -54,14 +51,19 @@ export const ENUMS = {
   linkStatus: ['pending_owner', 'pending_admin', 'active', 'expired', 'revoked', 'rejected', 'merged'],
   linkTab: ['active', 'incoming', 'sent'],
   linkValueKind: ['date', 'area', 'text', 'percent', 'ratio', 'quantity', 'money', 'count'],
+  machineDomain: ['crop', 'livestock'],
   machineSource: ['own', 'rented', 'staff'],
-  materialGroup: ['fertilizer', 'pesticide', 'seed', 'fuel', 'collection'],
+  materialGroup: ['fertilizer', 'pesticide', 'seed', 'fuel', 'collection', 'feed', 'vet_medicine'],
   notificationType: ['task_due', 'task_overdue', 'crop_calendar', 'process_version', 'admin_review', 'link_result', 'service_charge', 'contract_pending', 'contract_signed', 'collection_appointment', 'weigh_review', 'task_assigned', 'task_submitted', 'task_reviewed', 'task_cancelled', 'link_request'],
   partnerKind: ['supplier', 'buyer', 'distributor'],
   paymentStatus: ['paid', 'debt'],
+  planKind: ['crop', 'livestock'],
   planStatus: ['draft', 'in_progress', 'closed'],
   priceTrend: ['up', 'down', 'same'],
+  processDayRef: ['start', 'expected_harvest', 'actual_harvest', 'stage', 'none'],
+  processDomain: ['crop', 'livestock'],
   processStatus: ['draft', 'active', 'closed'],
+  processStepKind: ['land_prep', 'planting', 'water', 'fertilize', 'spray', 'monitor', 'prune', 'harvest', 'other'],
   seasonKind: ['winter_spring', 'summer_autumn', 'autumn_winter', 'whole_year'],
   seasonPlanStatus: ['not_planned', 'draft', 'planned', 'running', 'closed'],
   seasonStatus: ['upcoming', 'running', 'closed'],
@@ -88,6 +90,7 @@ export const ERROR_CODES = [
   'UNAUTHENTICATED',
   'INVALID_CREDENTIALS',
   'ACCOUNT_LOCKED',
+  'RATE_LIMITED',
   'FORBIDDEN',
   'MODULE_DISABLED',
   'NOT_FOUND',
@@ -104,11 +107,11 @@ export const ERROR_CODES = [
   'WEATHER_UNAVAILABLE',
   'PLAN_CLOSED',
   'PHOTO_STORAGE_UNAVAILABLE',
-  'PARCEL_ASSIGNED',
   'STOCK_NEGATIVE',
   'STOCKTAKE_REQUIRED',
   'STOCKTAKE_SAVED',
   'DOCUMENT_CANCELLED',
+  'ISSUE_FROM_SERVICE',
   'CONTRACT_NOT_SIGNED',
   'CONTRACT_STATUS',
   'LINK_EXPIRED',
@@ -116,6 +119,7 @@ export const ERROR_CODES = [
   'STEP_LOCKED',
   'TASK_STATUS',
   'LINK_STATUS',
+  'REQUEST_IN_PROGRESS',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -124,6 +128,7 @@ export const ERROR_STATUS = {
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
   ACCOUNT_LOCKED: 423,
+  RATE_LIMITED: 429,
   FORBIDDEN: 403,
   MODULE_DISABLED: 403,
   NOT_FOUND: 404,
@@ -140,11 +145,11 @@ export const ERROR_STATUS = {
   WEATHER_UNAVAILABLE: 503,
   PLAN_CLOSED: 409,
   PHOTO_STORAGE_UNAVAILABLE: 503,
-  PARCEL_ASSIGNED: 409,
   STOCK_NEGATIVE: 409,
   STOCKTAKE_REQUIRED: 409,
   STOCKTAKE_SAVED: 409,
   DOCUMENT_CANCELLED: 409,
+  ISSUE_FROM_SERVICE: 409,
   CONTRACT_NOT_SIGNED: 409,
   CONTRACT_STATUS: 409,
   LINK_EXPIRED: 410,
@@ -152,6 +157,7 @@ export const ERROR_STATUS = {
   STEP_LOCKED: 409,
   TASK_STATUS: 409,
   LINK_STATUS: 409,
+  REQUEST_IN_PROGRESS: 409,
   INTERNAL_ERROR: 500,
 } as const;
 
@@ -160,6 +166,7 @@ export const ERROR_MESSAGES_VI = {
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết, vui lòng đăng nhập lại',
   INVALID_CREDENTIALS: 'Sai tài khoản hoặc mật khẩu',
   ACCOUNT_LOCKED: 'Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút',
+  RATE_LIMITED: 'Thao tác quá nhanh, thử lại sau ít phút',
   FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này',
   MODULE_DISABLED: 'HTX chưa bật module này',
   NOT_FOUND: 'Không tìm thấy dữ liệu',
@@ -176,11 +183,11 @@ export const ERROR_MESSAGES_VI = {
   WEATHER_UNAVAILABLE: 'Chưa lấy được dữ liệu thời tiết',
   PLAN_CLOSED: 'Kế hoạch đã chốt nên chỉ xem được; Quản lý HTX sửa qua phiếu điều chỉnh',
   PHOTO_STORAGE_UNAVAILABLE: 'Chưa lưu được ảnh, vui lòng thử lại sau',
-  PARCEL_ASSIGNED: 'Thửa đã có cán bộ khác phụ trách',
   STOCK_NEGATIVE: 'Vật tư của phiếu này đã xuất nên hủy hoặc sửa sẽ làm tồn kho âm',
   STOCKTAKE_REQUIRED: 'Vụ chưa có lần kiểm kê kho nào đã lưu. Kiểm kê kho trước khi chốt vụ.',
   STOCKTAKE_SAVED: 'Phiếu kiểm kê đã lưu không sửa được; sai thì lập phiếu kiểm kê mới',
   DOCUMENT_CANCELLED: 'Phiếu đã hủy',
+  ISSUE_FROM_SERVICE: 'Phiếu xuất này lập từ phiếu dịch vụ; hủy hoặc sửa ở phiếu dịch vụ',
   CONTRACT_NOT_SIGNED: 'Chưa tạo được QR. Hợp đồng chưa ký đủ 2 bên. Ký xong mới tạo được mã.',
   CONTRACT_STATUS: 'Trạng thái hợp đồng đã thay đổi, vui lòng tải lại',
   LINK_EXPIRED: 'Link đã hết hạn hoặc không còn hiệu lực. Liên hệ HTX để nhận link mới.',
@@ -188,5 +195,6 @@ export const ERROR_MESSAGES_VI = {
   STEP_LOCKED: 'Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho',
   TASK_STATUS: 'Trạng thái việc đã thay đổi, vui lòng tải lại',
   LINK_STATUS: 'Trạng thái liên kết đã thay đổi, vui lòng tải lại',
+  REQUEST_IN_PROGRESS: 'Yêu cầu đang được xử lý, thử lại sau',
   INTERNAL_ERROR: 'Có lỗi xảy ra, vui lòng thử lại',
 } as const;

@@ -8,4 +8,5 @@
 
 export type CatalogListProcessesParams = {
   cropId?: string;
+  livestockId?: string;
 };

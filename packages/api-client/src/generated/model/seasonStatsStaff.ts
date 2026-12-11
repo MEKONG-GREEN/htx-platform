@@ -5,6 +5,7 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { LivestockOutput } from './livestockOutput';
 import type { Quantity } from './quantity';
 import type { ReportStaffRef } from './reportStaffRef';
 import type { UnitQuantity } from './unitQuantity';
@@ -13,7 +14,10 @@ export interface SeasonStatsStaff {
   staff: ReportStaffRef;
   seedKg: Quantity;
   fertilizerKg: Quantity;
+  /** Sản lượng cây trồng theo đơn vị */
   harvest: UnitQuantity[];
+  /** Xuất chuồng theo vật nuôi; số con là phần của thành viên */
+  livestock: LivestockOutput[];
   strawTon: Quantity;
   harvested: boolean;
 }

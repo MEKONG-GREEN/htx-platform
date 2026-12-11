@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { HarvestMode } from './harvestMode';
+import type { PlanKind } from './planKind';
 import type { PlanStatus } from './planStatus';
 import type { Quantity } from './quantity';
 import type { SeasonKind } from './seasonKind';
@@ -16,14 +17,24 @@ export interface PlanSummary {
   seasonId: string;
   seasonKind: SeasonKind;
   seasonYear: number;
-  cropId: string;
+  kind: PlanKind;
+  /** Có khi kind là crop */
+  cropId?: string;
+  /** Tên cây; kế hoạch vật nuôi là tên vật nuôi */
   cropName: string;
-  /** Nhóm cây lúc lưu kế hoạch (rice, vegetable, fruit, industrial) */
+  /** Nhóm cây lúc lưu kế hoạch (rice, vegetable, fruit, industrial); kế hoạch vật nuôi để rỗng */
   cropGroup: string;
-  varietyId: string;
+  /** Có khi kind là crop */
+  varietyId?: string;
+  /** Tên giống; kế hoạch vật nuôi là tên giống vật nuôi */
   varietyName: string;
-  landTypeId: string;
-  landTypeName: string;
+  /** Có khi kind là livestock */
+  livestockId?: string;
+  /** Có khi kind là livestock */
+  livestockBreedId?: string;
+  /** Số con của kế hoạch vật nuôi (tổng số con của thành viên) */
+  headCount?: number;
+  /** Diện tích; kế hoạch vật nuôi là 0 (không chiếm đất) */
   areaHa: Quantity;
   /** Lịch gieo trồng từ ngày; ngày dự kiến của nhật ký tính từ ngày này */
   startsOn: string;
@@ -34,7 +45,6 @@ export interface PlanSummary {
   expectedYield: Quantity;
   yieldUnit: YieldUnit;
   harvestMode: HarvestMode;
-  intercrop: boolean;
   status: PlanStatus;
   stepCount: number;
   doneCount: number;

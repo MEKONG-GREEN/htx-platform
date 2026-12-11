@@ -13,8 +13,12 @@ export interface HtxOverview {
   modulesOn: number;
   modulesTotal: number;
   season?: AdminSeasonRef;
+  /** Số kế hoạch của mùa, gồm cả kế hoạch vật nuôi */
   plans: number;
   planAreaHa: string;
+  /** Tổng số con của các kế hoạch vật nuôi của mùa */
+  livestockHeads: number;
+  /** Tên giống cây và giống vật nuôi của các kế hoạch */
   varieties: string[];
   stepsConfirmed: number;
   stepsDue: number;

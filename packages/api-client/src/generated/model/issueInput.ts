@@ -18,7 +18,7 @@ export interface IssueInput {
   planId?: string;
   /** Bước quy trình của kế hoạch */
   stepId?: string;
-  /** Người nhận (cho kế hoạch, khác) hoặc cán bộ mua (bán) */
+  /** Người nhận (cho kế hoạch, khác) hoặc thành viên mua (bán) */
   staffId?: string;
   /**
      * Lý do xuất, bắt buộc với mục đích Khác (G5-09)

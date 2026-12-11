@@ -7,18 +7,21 @@
  */
 import type { IssueLine } from './issueLine';
 import type { IssuePurpose } from './issuePurpose';
+import type { PaymentStatus } from './paymentStatus';
 
 export interface IssueSummary {
   id: string;
   code: string;
   issuedOn: string;
   purpose: IssuePurpose;
-  /** Kế hoạch (cho kế hoạch) hoặc cán bộ HTX (bán, khác) */
+  /** Kế hoạch (cho kế hoạch) hoặc thành viên HTX (bán, khác) */
   target: string;
   /** @nullable */
   stepName: string | null;
   lines: IssueLine[];
   /** @nullable */
   total: string | null;
+  /** Chỉ với phiếu bán (Đã thu / Ghi nợ) */
+  payment: PaymentStatus | null;
   cancelled: boolean;
 }

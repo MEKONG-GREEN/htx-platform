@@ -7,7 +7,7 @@
  */
 
 /**
- * Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của cán bộ
+ * Nguồn máy (FN-15 B4c): Của HTX, Thuê ngoài, Của thành viên
  */
 export type MachineSource = typeof MachineSource[keyof typeof MachineSource];
 

@@ -7,6 +7,6 @@
  */
 
 /**
- * Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Cán bộ HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)
+ * Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Thành viên HTX debt (Còn nợ), Hợp đồng signed|pending (Ký)
  */
 export type AdminDataFlagParameter = string;

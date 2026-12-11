@@ -5,18 +5,30 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { ProcessDomain } from './processDomain';
 import type { ProcessStatus } from './processStatus';
 
 export interface ProcessSummary {
   id: string;
   code: string;
-  cropId: string;
-  cropName: string;
+  name: string;
+  anchorName: string;
+  domain: ProcessDomain;
+  /** Có khi domain là crop */
+  cropId?: string;
+  cropName?: string;
   varietyId?: string;
   varietyName?: string;
+  /** Có khi domain là livestock */
+  livestockId?: string;
+  livestockName?: string;
+  livestockBreedId?: string;
+  livestockBreedName?: string;
   status: ProcessStatus;
   /** Bản mới nhất đã phát hành; không có khi chưa phát hành bản nào */
   publishedVersion?: number;
+  /** Số giai đoạn của bản mới nhất (bản nháp nếu có, với Admin) */
+  stageCount: number;
   /** Số bước của bản mới nhất (bản nháp nếu có, với Admin) */
   stepCount: number;
   updatedAt: string;

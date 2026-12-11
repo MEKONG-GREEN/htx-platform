@@ -7,8 +7,10 @@
  */
 import type { WeatherForecastDay } from './weatherForecastDay';
 import type { WeatherObservedDay } from './weatherObservedDay';
+import type { WeatherSource } from './weatherSource';
 
 export interface WeatherMonth {
+  source: WeatherSource;
   year: number;
   month: number;
   /** Tên HTX có trụ sở dùng để lấy thời tiết */

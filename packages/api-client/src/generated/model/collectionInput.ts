@@ -9,7 +9,8 @@ import type { CollectionVehicle } from './collectionVehicle';
 
 export interface CollectionInput {
   id: string;
-  parcelId: string;
+  /** Thành viên HTX tham gia kế hoạch */
+  staffId: string;
   planId: string;
   expectedRolls: number;
   appointmentOn: string;

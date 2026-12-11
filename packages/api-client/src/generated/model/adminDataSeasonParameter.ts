@@ -7,6 +7,6 @@
  */
 
 /**
- * Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa
+ * Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Thành viên HTX), các mục khác là mọi mùa
  */
 export type AdminDataSeasonParameter = string;

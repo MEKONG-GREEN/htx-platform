@@ -6,12 +6,11 @@
  * OpenAPI spec version: 1
  */
 import type { RecordStatus } from './recordStatus';
-import type { StaffParcel } from './staffParcel';
 import type { StaffPlan } from './staffPlan';
 import type { TeamRef } from './teamRef';
 
 /**
- * Hồ sơ Cán bộ HTX (FN-13); khác tài khoản đăng nhập
+ * Hồ sơ Thành viên HTX (FN-13); khác tài khoản đăng nhập
  */
 export interface StaffProfile {
   id: string;
@@ -32,17 +31,16 @@ export interface StaffProfile {
   /** @nullable */
   joinedOn: string | null;
   status: RecordStatus;
-  /** Có tài khoản đăng nhập liên kết (G5-19) */
-  hasAccount: boolean;
-  parcels: StaffParcel[];
   teams: TeamRef[];
-  /** Kế hoạch trên thửa đang phụ trách */
+  /** Kế hoạch có thành viên tham gia */
   plans: StaffPlan[];
-  /** Số vụ có kế hoạch trên thửa đang phụ trách */
+  /** Số vụ có kế hoạch thành viên tham gia */
   seasonCount: number;
+  /** Lô truy xuất có hộ (ChiTietHo): mã QR đang hiệu lực của hợp đồng bán thuộc kế hoạch có thành viên tham gia, mới nhất trước */
+  qrLots: string[];
   createdAt: string;
   /** @nullable */
   createdByName: string | null;
-  /** Người đang xem được sửa SĐT, CCCD (BR-07, G5-20) */
+  /** Người đang xem được sửa SĐT, CCCD; chỉ Quản lý HTX (BR-07, G5-20) */
   canEditIdentity: boolean;
 }

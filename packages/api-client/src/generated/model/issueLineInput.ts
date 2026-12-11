@@ -9,6 +9,6 @@
 export interface IssueLineInput {
   materialId: string;
   qty: string;
-  /** Giá bán (đồng), bắt buộc khi bán cho cán bộ HTX */
+  /** Giá bán (đồng), bắt buộc khi bán cho thành viên HTX */
   unitPrice?: string;
 }

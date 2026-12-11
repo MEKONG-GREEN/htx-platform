@@ -7,11 +7,13 @@
  */
 import type { CropGroup } from './cropGroup';
 import type { FarmingStage } from './farmingStage';
+import type { MachineDomain } from './machineDomain';
 import type { WorkUnit } from './workUnit';
 
 export interface MachineType {
   id: string;
   name: string;
+  domain: MachineDomain;
   farmingStage: FarmingStage;
   allCrops: boolean;
   cropGroups: CropGroup[];

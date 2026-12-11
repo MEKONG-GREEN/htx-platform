@@ -6,10 +6,12 @@
  * OpenAPI spec version: 1
  */
 import type { MachineType } from './machineType';
+import type { MachineTypeCounts } from './machineTypeCounts';
 
 export interface MachineTypeList {
   items: MachineType[];
   total: number;
   page: number;
   pageSize: number;
+  counts?: MachineTypeCounts;
 }

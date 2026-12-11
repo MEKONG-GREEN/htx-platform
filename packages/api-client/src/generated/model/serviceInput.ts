@@ -20,13 +20,13 @@ export interface ServiceInput {
      * @maxLength 100
      */
   customName?: string;
-  /** Cán bộ HTX nhận dịch vụ; chọn một trong staffId hoặc teamId (G6-03) */
+  /** Thành viên HTX nhận dịch vụ; chọn một trong staffId hoặc teamId (G6-03) */
   staffId?: string;
   /** Tổ nhận dịch vụ thuê máy; chỉ Đã thu (G6-03) */
   teamId?: string;
   workOn: string;
   workDays?: Quantity;
-  /** Loại máy (FN-03), bắt buộc với dịch vụ thuê máy và loại tự tạo (G6-01) */
+  /** Loại máy (FN-03), không bắt buộc (D09-10); có thì phải kèm machineSource, dùng cho lịch máy và báo cáo máy (G6-01) */
   machineTypeId?: string;
   machineSource?: MachineSource;
   materialId?: string;

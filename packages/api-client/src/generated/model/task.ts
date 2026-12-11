@@ -17,10 +17,9 @@ export interface Task {
   title: string;
   /** Yêu cầu (G7-06) */
   requirement?: string;
-  staffId?: string;
-  teamId?: string;
+  /** Tài khoản Cán bộ HTX được giao (G7-01 đổi 09/12) */
+  assigneeId: string;
   recipientName: string;
-  isTeam: boolean;
   dueOn: string;
   priority: TaskPriority;
   resultKind: TaskResultKind;

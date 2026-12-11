@@ -13,6 +13,8 @@ import type { QParameter } from './qParameter';
 export type AdminCatalogListVarietiesParams = {
   /** Bỏ trống là mọi nhóm */
   cropGroup?: CropGroup;
+  /** Chỉ giống của cây trồng này; bỏ trống là mọi cây */
+  cropId?: string;
   /** Tìm theo tên hoặc mã, không phân biệt hoa thường */
   q?: QParameter;
   /** @minimum 1 */

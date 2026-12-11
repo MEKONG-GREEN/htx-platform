@@ -8,8 +8,10 @@
 import type { Quantity } from './quantity';
 import type { WeatherDayKind } from './weatherDayKind';
 import type { WeatherPart } from './weatherPart';
+import type { WeatherSource } from './weatherSource';
 
 export interface WeatherDay {
+  source: WeatherSource;
   date: string;
   locationName: string;
   /** Dự báo hay số liệu đã đo */

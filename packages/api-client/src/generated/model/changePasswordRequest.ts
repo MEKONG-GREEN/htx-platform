@@ -8,11 +8,8 @@
 import type { NewPassword } from './newPassword';
 
 export interface ChangePasswordRequest {
-  /**
-     * Mật khẩu đang dùng (mật khẩu tạm ở lần đăng nhập đầu)
-     * @minLength 1
-     */
-  currentPassword: string;
+  /** Mật khẩu đang dùng. Bỏ trống khi tài khoản đang dùng mật khẩu tạm (mustChangePassword = true): người dùng vừa đăng nhập bằng mật khẩu tạm nên không phải nhập lại. */
+  currentPassword?: string;
   newPassword: NewPassword;
   /**
      * @minLength 1

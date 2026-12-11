@@ -10,6 +10,7 @@ import type { AdminDataFlagParameter } from './adminDataFlagParameter';
 import type { AdminDataFromParameter } from './adminDataFromParameter';
 import type { AdminDataGroupParameter } from './adminDataGroupParameter';
 import type { AdminDataHtxParameter } from './adminDataHtxParameter';
+import type { AdminDataLivestockParameter } from './adminDataLivestockParameter';
 import type { AdminDataPlanParameter } from './adminDataPlanParameter';
 import type { AdminDataSearchParameter } from './adminDataSearchParameter';
 import type { AdminDataSeasonParameter } from './adminDataSeasonParameter';
@@ -23,15 +24,17 @@ export type AdminDataTableParams = {
   tab?: AdminDataTabParameter;
   /** "Đổi HTX": chỉ xem một HTX */
   htxId?: AdminDataHtxParameter;
-  /** Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Cán bộ HTX), các mục khác là mọi mùa */
+  /** Mùa vụ; bỏ trống là mùa đang chạy (mục Kế hoạch, Nhật ký, Kho, Dịch vụ, Thành viên HTX), các mục khác là mọi mùa */
   seasonId?: AdminDataSeasonParameter;
-  /** Cây trồng (Kế hoạch, Cán bộ HTX) */
+  /** Cây trồng (Kế hoạch, Nhật ký, Thành viên HTX) */
   cropId?: AdminDataCropParameter;
+  /** Vật nuôi (Kế hoạch, Nhật ký, Thành viên HTX); dùng thay cropId */
+  livestockId?: AdminDataLivestockParameter;
   /** Kế hoạch (Nhật ký) */
   planId?: AdminDataPlanParameter;
   /** Nhóm vật tư (Kho) */
   group?: AdminDataGroupParameter;
-  /** Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Cán bộ HTX debt (Còn nợ), Hợp đồng signed|pending (Ký) */
+  /** Bộ lọc theo cờ dòng: Kho low|ok|out (Cảnh báo), Thành viên HTX debt (Còn nợ), Hợp đồng signed|pending (Ký) */
   flag?: AdminDataFlagParameter;
   /** Từ ngày (Nhật ký theo ngày làm, Hợp đồng theo ngày tạo, Dịch vụ theo ngày làm) */
   from?: AdminDataFromParameter;

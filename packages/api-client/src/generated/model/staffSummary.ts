@@ -9,7 +9,7 @@ import type { RecordStatus } from './recordStatus';
 
 export interface StaffSummary {
   id: string;
-  /** Mã CB-xxxx do server cấp */
+  /** Mã TV-xxxx do server cấp */
   code: string;
   fullName: string;
   /** @nullable */

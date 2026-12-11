@@ -5,6 +5,7 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { PlanKind } from './planKind';
 import type { Quantity } from './quantity';
 import type { SeasonKind } from './seasonKind';
 
@@ -33,4 +34,7 @@ export interface QrLabel {
   lng?: string;
   buyerName: string;
   distributorName?: string;
+  kind: PlanKind;
+  /** Số con của kế hoạch vật nuôi; kế hoạch vật nuôi có areaHa là 0, ngày harvestFrom/harvestTo là ngày xuất chuồng */
+  headCount?: number;
 }

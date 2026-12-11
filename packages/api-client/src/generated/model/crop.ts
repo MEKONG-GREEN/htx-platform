@@ -11,5 +11,10 @@ export interface Crop {
   id: string;
   name: string;
   cropGroup: CropGroup;
+  cropGroupName: string;
   hidden: boolean;
+  /** Số giống của cây, kể cả giống đang ẩn */
+  varietyCount: number;
+  /** Cây đã có giống, quy trình, kế hoạch hoặc diện tích HTX khai (không xóa được, chỉ ẩn) */
+  inUse: boolean;
 }

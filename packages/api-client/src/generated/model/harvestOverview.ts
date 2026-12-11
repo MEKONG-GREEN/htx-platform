@@ -13,6 +13,10 @@ export interface HarvestOverview {
   plan: PlanSummary;
   harvestedHa: Quantity;
   totalQuantity: Quantity;
+  /** Số con của kế hoạch vật nuôi */
+  headCount?: number;
+  /** Số con đã xuất chuồng (kế hoạch vật nuôi) */
+  headOut?: number;
   /** Bước Thu hoạch đã hoàn thành */
   finished: boolean;
   items: HarvestBatch[];

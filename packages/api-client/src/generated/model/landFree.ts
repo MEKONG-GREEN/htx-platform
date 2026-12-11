@@ -8,8 +8,6 @@
 import type { Quantity } from './quantity';
 
 export interface LandFree {
-  landTypeId: string;
-  landTypeName: string;
   declaredHa: Quantity;
   usedHa: Quantity;
   freeHa: Quantity;

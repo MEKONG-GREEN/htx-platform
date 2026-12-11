@@ -14,6 +14,8 @@ export interface HarvestBatch {
   planId: string;
   harvestedOn: string;
   areaHa?: Quantity;
+  /** Số con xuất chuồng trong đợt (kế hoạch vật nuôi) */
+  headCount?: number;
   quantity: Quantity;
   unit: YieldUnit;
   /** Độ ẩm %, chỉ với lúa */

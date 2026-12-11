@@ -14,7 +14,10 @@ export interface HarvestInput {
   /** Bắt buộc khi tạo */
   planId?: string;
   harvestedOn: string;
+  /** Không ghi với kế hoạch vật nuôi */
   areaHa?: Quantity;
+  /** Số con xuất chuồng, bắt buộc với kế hoạch vật nuôi; tổng các đợt không vượt số con của kế hoạch */
+  headCount?: number;
   quantity: Quantity;
   /** Độ ẩm %, chỉ với lúa, không bắt buộc (G4-09) */
   moisturePct?: string;

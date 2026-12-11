@@ -7,10 +7,13 @@
  */
 import type { PageParameter } from './pageParameter';
 import type { PageSizeParameter } from './pageSizeParameter';
+import type { ProcessDomain } from './processDomain';
 import type { ProcessStatus } from './processStatus';
 import type { QParameter } from './qParameter';
 
 export type AdminCatalogListProcessesParams = {
+  /** Quy trình cây trồng hoặc vật nuôi; bỏ trống là cả hai */
+  domain?: ProcessDomain;
   status?: ProcessStatus;
   /** Tìm theo tên hoặc mã, không phân biệt hoa thường */
   q?: QParameter;

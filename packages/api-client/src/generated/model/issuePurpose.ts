@@ -7,7 +7,7 @@
  */
 
 /**
- * Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho cán bộ HTX, Khác
+ * Xuất để (FN-19 B2): Dùng cho kế hoạch, Bán cho thành viên HTX, Khác
  */
 export type IssuePurpose = typeof IssuePurpose[keyof typeof IssuePurpose];
 

@@ -8,7 +8,6 @@
 
 export type PlanLandFreeParams = {
   seasonId: string;
-  landTypeId: string;
   from: string;
   to: string;
   /** Kế hoạch đang sửa, không tính vào phần đã xếp */

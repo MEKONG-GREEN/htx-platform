@@ -10,6 +10,5 @@ export interface WeighBatchTicket {
   id: string;
   code: string;
   staffName: string;
-  parcelName: string;
   expectedRolls: number;
 }

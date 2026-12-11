@@ -19,7 +19,10 @@ export interface DiaryStep {
   stageName: string;
   name: string;
   guide: string;
+  /** Ngày bắt đầu làm được */
   dueOn: string;
+  /** Hạn cuối; không có là không báo trễ */
+  dueUntil?: string;
   photoRequired: boolean;
   machineTypeId?: string;
   machineTypeName?: string;

@@ -7,6 +7,6 @@
  */
 
 /**
- * Cây trồng (Kế hoạch, Cán bộ HTX)
+ * Cây trồng (Kế hoạch, Nhật ký, Thành viên HTX)
  */
 export type AdminDataCropParameter = string;

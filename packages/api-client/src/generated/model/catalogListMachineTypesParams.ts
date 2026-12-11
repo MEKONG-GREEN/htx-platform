@@ -6,7 +6,9 @@
  * OpenAPI spec version: 1
  */
 import type { CropGroup } from './cropGroup';
+import type { MachineDomain } from './machineDomain';
 
 export type CatalogListMachineTypesParams = {
+  domain?: MachineDomain;
   cropGroup?: CropGroup;
 };

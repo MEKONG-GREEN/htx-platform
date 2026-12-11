@@ -12,11 +12,11 @@ import type { YieldRow } from './yieldRow';
 
 export interface YieldReport {
   season: SeasonWindow;
-  /** Năng suất theo Cán bộ HTX phụ trách, mỗi đơn vị một dòng */
+  /** Năng suất theo Thành viên HTX phụ trách, mỗi đơn vị một dòng */
   items: YieldRow[];
   totals: YieldRow[];
-  /** 5 vụ gần nhất có sản lượng, tới vụ đang xem */
+  /** 5 vụ gần nhất có sản lượng của kế hoạch cây trồng, tới vụ đang xem */
   history: YieldHistory[];
-  /** Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch; dòng không có staff là cả HTX */
+  /** Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch cây trồng (không gồm kế hoạch vật nuôi); dòng không có staff là cả HTX */
   materials: MaterialPerHa[];
 }

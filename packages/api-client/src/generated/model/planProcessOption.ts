@@ -9,6 +9,7 @@
 export interface PlanProcessOption {
   id: string;
   code: string;
+  name: string;
   version: number;
   varietyId?: string;
   varietyName?: string;

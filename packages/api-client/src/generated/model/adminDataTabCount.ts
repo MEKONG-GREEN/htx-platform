@@ -8,7 +8,7 @@
 
 export interface AdminDataTabCount {
   key: string;
-  /** Chỉ có ở tab động (tab theo HTX của mục Cán bộ HTX) là tên HTX */
+  /** Chỉ có ở tab động (tab theo HTX của mục Thành viên HTX) là tên HTX */
   label?: string;
   count: number;
 }

@@ -14,6 +14,6 @@ export type ReportDiaryParams = {
   seasonId?: ReportSeasonParameter;
   /** Lọc theo giống */
   varietyId?: ReportVarietyParameter;
-  /** Lọc theo Cán bộ HTX phụ trách */
+  /** Lọc theo Thành viên HTX phụ trách */
   staffId?: ReportStaffParameter;
 };

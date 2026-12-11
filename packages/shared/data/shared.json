@@ -12,7 +12,6 @@
     "linking",
     "report"
   ],
-  "coreModules": ["plan", "diary", "inventory"],
   "permissionLevels": ["none", "view", "edit"],
   "roles": ["manager", "staff"],
   "positions": ["accountant", "storekeeper", "technician", "machinery", "other"],
@@ -54,13 +53,20 @@
     "other": {}
   },
   "enums": {
-    "cropGroup": ["rice", "vegetable", "fruit"],
     "cropLifecycle": ["short", "perennial"],
     "seasonKind": ["winter_spring", "summer_autumn", "autumn_winter", "whole_year"],
     "seasonStatus": ["upcoming", "running", "closed"],
     "harvestMode": ["single", "multiple"],
     "yieldUnit": ["ton", "kg", "fruit", "bunch"],
-    "materialGroup": ["fertilizer", "pesticide", "seed", "fuel", "collection"],
+    "materialGroup": [
+      "fertilizer",
+      "pesticide",
+      "seed",
+      "fuel",
+      "collection",
+      "feed",
+      "vet_medicine"
+    ],
     "farmingStage": [
       "land_prep",
       "planting",
@@ -70,8 +76,23 @@
       "post_harvest"
     ],
     "workUnit": ["ha", "machine_hour", "ton"],
+    "machineDomain": ["crop", "livestock"],
+    "processDomain": ["crop", "livestock"],
+    "planKind": ["crop", "livestock"],
     "deliveryPoint": ["field", "collection_point", "htx_warehouse"],
     "processStatus": ["draft", "active", "closed"],
+    "processStepKind": [
+      "land_prep",
+      "planting",
+      "water",
+      "fertilize",
+      "spray",
+      "monitor",
+      "prune",
+      "harvest",
+      "other"
+    ],
+    "processDayRef": ["start", "expected_harvest", "actual_harvest", "stage", "none"],
     "notificationType": [
       "task_due",
       "task_overdue",
@@ -179,6 +200,11 @@
       "message": "Tài khoản tạm khóa do nhập sai 5 lần, thử lại sau 15 phút"
     },
     {
+      "code": "RATE_LIMITED",
+      "status": 429,
+      "message": "Thao tác quá nhanh, thử lại sau ít phút"
+    },
+    {
       "code": "FORBIDDEN",
       "status": 403,
       "message": "Bạn không có quyền thực hiện thao tác này"
@@ -259,11 +285,6 @@
       "message": "Chưa lưu được ảnh, vui lòng thử lại sau"
     },
     {
-      "code": "PARCEL_ASSIGNED",
-      "status": 409,
-      "message": "Thửa đã có cán bộ khác phụ trách"
-    },
-    {
       "code": "STOCK_NEGATIVE",
       "status": 409,
       "message": "Vật tư của phiếu này đã xuất nên hủy hoặc sửa sẽ làm tồn kho âm"
@@ -282,6 +303,11 @@
       "code": "DOCUMENT_CANCELLED",
       "status": 409,
       "message": "Phiếu đã hủy"
+    },
+    {
+      "code": "ISSUE_FROM_SERVICE",
+      "status": 409,
+      "message": "Phiếu xuất này lập từ phiếu dịch vụ; hủy hoặc sửa ở phiếu dịch vụ"
     },
     {
       "code": "CONTRACT_NOT_SIGNED",
@@ -317,6 +343,11 @@
       "code": "LINK_STATUS",
       "status": 409,
       "message": "Trạng thái liên kết đã thay đổi, vui lòng tải lại"
+    },
+    {
+      "code": "REQUEST_IN_PROGRESS",
+      "status": 409,
+      "message": "Yêu cầu đang được xử lý, thử lại sau"
     },
     {
       "code": "INTERNAL_ERROR",

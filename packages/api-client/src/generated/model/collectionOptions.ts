@@ -5,10 +5,10 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
-import type { CollectionParcelOption } from './collectionParcelOption';
+import type { CollectionMemberOption } from './collectionMemberOption';
 
 export interface CollectionOptions {
   /** Loại phụ phẩm Rơm đang hiện và có thông số kiểm mẫu (FN-23 điều kiện tiên quyết) */
   strawReady: boolean;
-  parcels: CollectionParcelOption[];
+  members: CollectionMemberOption[];
 }

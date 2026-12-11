@@ -7,6 +7,6 @@
  */
 
 /**
- * Lọc theo Cán bộ HTX phụ trách
+ * Lọc theo Thành viên HTX phụ trách
  */
 export type ReportStaffParameter = string;

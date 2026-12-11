@@ -7,5 +7,8 @@
  */
 
 export type PlanProcessOptionsParams = {
-  varietyId: string;
+  /** Giống cây của kế hoạch cây trồng */
+  varietyId?: string;
+  /** Giống vật nuôi của kế hoạch vật nuôi */
+  livestockBreedId?: string;
 };

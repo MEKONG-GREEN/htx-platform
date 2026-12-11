@@ -7,7 +7,7 @@
  */
 
 /**
- * Cán bộ HTX phụ trách (FN-30 BR-05); không có staffId là thửa chưa có người phụ trách
+ * Thành viên HTX phụ trách (FN-30 BR-05); không có staffId là kế hoạch chưa có thành viên tham gia
  */
 export interface ReportStaffRef {
   staffId?: string;

@@ -19,8 +19,6 @@ export interface CollectionTicket {
   planName: string;
   seasonKind: SeasonKind;
   seasonYear: number;
-  parcelId: string;
-  parcelName: string;
   staffId: string;
   staffName: string;
   areaHa: Quantity;

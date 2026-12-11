@@ -8,7 +8,7 @@ export const DecimalStringSchema = z.string().regex(/^\d+(\.\d{1,4})?$/, 'Số k
 export const StaffProfileSchema = z.object({
   id: z.uuid(),
   htxId: z.uuid(),
-  /** Mã CB-xxxx do server cấp. */
+  /** Mã TV-xxxx do server cấp. */
   code: z.string(),
   fullName: z.string(),
   phone: z.string().nullable(),

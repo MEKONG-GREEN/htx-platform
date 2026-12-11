@@ -7,13 +7,15 @@
  */
 import type { CropGroup } from './cropGroup';
 import type { FarmingStage } from './farmingStage';
+import type { MachineDomain } from './machineDomain';
 import type { WorkUnit } from './workUnit';
 
 export interface MachineTypeInput {
   /** @maxLength 100 */
   name: string;
+  domain: MachineDomain;
   farmingStage: FarmingStage;
-  /** Áp dụng cho mọi cây; false thì cropGroups có ít nhất một nhóm */
+  /** Máy Trồng trọt: áp dụng cho mọi cây; false thì cropGroups có ít nhất một nhóm. Máy Chăn nuôi: bỏ qua allCrops và cropGroups (lưu false và rỗng) */
   allCrops: boolean;
   cropGroups: CropGroup[];
   workUnit: WorkUnit;

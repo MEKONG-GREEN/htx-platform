@@ -29,7 +29,7 @@ describe('adminData', () => {
   it('names columns per section', () => {
     expect(adminColLabel('contracts', 'code')).toBe('Hợp đồng');
     expect(adminColLabel('inventory', 'code')).toBe('Phiếu');
-    expect(adminColLabel('services', 'recipient')).toBe('Cán bộ HTX');
+    expect(adminColLabel('services', 'recipient')).toBe('Thành viên HTX');
     expect(adminColLabel('tasks', 'recipient')).toBe('Người nhận');
   });
 

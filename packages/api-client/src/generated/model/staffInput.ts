@@ -23,8 +23,4 @@ export interface StaffInput {
   cropAreaHa?: Quantity;
   livestockAreaHa?: Quantity;
   joinedOn?: string;
-  /** Thửa phụ trách (không bắt buộc, G5-04) */
-  parcelIds: string[];
-  /** Chuyển thửa đang do cán bộ khác phụ trách sang cán bộ này */
-  transferParcels?: boolean;
 }

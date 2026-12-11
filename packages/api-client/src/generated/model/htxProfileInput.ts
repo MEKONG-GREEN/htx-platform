@@ -5,7 +5,7 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
-import type { LandAreaInput } from './landAreaInput';
+import type { LandUseAreaInput } from './landUseAreaInput';
 
 export interface HtxProfileInput {
   registrationNo: string;
@@ -23,5 +23,6 @@ export interface HtxProfileInput {
   hqLat?: string | null;
   /** @nullable */
   hqLng?: string | null;
-  landAreas: LandAreaInput[];
+  /** Diện tích sản xuất theo cây trồng trong danh mục, mỗi cây một dòng; rỗng là chưa nhập (bị chặn khi lưu). Lỗi trường ở `areas` (cả danh sách), `areas.{i}.cropId` hoặc `areas.{i}.areaHa` */
+  areas: LandUseAreaInput[];
 }

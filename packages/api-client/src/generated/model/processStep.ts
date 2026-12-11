@@ -5,13 +5,19 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { ProcessDayRef } from './processDayRef';
+import type { ProcessStepKind } from './processStepKind';
 import type { ProcessStepMaterial } from './processStepMaterial';
 
 export interface ProcessStep {
   /** @maxLength 150 */
   name: string;
-  /** Làm vào ngày thứ, tính từ ngày bắt đầu kế hoạch, từ 0 trở lên (FN-05 BR-04) */
+  kind: ProcessStepKind;
+  dayRef: ProcessDayRef;
+  /** Từ: số ngày tính từ mốc của dayRef, âm là trước mốc. dayRef none thì luôn 0; dayRef stage thì server lấy theo khoảng ngày của giai đoạn */
   dayOffset: number;
+  /** Đến; không có là mở (không báo trễ), có thì lớn hơn hoặc bằng dayOffset */
+  dayTo?: number;
   machineTypeId?: string;
   /** Chỉ có trong response */
   machineTypeName?: string;

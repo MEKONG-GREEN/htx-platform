@@ -7,13 +7,7 @@
  */
 
 /**
- * Nhóm cây: Lúa, Hoa màu, Cây ăn trái (FN-02 B1, Q-17)
+ * Mã nhóm cây trong danh mục nhóm cây (FN-02 B1, Q-17 đổi 09/12: Admin thêm được). Ba nhóm gốc rice (Lúa), vegetable (Hoa màu), fruit (Cây ăn trái); nhóm Admin thêm có mã do server tạo
+ * @maxLength 64
  */
-export type CropGroup = typeof CropGroup[keyof typeof CropGroup];
-
-
-export const CropGroup = {
-  rice: 'rice',
-  vegetable: 'vegetable',
-  fruit: 'fruit',
-} as const;
+export type CropGroup = string;

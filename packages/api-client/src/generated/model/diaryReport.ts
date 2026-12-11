@@ -22,6 +22,6 @@ export interface DiaryReport {
   weeks: DiaryWeek[];
   byPlan: DiaryPlanRow[];
   byStaff: DiaryStaffRow[];
-  /** Cán bộ có bước quá 7 ngày chưa xác nhận */
+  /** Thành viên có bước quá 7 ngày chưa xác nhận */
   overdue: DiaryOverdue[];
 }

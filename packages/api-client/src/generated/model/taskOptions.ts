@@ -5,12 +5,10 @@
  * API cho app HTX (mobile), web Admin và trang truy xuất QR. Mọi lỗi (4xx, 5xx) trả schema ApiError: client dựa vào code để xử lý, message (tiếng Việt) để hiển thị; packages/api-client ném ApiClientError nên response lỗi không khai báo riêng từng endpoint.
  * OpenAPI spec version: 1
  */
+import type { TaskAssigneeOption } from './taskAssigneeOption';
 import type { TaskPlanOption } from './taskPlanOption';
-import type { TaskStaffOption } from './taskStaffOption';
-import type { TaskTeamOption } from './taskTeamOption';
 
 export interface TaskOptions {
-  staff: TaskStaffOption[];
-  teams: TaskTeamOption[];
+  assignees: TaskAssigneeOption[];
   plans: TaskPlanOption[];
 }

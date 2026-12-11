@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1
  */
 import type { Money } from './money';
+import type { ReceiptSummaryLine } from './receiptSummaryLine';
 import type { StockSource } from './stockSource';
 
 export interface ReceiptSummary {
@@ -16,6 +17,8 @@ export interface ReceiptSummary {
   /** @nullable */
   supplierName: string | null;
   materials: string[];
+  /** Số lượng từng vật tư (dòng phiếu được cấp hiện "Giống OM18 · 8,6 tấn" thay cho tiền) */
+  lines: ReceiptSummaryLine[];
   total: Money;
   cancelled: boolean;
 }

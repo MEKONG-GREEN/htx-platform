@@ -6,10 +6,12 @@
  * OpenAPI spec version: 1
  */
 import type { IssueSummary } from './issueSummary';
+import type { IssueTabCounts } from './issueTabCounts';
 
 export interface IssueList {
   items: IssueSummary[];
   total: number;
+  counts: IssueTabCounts;
   page: number;
   pageSize: number;
 }

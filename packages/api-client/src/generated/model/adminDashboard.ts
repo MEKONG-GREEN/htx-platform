@@ -18,9 +18,15 @@ export interface AdminDashboard {
   htxAccounts: number;
   adminAccounts: number;
   season?: AdminSeasonRef;
+  /** Diện tích kế hoạch cây trồng của mùa (kế hoạch vật nuôi không có diện tích) */
   planAreaHa: string;
+  /** Số kế hoạch vật nuôi của mùa (mọi HTX) */
+  livestockPlans: number;
+  /** Tổng số con của các kế hoạch vật nuôi của mùa */
+  livestockHeads: number;
   /** Liên kết chờ Admin duyệt */
   pendingLinks: number;
+  /** Tiến độ xuống giống theo HTX, chỉ kế hoạch cây trồng */
   sowing: AdminSowingHtx[];
   activities: AdminActivity[];
 }
