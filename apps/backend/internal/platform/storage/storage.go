@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"time"
 
@@ -48,9 +49,17 @@ func New(c config.Storage) (*S3, error) {
 	return &S3{internal: in, public: pub, bucket: c.Bucket}, nil
 }
 
-// PresignPut trả link PUT tệp lên key, hết hạn sau ttl.
+// PhotoContentType là kiểu tệp duy nhất app tải lên qua link ký sẵn (ảnh chụp đã nén JPEG, apps/mobile/src/lib/photos.ts).
+const PhotoContentType = "image/jpeg"
+
+// MaxPhotoBytes là cỡ ảnh tối đa: app thu ảnh về cạnh dài 1600 px trước khi tải (thường dưới 1 MiB).
+const MaxPhotoBytes = 5 << 20
+
+// PresignPut trả link PUT ảnh lên key, hết hạn sau ttl. Header Content-Type được ký vào link: gửi kiểu khác thì kho từ
+// chối. Link PUT không giới hạn được cỡ tệp; Exists kiểm cỡ và kiểu khi app báo đã tải xong.
 func (s *S3) PresignPut(ctx context.Context, key string, ttl time.Duration) (string, error) {
-	u, err := s.public.PresignedPutObject(ctx, s.bucket, key, ttl)
+	u, err := s.public.PresignHeader(ctx, http.MethodPut, s.bucket, key, ttl, nil,
+		http.Header{"Content-Type": []string{PhotoContentType}})
 	if err != nil {
 		return "", fmt.Errorf("storage: ký link tải lên: %w", err)
 	}
@@ -66,17 +75,29 @@ func (s *S3) PresignGet(ctx context.Context, key string, ttl time.Duration) (str
 	return u.String(), nil
 }
 
-// Exists cho biết tệp đã có trên kho.
+// Exists cho biết ảnh đã tải lên kho và hợp lệ. Tệp quá MaxPhotoBytes hoặc không phải PhotoContentType (người có link
+// tải tệp khác lên) bị xóa và coi như chưa tải: không lưu tệp tùy ý của người khác vào kho ảnh.
 func (s *S3) Exists(ctx context.Context, key string) (bool, error) {
-	_, err := s.internal.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
-	if err == nil {
+	info, err := s.internal.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
+	if err != nil {
+		var resp minio.ErrorResponse
+		if errors.As(err, &resp) && (resp.Code == minio.NoSuchKey || resp.StatusCode == 404) {
+			return false, nil
+		}
+		return false, fmt.Errorf("storage: kiểm tệp: %w", err)
+	}
+	if validPhoto(info.Size, info.ContentType) {
 		return true, nil
 	}
-	var resp minio.ErrorResponse
-	if errors.As(err, &resp) && (resp.Code == minio.NoSuchKey || resp.StatusCode == 404) {
-		return false, nil
+	if err := s.Remove(ctx, key); err != nil {
+		return false, err
 	}
-	return false, fmt.Errorf("storage: kiểm tệp: %w", err)
+	return false, nil
+}
+
+// validPhoto: tệp tải lên là ảnh JPEG không quá MaxPhotoBytes.
+func validPhoto(size int64, contentType string) bool {
+	return size > 0 && size <= MaxPhotoBytes && contentType == PhotoContentType
 }
 
 // Put ghi tệp do máy chủ tạo (ảnh chữ ký) lên kho. Không gọi trong transaction CSDL.
