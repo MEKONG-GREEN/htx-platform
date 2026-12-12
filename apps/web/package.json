@@ -21,7 +21,7 @@
   "devDependencies": {
     "@htx/config": "workspace:*",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.11",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "tailwindcss": "4.3.3",
