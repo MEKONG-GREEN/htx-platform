@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@htx/config": "workspace:*",
-    "orval": "^8.51.0",
+    "orval": "^8.52.0",
     "typescript": "~6.0.3"
   }
 }
