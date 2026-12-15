@@ -14,6 +14,7 @@ import type {
   AccountUpdate,
   AdmUnitList,
   AdminAccountsListParams,
+  AdminCatalogGetProcessParams,
   AdminCatalogListByproductPricesParams,
   AdminCatalogListLivestockBreedsParams,
   AdminCatalogListMachineTypesParams,
@@ -4263,20 +4264,29 @@ export type adminCatalogGetProcessResponseSuccess = (adminCatalogGetProcessRespo
 
 export type adminCatalogGetProcessResponse = (adminCatalogGetProcessResponseSuccess)
 
-export const getAdminCatalogGetProcessUrl = (id: string,) => {
+export const getAdminCatalogGetProcessUrl = (id: string,
+    params?: AdminCatalogGetProcessParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/v1/admin/catalog/processes/${id}`
+  return stringifiedParams.length > 0 ? `/v1/admin/catalog/processes/${id}?${stringifiedParams}` : `/v1/admin/catalog/processes/${id}`
 }
 
 /**
- * Quyền: Admin nền tảng. Nội dung bản mới nhất (bản nháp nếu có) và danh sách các bản.
+ * Quyền: Admin nền tảng. Nội dung bản mới nhất (bản nháp nếu có) và danh sách các bản; có version thì trả nội dung đúng bản đó (màn xem chi tiết), bản không có trả NOT_FOUND.
  */
-export const adminCatalogGetProcess = async (id: string, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogGetProcessResponse> => {
+export const adminCatalogGetProcess = async (id: string,
+    params?: AdminCatalogGetProcessParams, options?: Parameters<typeof htxFetch>[1]): Promise<adminCatalogGetProcessResponse> => {
 
-  return htxFetch<adminCatalogGetProcessResponse>(getAdminCatalogGetProcessUrl(id),
+  return htxFetch<adminCatalogGetProcessResponse>(getAdminCatalogGetProcessUrl(id,params),
   {
     ...options,
     method: 'GET'

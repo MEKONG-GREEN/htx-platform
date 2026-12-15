@@ -6702,6 +6702,12 @@ type AdminCatalogListProcessesParams struct {
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// AdminCatalogGetProcessParams defines parameters for AdminCatalogGetProcess.
+type AdminCatalogGetProcessParams struct {
+	// Version Số bản cần xem; bỏ trống là bản mới nhất
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
+}
+
 // AdminCatalogListSeasonsParams defines parameters for AdminCatalogListSeasons.
 type AdminCatalogListSeasonsParams struct {
 	// Year Năm bắt đầu của năm sản xuất (2026 là "2026 – 2027"); bỏ trống là mọi năm

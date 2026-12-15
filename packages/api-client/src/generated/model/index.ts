@@ -16,6 +16,7 @@ export * from './accountUpdate';
 export * from './activation';
 export * from './adminAccountsListParams';
 export * from './adminActivity';
+export * from './adminCatalogGetProcessParams';
 export * from './adminCatalogListByproductPricesParams';
 export * from './adminCatalogListLivestockBreedsParams';
 export * from './adminCatalogListMachineTypesParams';

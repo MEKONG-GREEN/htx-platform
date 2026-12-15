@@ -752,6 +752,24 @@ WHERE v.process_id = $1 AND v.version = 1 AND s.position = 1`, p.Id).Scan(&oldDa
 	if err := json.Unmarshal(r.body, &public); err != nil || public.Version != 2 {
 		t.Errorf("HTX đọc quy trình: %s %v", r.body, err)
 	}
+	// Màn xem chi tiết: Admin đọc đúng bản cũ (nội dung bản 1 giữ nguyên), bản không có NOT_FOUND, version sai dạng
+	// VALIDATION_FAILED, cán bộ HTX không gọi được route Admin.
+	var v1 api.ProcessDetail
+	e.ok(http.MethodGet, path+"?version=1", http.StatusOK, nil, &v1)
+	if v1.Version != 1 || !v1.Published || len(v1.Versions) != 2 || v1.Stages[0].Steps[0].DayOffset != 0 {
+		t.Errorf("xem bản 1: %+v", v1)
+	}
+	var latest api.ProcessDetail
+	e.ok(http.MethodGet, path+"?version=2", http.StatusOK, nil, &latest)
+	if latest.Version != 2 || latest.Stages[0].Steps[0].DayOffset != 2 {
+		t.Errorf("xem bản 2: %+v", latest)
+	}
+	e.fail(http.MethodGet, path+"?version=9", e.admin, nil, http.StatusNotFound, shared.CodeNotFound)
+	if got := e.invalid(http.MethodGet, path+"?version=abc", nil)["version"]; got == "" {
+		t.Errorf("version sai dạng phải báo lỗi ở version")
+	}
+	e.fail(http.MethodGet, path+"?version=1", e.staff, nil, http.StatusForbidden, shared.CodeForbidden)
+
 	var list api.ProcessList
 	e.ok(http.MethodGet, "/v1/admin/catalog/processes?status=active", http.StatusOK, nil, &list)
 	if list.Total != 1 || list.Items[0].StepCount != 3 || list.Items[0].PublishedVersion == nil || *list.Items[0].PublishedVersion != 2 {

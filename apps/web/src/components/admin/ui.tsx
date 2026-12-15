@@ -161,19 +161,25 @@ export function Table({
   );
 }
 
+/**
+ * Dòng bảng. clickable: cả dòng bấm được, nhờ một link trong dòng có lớp `after:absolute after:inset-0` phủ kín dòng; nút khác trong
+ * dòng (ActionCell) nằm trên lớp phủ nên vẫn bấm riêng được.
+ */
 export function Row({
   template,
   children,
   highlight,
+  clickable,
 }: {
   template: string;
   children: ReactNode;
   highlight?: boolean;
+  clickable?: boolean;
 }) {
   return (
     <div
       role="row"
-      className={`grid items-center border-b border-divider ${highlight ? 'bg-row-highlight' : ''}`}
+      className={`grid items-center border-b border-divider ${highlight ? 'bg-row-highlight' : ''} ${clickable ? 'relative cursor-pointer hover:bg-surface-alt' : ''}`}
       style={{ gridTemplateColumns: template }}
     >
       {children}
@@ -190,7 +196,11 @@ export function Cell({ children, first }: { children?: ReactNode; first?: boolea
 }
 
 export function ActionCell({ children }: { children: ReactNode }) {
-  return <div className="adm-td flex justify-end gap-3.5 pl-0 whitespace-nowrap">{children}</div>;
+  return (
+    <div className="adm-td relative z-[1] flex justify-end gap-3.5 pl-0 whitespace-nowrap">
+      {children}
+    </div>
+  );
 }
 
 export function EmptyRow({ text }: { text: string }) {

@@ -107,7 +107,7 @@ export default async function ProcessesPage({
         >
           {list.items.length === 0 ? <EmptyRow text={vi.common.empty} /> : null}
           {list.items.map((p) => (
-            <Row key={p.id} template={TEMPLATE}>
+            <Row key={p.id} template={TEMPLATE} clickable>
               <Cell>
                 {p.domain === 'livestock' ? p.livestockName : p.cropName}
                 <small className="block text-xs font-normal text-text-muted">
@@ -122,7 +122,13 @@ export default async function ProcessesPage({
                 )}
               </Cell>
               <Cell first>
-                {p.name}
+                <Link
+                  href={`${LIST}/${p.id}/view`}
+                  aria-label={t.viewOpen(p.name)}
+                  className="after:absolute after:inset-0 after:content-['']"
+                >
+                  {p.name}
+                </Link>
                 <small className="block text-xs font-normal text-text-muted">{p.code}</small>
               </Cell>
               <Cell>{p.anchorName}</Cell>
@@ -132,6 +138,9 @@ export default async function ProcessesPage({
                 <Badge tone={STATUS_TONE[p.status]}>{vi.catalog.processStatus[p.status]}</Badge>
               </Cell>
               <ActionCell>
+                <Link href={`${LIST}/${p.id}/view`} className="adm-link">
+                  {vi.admin.view}
+                </Link>
                 <Link href={`${LIST}/${p.id}`} className="adm-link">
                   {vi.admin.edit}
                 </Link>
