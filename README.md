@@ -6,7 +6,7 @@ Nền tảng quản lý hợp tác xã nông nghiệp của Mekong Green: app mo
 | -------------- | -------------------------------------------------------------------------------------- | --------------------------- |
 | `apps/backend` | Backend Go: API REST theo `api/openapi.yaml` ([ADR 0007](docs/adr/0007-backend-go.md)) | http://localhost:4000       |
 | `apps/web`     | Next.js: Admin + trang QR `/t/[code]`                                                  | http://localhost:3000/admin |
-| `apps/mobile`  | Expo (React Native), offline-first                                                     | Expo Go trên điện thoại     |
+| `apps/mobile`  | Expo (React Native), offline-first ([build, phát hành](docs/mobile-build.md))          | Expo Go hoặc dev build      |
 | `packages/*`   | shared, ui-tokens, api-client (sinh từ OpenAPI), config                                |                             |
 
 Kiến trúc và lý do chọn: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Quy ước code: [docs/conventions.md](docs/conventions.md).
@@ -36,7 +36,7 @@ pnpm dev                # web, mobile (terminal khác)
 
 Kiểm tra API: `curl -s localhost:4000/health` trả `{"db":true,"status":"ok"}`.
 
-Backend Go tự đọc `.env` ở gốc repo (biến đã có trong shell được ưu tiên). Mobile trên điện thoại thật: đặt `EXPO_PUBLIC_API_URL=http://<IP LAN của máy>:4000` trong `.env`, rồi quét mã QR mà `pnpm dev` in ra.
+Backend Go tự đọc `.env` ở gốc repo (biến đã có trong shell được ưu tiên). Mobile trên điện thoại thật: đặt `EXPO_PUBLIC_API_URL=http://<IP LAN của máy>:4000` trong `.env`, rồi quét mã QR mà `pnpm dev` in ra. Expo Go không có nhận dạng giọng nói; muốn thử chức năng này thì dùng dev build, xem [docs/mobile-build.md](docs/mobile-build.md).
 
 ## Lệnh hay dùng
 

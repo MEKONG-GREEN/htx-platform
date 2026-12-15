@@ -3,6 +3,7 @@
 Expo SDK 58 + Expo Router. Expo đổi API mỗi SDK: tra https://docs.expo.dev/versions/v58.0.0/ trước khi dùng API Expo/EAS.
 
 - Thêm thư viện native bằng `npx expo install <pkg>` để lấy đúng phiên bản theo SDK.
+- Module native không có trong Expo Go thì nạp có kiểm (mẫu src/lib/speech.ts + src/components/VoiceCapture.tsx), không import thẳng. Build, phát hành: docs/mobile-build.md.
 - Route trong src/app (mỗi file là một màn); component, hook, lib để ngoài src/app.
 - Màn hình chỉ hiển thị; logic trong src/hooks; gọi API qua @htx/api-client (đã cấu hình ở src/app/_layout.tsx).
 - Ghi dữ liệu: `enqueue()` trong src/lib/outbox.ts, không gọi API ghi trực tiếp.
