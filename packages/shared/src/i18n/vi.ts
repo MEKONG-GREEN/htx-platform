@@ -754,7 +754,7 @@ export const vi = {
     },
     // Quy trình canh tác mẫu theo thiết kế "Thư viện SOP".
     process: {
-      nav: 'Quy trình canh tác',
+      nav: 'Quy trình canh tác/ chăn nuôi',
       title: 'Quy trình canh tác mẫu',
       search: 'Tìm quy trình',
       add: '+ Tạo quy trình',

@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useId, useState } from 'react';
 import { ADMIN_DATA_SECTIONS, vi } from '@htx/shared';
 
 const CATALOG = [
@@ -22,7 +23,7 @@ const DATA = ADMIN_DATA_SECTIONS.map((s) => ({
 /**
  * Thanh bên Admin theo thiết kế (Q-14): Tổng quan (Bảng điều khiển, FN-32), nhóm Tổ chức (Hợp tác xã, Tài khoản,
  * Duyệt liên kết HTX có số chờ duyệt; Cấu hình OTP chốt ở O-10), Dữ liệu theo module (7 mục, G8-06) và Danh mục
- * dùng chung.
+ * dùng chung. Các nhóm thu gọn, bấm tên nhóm để mở.
  */
 export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
   const path = usePathname();
@@ -58,40 +59,67 @@ export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
   );
 }
 
-function Section({
-  title,
-  items,
-  path,
-}: {
-  title: string;
-  items: { href: string; label: string; badge?: number }[];
-  path: string;
-}) {
+interface NavItem {
+  href: string;
+  label: string;
+  badge?: number;
+}
+
+/**
+ * Nhóm menu thu gọn: bấm tên nhóm để mở, đóng. Nhóm chứa trang đang xem tự mở (cả khi tới trang đó từ link khác);
+ * nhóm đang đóng vẫn hiện tổng số cần xử lý (vd liên kết chờ duyệt) cạnh tên nhóm.
+ */
+function Section({ title, items, path }: { title: string; items: NavItem[]; path: string }) {
+  const hasActive = items.some((item) => path.startsWith(item.href));
+  const [open, setOpen] = useState(hasActive);
+  const [wasActive, setWasActive] = useState(hasActive);
+  if (hasActive !== wasActive) {
+    setWasActive(hasActive);
+    if (hasActive) setOpen(true);
+  }
+  const id = useId();
+  const pending = items.reduce((n, item) => n + (item.badge ?? 0), 0);
   return (
     <>
-      <div className="px-2.5 pt-3 pb-1 text-[11px] font-bold tracking-[.08em] text-sidebar-muted uppercase">
-        {title}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+        className="mt-1.5 flex min-h-[34px] cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-[11px] font-bold tracking-[.08em] text-sidebar-muted uppercase hover:text-surface focus-visible:outline-2 focus-visible:outline-primary-border"
+      >
+        <span className="flex-1">{title}</span>
+        {!open && pending ? <Badge n={pending} /> : null}
+        <span aria-hidden className={`text-xs transition-transform ${open ? 'rotate-180' : ''}`}>
+          ▾
+        </span>
+      </button>
+      <div id={id} hidden={!open} className="flex flex-col gap-0.5">
+        {items.map((item) => {
+          const on = path.startsWith(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex h-[34px] items-center rounded-md px-2.5 text-sm ${
+                on ? 'bg-primary font-bold text-surface' : 'font-medium text-sidebar-text'
+              }`}
+              aria-current={on ? 'page' : undefined}
+            >
+              <span className="flex-1">{item.label}</span>
+              {item.badge ? <Badge n={item.badge} /> : null}
+            </Link>
+          );
+        })}
       </div>
-      {items.map((item) => {
-        const on = path.startsWith(item.href);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`flex h-[34px] items-center rounded-md px-2.5 text-sm ${
-              on ? 'bg-primary font-bold text-surface' : 'font-medium text-sidebar-text'
-            }`}
-            aria-current={on ? 'page' : undefined}
-          >
-            <span className="flex-1">{item.label}</span>
-            {item.badge ? (
-              <span className="rounded-full bg-danger px-1.5 text-xs font-bold text-surface">
-                {item.badge}
-              </span>
-            ) : null}
-          </Link>
-        );
-      })}
     </>
+  );
+}
+
+function Badge({ n }: { n: number }) {
+  return (
+    <span className="rounded-full bg-danger px-1.5 text-xs font-bold tracking-normal text-surface">
+      {n}
+    </span>
   );
 }
