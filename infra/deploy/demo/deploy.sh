@@ -117,6 +117,9 @@ info "Chỉ thêm biến mới của .env.example và sinh bí mật còn trốn
 if ask "Chạy gen-secrets.sh?"; then
   sh infra/deploy/demo/gen-secrets.sh
 fi
+if ! grep -qE "^SMTP_HOST=['\"]?[^'\"[:space:]]" "$ENV_FILE" 2>/dev/null; then
+  warn "Chưa cấu hình SMTP: không gửi được email mật khẩu tạm, OTP. Cấu hình: bash infra/deploy/demo/smtp-config.sh"
+fi
 HTTP_PORT=$(grep -E '^HTTP_PORT=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2)
 HTTP_PORT=${HTTP_PORT:-9086}
 

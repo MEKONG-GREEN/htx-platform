@@ -132,8 +132,24 @@ jobs:
           BOOTSTRAP_ADMIN_PHONE: ${{ secrets.STAGING_BOOTSTRAP_ADMIN_PHONE }}
           BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.STAGING_BOOTSTRAP_ADMIN_PASSWORD }}
           SEED_PASSWORD: ${{ secrets.STAGING_SEED_PASSWORD }}
+          # Gửi email (mật khẩu tạm, OTP, link ký hợp đồng). Thiếu STAGING_SMTP_HOST thì API tắt gửi email.
+          SMTP_HOST: ${{ secrets.STAGING_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.STAGING_SMTP_PORT }}
+          SMTP_FROM: ${{ secrets.STAGING_SMTP_FROM }}
+          SMTP_USERNAME: ${{ secrets.STAGING_SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.STAGING_SMTP_PASSWORD }}
         run: |
           umask 077
+          if [ -z "$SMTP_HOST" ]; then
+            echo "::warning::Chưa có secret STAGING_SMTP_HOST: staging không gửi được email (mật khẩu tạm, OTP). Xem docs/deploy-staging.md."
+          fi
+          # q() bỏ dấu ' khỏi giá trị: với SMTP, mật khẩu bị đổi âm thầm thì nhà cung cấp từ chối đăng nhập. Dừng hẳn.
+          for k in SMTP_HOST SMTP_PORT SMTP_FROM SMTP_USERNAME SMTP_PASSWORD; do
+            case "${!k}" in *\'*)
+              echo "::error::Secret STAGING_$k chứa dấu nháy đơn ('): .env không giữ được giá trị này. Đổi giá trị (với mật khẩu: tạo mật khẩu SMTP mới)."
+              exit 1
+            ;; esac
+          done
           mkdir -p bundle
           cp infra/deploy/docker-compose.yml infra/deploy/Caddyfile infra/deploy/backup.sh bundle/
           # Giá trị đặt trong nháy đơn để docker compose không diễn giải ký tự $
@@ -147,6 +163,11 @@ jobs:
             q BOOTSTRAP_ADMIN_PASSWORD "$BOOTSTRAP_ADMIN_PASSWORD"
             q SEED_DEMO "$([ -n "$SEED_PASSWORD" ] && echo true || echo false)"
             q SEED_PASSWORD "$SEED_PASSWORD"
+            q SMTP_HOST "$SMTP_HOST"
+            q SMTP_PORT "$SMTP_PORT"
+            q SMTP_FROM "$SMTP_FROM"
+            q SMTP_USERNAME "$SMTP_USERNAME"
+            q SMTP_PASSWORD "$SMTP_PASSWORD"
           } > bundle/.env
 
       - name: Chép file lên server

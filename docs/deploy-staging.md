@@ -72,25 +72,31 @@ Vào **Settings → Environments → New environment**, đặt tên `staging`. C
 
 Trong environment `staging`, thêm **Environment secrets**:
 
-| Secret                             | Bắt buộc | Giá trị                                                            |
-| ---------------------------------- | -------- | ------------------------------------------------------------------ |
-| `STAGING_SSH_HOST`                 | Có       | IP hoặc tên máy chủ VPS                                            |
-| `STAGING_SSH_USER`                 | Có       | `deploy`                                                           |
-| `STAGING_SSH_KEY`                  | Có       | Toàn bộ nội dung file `htx_staging_deploy` (khóa bí mật)           |
-| `STAGING_SSH_PORT`                 | Không    | Cổng SSH nếu khác 22                                               |
-| `STAGING_SSH_KNOWN_HOSTS`          | Nên có   | Kết quả lệnh `ssh-keyscan` ở bước 2                                |
-| `STAGING_POSTGRES_PASSWORD`        | Có       | `openssl rand -hex 24`                                             |
-| `STAGING_JWT_SECRET`               | Có       | `openssl rand -hex 32` (ít nhất 32 ký tự), khóa ký token đăng nhập |
-| `STAGING_BOOTSTRAP_ADMIN_PHONE`    | Không    | SĐT admin đầu tiên (quản trị nền tảng); trống thì không tạo        |
-| `STAGING_BOOTSTRAP_ADMIN_PASSWORD` | Không    | Mật khẩu admin đầu tiên, ít nhất 10 ký tự                          |
-| `STAGING_SEED_PASSWORD`            | Không    | Có thì thêm dữ liệu mẫu (2 HTX, 4 tài khoản giả) với mật khẩu này  |
+| Secret                             | Bắt buộc       | Giá trị                                                            |
+| ---------------------------------- | -------------- | ------------------------------------------------------------------ |
+| `STAGING_SSH_HOST`                 | Có             | IP hoặc tên máy chủ VPS                                            |
+| `STAGING_SSH_USER`                 | Có             | `deploy`                                                           |
+| `STAGING_SSH_KEY`                  | Có             | Toàn bộ nội dung file `htx_staging_deploy` (khóa bí mật)           |
+| `STAGING_SSH_PORT`                 | Không          | Cổng SSH nếu khác 22                                               |
+| `STAGING_SSH_KNOWN_HOSTS`          | Nên có         | Kết quả lệnh `ssh-keyscan` ở bước 2                                |
+| `STAGING_POSTGRES_PASSWORD`        | Có             | `openssl rand -hex 24`                                             |
+| `STAGING_JWT_SECRET`               | Có             | `openssl rand -hex 32` (ít nhất 32 ký tự), khóa ký token đăng nhập |
+| `STAGING_BOOTSTRAP_ADMIN_PHONE`    | Không          | SĐT admin đầu tiên (quản trị nền tảng); trống thì không tạo        |
+| `STAGING_BOOTSTRAP_ADMIN_PASSWORD` | Không          | Mật khẩu admin đầu tiên, ít nhất 10 ký tự                          |
+| `STAGING_SEED_PASSWORD`            | Không          | Có thì thêm dữ liệu mẫu (2 HTX, 4 tài khoản giả) với mật khẩu này  |
+| `STAGING_SMTP_HOST`                | Nên có         | Máy chủ SMTP; trống thì API tắt gửi email (mật khẩu tạm, OTP)      |
+| `STAGING_SMTP_PORT`                | Không          | Mặc định 587 (STARTTLS); 465 chưa hỗ trợ                           |
+| `STAGING_SMTP_FROM`                | Có khi có host | Người gửi, ví dụ `App HTX <no-reply@ten-mien>`                     |
+| `STAGING_SMTP_USERNAME`            | Không          | Tài khoản SMTP; có thì phải có cả `STAGING_SMTP_PASSWORD`          |
+| `STAGING_SMTP_PASSWORD`            | Không          | Mật khẩu SMTP (Gmail, Google Workspace: App Password)              |
 
 Lưu ý:
 
-- Không dùng dấu nháy đơn `'` trong các giá trị.
+- Không dùng dấu nháy đơn `'` trong các giá trị: workflow bỏ dấu này đi; riêng secret `STAGING_SMTP_*` có dấu `'` thì workflow dừng với lỗi.
 - `STAGING_POSTGRES_PASSWORD` chỉ có tác dụng lần đầu Postgres khởi tạo dữ liệu. Muốn đổi về sau phải đổi trong Postgres trước (`ALTER USER htx PASSWORD '...'`) rồi mới sửa secret.
 - Đổi `STAGING_JWT_SECRET` làm mọi người phải đăng nhập lại.
 - Admin đầu tiên chỉ được tạo khi SĐT chưa có tài khoản; đổi secret mật khẩu sau đó không đổi mật khẩu đã tạo.
+- Workflow ghi đè `.env` trên server mỗi lần deploy: SMTP phải đặt bằng các secret `STAGING_SMTP_*`, sửa tay trên server sẽ mất. Thiếu `STAGING_SMTP_HOST` thì lần chạy workflow có cảnh báo, Admin tạo tài khoản vẫn được nhưng không ai nhận mật khẩu tạm.
 
 ## 4. Deploy
 
