@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { vi } from '@htx/shared';
 import { btnFocus } from './parts';
 
@@ -23,9 +25,10 @@ export interface FilterSelect {
 }
 
 /**
- * Hàng lọc gửi GET về chính trang, như SearchBox: ô tìm, các ô chọn (Tất cả + từng mục) và nút Lọc.
- * Đổi ô chọn không tự gửi (WCAG 3.2.2: người dùng bàn phím dùng mũi tên duyệt mục không bị tải lại trang);
- * bấm Lọc hoặc Enter ở ô tìm thì gửi. Trang về 1 vì không giữ tham số page.
+ * Hàng lọc gửi GET về chính trang, như SearchBox: ô tìm, các ô chọn (Tất cả + từng mục) và Bỏ lọc (chỉ giữ `keep`),
+ * không có nút Lọc.
+ * Đổi ô chọn là lọc ngay (gửi sau khi các ô phụ thuộc đã về Tất cả); Enter ở ô tìm thì gửi. Trang về 1 vì không giữ
+ * tham số page.
  */
 export function FilterBar({
   search,
@@ -40,18 +43,31 @@ export function FilterBar({
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(selects.map((s) => [s.name, s.value ?? ''])),
   );
-  const change = (s: FilterSelect, value: string) =>
+  const pathname = usePathname();
+  const kept = new URLSearchParams(
+    Object.entries(keep).filter((e): e is [string, string] => Boolean(e[1])),
+  ).toString();
+  const resetHref = kept ? `${pathname}?${kept}` : pathname;
+  const form = useRef<HTMLFormElement>(null);
+  /** Đã đổi ô chọn: gửi form sau lần vẽ lại, khi ô phụ thuộc đã về Tất cả. */
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    if (pending) form.current?.requestSubmit();
+  }, [pending, values]);
+  const change = (s: FilterSelect, value: string) => {
     setValues((prev) => ({
       ...prev,
       ...Object.fromEntries((s.resets ?? []).map((name) => [name, ''])),
       [s.name]: value,
     }));
+    setPending(true);
+  };
   const visible = (s: FilterSelect) => {
     const parentValue = s.parent ? values[s.parent] : '';
     return parentValue ? s.options.filter((o) => o.parentValue === parentValue) : s.options;
   };
   return (
-    <form role="search" className="flex flex-wrap items-center gap-2.5">
+    <form ref={form} role="search" className="flex flex-wrap items-center gap-2.5">
       {Object.entries(keep).map(([k, v]) =>
         v ? <input key={k} type="hidden" name={k} value={v} /> : null,
       )}
@@ -85,9 +101,9 @@ export function FilterBar({
           </select>
         </label>
       ))}
-      <button type="submit" className={`adm-btn-sec ${btnFocus}`}>
-        {vi.catalog.variety.filter}
-      </button>
+      <Link href={resetHref} className={`adm-link text-[13px] ${btnFocus}`}>
+        {vi.catalog.variety.clearFilter}
+      </Link>
     </form>
   );
 }

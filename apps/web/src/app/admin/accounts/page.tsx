@@ -17,6 +17,7 @@ import {
   Toast,
   Toolbar,
 } from '@/components/admin/ui';
+import { AutoForm } from '@/components/admin/auto-form';
 import { href, load, queryString } from '@/lib/admin';
 import { WebSuaTaiKhoan, WebThemTaiKhoan } from './account-form';
 import { activationBadge, lastLogin, roleText, statusBadge } from './account-row';
@@ -73,7 +74,7 @@ export default async function WebTaiKhoan({ searchParams }: PageProps<'/admin/ac
       <Content>
         <Toolbar>
           <SearchBox placeholder={t.search} value={q} keep={{ status, role, htx: htxId }} />
-          <form className="flex gap-2.5">
+          <AutoForm className="flex gap-2.5" label={vi.adminData.filterApply}>
             {q ? <input type="hidden" name="q" value={q} /> : null}
             {status ? <input type="hidden" name="status" value={status} /> : null}
             <select
@@ -102,8 +103,13 @@ export default async function WebTaiKhoan({ searchParams }: PageProps<'/admin/ac
                 </option>
               ))}
             </select>
-            <button className="adm-btn-sec">{vi.admin.choose}</button>
-          </form>
+            <Link
+              href={href(LIST, { status })}
+              className="adm-link flex h-10 items-center text-[13px]"
+            >
+              {vi.adminData.filterReset}
+            </Link>
+          </AutoForm>
           <Spacer />
           <Link href="/admin/accounts/bulk" className="adm-btn-sec">
             {vi.bulk.open}

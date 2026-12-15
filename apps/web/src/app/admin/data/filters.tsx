@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { vi } from '@htx/shared';
+import { AutoForm } from '@/components/admin/auto-form';
 
 const t = vi.adminData;
 
@@ -20,7 +21,7 @@ export type FilterField =
   | { kind: 'date'; name: string; label: string; value?: string }
   | { kind: 'check'; name: string; label: string; value: string; on: boolean };
 
-/** Bộ lọc dạng form GET (B2): đổi HTX, mùa vụ, cây, ngày…; giữ tab và từ khóa qua ô ẩn. */
+/** Bộ lọc dạng form GET (B2): đổi HTX, mùa vụ, cây, ngày… là lọc ngay (không có nút Lọc); giữ tab và từ khóa qua ô ẩn. */
 export function Filters({
   fields,
   keep,
@@ -31,7 +32,7 @@ export function Filters({
   resetHref: string;
 }) {
   return (
-    <form className="flex flex-wrap items-end gap-2.5" aria-label={t.filterApply}>
+    <AutoForm className="flex flex-wrap items-end gap-2.5" label={t.filterApply}>
       {Object.entries(keep).map(([k, v]) =>
         v ? <input key={k} type="hidden" name={k} value={v} /> : null,
       )}
@@ -62,10 +63,9 @@ export function Filters({
           )}
         </label>
       ))}
-      <button className="adm-btn-sec h-9">{t.filterApply}</button>
       <Link href={resetHref} className="adm-link flex h-9 items-center text-[13px]">
         {t.filterReset}
       </Link>
-    </form>
+    </AutoForm>
   );
 }

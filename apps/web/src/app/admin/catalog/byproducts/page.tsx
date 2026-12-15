@@ -21,6 +21,7 @@ import {
   Toast,
   Toolbar,
 } from '@/components/admin/ui';
+import { AutoForm } from '@/components/admin/auto-form';
 import { href, load, queryString } from '@/lib/admin';
 import { ByproductForm, ParamsForm, PriceForm } from './byproduct-forms';
 
@@ -115,7 +116,7 @@ export default async function ByproductsPage({
         </Toolbar>
         {view && prices && provinces ? (
           <>
-            <form className="flex items-center gap-2.5">
+            <AutoForm className="flex items-center gap-2.5" label={t.filter}>
               <input type="hidden" name="view" value="prices" />
               <select
                 name="byproductId"
@@ -143,8 +144,13 @@ export default async function ByproductsPage({
                   </option>
                 ))}
               </select>
-              <button className="adm-btn-sec">{t.filter}</button>
-            </form>
+              <Link
+                href={href(LIST, { view: 'prices' })}
+                className="adm-link flex items-center text-[13px]"
+              >
+                {vi.adminData.filterReset}
+              </Link>
+            </AutoForm>
             <Table cols={t.priceCols} template={PRICE_TEMPLATE}>
               {prices.items.length === 0 ? (
                 <EmptyRow text={provinces.items.length ? vi.common.empty : t.provinceEmpty} />

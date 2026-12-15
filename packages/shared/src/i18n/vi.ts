@@ -495,7 +495,6 @@ export const vi = {
       addCrop: '+ Thêm cây trồng',
       addGroup: '+ Thêm nhóm cây',
       all: 'Tất cả',
-      filter: 'Lọc',
       cols: ['Giống', 'Cây trồng', 'Nhóm', 'Sinh trưởng', 'Hệ số rơm', 'Mùa vụ', 'Trạng thái'],
       days: (min?: number, max?: number) =>
         min == null ? '—' : max == null || max === min ? `${min} ngày` : `${min} – ${max} ngày`,
