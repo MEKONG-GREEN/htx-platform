@@ -13,6 +13,7 @@ Internet → nginx của máy (TLS) → 127.0.0.1:${HTTP_PORT} → caddy ─┬�
 | `Caddyfile`          | Định tuyến trong máy; chỉ HTTP                                   |
 | `.env.example`       | Biến cấu hình; `gen-secrets.sh` chép thành `.env` và sinh bí mật |
 | `gen-secrets.sh`     | Sinh mật khẩu Postgres, `API_JWT_SECRET` (chạy lại an toàn)      |
+| `smtp-config.sh`     | Kiểm tra, cấu hình và gửi thử SMTP (email mật khẩu tạm, OTP)     |
 
 Cần: Docker Engine và Docker Compose v2.20 trở lên, khoảng 4 GB RAM trống lúc build, `openssl` không bắt buộc.
 
@@ -51,6 +52,18 @@ Các lệnh dưới chạy trên máy chủ, tại gốc repo.
    Admin đầu tiên chỉ được tạo khi SĐT chưa có tài khoản; sửa `BOOTSTRAP_ADMIN_PASSWORD` sau đó không đổi mật khẩu đã tạo. Không muốn dữ liệu mẫu thì đặt `SEED_DEMO=false` trước lần `up` đầu.
 
 App mobile trỏ `EXPO_PUBLIC_API_URL=https://<tên miền>` (API nằm dưới `/v1`).
+
+## Gửi email (SMTP)
+
+Email mang mật khẩu tạm khi Admin tạo hoặc đặt lại tài khoản (công tắc "Gửi OTP và email kích hoạt" đang Bật), OTP quên mật khẩu và link ký hợp đồng. Thiếu SMTP thì API vẫn chạy nhưng không gửi được email nào; log api lúc khởi động có dòng `chưa cấu hình SMTP_HOST`.
+
+```bash
+bash infra/deploy/demo/smtp-config.sh                       # kiểm tra; thiếu thì hỏi để cấu hình, gửi thử, lưu, bật lại api
+bash infra/deploy/demo/smtp-config.sh --check               # chỉ kiểm tra (mã thoát 1 khi chưa dùng được)
+bash infra/deploy/demo/smtp-config.sh --test ban@ten-mien   # gửi email thử bằng cấu hình đang có
+```
+
+Script không in mật khẩu SMTP, sao lưu `.env` trước khi sửa và chỉ bật lại dịch vụ `api`. Dùng cổng 587 (STARTTLS); cổng 465 chưa được API hỗ trợ. Không đặt `SMTP_HOST=localhost`: api chạy trong container. Tên miền trong `SMTP_FROM` cần SPF, DKIM, DMARC theo hướng dẫn của nhà cung cấp email để thư không vào mục thư rác.
 
 ## Reverse proxy của máy (nginx)
 
