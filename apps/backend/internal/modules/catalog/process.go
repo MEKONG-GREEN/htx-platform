@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -169,6 +170,17 @@ func (s *service) GetProcess(ctx context.Context, id uuid.UUID, publishedOnly bo
 	err := s.repo.inTx(ctx, func(tx pgx.Tx) error {
 		var err error
 		out, err = loadProcess(ctx, tx, id, publishedOnly)
+		return err
+	})
+	return out, err
+}
+
+// GetProcessVersion trả nội dung đúng bản version (Admin, kể cả bản nháp và bản cũ); danh sách các bản như GetProcess.
+func (s *service) GetProcessVersion(ctx context.Context, id uuid.UUID, version int) (api.ProcessDetail, error) {
+	var out api.ProcessDetail
+	err := s.repo.inTx(ctx, func(tx pgx.Tx) error {
+		var err error
+		out, _, err = loadProcessVersion(ctx, tx, id, false, version)
 		return err
 	})
 	return out, err
@@ -675,18 +687,21 @@ func lockProcess(ctx context.Context, tx pgx.Tx, id uuid.UUID) (lockedProcess, e
 	} else if err != nil {
 		return lockedProcess{}, fmt.Errorf("catalog: khóa quy trình: %w", err)
 	}
-	d, vid, err := loadProcessVersion(ctx, tx, id, false)
+	d, vid, err := loadProcessVersion(ctx, tx, id, false, latestVersion)
 	return lockedProcess{ProcessDetail: d, versionID: vid}, err
 }
 
 func loadProcess(ctx context.Context, tx pgx.Tx, id uuid.UUID, publishedOnly bool) (api.ProcessDetail, error) {
-	d, _, err := loadProcessVersion(ctx, tx, id, publishedOnly)
+	d, _, err := loadProcessVersion(ctx, tx, id, publishedOnly, latestVersion)
 	return d, err
 }
 
-// loadProcessVersion đọc quy trình và nội dung bản mới nhất (publishedOnly: bản mới nhất đã phát hành của quy
-// trình Đang dùng).
-func loadProcessVersion(ctx context.Context, tx pgx.Tx, id uuid.UUID, publishedOnly bool) (api.ProcessDetail, uuid.UUID, error) {
+// latestVersion: loadProcessVersion lấy bản mới nhất.
+const latestVersion = 0
+
+// loadProcessVersion đọc quy trình và nội dung bản want (latestVersion: bản mới nhất; publishedOnly: chỉ xét các bản
+// đã phát hành của quy trình Đang dùng). Không có bản want thì NOT_FOUND.
+func loadProcessVersion(ctx context.Context, tx pgx.Tx, id uuid.UUID, publishedOnly bool, want int) (api.ProcessDetail, uuid.UUID, error) {
 	var d api.ProcessDetail
 	err := tx.QueryRow(ctx, `
 SELECT p.id, p.code, p.name, p.anchor_name,`+processSubjectCols+`, p.status, p.updated_at`+processFrom+`
@@ -725,10 +740,17 @@ WHERE process_id = $1 AND (NOT $2 OR published_at IS NOT NULL) ORDER BY version 
 	for _, v := range vers {
 		d.Versions = append(d.Versions, v.ProcessVersionInfo)
 	}
-	latest := vers[0]
-	d.Version, d.Published = latest.Version, latest.Published
-	d.Stages, err = loadContent(ctx, tx, latest.id)
-	return d, latest.id, err
+	pick := vers[0]
+	if want != latestVersion {
+		i := slices.IndexFunc(vers, func(v ver) bool { return v.Version == want })
+		if i < 0 {
+			return d, uuid.Nil, errNotFound
+		}
+		pick = vers[i]
+	}
+	d.Version, d.Published = pick.Version, pick.Published
+	d.Stages, err = loadContent(ctx, tx, pick.id)
+	return d, pick.id, err
 }
 
 func loadContent(ctx context.Context, tx pgx.Tx, versionID uuid.UUID) ([]api.ProcessStage, error) {

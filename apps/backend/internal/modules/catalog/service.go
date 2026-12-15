@@ -77,6 +77,8 @@ type Service interface {
 	ListProcesses(ctx context.Context, f ProcessFilter) (api.ProcessList, error)
 	CreateProcess(ctx context.Context, actor uuid.UUID, in api.CreateProcess) (api.ProcessDetail, error)
 	GetProcess(ctx context.Context, id uuid.UUID, publishedOnly bool) (api.ProcessDetail, error)
+	// GetProcessVersion: Admin xem nội dung đúng một bản (màn xem chi tiết); bản không có thì NOT_FOUND.
+	GetProcessVersion(ctx context.Context, id uuid.UUID, version int) (api.ProcessDetail, error)
 	SaveProcessContent(ctx context.Context, actor, id uuid.UUID, in api.SaveProcessContent) (api.ProcessDetail, error)
 	DiscardProcessDraft(ctx context.Context, actor, id uuid.UUID) error
 	PublishProcess(ctx context.Context, actor, id uuid.UUID) (api.ProcessDetail, error)

@@ -108,7 +108,7 @@ var sections = map[api.AdminDataSectionKey]section{
 		module: shared.ModuleService, seasonal: true,
 		tabs: []tabDef{{"all", "services", ""}, {"unpaid", "services", "unpaid"}, {"paid", "services", "paid"}},
 		views: map[string]view{"services": {cols: []col{htxCol, {key: "code", label: "Phiếu", kind: kText},
-			{key: "kind", label: "Loại dịch vụ", kind: kStatus}, {key: "service", label: "Dịch vụ", kind: kText},
+			{key: "service", label: "Dịch vụ", kind: kText},
 			{key: "recipient", label: "Thành viên HTX", kind: kText}, {key: "work_on", label: "Ngày làm", kind: kDate},
 			{key: "amount", label: "Thành tiền (đ)", kind: kMoney}, {key: "payment", label: "Thanh toán", kind: kStatus}}, load: loadServices}},
 	},
@@ -454,7 +454,7 @@ ORDER BY h.name, p.starts_on, p.id, pm.name`, []any{q.HtxID, q.seasonID(), q.Gro
 
 func loadServices(ctx context.Context, s *service, q query) ([]row, error) {
 	return collect(ctx, s, "phiếu dịch vụ", `
-SELECT t.id, t.htx_id, h.name, h.registration_no, t.code, t.kind,
+SELECT t.id, t.htx_id, h.name, h.registration_no, t.code,
        COALESCE(t.custom_name, t.material_name, t.machine_type_name, ''), t.recipient_name, t.work_on, t.amount, t.payment,
        (SELECT COALESCE(sum(p.amount), 0) FROM service_payment p WHERE p.htx_id = t.htx_id AND p.service_id = t.id),
        t.cancelled_at IS NOT NULL
@@ -464,13 +464,13 @@ WHERE ($1::uuid IS NULL OR t.htx_id = $1) AND `+inSeason("t.htx_id", "t.work_on"
 ORDER BY t.work_on DESC, t.code DESC`, []any{q.HtxID, q.seasonID(), q.From, q.To},
 		func(rs pgx.Rows) (row, error) {
 			var (
-				r                                         row
-				name, code, kind, svc, recipient, payment string
-				on                                        time.Time
-				amount, paid                              int64
-				cancelled                                 bool
+				r                                   row
+				name, code, svc, recipient, payment string
+				on                                  time.Time
+				amount, paid                        int64
+				cancelled                           bool
 			)
-			if err := rs.Scan(&r.id, &r.htxID, &name, &r.htxReg, &code, &kind, &svc, &recipient, &on, &amount, &payment, &paid,
+			if err := rs.Scan(&r.id, &r.htxID, &name, &r.htxReg, &code, &svc, &recipient, &on, &amount, &payment, &paid,
 				&cancelled); err != nil {
 				return r, err
 			}
@@ -482,7 +482,7 @@ ORDER BY t.work_on DESC, t.code DESC`, []any{q.HtxID, q.seasonID(), q.From, q.To
 				pay = "paid"
 			}
 			r.tags = []string{pay}
-			r.cells = map[string]string{"code": code, "kind": kind, "service": svc, "recipient": recipient, "work_on": ymd(&on),
+			r.cells = map[string]string{"code": code, "service": svc, "recipient": recipient, "work_on": ymd(&on),
 				"amount": itoa(amount), "payment": pay}
 			withHtx(&r, name)
 			return r, nil

@@ -2272,11 +2272,19 @@ paths:
     get:
       operationId: AdminCatalog_getProcess
       tags: [catalog-admin]
-      description: 'Quyền: Admin nền tảng. Nội dung bản mới nhất (bản nháp nếu có) và danh sách các bản.'
+      description: >-
+        Quyền: Admin nền tảng. Nội dung bản mới nhất (bản nháp nếu có) và danh sách các bản; có version thì trả nội
+        dung đúng bản đó (màn xem chi tiết), bản không có trả NOT_FOUND.
       security:
         - bearer: []
       parameters:
         - $ref: '#/components/parameters/Id'
+        - name: version
+          in: query
+          description: Số bản cần xem; bỏ trống là bản mới nhất
+          schema:
+            type: integer
+            minimum: 1
       responses:
         '200':
           description: Quy trình

@@ -495,7 +495,6 @@ export const vi = {
       addCrop: '+ Thêm cây trồng',
       addGroup: '+ Thêm nhóm cây',
       all: 'Tất cả',
-      filter: 'Lọc',
       cols: ['Giống', 'Cây trồng', 'Nhóm', 'Sinh trưởng', 'Hệ số rơm', 'Mùa vụ', 'Trạng thái'],
       days: (min?: number, max?: number) =>
         min == null ? '—' : max == null || max === min ? `${min} ngày` : `${min} – ${max} ngày`,
@@ -755,7 +754,7 @@ export const vi = {
     },
     // Quy trình canh tác mẫu theo thiết kế "Thư viện SOP".
     process: {
-      nav: 'Quy trình canh tác',
+      nav: 'Quy trình canh tác/ chăn nuôi',
       title: 'Quy trình canh tác mẫu',
       search: 'Tìm quy trình',
       add: '+ Tạo quy trình',
@@ -878,6 +877,18 @@ export const vi = {
       version: (v: number) => `Bản ${v}`,
       current: 'hiện tại',
       publishedAt: (d: string) => `phát hành ${d}`,
+      // Xem chi tiết (chỉ đọc)
+      viewTitle: (name: string) => `Quy trình: ${name}`,
+      viewOpen: (name: string) => `Xem quy trình ${name}`,
+      editProcess: 'Sửa quy trình',
+      viewVersion: 'Xem bản',
+      viewNote: (v: number, published: boolean, inUse: boolean) =>
+        inUse
+          ? `Đang xem bản ${v}: bản HTX đang dùng khi lập kế hoạch. Muốn thay đổi, bấm Sửa quy trình.`
+          : published
+            ? `Đang xem bản ${v}: bản cũ, HTX không chọn được nữa; vụ đã lập theo bản này vẫn giữ nguyên.`
+            : `Đang xem bản ${v} (nháp): HTX chưa thấy cho đến khi phát hành.`,
+      noMaterials: 'Không cần vật tư',
       draft: 'nháp',
       doneCreated: (name: string) => `Đã tạo quy trình ${name}`,
       doneCreatedNext: 'Thêm giai đoạn, thêm việc rồi Phát hành bản mới',

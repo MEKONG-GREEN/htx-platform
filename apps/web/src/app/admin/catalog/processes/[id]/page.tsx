@@ -41,7 +41,7 @@ export default async function ProcessPage({
   const self = `/admin/catalog/processes/${id}`;
   let p;
   try {
-    p = await load((o) => adminCatalogGetProcess(id, o));
+    p = await load((o) => adminCatalogGetProcess(id, undefined, o));
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 404) notFound();
     throw err;

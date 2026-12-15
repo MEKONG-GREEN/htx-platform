@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -657,7 +658,25 @@ func (h *Handler) getProcess(public bool) gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		res, err := h.svc.GetProcess(c.Request.Context(), id, public)
+		if public {
+			res, err := h.svc.GetProcess(c.Request.Context(), id, true)
+			respond(c, http.StatusOK, res, err)
+			return
+		}
+		q := query{c: c}
+		version := q.int("version", 1, math.MaxInt32)
+		if !q.done() {
+			return
+		}
+		var (
+			res api.ProcessDetail
+			err error
+		)
+		if version == nil {
+			res, err = h.svc.GetProcess(c.Request.Context(), id, false)
+		} else {
+			res, err = h.svc.GetProcessVersion(c.Request.Context(), id, *version)
+		}
 		respond(c, http.StatusOK, res, err)
 	}
 }
