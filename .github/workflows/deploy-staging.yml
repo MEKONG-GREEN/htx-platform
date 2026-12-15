@@ -143,6 +143,13 @@ jobs:
           if [ -z "$SMTP_HOST" ]; then
             echo "::warning::Chưa có secret STAGING_SMTP_HOST: staging không gửi được email (mật khẩu tạm, OTP). Xem docs/deploy-staging.md."
           fi
+          # q() bỏ dấu ' khỏi giá trị: với SMTP, mật khẩu bị đổi âm thầm thì nhà cung cấp từ chối đăng nhập. Dừng hẳn.
+          for k in SMTP_HOST SMTP_PORT SMTP_FROM SMTP_USERNAME SMTP_PASSWORD; do
+            case "${!k}" in *\'*)
+              echo "::error::Secret STAGING_$k chứa dấu nháy đơn ('): .env không giữ được giá trị này. Đổi giá trị (với mật khẩu: tạo mật khẩu SMTP mới)."
+              exit 1
+            ;; esac
+          done
           mkdir -p bundle
           cp infra/deploy/docker-compose.yml infra/deploy/Caddyfile infra/deploy/backup.sh bundle/
           # Giá trị đặt trong nháy đơn để docker compose không diễn giải ký tự $

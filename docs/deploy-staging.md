@@ -92,7 +92,7 @@ Trong environment `staging`, thêm **Environment secrets**:
 
 Lưu ý:
 
-- Không dùng dấu nháy đơn `'` trong các giá trị.
+- Không dùng dấu nháy đơn `'` trong các giá trị: workflow bỏ dấu này đi; riêng secret `STAGING_SMTP_*` có dấu `'` thì workflow dừng với lỗi.
 - `STAGING_POSTGRES_PASSWORD` chỉ có tác dụng lần đầu Postgres khởi tạo dữ liệu. Muốn đổi về sau phải đổi trong Postgres trước (`ALTER USER htx PASSWORD '...'`) rồi mới sửa secret.
 - Đổi `STAGING_JWT_SECRET` làm mọi người phải đăng nhập lại.
 - Admin đầu tiên chỉ được tạo khi SĐT chưa có tài khoản; đổi secret mật khẩu sau đó không đổi mật khẩu đã tạo.

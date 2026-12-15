@@ -56,16 +56,18 @@ get_env() {
 }
 
 # set_env KEY VALUE: thay mọi dòng KEY= bằng một dòng KEY='VALUE', chưa có thì thêm cuối tệp.
+# Ghi đè nội dung tại chỗ (không mv tệp tạm): giữ chủ sở hữu, quyền và symlink của .env, kể cả khi chạy bằng sudo.
 set_env() {
   local key=$1 value=$2 tmp
-  tmp=$(mktemp "$ENV_FILE.XXXXXX")
+  tmp=$(mktemp)
   KEY=$key LINE="$key='$value'" awk '
     index($0, ENVIRON["KEY"] "=") == 1 { if (!done) print ENVIRON["LINE"]; done = 1; next }
     { print }
     END { if (!done) print ENVIRON["LINE"] }
   ' "$ENV_FILE" >"$tmp"
-  chmod 600 "$tmp"
-  mv "$tmp" "$ENV_FILE"
+  cat "$tmp" >"$ENV_FILE"
+  rm -f "$tmp"
+  chmod 600 "$ENV_FILE"
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -138,7 +140,8 @@ show_config() {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Gửi email thử bằng curl (cùng đường đi với API: kết nối thường rồi STARTTLS, đăng nhập PLAIN).
+# Gửi email thử bằng curl, cùng đường đi với API (platform/mail): kết nối thường rồi STARTTLS, chỉ đăng nhập AUTH PLAIN
+# (smtp.PlainAuth). Không ép PLAIN thì curl tự chọn LOGIN/CRAM-MD5..., gửi thử qua mà API vẫn bị từ chối.
 
 send_test() {
   local host=$1 port=$2 from=$3 user=$4 pass=$5 to=$6 msg cfg subject rc=0 out
@@ -169,7 +172,10 @@ send_test() {
   cfg+="connect-timeout = 15"$'\n'"max-time = 30"$'\n'"silent"$'\n'"show-error"$'\n'
   # API bắt TLS khi đăng nhập (net/smtp từ chối gửi mật khẩu khi chưa TLS); bắt curl làm giống vậy.
   is_local_host "$host" || cfg+="ssl-reqd"$'\n'
-  [ -n "$user" ] && cfg+="user = $(q "$user:$pass")"$'\n'
+  if [ -n "$user" ]; then
+    cfg+="user = $(q "$user:$pass")"$'\n'
+    cfg+="login-options = \"AUTH=PLAIN\""$'\n'
+  fi
 
   info "Đang gửi tới $to qua $host:$port ..."
   out=$(printf '%s' "$cfg" | curl -K - 2>&1) || rc=$?
@@ -184,54 +190,80 @@ send_test() {
     6) info "Không phân giải được tên $host: kiểm lại SMTP_HOST." ;;
     7 | 28) info "Không kết nối được $host:$port: kiểm tường lửa của máy chủ (cổng ra $port) và tên máy." ;;
     35 | 60 | 64) info "Lỗi TLS/STARTTLS: máy chủ không hỗ trợ STARTTLS ở cổng $port, hoặc chứng chỉ không khớp tên $host." ;;
-    67) info "Sai tên đăng nhập hoặc mật khẩu SMTP (Gmail, Google Workspace cần App Password)." ;;
+    67) info "Bị từ chối đăng nhập: sai tên đăng nhập/mật khẩu (Gmail, Google Workspace cần App Password), hoặc máy chủ không nhận AUTH PLAIN (API chỉ dùng PLAIN)." ;;
     55) info "Máy chủ từ chối người gửi hoặc người nhận: SMTP_FROM phải là địa chỉ/tên miền đã xác minh ở nhà cung cấp." ;;
   esac
   return 1
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Cấu hình api đang chạy (container distroless không có shell: đọc qua docker inspect, chỉ lấy SMTP_HOST, SMTP_FROM).
+# Cấu hình api đang chạy (container distroless không có shell: đọc biến môi trường qua docker inspect).
 
 dc() { docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"; }
+
+UP_API="docker compose --env-file $ENV_FILE -f $COMPOSE_FILE up -d --no-deps --force-recreate --wait api"
 
 running_api() {
   command -v docker >/dev/null || return 1
   dc ps --status running -q api 2>/dev/null | head -1
 }
 
+# check_running so cả 5 biến SMTP của api đang chạy với .env (mật khẩu chỉ so, không in).
 check_running() {
-  local id envs
+  local id envs key run want differ=()
   id=$(running_api) || true
   if [ -z "$id" ]; then
     info "api chưa chạy (hoặc không có Docker): bỏ qua kiểm tra cấu hình đang chạy."
     return 0
   fi
   envs=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$id")
-  local run_host run_from
-  run_host=$(printf '%s\n' "$envs" | sed -n 's/^SMTP_HOST=//p')
-  run_from=$(printf '%s\n' "$envs" | sed -n 's/^SMTP_FROM=//p')
-  if [ -z "$run_host" ]; then
+  env_of() { printf '%s\n' "$envs" | sed -n "s/^$1=//p"; }
+  if [ -z "$(env_of SMTP_HOST)" ]; then
     warn "api đang chạy KHÔNG có SMTP_HOST: hiện không gửi được email."
   else
-    ok "api đang chạy với SMTP_HOST=$run_host, SMTP_FROM=$run_from"
+    ok "api đang chạy với SMTP_HOST=$(env_of SMTP_HOST), SMTP_FROM=$(env_of SMTP_FROM)"
   fi
-  if [ "$run_host" != "$(get_env SMTP_HOST)" ] || [ "$run_from" != "$(get_env SMTP_FROM)" ]; then
-    warn "Cấu hình api đang chạy khác .env: cần bật lại api (docker compose --env-file $ENV_FILE -f $COMPOSE_FILE up -d --no-deps --wait api)."
+  for key in SMTP_HOST SMTP_PORT SMTP_FROM SMTP_USERNAME SMTP_PASSWORD; do
+    run=$(env_of "$key")
+    want=$(get_env "$key")
+    # docker-compose.yml đặt SMTP_PORT mặc định 587 khi .env để trống.
+    [ "$key" = SMTP_PORT ] && want=${want:-587}
+    [ "$run" = "$want" ] || differ+=("$key")
+  done
+  if [ "${#differ[@]}" -gt 0 ]; then
+    warn "api đang chạy khác .env ở: ${differ[*]}. Cần bật lại api: $UP_API"
   fi
 }
 
+# restart_api BACKUP: tạo lại container api để nhận .env mới (--force-recreate: luôn có container và log mới).
+# Không lên thì in log, hỏi khôi phục .env từ BACKUP và bật lại api với cấu hình cũ.
 restart_api() {
+  local backup=$1 since
   if ! command -v docker >/dev/null; then
-    warn "Không có Docker: tự bật lại api để nhận cấu hình mới."
+    warn "Không có Docker: tự bật lại api để nhận cấu hình mới: $UP_API"
     return 0
   fi
   if ! yes_no "Bật lại api để nhận cấu hình mới (khoảng vài giây gián đoạn)?"; then
-    info "Nhớ chạy sau: docker compose --env-file $ENV_FILE -f $COMPOSE_FILE up -d --no-deps --wait api"
+    info "Nhớ chạy sau: $UP_API"
     return 0
   fi
-  dc up -d --no-deps --wait api
-  if dc logs --no-log-prefix api 2>/dev/null | grep -q 'chưa cấu hình SMTP_HOST'; then
+  since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  if ! dc up -d --no-deps --force-recreate --wait api; then
+    err "api không lên với cấu hình mới. Log gần nhất:"
+    dc logs --no-log-prefix --since "$since" --tail 30 api 2>/dev/null | sed 's/^/    /' || true
+    if yes_no "Khôi phục .env từ $backup và bật lại api với cấu hình cũ?"; then
+      cat "$backup" >"$ENV_FILE"
+      if dc up -d --no-deps --force-recreate --wait api; then
+        ok "Đã khôi phục cấu hình cũ, api đã chạy lại."
+      else
+        err "api vẫn không lên sau khi khôi phục: xem docker compose --env-file $ENV_FILE -f $COMPOSE_FILE logs api"
+      fi
+    else
+      info "Khôi phục bằng tay: cat $backup > $ENV_FILE && $UP_API"
+    fi
+    return 1
+  fi
+  if dc logs --no-log-prefix --since "$since" api 2>/dev/null | grep -q 'chưa cấu hình SMTP_HOST'; then
     warn "Log api vẫn báo chưa cấu hình SMTP_HOST: kiểm lại $ENV_FILE."
     return 1
   fi
@@ -244,19 +276,22 @@ configure() {
   local host port from user pass newpass to
   host=$(get_env SMTP_HOST) port=$(get_env SMTP_PORT) from=$(get_env SMTP_FROM)
   user=$(get_env SMTP_USERNAME) pass=$(get_env SMTP_PASSWORD)
-  bold "Nhập cấu hình SMTP (Enter để giữ giá trị trong ngoặc)"
+  bold "Nhập cấu hình SMTP (Enter để giữ giá trị trong ngoặc vuông)"
   info "Ví dụ: Google Workspace smtp.gmail.com:587 (dùng App Password), Amazon SES email-smtp.<vùng>.amazonaws.com:587,"
   info "Mailgun smtp.mailgun.org:587. Nhà cung cấp do Dev Lead chọn (BRD Mục IX)."
+  # cur VALUE: "[VALUE] " khi có giá trị, để trống thì không hiện ngoặc (Enter không điền gì).
+  cur() { [ -n "$1" ] && printf '[%s] ' "$1"; true; }
   while true; do
-    read -r -p "  SMTP_HOST [$host]: " v && host=${v:-$host}
+    read -r -p "  SMTP_HOST $(cur "$host"): " v && host=${v:-$host}
     read -r -p "  SMTP_PORT [${port:-587}]: " v && port=${v:-${port:-587}}
-    read -r -p "  SMTP_FROM [${from:-App HTX <no-reply@ten-mien>}]: " v && from=${v:-$from}
-    read -r -p "  SMTP_USERNAME [$user] (gõ - để bỏ trống): " v && user=${v:-$user}
+    read -r -p "  SMTP_FROM $(cur "$from")(ví dụ: App HTX <no-reply@ten-mien>): " v && from=${v:-$from}
+    read -r -p "  SMTP_USERNAME $(cur "$user")(gõ - để bỏ trống): " v && user=${v:-$user}
     [ "$user" = - ] && user='' pass=''
     if [ -n "$user" ]; then
       local hint='trống'
       [ -n "$pass" ] && hint='Enter để giữ mật khẩu đang có'
-      read -r -s -p "  SMTP_PASSWORD ($hint): " newpass
+      # IFS= : giữ nguyên khoảng trắng đầu/cuối của mật khẩu (API dùng SMTP_PASSWORD nguyên văn).
+      IFS= read -r -s -p "  SMTP_PASSWORD ($hint): " newpass
       echo
       pass=${newpass:-$pass}
     fi
@@ -291,7 +326,7 @@ configure() {
   ok "Đã lưu (bản cũ: $backup, có mật khẩu cũ: xóa khi không cần)."
 
   bold "Áp dụng"
-  restart_api
+  restart_api "$backup"
 }
 
 main() {
