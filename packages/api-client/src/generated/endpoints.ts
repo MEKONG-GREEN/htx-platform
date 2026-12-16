@@ -289,6 +289,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type healthCheckResponse200 = {
   data: HealthStatus
   status: 200
@@ -350,9 +356,7 @@ export const authLogin = async (loginRequest: LoginRequest, options?: Parameters
   return htxFetch<authLoginResponse>(getAuthLoginUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(loginRequest)
+    ...jsonRequestOptions('POST', loginRequest, options?.headers)
   }
 );}
 
@@ -386,9 +390,7 @@ export const authRefresh = async (refreshRequest: RefreshRequest, options?: Para
   return htxFetch<authRefreshResponse>(getAuthRefreshUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(refreshRequest)
+    ...jsonRequestOptions('POST', refreshRequest, options?.headers)
   }
 );}
 
@@ -419,9 +421,7 @@ export const authLogout = async (refreshRequest: RefreshRequest, options?: Param
   return htxFetch<authLogoutResponse>(getAuthLogoutUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(refreshRequest)
+    ...jsonRequestOptions('POST', refreshRequest, options?.headers)
   }
 );}
 
@@ -491,9 +491,7 @@ export const authChangePassword = async (changePasswordRequest: ChangePasswordRe
   return htxFetch<authChangePasswordResponse>(getAuthChangePasswordUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changePasswordRequest)
+    ...jsonRequestOptions('POST', changePasswordRequest, options?.headers)
   }
 );}
 
@@ -527,9 +525,7 @@ export const authForgotPassword = async (forgotPasswordRequest: ForgotPasswordRe
   return htxFetch<authForgotPasswordResponse>(getAuthForgotPasswordUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(forgotPasswordRequest)
+    ...jsonRequestOptions('POST', forgotPasswordRequest, options?.headers)
   }
 );}
 
@@ -563,9 +559,7 @@ export const authVerifyOtp = async (verifyOtpRequest: VerifyOtpRequest, options?
   return htxFetch<authVerifyOtpResponse>(getAuthVerifyOtpUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(verifyOtpRequest)
+    ...jsonRequestOptions('POST', verifyOtpRequest, options?.headers)
   }
 );}
 
@@ -599,9 +593,7 @@ export const authResetPassword = async (resetPasswordRequest: ResetPasswordReque
   return htxFetch<authResetPasswordResponse>(getAuthResetPasswordUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(resetPasswordRequest)
+    ...jsonRequestOptions('POST', resetPasswordRequest, options?.headers)
   }
 );}
 
@@ -635,9 +627,7 @@ export const adminSetOtpEnabled = async (setOtpEnabledRequest: SetOtpEnabledRequ
   return htxFetch<adminSetOtpEnabledResponse>(getAdminSetOtpEnabledUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setOtpEnabledRequest)
+    ...jsonRequestOptions('PUT', setOtpEnabledRequest, options?.headers)
   }
 );}
 
@@ -747,9 +737,7 @@ export const staffCreate = async (staffInput: StaffInput, options?: Parameters<t
   return htxFetch<staffCreateResponse>(getStaffCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(staffInput)
+    ...jsonRequestOptions('POST', staffInput, options?.headers)
   }
 );}
 
@@ -819,9 +807,7 @@ export const staffCreateTeam = async (teamInput: TeamInput, options?: Parameters
   return htxFetch<staffCreateTeamResponse>(getStaffCreateTeamUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(teamInput)
+    ...jsonRequestOptions('POST', teamInput, options?.headers)
   }
 );}
 
@@ -856,9 +842,7 @@ export const staffUpdateTeam = async (id: string,
   return htxFetch<staffUpdateTeamResponse>(getStaffUpdateTeamUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(teamInput)
+    ...jsonRequestOptions('PUT', teamInput, options?.headers)
   }
 );}
 
@@ -929,9 +913,7 @@ export const staffUpdate = async (id: string,
   return htxFetch<staffUpdateResponse>(getStaffUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(staffInput)
+    ...jsonRequestOptions('PUT', staffInput, options?.headers)
   }
 );}
 
@@ -966,9 +948,7 @@ export const staffSetStatus = async (id: string,
   return htxFetch<staffSetStatusResponse>(getStaffSetStatusUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(statusInput)
+    ...jsonRequestOptions('POST', statusInput, options?.headers)
   }
 );}
 
@@ -1039,9 +1019,7 @@ export const inventorySetMinimum = async (id: string,
   return htxFetch<inventorySetMinimumResponse>(getInventorySetMinimumUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(minStockInput)
+    ...jsonRequestOptions('PUT', minStockInput, options?.headers)
   }
 );}
 
@@ -1283,9 +1261,7 @@ export const receiptCreate = async (receiptInput: ReceiptInput, options?: Parame
   return htxFetch<receiptCreateResponse>(getReceiptCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(receiptInput)
+    ...jsonRequestOptions('POST', receiptInput, options?.headers)
   }
 );}
 
@@ -1356,9 +1332,7 @@ export const receiptUpdate = async (id: string,
   return htxFetch<receiptUpdateResponse>(getReceiptUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(receiptInput)
+    ...jsonRequestOptions('PUT', receiptInput, options?.headers)
   }
 );}
 
@@ -1393,9 +1367,7 @@ export const receiptCancel = async (id: string,
   return htxFetch<receiptCancelResponse>(getReceiptCancelUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cancelInput)
+    ...jsonRequestOptions('POST', cancelInput, options?.headers)
   }
 );}
 
@@ -1430,9 +1402,7 @@ export const receiptAddPhoto = async (id: string,
   return htxFetch<receiptAddPhotoResponse>(getReceiptAddPhotoUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(photoInput)
+    ...jsonRequestOptions('POST', photoInput, options?.headers)
   }
 );}
 
@@ -1467,9 +1437,7 @@ export const receiptPhotoUploadUrl = async (id: string,
   return htxFetch<receiptPhotoUploadUrlResponse>(getReceiptPhotoUploadUrlUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -1504,9 +1472,7 @@ export const receiptPhotoUploaded = async (id: string,
   return htxFetch<receiptPhotoUploadedResponse>(getReceiptPhotoUploadedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -1583,9 +1549,7 @@ export const issueCreate = async (issueInput: IssueInput, options?: Parameters<t
   return htxFetch<issueCreateResponse>(getIssueCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(issueInput)
+    ...jsonRequestOptions('POST', issueInput, options?.headers)
   }
 );}
 
@@ -1656,9 +1620,7 @@ export const issueCancel = async (id: string,
   return htxFetch<issueCancelResponse>(getIssueCancelUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cancelInput)
+    ...jsonRequestOptions('POST', cancelInput, options?.headers)
   }
 );}
 
@@ -1693,9 +1655,7 @@ export const issueAddPayment = async (id: string,
   return htxFetch<issueAddPaymentResponse>(getIssueAddPaymentUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(paymentInput)
+    ...jsonRequestOptions('POST', paymentInput, options?.headers)
   }
 );}
 
@@ -1808,9 +1768,7 @@ export const stocktakeCreate = async (stocktakeCreateBody: StocktakeCreate, opti
   return htxFetch<stocktakeCreateResponse>(getStocktakeCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(stocktakeCreateBody)
+    ...jsonRequestOptions('POST', stocktakeCreateBody, options?.headers)
   }
 );}
 
@@ -1881,9 +1839,7 @@ export const stocktakeSave = async (id: string,
   return htxFetch<stocktakeSaveResponse>(getStocktakeSaveUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(stocktakeInput)
+    ...jsonRequestOptions('PUT', stocktakeInput, options?.headers)
   }
 );}
 
@@ -1960,9 +1916,7 @@ export const adminHtxCreate = async (htxInput: HtxInput, options?: Parameters<ty
   return htxFetch<adminHtxCreateResponse>(getAdminHtxCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(htxInput)
+    ...jsonRequestOptions('POST', htxInput, options?.headers)
   }
 );}
 
@@ -2033,9 +1987,7 @@ export const adminHtxUpdate = async (id: string,
   return htxFetch<adminHtxUpdateResponse>(getAdminHtxUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(htxInput)
+    ...jsonRequestOptions('PUT', htxInput, options?.headers)
   }
 );}
 
@@ -2070,9 +2022,7 @@ export const adminHtxSetStatus = async (id: string,
   return htxFetch<adminHtxSetStatusResponse>(getAdminHtxSetStatusUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(statusInput)
+    ...jsonRequestOptions('PUT', statusInput, options?.headers)
   }
 );}
 
@@ -2149,9 +2099,7 @@ export const adminAccountsCreate = async (accountInput: AccountInput, options?: 
   return htxFetch<adminAccountsCreateResponse>(getAdminAccountsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(accountInput)
+    ...jsonRequestOptions('POST', accountInput, options?.headers)
   }
 );}
 
@@ -2185,9 +2133,7 @@ export const adminAccountsResetPassword = async (resetPasswordsInput: ResetPassw
   return htxFetch<adminAccountsResetPasswordResponse>(getAdminAccountsResetPasswordUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(resetPasswordsInput)
+    ...jsonRequestOptions('POST', resetPasswordsInput, options?.headers)
   }
 );}
 
@@ -2370,9 +2316,7 @@ export const adminAccountsUpdate = async (id: string,
   return htxFetch<adminAccountsUpdateResponse>(getAdminAccountsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(accountUpdate)
+    ...jsonRequestOptions('PUT', accountUpdate, options?.headers)
   }
 );}
 
@@ -2407,9 +2351,7 @@ export const adminAccountsSetStatus = async (id: string,
   return htxFetch<adminAccountsSetStatusResponse>(getAdminAccountsSetStatusUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(statusInput)
+    ...jsonRequestOptions('PUT', statusInput, options?.headers)
   }
 );}
 
@@ -2637,9 +2579,7 @@ export const adminCatalogCreateSeasonYear = async (createSeasonYear: CreateSeaso
   return htxFetch<adminCatalogCreateSeasonYearResponse>(getAdminCatalogCreateSeasonYearUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createSeasonYear)
+    ...jsonRequestOptions('POST', createSeasonYear, options?.headers)
   }
 );}
 
@@ -2674,9 +2614,7 @@ export const adminCatalogUpdateSeason = async (id: string,
   return htxFetch<adminCatalogUpdateSeasonResponse>(getAdminCatalogUpdateSeasonUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateSeason)
+    ...jsonRequestOptions('PUT', updateSeason, options?.headers)
   }
 );}
 
@@ -2782,9 +2720,7 @@ export const adminCatalogCreateCropGroup = async (cropGroupInput: CropGroupInput
   return htxFetch<adminCatalogCreateCropGroupResponse>(getAdminCatalogCreateCropGroupUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cropGroupInput)
+    ...jsonRequestOptions('POST', cropGroupInput, options?.headers)
   }
 );}
 
@@ -2819,9 +2755,7 @@ export const adminCatalogUpdateCropGroup = async (code: CropGroup,
   return htxFetch<adminCatalogUpdateCropGroupResponse>(getAdminCatalogUpdateCropGroupUrl(code),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cropGroupInput)
+    ...jsonRequestOptions('PUT', cropGroupInput, options?.headers)
   }
 );}
 
@@ -2927,9 +2861,7 @@ export const adminCatalogCreateCrop = async (cropInput: CropInput, options?: Par
   return htxFetch<adminCatalogCreateCropResponse>(getAdminCatalogCreateCropUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cropInput)
+    ...jsonRequestOptions('POST', cropInput, options?.headers)
   }
 );}
 
@@ -2964,9 +2896,7 @@ export const adminCatalogUpdateCrop = async (id: string,
   return htxFetch<adminCatalogUpdateCropResponse>(getAdminCatalogUpdateCropUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cropInput)
+    ...jsonRequestOptions('PUT', cropInput, options?.headers)
   }
 );}
 
@@ -3037,9 +2967,7 @@ export const adminCatalogSetCropVisibility = async (id: string,
   return htxFetch<adminCatalogSetCropVisibilityResponse>(getAdminCatalogSetCropVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(visibility)
+    ...jsonRequestOptions('PUT', visibility, options?.headers)
   }
 );}
 
@@ -3116,9 +3044,7 @@ export const adminCatalogCreateVariety = async (varietyInput: VarietyInput, opti
   return htxFetch<adminCatalogCreateVarietyResponse>(getAdminCatalogCreateVarietyUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(varietyInput)
+    ...jsonRequestOptions('POST', varietyInput, options?.headers)
   }
 );}
 
@@ -3153,9 +3079,7 @@ export const adminCatalogUpdateVariety = async (id: string,
   return htxFetch<adminCatalogUpdateVarietyResponse>(getAdminCatalogUpdateVarietyUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(varietyInput)
+    ...jsonRequestOptions('PUT', varietyInput, options?.headers)
   }
 );}
 
@@ -3190,9 +3114,7 @@ export const adminCatalogSetVarietyVisibility = async (id: string,
   return htxFetch<adminCatalogSetVarietyVisibilityResponse>(getAdminCatalogSetVarietyVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(visibility)
+    ...jsonRequestOptions('PUT', visibility, options?.headers)
   }
 );}
 
@@ -3262,9 +3184,7 @@ export const adminCatalogCreateLivestock = async (livestockInput: LivestockInput
   return htxFetch<adminCatalogCreateLivestockResponse>(getAdminCatalogCreateLivestockUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(livestockInput)
+    ...jsonRequestOptions('POST', livestockInput, options?.headers)
   }
 );}
 
@@ -3299,9 +3219,7 @@ export const adminCatalogUpdateLivestock = async (id: string,
   return htxFetch<adminCatalogUpdateLivestockResponse>(getAdminCatalogUpdateLivestockUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(livestockInput)
+    ...jsonRequestOptions('PUT', livestockInput, options?.headers)
   }
 );}
 
@@ -3372,9 +3290,7 @@ export const adminCatalogSetLivestockVisibility = async (id: string,
   return htxFetch<adminCatalogSetLivestockVisibilityResponse>(getAdminCatalogSetLivestockVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(visibility)
+    ...jsonRequestOptions('PUT', visibility, options?.headers)
   }
 );}
 
@@ -3451,9 +3367,7 @@ export const adminCatalogCreateLivestockBreed = async (livestockBreedInput: Live
   return htxFetch<adminCatalogCreateLivestockBreedResponse>(getAdminCatalogCreateLivestockBreedUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(livestockBreedInput)
+    ...jsonRequestOptions('POST', livestockBreedInput, options?.headers)
   }
 );}
 
@@ -3488,9 +3402,7 @@ export const adminCatalogUpdateLivestockBreed = async (id: string,
   return htxFetch<adminCatalogUpdateLivestockBreedResponse>(getAdminCatalogUpdateLivestockBreedUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(livestockBreedInput)
+    ...jsonRequestOptions('PUT', livestockBreedInput, options?.headers)
   }
 );}
 
@@ -3561,9 +3473,7 @@ export const adminCatalogSetLivestockBreedVisibility = async (id: string,
   return htxFetch<adminCatalogSetLivestockBreedVisibilityResponse>(getAdminCatalogSetLivestockBreedVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(visibility)
+    ...jsonRequestOptions('PUT', visibility, options?.headers)
   }
 );}
 
@@ -3640,9 +3550,7 @@ export const adminCatalogCreateMaterial = async (materialInput: MaterialInput, o
   return htxFetch<adminCatalogCreateMaterialResponse>(getAdminCatalogCreateMaterialUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(materialInput)
+    ...jsonRequestOptions('POST', materialInput, options?.headers)
   }
 );}
 
@@ -3677,9 +3585,7 @@ export const adminCatalogUpdateMaterial = async (id: string,
   return htxFetch<adminCatalogUpdateMaterialResponse>(getAdminCatalogUpdateMaterialUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(materialInput)
+    ...jsonRequestOptions('PUT', materialInput, options?.headers)
   }
 );}
 
@@ -3714,9 +3620,7 @@ export const adminCatalogSetMaterialVisibility = async (id: string,
   return htxFetch<adminCatalogSetMaterialVisibilityResponse>(getAdminCatalogSetMaterialVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(visibility)
+    ...jsonRequestOptions('PUT', visibility, options?.headers)
   }
 );}
 
@@ -3793,9 +3697,7 @@ export const adminCatalogCreateMachineType = async (machineTypeInput: MachineTyp
   return htxFetch<adminCatalogCreateMachineTypeResponse>(getAdminCatalogCreateMachineTypeUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(machineTypeInput)
+    ...jsonRequestOptions('POST', machineTypeInput, options?.headers)
   }
 );}
 
@@ -3830,9 +3732,7 @@ export const adminCatalogUpdateMachineType = async (id: string,
   return htxFetch<adminCatalogUpdateMachineTypeResponse>(getAdminCatalogUpdateMachineTypeUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(machineTypeInput)
+    ...jsonRequestOptions('PUT', machineTypeInput, options?.headers)
   }
 );}
 
@@ -3867,9 +3767,7 @@ export const adminCatalogSetMachineTypeVisibility = async (id: string,
   return htxFetch<adminCatalogSetMachineTypeVisibilityResponse>(getAdminCatalogSetMachineTypeVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(visibility)
+    ...jsonRequestOptions('PUT', visibility, options?.headers)
   }
 );}
 
@@ -3939,9 +3837,7 @@ export const adminCatalogCreateByproduct = async (byproductInput: ByproductInput
   return htxFetch<adminCatalogCreateByproductResponse>(getAdminCatalogCreateByproductUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(byproductInput)
+    ...jsonRequestOptions('POST', byproductInput, options?.headers)
   }
 );}
 
@@ -3976,9 +3872,7 @@ export const adminCatalogUpdateByproduct = async (id: string,
   return htxFetch<adminCatalogUpdateByproductResponse>(getAdminCatalogUpdateByproductUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(byproductInput)
+    ...jsonRequestOptions('PUT', byproductInput, options?.headers)
   }
 );}
 
@@ -4013,9 +3907,7 @@ export const adminCatalogSetByproductVisibility = async (id: string,
   return htxFetch<adminCatalogSetByproductVisibilityResponse>(getAdminCatalogSetByproductVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(visibility)
+    ...jsonRequestOptions('PUT', visibility, options?.headers)
   }
 );}
 
@@ -4086,9 +3978,7 @@ export const adminCatalogSaveByproductParams = async (id: string,
   return htxFetch<adminCatalogSaveByproductParamsResponse>(getAdminCatalogSaveByproductParamsUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(byproductParamInput)
+    ...jsonRequestOptions('POST', byproductParamInput, options?.headers)
   }
 );}
 
@@ -4165,9 +4055,7 @@ export const adminCatalogCreateByproductPrice = async (byproductPriceInput: Bypr
   return htxFetch<adminCatalogCreateByproductPriceResponse>(getAdminCatalogCreateByproductPriceUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(byproductPriceInput)
+    ...jsonRequestOptions('POST', byproductPriceInput, options?.headers)
   }
 );}
 
@@ -4244,9 +4132,7 @@ export const adminCatalogCreateProcess = async (createProcess: CreateProcess, op
   return htxFetch<adminCatalogCreateProcessResponse>(getAdminCatalogCreateProcessUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProcess)
+    ...jsonRequestOptions('POST', createProcess, options?.headers)
   }
 );}
 
@@ -4326,9 +4212,7 @@ export const adminCatalogSaveProcessContent = async (id: string,
   return htxFetch<adminCatalogSaveProcessContentResponse>(getAdminCatalogSaveProcessContentUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(saveProcessContent)
+    ...jsonRequestOptions('PUT', saveProcessContent, options?.headers)
   }
 );}
 
@@ -4930,9 +4814,7 @@ export const meSetLastRole = async (lastRoleInput: LastRoleInput, options?: Para
   return htxFetch<meSetLastRoleResponse>(getMeSetLastRoleUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(lastRoleInput)
+    ...jsonRequestOptions('PUT', lastRoleInput, options?.headers)
   }
 );}
 
@@ -5038,9 +4920,7 @@ export const htxProfileSave = async (htxProfileInput: HtxProfileInput, options?:
   return htxFetch<htxProfileSaveResponse>(getHtxProfileSaveUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(htxProfileInput)
+    ...jsonRequestOptions('PUT', htxProfileInput, options?.headers)
   }
 );}
 
@@ -5110,9 +4990,7 @@ export const htxProfileAcceptTerms = async (acceptTermsInput: AcceptTermsInput, 
   return htxFetch<htxProfileAcceptTermsResponse>(getHtxProfileAcceptTermsUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(acceptTermsInput)
+    ...jsonRequestOptions('POST', acceptTermsInput, options?.headers)
   }
 );}
 
@@ -5225,9 +5103,7 @@ export const notificationMarkRead = async (markReadInput: MarkReadInput, options
   return htxFetch<notificationMarkReadResponse>(getNotificationMarkReadUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(markReadInput)
+    ...jsonRequestOptions('POST', markReadInput, options?.headers)
   }
 );}
 
@@ -5462,9 +5338,7 @@ export const planCreate = async (planInput: PlanInput, options?: Parameters<type
   return htxFetch<planCreateResponse>(getPlanCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(planInput)
+    ...jsonRequestOptions('POST', planInput, options?.headers)
   }
 );}
 
@@ -5535,9 +5409,7 @@ export const planSaveSeason = async (id: string,
   return htxFetch<planSaveSeasonResponse>(getPlanSaveSeasonUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(htxSeasonInput)
+    ...jsonRequestOptions('PUT', htxSeasonInput, options?.headers)
   }
 );}
 
@@ -5809,9 +5681,7 @@ export const planUpdate = async (id: string,
   return htxFetch<planUpdateResponse>(getPlanUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(planInput)
+    ...jsonRequestOptions('PUT', planInput, options?.headers)
   }
 );}
 
@@ -5846,9 +5716,7 @@ export const planRemove = async (id: string,
   return htxFetch<planRemoveResponse>(getPlanRemoveUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -5883,9 +5751,7 @@ export const planClose = async (id: string,
   return htxFetch<planCloseResponse>(getPlanCloseUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -5919,9 +5785,7 @@ export const planSendProcessFeedback = async (processFeedbackInput: ProcessFeedb
   return htxFetch<planSendProcessFeedbackResponse>(getPlanSendProcessFeedbackUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(processFeedbackInput)
+    ...jsonRequestOptions('POST', processFeedbackInput, options?.headers)
   }
 );}
 
@@ -6077,9 +5941,7 @@ export const diaryConfirm = async (confirmSteps: ConfirmSteps, options?: Paramet
   return htxFetch<diaryConfirmResponse>(getDiaryConfirmUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(confirmSteps)
+    ...jsonRequestOptions('POST', confirmSteps, options?.headers)
   }
 );}
 
@@ -6150,9 +6012,7 @@ export const diaryUpdateStep = async (id: string,
   return htxFetch<diaryUpdateStepResponse>(getDiaryUpdateStepUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateDiaryStep)
+    ...jsonRequestOptions('PUT', updateDiaryStep, options?.headers)
   }
 );}
 
@@ -6187,9 +6047,7 @@ export const diaryUnconfirm = async (id: string,
   return htxFetch<diaryUnconfirmResponse>(getDiaryUnconfirmUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -6224,9 +6082,7 @@ export const diaryAddPhoto = async (id: string,
   return htxFetch<diaryAddPhotoResponse>(getDiaryAddPhotoUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(photoInput)
+    ...jsonRequestOptions('POST', photoInput, options?.headers)
   }
 );}
 
@@ -6261,9 +6117,7 @@ export const diaryPhotoUploadUrl = async (id: string,
   return htxFetch<diaryPhotoUploadUrlResponse>(getDiaryPhotoUploadUrlUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -6298,9 +6152,7 @@ export const diaryPhotoUploaded = async (id: string,
   return htxFetch<diaryPhotoUploadedResponse>(getDiaryPhotoUploadedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -6407,9 +6259,7 @@ export const harvestFinish = async (id: string,
   return htxFetch<harvestFinishResponse>(getHarvestFinishUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -6443,9 +6293,7 @@ export const harvestCreate = async (harvestInput: HarvestInput, options?: Parame
   return htxFetch<harvestCreateResponse>(getHarvestCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(harvestInput)
+    ...jsonRequestOptions('POST', harvestInput, options?.headers)
   }
 );}
 
@@ -6480,9 +6328,7 @@ export const harvestUpdate = async (id: string,
   return htxFetch<harvestUpdateResponse>(getHarvestUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(harvestInput)
+    ...jsonRequestOptions('PUT', harvestInput, options?.headers)
   }
 );}
 
@@ -6517,9 +6363,7 @@ export const harvestDelete = async (id: string,
   return htxFetch<harvestDeleteResponse>(getHarvestDeleteUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -6596,9 +6440,7 @@ export const serviceCreate = async (serviceInput: ServiceInput, options?: Parame
   return htxFetch<serviceCreateResponse>(getServiceCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(serviceInput)
+    ...jsonRequestOptions('POST', serviceInput, options?.headers)
   }
 );}
 
@@ -6705,9 +6547,7 @@ export const serviceUpdate = async (id: string,
   return htxFetch<serviceUpdateResponse>(getServiceUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(serviceInput)
+    ...jsonRequestOptions('PUT', serviceInput, options?.headers)
   }
 );}
 
@@ -6742,9 +6582,7 @@ export const serviceCancel = async (id: string,
   return htxFetch<serviceCancelResponse>(getServiceCancelUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cancelInput)
+    ...jsonRequestOptions('POST', cancelInput, options?.headers)
   }
 );}
 
@@ -6779,9 +6617,7 @@ export const serviceAddPayment = async (id: string,
   return htxFetch<serviceAddPaymentResponse>(getServiceAddPaymentUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(paymentInput)
+    ...jsonRequestOptions('POST', paymentInput, options?.headers)
   }
 );}
 
@@ -7030,9 +6866,7 @@ export const contractCreate = async (contractInput: ContractInput, options?: Par
   return htxFetch<contractCreateResponse>(getContractCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(contractInput)
+    ...jsonRequestOptions('POST', contractInput, options?.headers)
   }
 );}
 
@@ -7103,9 +6937,7 @@ export const contractUpdate = async (id: string,
   return htxFetch<contractUpdateResponse>(getContractUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(contractInput)
+    ...jsonRequestOptions('PUT', contractInput, options?.headers)
   }
 );}
 
@@ -7140,9 +6972,7 @@ export const contractSign = async (id: string,
   return htxFetch<contractSignResponse>(getContractSignUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(sellerSignInput)
+    ...jsonRequestOptions('POST', sellerSignInput, options?.headers)
   }
 );}
 
@@ -7177,9 +7007,7 @@ export const contractResend = async (id: string,
   return htxFetch<contractResendResponse>(getContractResendUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -7214,9 +7042,7 @@ export const contractComplete = async (id: string,
   return htxFetch<contractCompleteResponse>(getContractCompleteUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -7251,9 +7077,7 @@ export const contractAddPayment = async (id: string,
   return htxFetch<contractAddPaymentResponse>(getContractAddPaymentUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(paymentInput)
+    ...jsonRequestOptions('POST', paymentInput, options?.headers)
   }
 );}
 
@@ -7288,9 +7112,7 @@ export const contractCancel = async (id: string,
   return htxFetch<contractCancelResponse>(getContractCancelUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cancelInput)
+    ...jsonRequestOptions('POST', cancelInput, options?.headers)
   }
 );}
 
@@ -7361,9 +7183,7 @@ export const publicContractSendOtp = async (token: string,
   return htxFetch<publicContractSendOtpResponse>(getPublicContractSendOtpUrl(token),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -7398,9 +7218,7 @@ export const publicContractSign = async (token: string,
   return htxFetch<publicContractSignResponse>(getPublicContractSignUrl(token),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(buyerSignInput)
+    ...jsonRequestOptions('POST', buyerSignInput, options?.headers)
   }
 );}
 
@@ -7435,9 +7253,7 @@ export const publicContractConfirmCancel = async (token: string,
   return htxFetch<publicContractConfirmCancelResponse>(getPublicContractConfirmCancelUrl(token),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(buyerOtpInput)
+    ...jsonRequestOptions('POST', buyerOtpInput, options?.headers)
   }
 );}
 
@@ -7514,9 +7330,7 @@ export const collectionCreate = async (collectionInput: CollectionInput, options
   return htxFetch<collectionCreateResponse>(getCollectionCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(collectionInput)
+    ...jsonRequestOptions('POST', collectionInput, options?.headers)
   }
 );}
 
@@ -7625,9 +7439,7 @@ export const collectionConfirmStep = async (id: string,
   return htxFetch<collectionConfirmStepResponse>(getCollectionConfirmStepUrl(id,no),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(stepConfirmInput)
+    ...jsonRequestOptions('POST', stepConfirmInput, options?.headers)
   }
 );}
 
@@ -7697,9 +7509,7 @@ export const weighCreate = async (weighBatchInput: WeighBatchInput, options?: Pa
   return htxFetch<weighCreateResponse>(getWeighCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(weighBatchInput)
+    ...jsonRequestOptions('POST', weighBatchInput, options?.headers)
   }
 );}
 
@@ -7770,9 +7580,7 @@ export const weighAddSample = async (id: string,
   return htxFetch<weighAddSampleResponse>(getWeighAddSampleUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(weighSampleInput)
+    ...jsonRequestOptions('POST', weighSampleInput, options?.headers)
   }
 );}
 
@@ -7807,9 +7615,7 @@ export const weighAddPhoto = async (id: string,
   return htxFetch<weighAddPhotoResponse>(getWeighAddPhotoUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(photoInput)
+    ...jsonRequestOptions('POST', photoInput, options?.headers)
   }
 );}
 
@@ -7844,9 +7650,7 @@ export const weighReview = async (id: string,
   return htxFetch<weighReviewResponse>(getWeighReviewUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(weighReviewInput)
+    ...jsonRequestOptions('POST', weighReviewInput, options?.headers)
   }
 );}
 
@@ -7881,9 +7685,7 @@ export const weighSamplePhotoUploadUrl = async (id: string,
   return htxFetch<weighSamplePhotoUploadUrlResponse>(getWeighSamplePhotoUploadUrlUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -7918,9 +7720,7 @@ export const weighSamplePhotoUploaded = async (id: string,
   return htxFetch<weighSamplePhotoUploadedResponse>(getWeighSamplePhotoUploadedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -7955,9 +7755,7 @@ export const weighBatchPhotoUploadUrl = async (id: string,
   return htxFetch<weighBatchPhotoUploadUrlResponse>(getWeighBatchPhotoUploadUrlUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -7992,9 +7790,7 @@ export const weighBatchPhotoUploaded = async (id: string,
   return htxFetch<weighBatchPhotoUploadedResponse>(getWeighBatchPhotoUploadedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -8108,9 +7904,7 @@ export const qrCreate = async (id: string,
   return htxFetch<qrCreateResponse>(getQrCreateUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -8259,9 +8053,7 @@ export const linkCreate = async (linkInput: LinkInput, options?: Parameters<type
   return htxFetch<linkCreateResponse>(getLinkCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(linkInput)
+    ...jsonRequestOptions('POST', linkInput, options?.headers)
   }
 );}
 
@@ -8375,9 +8167,7 @@ export const linkDecide = async (id: string,
   return htxFetch<linkDecideResponse>(getLinkDecideUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(linkDecisionInput)
+    ...jsonRequestOptions('POST', linkDecisionInput, options?.headers)
   }
 );}
 
@@ -8499,9 +8289,7 @@ export const adminLinkCreate = async (adminLinkInput: AdminLinkInput, options?: 
   return htxFetch<adminLinkCreateResponse>(getAdminLinkCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(adminLinkInput)
+    ...jsonRequestOptions('POST', adminLinkInput, options?.headers)
   }
 );}
 
@@ -8572,9 +8360,7 @@ export const adminLinkDecide = async (id: string,
   return htxFetch<adminLinkDecideResponse>(getAdminLinkDecideUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(linkDecisionInput)
+    ...jsonRequestOptions('POST', linkDecisionInput, options?.headers)
   }
 );}
 
@@ -8609,9 +8395,7 @@ export const adminLinkRevoke = async (id: string,
   return htxFetch<adminLinkRevokeResponse>(getAdminLinkRevokeUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -8724,9 +8508,7 @@ export const taskCreate = async (taskInput: TaskInput, options?: Parameters<type
   return htxFetch<taskCreateResponse>(getTaskCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(taskInput)
+    ...jsonRequestOptions('POST', taskInput, options?.headers)
   }
 );}
 
@@ -8869,9 +8651,7 @@ export const taskUpdate = async (id: string,
   return htxFetch<taskUpdateResponse>(getTaskUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(taskInput)
+    ...jsonRequestOptions('PUT', taskInput, options?.headers)
   }
 );}
 
@@ -8906,9 +8686,7 @@ export const taskCancel = async (id: string,
   return htxFetch<taskCancelResponse>(getTaskCancelUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -8943,9 +8721,7 @@ export const taskReview = async (id: string,
   return htxFetch<taskReviewResponse>(getTaskReviewUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(taskReviewInput)
+    ...jsonRequestOptions('POST', taskReviewInput, options?.headers)
   }
 );}
 
@@ -8980,9 +8756,7 @@ export const taskReceive = async (id: string,
   return htxFetch<taskReceiveResponse>(getTaskReceiveUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -9017,9 +8791,7 @@ export const taskAddPhoto = async (id: string,
   return htxFetch<taskAddPhotoResponse>(getTaskAddPhotoUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(photoInput)
+    ...jsonRequestOptions('POST', photoInput, options?.headers)
   }
 );}
 
@@ -9054,9 +8826,7 @@ export const taskSubmit = async (id: string,
   return htxFetch<taskSubmitResponse>(getTaskSubmitUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(taskResultInput)
+    ...jsonRequestOptions('POST', taskResultInput, options?.headers)
   }
 );}
 
@@ -9091,9 +8861,7 @@ export const taskPhotoUploadUrl = async (id: string,
   return htxFetch<taskPhotoUploadUrlResponse>(getTaskPhotoUploadUrlUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -9128,9 +8896,7 @@ export const taskPhotoUploaded = async (id: string,
   return htxFetch<taskPhotoUploadedResponse>(getTaskPhotoUploadedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reasonInput)
+    ...jsonRequestOptions('POST', reasonInput, options?.headers)
   }
 );}
 
@@ -9804,9 +9570,7 @@ export const adminDataRequestReview = async (reviewRequestInput: ReviewRequestIn
   return htxFetch<adminDataRequestReviewResponse>(getAdminDataRequestReviewUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reviewRequestInput)
+    ...jsonRequestOptions('POST', reviewRequestInput, options?.headers)
   }
 );}
 
