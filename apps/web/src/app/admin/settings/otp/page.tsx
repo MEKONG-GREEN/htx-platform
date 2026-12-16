@@ -1,6 +1,7 @@
 import { adminSettingsOtpHistory } from '@htx/api-client';
 import { formatDateTime, vi } from '@htx/shared';
-import { Badge, Cell, Content, EmptyRow, PageTop, Row, Table, Toast } from '@/components/admin/ui';
+import { Badge, Cell, Content, EmptyRow, Row, Table, Toast } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { load } from '@/lib/admin';
 import { otpEnabled } from '../../accounts/data';
 import { OtpForm } from './otp-form';

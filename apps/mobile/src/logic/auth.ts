@@ -21,17 +21,8 @@ export function afterLogin(user: { mustChangePassword: boolean }): '/DoiMatKhau'
   return user.mustChangePassword ? '/DoiMatKhau' : '/ChonVaiTro';
 }
 
-/** Kiểm mật khẩu mới (FN-10 BR-01, ngoại lệ "Hai mật khẩu chưa giống nhau"). */
-export function checkNewPassword(
-  password: string,
-  confirm: string,
-): { password?: string; confirm?: string } {
-  const out: { password?: string; confirm?: string } = {};
-  if (password.length < 8 || !/\p{L}/u.test(password) || !/\d/.test(password))
-    out.password = vi.newPassword.weak;
-  if (confirm !== password) out.confirm = vi.newPassword.mismatch;
-  return out;
-}
+/** Kiểm mật khẩu mới: luật dùng chung với web Admin, đặt ở @htx/shared. */
+export { checkNewPassword } from '@htx/shared';
 
 /** OTP 6 số (FN-10 BR-02). */
 export function isOtp(s: string): boolean {

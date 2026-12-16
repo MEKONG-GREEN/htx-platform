@@ -88,3 +88,9 @@ export function normalizePhone(input: string): string {
 export function isMobilePhone(phone: string): boolean {
   return /^0(3[2-9]|5[25689]|7[06-9]|8[1-9]|9\d)\d{7}$/.test(phone);
 }
+
+/** Chữ trên ảnh đại diện: chữ cái đầu của tên gọi (từ cuối họ tên), viết hoa; họ tên trống thì trả chuỗi rỗng. */
+export function avatarInitial(fullName: string): string {
+  const last = fullName.trim().split(/\s+/).pop() ?? '';
+  return last.charAt(0).toLocaleUpperCase('vi');
+}

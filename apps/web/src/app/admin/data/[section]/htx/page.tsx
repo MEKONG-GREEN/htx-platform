@@ -14,13 +14,13 @@ import {
   Cell,
   Content,
   EmptyRow,
-  PageTop,
   Row,
   Spacer,
   TabLink,
   Table,
   Toolbar,
 } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { href, load } from '@/lib/admin';
 import { Filters } from '../../filters';
 import { viewCols } from '../../views';

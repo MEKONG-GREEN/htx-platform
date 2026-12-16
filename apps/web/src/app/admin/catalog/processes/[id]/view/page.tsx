@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiClientError, adminCatalogGetProcess } from '@htx/api-client';
 import { vi } from '@htx/shared';
-import { Content, PageTop } from '@/components/admin/ui';
+import { Content } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { load } from '@/lib/admin';
 import { ProcessView, inUseVersion } from '../../process-view';
 

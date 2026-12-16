@@ -21,3 +21,18 @@ export const ApiErrorSchema = z.object({
   message: z.string(),
   details: z.unknown().optional(),
 });
+
+/**
+ * Lỗi theo ô trong `details` của lỗi API (`[{ path, message }]`) thành bảng ô → câu lỗi. Mục sai dạng thì bỏ qua;
+ * `details` không phải mảng thì trả bảng rỗng.
+ */
+export function fieldErrors(details: unknown): Record<string, string> {
+  if (!Array.isArray(details)) return {};
+  const out: Record<string, string> = {};
+  for (const d of details as unknown[]) {
+    if (typeof d !== 'object' || d === null) continue;
+    const { path, message } = d as { path?: unknown; message?: unknown };
+    if (typeof path === 'string' && typeof message === 'string') out[path] = message;
+  }
+  return out;
+}

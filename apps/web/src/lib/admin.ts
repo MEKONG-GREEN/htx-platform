@@ -2,8 +2,9 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApiClientError } from '@htx/api-client';
-import { vi } from '@htx/shared';
+import { fieldErrors, vi } from '@htx/shared';
 import { ACCESS_COOKIE, REFRESH_COOKIE, authHeaders } from './api';
+import { NEW_PASSWORD_PATH } from './session';
 
 /** Lỗi trả về form: câu theo trường (path của API, ví dụ "seasons[1].startsOn") và câu chung. */
 export interface FormState {
@@ -30,22 +31,26 @@ export async function load<T>(
   try {
     return (await call(opts)).data;
   } catch (err) {
-    if (err instanceof ApiClientError && err.status === 401) redirect('/admin/login');
+    authRedirect(err);
     throw err;
   }
+}
+
+/**
+ * Lỗi API cần chuyển trang: 401 về đăng nhập; PASSWORD_CHANGE_REQUIRED (tài khoản còn dùng mật khẩu tạm, FN-09 AC-03)
+ * sang đặt mật khẩu mới, không báo "Không kết nối được máy chủ". Lỗi khác không làm gì, nơi gọi tự xử lý.
+ */
+export function authRedirect(err: unknown): void {
+  if (!(err instanceof ApiClientError)) return;
+  if (err.status === 401) redirect('/admin/login');
+  if (err.code === 'PASSWORD_CHANGE_REQUIRED') redirect(NEW_PASSWORD_PATH);
 }
 
 /** Đổi lỗi API thành trạng thái form. Lỗi khác ApiClientError ném tiếp để Next hiện trang lỗi. */
 export function formError(err: unknown): FormState {
   if (!(err instanceof ApiClientError)) throw err;
-  if (err.status === 401) redirect('/admin/login');
-  const errors: Record<string, string> = {};
-  if (Array.isArray(err.details)) {
-    for (const d of err.details as { path?: unknown; message?: unknown }[]) {
-      if (typeof d.path === 'string' && typeof d.message === 'string') errors[d.path] = d.message;
-    }
-  }
-  return { errors, message: err.message || vi.error.INTERNAL_ERROR };
+  authRedirect(err);
+  return { errors: fieldErrors(err.details), message: err.message || vi.error.INTERNAL_ERROR };
 }
 
 /** Gọi API ghi; thành công thì chuyển về `next`, lỗi thì trả trạng thái form. */

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { ApiClientError, authLogin, authLogout, authRefresh } from '@htx/api-client';
 import { LoginRequestSchema, vi } from '@htx/shared';
 import { ACCESS_COOKIE, REFRESH_COOKIE, authHeaders } from '@/lib/api';
-import { sessionCookies } from '@/lib/session';
+import { NEW_PASSWORD_PATH, USER_COOKIE, sessionCookies } from '@/lib/session';
 
 export interface LoginState {
   error?: string;
@@ -24,15 +24,18 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   if (!parsed.success)
     return { error: parsed.error.issues[0]?.message ?? vi.error.VALIDATION_FAILED, phone };
 
+  let mustChange: boolean;
   try {
     const { data } = await authLogin(parsed.data);
     const jar = await cookies();
     for (const c of sessionCookies(data)) jar.set(c);
+    mustChange = data.user.mustChangePassword;
   } catch (err) {
     if (err instanceof ApiClientError) return { error: err.message, phone };
     return { error: vi.error.INTERNAL_ERROR, phone };
   }
-  redirect('/admin');
+  // Đăng nhập bằng mật khẩu tạm gửi qua email: đặt mật khẩu mới trước (FN-09 B3, AC-03).
+  redirect(mustChange ? NEW_PASSWORD_PATH : '/admin');
 }
 
 export async function logoutAction(): Promise<void> {
@@ -45,6 +48,7 @@ export async function logoutAction(): Promise<void> {
   }
   jar.delete(ACCESS_COOKIE);
   jar.delete(REFRESH_COOKIE);
+  jar.delete(USER_COOKIE);
   redirect('/admin/login');
 }
 

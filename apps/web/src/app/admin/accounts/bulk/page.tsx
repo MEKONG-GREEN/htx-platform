@@ -1,5 +1,6 @@
 import { vi } from '@htx/shared';
-import { Content, PageTop } from '@/components/admin/ui';
+import { Content } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { otpEnabled } from '../data';
 import { BulkForm } from './bulk-form';
 

@@ -38,3 +38,31 @@ export function createRefreshDeduper<T>(
     return promise;
   };
 }
+
+/** Người đăng nhập trên web Admin, lưu trong cookie để hiện ô người dùng và biết có phải đổi mật khẩu tạm không. */
+export interface SessionUser {
+  fullName: string;
+  isPlatformAdmin: boolean;
+  /** Thiếu (cookie tạo trước khi có cờ này) là chưa biết: không suy ra "không phải đổi". */
+  mustChangePassword?: boolean;
+}
+
+/**
+ * Đọc cookie người dùng của web Admin. Thiếu hoặc sai dạng (phiên đăng nhập trước khi có cookie này, cookie bị sửa)
+ * thì trả null. Chỉ dùng để hiển thị và điều hướng; quyền luôn do API kiểm.
+ */
+export function parseSessionUser(raw: string | undefined): SessionUser | null {
+  if (!raw) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof v !== 'object' || v === null) return null;
+  const { fullName, isPlatformAdmin, mustChangePassword } = v as Record<string, unknown>;
+  if (typeof fullName !== 'string' || typeof isPlatformAdmin !== 'boolean') return null;
+  return typeof mustChangePassword === 'boolean'
+    ? { fullName, isPlatformAdmin, mustChangePassword }
+    : { fullName, isPlatformAdmin };
+}
