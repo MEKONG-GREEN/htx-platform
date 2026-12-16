@@ -36,3 +36,12 @@ export function fieldErrors(details: unknown): Record<string, string> {
   }
   return out;
 }
+
+/**
+ * Đặt mật khẩu mới bằng mật khẩu tạm mà API đòi mật khẩu hiện tại (lỗi ở ô `currentPassword`): đã quá thời gian được bỏ
+ * qua mật khẩu hiện tại (TempPasswordWindow, 30 phút sau lần đăng nhập). Màn đặt mật khẩu mới không có ô này, người dùng
+ * phải đăng nhập lại bằng mật khẩu tạm.
+ */
+export function tempLoginExpired(details: unknown): boolean {
+  return fieldErrors(details).currentPassword !== undefined;
+}

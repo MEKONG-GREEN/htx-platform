@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldErrors } from './errors.js';
+import { fieldErrors, tempLoginExpired } from './errors.js';
 
 describe('fieldErrors', () => {
   it('đổi details của API thành bảng ô → câu lỗi', () => {
@@ -20,5 +20,18 @@ describe('fieldErrors', () => {
   it('trả bảng rỗng khi details không phải mảng', () => {
     expect(fieldErrors(undefined)).toEqual({});
     expect(fieldErrors({ path: 'a', message: 'b' })).toEqual({});
+  });
+});
+
+describe('tempLoginExpired', () => {
+  it('đúng khi API đòi mật khẩu hiện tại (quá 30 phút sau khi đăng nhập bằng mật khẩu tạm)', () => {
+    expect(
+      tempLoginExpired([{ path: 'currentPassword', message: 'Chưa nhập mật khẩu hiện tại' }]),
+    ).toBe(true);
+  });
+
+  it('sai với lỗi ở ô mật khẩu mới hoặc details không phải mảng', () => {
+    expect(tempLoginExpired([{ path: 'newPassword', message: 'Mật khẩu yếu' }])).toBe(false);
+    expect(tempLoginExpired(undefined)).toBe(false);
   });
 });

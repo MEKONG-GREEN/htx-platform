@@ -3,9 +3,10 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApiClientError, authChangePassword } from '@htx/api-client';
-import { checkNewPassword, fieldErrors, vi } from '@htx/shared';
+import { checkNewPassword, fieldErrors, tempLoginExpired, vi } from '@htx/shared';
 import { ACCESS_COOKIE, authHeaders } from '@/lib/api';
-import { sessionCookies } from '@/lib/session';
+import { TEMP_EXPIRED_LOGIN_PATH, sessionCookies } from '@/lib/session';
+import { endSession } from '@/lib/sign-out';
 
 export interface NewPasswordState {
   password?: string;
@@ -40,6 +41,12 @@ export async function newPasswordAction(
   } catch (err) {
     if (!(err instanceof ApiClientError)) return { form: vi.form.offline };
     if (err.status === 401) redirect('/admin/login');
+    // Quá 30 phút sau khi đăng nhập bằng mật khẩu tạm: API đòi mật khẩu hiện tại mà màn này không có ô đó. Kết thúc
+    // phiên, về đăng nhập kèm lời nhắc, thay vì để người dùng kẹt ở đây với câu lỗi chung.
+    if (tempLoginExpired(err.details)) {
+      await endSession();
+      redirect(TEMP_EXPIRED_LOGIN_PATH);
+    }
     // Lỗi ô mật khẩu mới từ API (vd trùng mật khẩu tạm) hiện dưới ô đó.
     const field = fieldErrors(err.details).newPassword;
     return field ? { password: field } : { form: err.message };

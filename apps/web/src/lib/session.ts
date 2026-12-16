@@ -12,6 +12,10 @@ export const USER_COOKIE = 'htx_user';
 /** Màn đặt mật khẩu mới khi đăng nhập bằng mật khẩu tạm (FN-09 B3, AC-03). */
 export const NEW_PASSWORD_PATH = '/admin/login/new-password';
 
+/** Trang đăng nhập kèm lời nhắc: quá thời gian đặt mật khẩu mới bằng mật khẩu tạm, phải đăng nhập lại. */
+export const TEMP_EXPIRED_REASON = 'temp-expired';
+export const TEMP_EXPIRED_LOGIN_PATH = `/admin/login?reason=${TEMP_EXPIRED_REASON}`;
+
 /** Refresh token sống 30 ngày ở API (API_REFRESH_TOKEN_TTL_DAYS); cookie giữ cùng thời hạn. */
 const REFRESH_MAX_AGE = 30 * 86_400;
 
