@@ -971,6 +971,9 @@ export const vi = {
     mismatch: 'Hai mật khẩu chưa giống nhau',
     weak: 'Mật khẩu cần ít nhất 8 ký tự, có cả chữ và số',
     save: 'Lưu mật khẩu',
+    // Web Admin: quá 30 phút sau khi đăng nhập bằng mật khẩu tạm (TempPasswordWindow) thì phải đăng nhập lại.
+    expired:
+      'Đã quá 30 phút từ lúc đăng nhập bằng mật khẩu tạm. Đăng nhập lại bằng mật khẩu tạm để đặt mật khẩu mới.',
     doneTitle: 'Đã đổi mật khẩu',
     loginWith: 'Đăng nhập bằng',
     doneNext1: 'Dùng mật khẩu mới cho lần đăng nhập sau',

@@ -1,9 +1,13 @@
 import Image from 'next/image';
 import { vi } from '@htx/shared';
+import { TEMP_EXPIRED_REASON } from '@/lib/session';
 import { LoginForm } from './login-form';
 
 /** Đăng nhập Admin: ảnh ruộng lúa phủ tối, logo Mekong Green trắng như màn đăng nhập mobile (thiết kế Main). */
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: PageProps<'/admin/login'>) {
+  // Bị đưa về từ màn đặt mật khẩu mới vì quá 30 phút sau khi đăng nhập bằng mật khẩu tạm.
+  const { reason } = await searchParams;
+  const notice = reason === TEMP_EXPIRED_REASON ? vi.newPassword.expired : undefined;
   return (
     <main className="flex min-h-screen flex-1">
       <section className="relative hidden flex-1 overflow-hidden lg:flex">
@@ -51,7 +55,7 @@ export default function LoginPage() {
           </h1>
           <p className="mt-2 text-center text-sm text-text-muted">{vi.auth.adminSub}</p>
           <div className="mt-8 w-full rounded-xl border border-border bg-surface p-7 shadow-sm">
-            <LoginForm />
+            <LoginForm notice={notice} />
           </div>
         </div>
       </section>
