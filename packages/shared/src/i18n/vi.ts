@@ -100,6 +100,9 @@ export const vi = {
   // Web Admin: danh mục dùng chung (FN-01..FN-05). Chữ theo thiết kế màn Web*.
   admin: {
     appName: 'App HTX · Quản trị',
+    // Ô người dùng góc trên bên phải: bấm mở menu có Đăng xuất.
+    userMenu: 'Tài khoản của bạn',
+    userFallback: 'Tài khoản',
     breadcrumb: 'Đường dẫn',
     company: 'Mekong Green',
     navCatalog: 'Danh mục dùng chung',

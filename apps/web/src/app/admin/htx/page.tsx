@@ -14,7 +14,6 @@ import {
   Content,
   Drawer,
   EmptyRow,
-  PageTop,
   Pager,
   Row,
   SearchBox,
@@ -24,6 +23,7 @@ import {
   Toast,
   Toolbar,
 } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { href, load } from '@/lib/admin';
 import { WebSuaHTX, WebThemHTX } from './htx-form';
 

@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
-import { ApiClientError, authMemberships } from '@htx/api-client';
+import { authMemberships } from '@htx/api-client';
 import { MODULES, vi } from '@htx/shared';
-import { adminAuth } from '@/lib/admin';
+import { adminAuth, authRedirect } from '@/lib/admin';
 import { logoutAction } from './login/actions';
 
 export default async function AdminHome() {
@@ -11,7 +11,7 @@ export default async function AdminHome() {
   try {
     memberships = (await authMemberships(auth)).data;
   } catch (err) {
-    if (err instanceof ApiClientError && err.status === 401) redirect('/admin/login');
+    authRedirect(err);
     throw err;
   }
   // Admin hệ thống không thuộc HTX nào: vào Bảng điều khiển (WebTongQuan).

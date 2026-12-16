@@ -1,7 +1,8 @@
 import { adminDataDashboard } from '@htx/api-client';
 import { formatArea, vi } from '@htx/shared';
 import { Activities, Bars, Kpis, Panel } from '@/components/admin/dash';
-import { Content, PageTop } from '@/components/admin/ui';
+import { Content } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { load } from '@/lib/admin';
 
 const t = vi.adminData;

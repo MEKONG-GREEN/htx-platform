@@ -18,3 +18,4 @@ Không sửa ADR đã chấp nhận; đổi ý thì viết ADR mới và đánh 
 | [0011](0011-quan-tri-htx-va-tai-khoan.md)  | Admin quản lý HTX và tài khoản                        | Đề xuất                                      |
 | [0012](0012-job-nhac-viec-trong-api.md)    | Job nhắc hạn việc chạy trong tiến trình API           | Chấp nhận                                    |
 | [0013](0013-vat-nuoi-bang-rieng.md)        | Vật nuôi bảng riêng, kế hoạch cây trồng hoặc vật nuôi | Chấp nhận                                    |
+| [0014](0014-e2e-web-playwright.md)         | E2E trình duyệt cho web Admin bằng Playwright         | Chấp nhận                                    |
