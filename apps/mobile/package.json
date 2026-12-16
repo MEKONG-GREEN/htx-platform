@@ -7,7 +7,7 @@
     "@htx/api-client": "workspace:*",
     "@htx/shared": "workspace:*",
     "@htx/ui-tokens": "workspace:*",
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
