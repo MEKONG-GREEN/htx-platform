@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createRefreshDeduper, refreshRejected } from './session';
+import { createRefreshDeduper, parseSessionUser, refreshRejected } from './session';
 
 describe('refreshRejected', () => {
   it('xóa phiên khi API từ chối refresh token', () => {
@@ -58,5 +58,36 @@ describe('createRefreshDeduper', () => {
     expect(await dedupe('rt-1', ok)).toBe('cap-moi');
     expect(await dedupe('rt-2', ok)).toBe('cap-moi');
     expect(ok).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('parseSessionUser', () => {
+  it('đọc cookie người dùng hợp lệ', () => {
+    const raw = JSON.stringify({
+      fullName: 'Trần Thị Mai',
+      isPlatformAdmin: true,
+      mustChangePassword: true,
+    });
+    expect(parseSessionUser(raw)).toEqual({
+      fullName: 'Trần Thị Mai',
+      isPlatformAdmin: true,
+      mustChangePassword: true,
+    });
+  });
+
+  it('cookie cũ chưa có mustChangePassword thì để trống (chưa biết)', () => {
+    const raw = JSON.stringify({ fullName: 'Mai', isPlatformAdmin: false });
+    expect(parseSessionUser(raw)).toEqual({ fullName: 'Mai', isPlatformAdmin: false });
+  });
+
+  it.each([
+    ['thiếu cookie', undefined],
+    ['chuỗi rỗng', ''],
+    ['không phải JSON', 'abc{'],
+    ['không phải object', '42'],
+    ['sai kiểu tên', JSON.stringify({ fullName: 1, isPlatformAdmin: true })],
+    ['thiếu vai trò', JSON.stringify({ fullName: 'Mai' })],
+  ])('trả null khi %s', (_, raw) => {
+    expect(parseSessionUser(raw)).toBeNull();
   });
 });

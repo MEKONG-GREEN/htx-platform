@@ -30,6 +30,8 @@ export default tseslint.config(
       '**/.expo/**',
       '**/.turbo/**',
       '**/coverage/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
       '**/generated/**',
       '**/next-env.d.ts',
       '**/expo-env.d.ts',

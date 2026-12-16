@@ -13,7 +13,6 @@ import {
   Content,
   Drawer,
   EmptyRow,
-  PageTop,
   Row,
   Spacer,
   TabLink,
@@ -21,6 +20,7 @@ import {
   Toast,
   Toolbar,
 } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { AutoForm } from '@/components/admin/auto-form';
 import { href, load, queryString } from '@/lib/admin';
 import { ByproductForm, ParamsForm, PriceForm } from './byproduct-forms';

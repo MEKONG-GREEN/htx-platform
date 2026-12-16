@@ -7,7 +7,8 @@ import {
   adminCatalogListMaterials,
 } from '@htx/api-client';
 import { isMaterialGroupAllowed, vi } from '@htx/shared';
-import { Content, PageTop, Toast } from '@/components/admin/ui';
+import { Content, Toast } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { dangerButton } from '@/components/admin/form';
 import { load } from '@/lib/admin';
 import { closeProcess } from '../actions';

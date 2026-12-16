@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  avatarInitial,
   formatArea,
   isMobilePhone,
   formatDate,
@@ -81,5 +82,19 @@ describe('todayVn', () => {
   it('dạng yyyy-MM-dd có số 0 đứng đầu', () => {
     expect(todayVn(new Date('2026-01-02T03:00:00Z'))).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(todayVn(new Date('2026-01-02T03:00:00Z'))).toBe('2026-01-02');
+  });
+});
+
+describe('avatarInitial', () => {
+  it('lấy chữ đầu của tên gọi (từ cuối họ tên)', () => {
+    expect(avatarInitial('Trần Thị Mai')).toBe('M');
+  });
+
+  it('viết hoa chữ có dấu và bỏ khoảng trắng thừa', () => {
+    expect(avatarInitial('  phan văn  đức ')).toBe('Đ');
+  });
+
+  it('trả chuỗi rỗng khi họ tên trống', () => {
+    expect(avatarInitial('   ')).toBe('');
   });
 });

@@ -15,7 +15,6 @@ import {
   Cell,
   Content,
   EmptyRow,
-  PageTop,
   Pager,
   Row,
   SearchBox,
@@ -25,6 +24,7 @@ import {
   Toast,
   Toolbar,
 } from '@/components/admin/ui';
+import { PageTop } from '@/components/admin/page-top';
 import { href, load, queryString } from '@/lib/admin';
 import { StepDrawer } from '../step-drawer';
 import { type FilterField, Filters, type Option } from '../filters';

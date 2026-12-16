@@ -7,6 +7,8 @@ dist/
 .expo/
 .turbo/
 coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
 
 # generated code (sinh lại bằng pnpm db:generate / pnpm api:gen)
