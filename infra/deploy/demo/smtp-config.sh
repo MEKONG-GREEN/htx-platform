@@ -84,7 +84,41 @@ from_address() {
   printf '%s' "$v"
 }
 
-valid_email() { [[ "$1" =~ ^[^[:space:]@\<\>\"]+@[^[:space:]@\<\>\"]+\.[^[:space:]@\<\>\"]+$ ]]; }
+# Các hàm dưới so khớp ở locale C: chỉ nhận ASCII. Ở locale UTF-8, một byte UTF-8 dở dang (bộ gõ tiếng Việt xóa lùi chữ
+# có dấu, phím mũi tên) không hiện trên màn hình nhưng làm giá trị sai.
+
+# is_ascii VALUE: chỉ gồm ký tự ASCII in được.
+is_ascii() {
+  local LC_ALL=C
+  [[ $1 =~ ^[[:print:]]*$ ]]
+}
+
+# has_control VALUE: có ký tự điều khiển (phím mũi tên, xóa lùi do bộ gõ gửi vào).
+has_control() {
+  local LC_ALL=C
+  [[ $1 =~ [[:cntrl:]] ]]
+}
+
+# shown VALUE: in giá trị; có ký tự ẩn hoặc không phải ASCII thì in dạng $'...' để thấy được.
+shown() { if is_ascii "$1"; then printf '%s' "$1"; else printf '%q' "$1"; fi; }
+
+valid_email() {
+  local LC_ALL=C re='^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$'
+  [[ $1 =~ $re ]]
+}
+
+# valid_host: tên máy hoặc IPv4, không có https://, dấu /, cổng.
+valid_host() {
+  local LC_ALL=C re='^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$'
+  [[ $1 =~ $re ]]
+}
+
+# normalize_host: bỏ phần thừa khi dán cả địa chỉ web ("https://mail.vd.vn/" → "mail.vd.vn").
+normalize_host() {
+  local v=$1
+  v=${v#*://} v=${v%%/*}
+  printf '%s' "$v"
+}
 
 # validate HOST PORT FROM USER PASS: in lỗi và cảnh báo, trả 1 khi có lỗi (API sẽ không khởi động hoặc không gửi được).
 validate() {
@@ -102,6 +136,9 @@ validate() {
   if is_local_host "$host"; then
     err "SMTP_HOST=$host: api chạy trong container, localhost là chính container api, không phải máy chủ"
     bad=1
+  elif ! valid_host "$host"; then
+    err "SMTP_HOST=$(shown "$host"): chỉ ghi tên máy chủ, ví dụ smtp.ten-mien.vn (không có https://, dấu /, cổng)"
+    bad=1
   fi
   if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
     err "SMTP_PORT=$port: phải là số cổng 1–65535"
@@ -114,7 +151,18 @@ validate() {
     err "SMTP_FROM trống: bắt buộc khi có SMTP_HOST, dạng \"App HTX <no-reply@ten-mien>\""
     bad=1
   elif ! valid_email "$(from_address "$from")"; then
-    err "SMTP_FROM=$from: không đúng dạng \"Tên <dia-chi@ten-mien>\" hoặc dia-chi@ten-mien"
+    err "SMTP_FROM=$(shown "$from"): không đúng dạng \"Tên <dia-chi@ten-mien>\" hoặc dia-chi@ten-mien"
+    bad=1
+  elif has_control "$from"; then
+    err "SMTP_FROM=$(shown "$from"): có ký tự ẩn (bộ gõ tiếng Việt, phím mũi tên): nhập lại"
+    bad=1
+  fi
+  if [ -n "$user" ] && ! is_ascii "$user"; then
+    err "SMTP_USERNAME=$(shown "$user"): có ký tự ẩn hoặc chữ có dấu: tắt bộ gõ tiếng Việt rồi nhập lại"
+    bad=1
+  fi
+  if has_control "$pass"; then
+    err "SMTP_PASSWORD có ký tự ẩn (bộ gõ tiếng Việt, phím mũi tên): tắt bộ gõ rồi nhập lại"
     bad=1
   fi
   if [ -n "$user" ] && [ -z "$pass" ]; then
@@ -279,13 +327,20 @@ configure() {
   bold "Nhập cấu hình SMTP (Enter để giữ giá trị trong ngoặc vuông)"
   info "Ví dụ: Google Workspace smtp.gmail.com:587 (dùng App Password), Amazon SES email-smtp.<vùng>.amazonaws.com:587,"
   info "Mailgun smtp.mailgun.org:587. Nhà cung cấp do Dev Lead chọn (BRD Mục IX)."
+  info "Nên tắt bộ gõ tiếng Việt (Unikey, EVKey) khi nhập."
   # cur VALUE: "[VALUE] " khi có giá trị, để trống thì không hiện ngoặc (Enter không điền gì).
   cur() { [ -n "$1" ] && printf '[%s] ' "$1"; true; }
   while true; do
-    read -r -p "  SMTP_HOST $(cur "$host"): " v && host=${v:-$host}
-    read -r -p "  SMTP_PORT [${port:-587}]: " v && port=${v:-${port:-587}}
-    read -r -p "  SMTP_FROM $(cur "$from")(ví dụ: App HTX <no-reply@ten-mien>): " v && from=${v:-$from}
-    read -r -p "  SMTP_USERNAME $(cur "$user")(gõ - để bỏ trống): " v && user=${v:-$user}
+    # -e: đọc bằng readline, nên phím mũi tên, xóa lùi chữ có dấu, dán đều chạy đúng.
+    read -e -r -p "  SMTP_HOST $(cur "$host")(tên máy, ví dụ smtp.ten-mien.vn): " v && host=${v:-$host}
+    v=$(normalize_host "$host")
+    if [ "$v" != "$host" ]; then
+      info "SMTP_HOST chỉ cần tên máy: dùng $v"
+      host=$v
+    fi
+    read -e -r -p "  SMTP_PORT [${port:-587}]: " v && port=${v:-${port:-587}}
+    read -e -r -p "  SMTP_FROM $(cur "$from")(ví dụ: App HTX <no-reply@ten-mien>): " v && from=${v:-$from}
+    read -e -r -p "  SMTP_USERNAME $(cur "$user")(gõ - để bỏ trống): " v && user=${v:-$user}
     [ "$user" = - ] && user='' pass=''
     if [ -n "$user" ]; then
       local hint='trống'
@@ -302,9 +357,12 @@ configure() {
   done
 
   bold "Gửi email thử trước khi lưu"
-  read -r -p "  → Địa chỉ nhận email thử (Enter để bỏ qua): " to
+  while true; do
+    read -e -r -p "  → Địa chỉ nhận email thử (Enter để bỏ qua): " to || to=''
+    if [ -z "$to" ] || valid_email "$to"; then break; fi
+    err "Địa chỉ $(shown "$to") không hợp lệ (có ký tự ẩn thì tắt bộ gõ tiếng Việt rồi gõ lại)."
+  done
   if [ -n "$to" ]; then
-    valid_email "$to" || fail "Địa chỉ $to không hợp lệ. Chưa lưu gì."
     if ! send_test "$host" "$port" "$from" "$user" "$pass" "$to"; then
       yes_no "Gửi thử lỗi. Vẫn lưu cấu hình này?" n || fail "Chưa lưu gì."
     fi
@@ -364,7 +422,7 @@ main() {
       ;;
     --test)
       local to=${2:-}
-      if [ -z "$to" ] || ! valid_email "$to"; then fail "Cần địa chỉ nhận hợp lệ: --test <email>"; fi
+      if [ -z "$to" ] || ! valid_email "$to"; then fail "Cần địa chỉ nhận hợp lệ: --test <email> (đang là: $(shown "$to"))"; fi
       [ "$usable" = 1 ] || fail "Cấu hình chưa đủ: chạy không tham số để cấu hình."
       bold "Gửi email thử"
       send_test "$host" "${port:-587}" "$from" "$user" "$pass" "$to"
