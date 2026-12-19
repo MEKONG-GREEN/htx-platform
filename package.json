@@ -35,9 +35,9 @@
     "globals": "^17.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
-    "prettier": "^3.10.2",
-    "turbo": "^2.11.14",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.16",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   }
 }
