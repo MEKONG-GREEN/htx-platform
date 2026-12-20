@@ -86,4 +86,8 @@ của cán bộ HTX.
 3. Số build (`versionCode`, `buildNumber`) do EAS tự tăng (`appVersionSource: remote`, `autoIncrement`). Phiên bản
    người dùng thấy (`version`) đổi trong `app.json`.
 
+Các package dùng chung (`@htx/api-client`, `@htx/shared`, `@htx/ui-tokens`) dùng code đã build trong `dist/`, thư mục
+này không có trong git nên EAS không nhận được. Script `eas-build-post-install` trong `apps/mobile/package.json` build
+chúng trên server EAS sau bước cài thư viện; thiếu bước này thì build lỗi ở phase Bundle JavaScript.
+
 Khoá ký app do EAS quản lý. Không commit khoá ký, tệp service account hay `.env`.
