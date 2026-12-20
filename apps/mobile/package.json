@@ -47,7 +47,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "export:check": "expo export --platform android --output-dir dist",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eas-build-post-install": "pnpm --filter \"@htx/mobile^...\" run build"
   },
   "private": true
 }

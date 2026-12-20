@@ -45,6 +45,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2cab38f0-267d-4ec7-9be4-39d9ca2e7258"
+      }
+    },
+    "owner": "mekonggreen"
   }
 }
