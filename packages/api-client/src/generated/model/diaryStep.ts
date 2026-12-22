@@ -13,6 +13,8 @@ import type { SuggestedMaterial } from './suggestedMaterial';
 
 export interface DiaryStep {
   id: string;
+  /** Lần sửa gần nhất trên máy chủ; app gửi lại làm baseUpdatedAt khi sửa, bỏ xác nhận bước */
+  updatedAt: string;
   planId: string;
   /** Số bước (1..N) */
   position: number;

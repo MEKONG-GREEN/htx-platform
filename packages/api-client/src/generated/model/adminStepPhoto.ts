@@ -9,6 +9,6 @@
 export interface AdminStepPhoto {
   id: string;
   takenAt: string;
-  /** Link xem ảnh có hạn; không có khi chưa cấu hình kho ảnh */
+  /** Link xem ảnh có hạn; không có khi ảnh chưa tải lên kho hoặc chưa cấu hình kho ảnh */
   url?: string;
 }

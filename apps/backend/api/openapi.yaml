@@ -7201,6 +7201,7 @@ components:
         - MODULE_DISABLED
         - NOT_FOUND
         - CONFLICT
+        - EDITED_BY_OTHER
         - IDEMPOTENCY_KEY_REQUIRED
         - PASSWORD_CHANGE_REQUIRED
         - OTP_INVALID
@@ -9217,10 +9218,38 @@ components:
     DiaryStepStatus:
       type: string
       enum: [pending, confirmed]
+    EditedByOther:
+      type: object
+      description: >-
+        details của lỗi EDITED_BY_OTHER: bản ghi đã được người khác sửa (hoặc xóa) trên máy chủ sau lần app tải về.
+        Máy chủ giữ bản của mình; app báo người dùng xem lại.
+      required: [entity, entityId, updatedAt, deleted]
+      additionalProperties: false
+      properties:
+        entity:
+          type: string
+          enum: [diary_step, harvest_batch]
+        entityId:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+        updatedByName:
+          type: string
+        deleted:
+          type: boolean
+          description: Bản ghi đã bị xóa trên máy chủ
     ReasonInput:
       type: object
       additionalProperties: false
       properties:
+        baseUpdatedAt:
+          type: string
+          format: date-time
+          description: >-
+            updatedAt của bản app đã tải về. Bản trên máy chủ đã được người khác sửa sau mốc này thì giữ bản máy chủ,
+            trả EDITED_BY_OTHER. Bắt buộc khi bỏ xác nhận bước nhật ký, xóa đợt thu (BRD yêu cầu phi chức năng: làm việc khi mất mạng).
         reason:
           type: string
           maxLength: 500
@@ -9756,12 +9785,17 @@ components:
           machines,
           photoCount,
           adjustedAfterClose,
+          updatedAt,
         ]
       additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+          description: Lần sửa gần nhất trên máy chủ; app gửi lại làm baseUpdatedAt khi sửa, bỏ xác nhận bước
         planId:
           type: string
           format: uuid
@@ -9921,9 +9955,15 @@ components:
           $ref: '#/components/schemas/DiaryStep'
     UpdateDiaryStep:
       type: object
-      required: [doneOn, areaHa, materials, machines, deviation]
+      required: [doneOn, areaHa, materials, machines, deviation, baseUpdatedAt]
       additionalProperties: false
       properties:
+        baseUpdatedAt:
+          type: string
+          format: date-time
+          description: >-
+            updatedAt của bản app đã tải về. Bản trên máy chủ đã được người khác sửa sau mốc này thì giữ bản máy chủ,
+            trả EDITED_BY_OTHER (BRD yêu cầu phi chức năng: làm việc khi mất mạng).
         doneOn:
           type: string
           format: date
@@ -9986,12 +10026,17 @@ components:
           createdByName,
           createdAt,
           adjustedAfterClose,
+          updatedAt,
         ]
       additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+          description: Lần sửa gần nhất trên máy chủ; app gửi lại làm baseUpdatedAt khi sửa, xóa đợt thu
         planId:
           type: string
           format: uuid
@@ -10028,6 +10073,12 @@ components:
       required: [harvestedOn, quantity, machines]
       additionalProperties: false
       properties:
+        baseUpdatedAt:
+          type: string
+          format: date-time
+          description: >-
+            updatedAt của bản app đã tải về. Bản trên máy chủ đã được người khác sửa sau mốc này thì giữ bản máy chủ,
+            trả EDITED_BY_OTHER. Bắt buộc khi sửa, bỏ qua khi tạo (BRD yêu cầu phi chức năng: làm việc khi mất mạng).
         id:
           type: string
           format: uuid
@@ -13085,7 +13136,7 @@ components:
           format: date-time
         url:
           type: string
-          description: Link xem ảnh có hạn; không có khi chưa cấu hình kho ảnh
+          description: Link xem ảnh có hạn; không có khi ảnh chưa tải lên kho hoặc chưa cấu hình kho ảnh
     ReviewRequest:
       type: object
       required: [id, htxId, entity, entityId, note, createdByName, createdAt]

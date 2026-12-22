@@ -152,6 +152,8 @@ export * from './diaryStepList';
 export * from './diaryStepStatus';
 export * from './diaryWeek';
 export * from './diaryWorkInput';
+export * from './editedByOther';
+export * from './editedByOtherEntity';
 export * from './errorCode';
 export * from './farmingStage';
 export * from './feedback';

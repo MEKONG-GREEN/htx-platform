@@ -41,7 +41,7 @@ type Service interface {
 	Confirm(ctx context.Context, htxID uuid.UUID, actor Actor, in api.ConfirmSteps) (api.ConfirmResult, error)
 	Step(ctx context.Context, htxID, id uuid.UUID) (api.DiaryStepDetail, error)
 	UpdateStep(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.UpdateDiaryStep) (api.DiaryStep, error)
-	Unconfirm(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, reason *string) (api.DiaryStep, error)
+	Unconfirm(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.ReasonInput) (api.DiaryStep, error)
 	AddPhoto(ctx context.Context, htxID uuid.UUID, actor Actor, stepID uuid.UUID, in api.PhotoInput) (api.DiaryPhoto, error)
 	PhotoUploadURL(ctx context.Context, htxID, id uuid.UUID) (api.PhotoUpload, error)
 	PhotoUploaded(ctx context.Context, htxID, id uuid.UUID) (api.DiaryPhoto, error)
@@ -51,7 +51,7 @@ type Service interface {
 	Harvest(ctx context.Context, htxID, planID uuid.UUID) (api.HarvestOverview, error)
 	CreateHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, in api.HarvestInput) (api.HarvestOverview, error)
 	UpdateHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.HarvestInput) (api.HarvestOverview, error)
-	DeleteHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, reason *string) (api.HarvestOverview, error)
+	DeleteHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.ReasonInput) (api.HarvestOverview, error)
 	FinishHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, planID uuid.UUID) (api.HarvestOverview, error)
 
 	// Cho module khác (G5): kho vật tư, Cán bộ HTX.

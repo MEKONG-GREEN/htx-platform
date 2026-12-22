@@ -705,12 +705,12 @@ func TestDiary(t *testing.T) {
 	// Sửa nội dung, bỏ xác nhận (BR-05: lưu lịch sử giá trị cũ – mới; AC-03 không đổi tồn kho).
 	stepPath := "/v1/diary/steps/" + steps[3].Id.String()
 	var upd api.DiaryStep
-	e.ok(write(http.MethodPut, stepPath, e.sA, htxA, api.UpdateDiaryStep{DoneOn: d("2026-12-07"), AreaHa: "50", Materials: []api.MaterialUse{}, Machines: []api.MachineUseInput{}}), http.StatusOK, &upd)
+	e.ok(write(http.MethodPut, stepPath, e.sA, htxA, api.UpdateDiaryStep{BaseUpdatedAt: noConflict, DoneOn: d("2026-12-07"), AreaHa: "50", Materials: []api.MaterialUse{}, Machines: []api.MachineUseInput{}}), http.StatusOK, &upd)
 	if upd.AreaHa == nil || *upd.AreaHa != "50" || len(upd.Materials) != 0 || upd.DoneOn.String() != "2026-12-07" {
 		t.Errorf("sửa bước: %+v", upd)
 	}
 	upd = api.DiaryStep{}
-	e.ok(write(http.MethodPost, stepPath+"/unconfirm", e.sA, htxA, api.ReasonInput{}), http.StatusOK, &upd)
+	e.ok(write(http.MethodPost, stepPath+"/unconfirm", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}), http.StatusOK, &upd)
 	if upd.Status != api.DiaryStepStatusPending || upd.DoneOn != nil {
 		t.Errorf("bỏ xác nhận: %+v", upd)
 	}
@@ -787,10 +787,10 @@ func TestClosePlan(t *testing.T) {
 	e.fail(write(http.MethodPost, closePath, e.mA, htxA, api.ReasonInput{}), http.StatusConflict, shared.CodePlanClosed)
 
 	stepPath := "/v1/diary/steps/" + steps[0].Id.String()
-	upd := api.UpdateDiaryStep{DoneOn: d("2026-12-02"), AreaHa: "58", Materials: []api.MaterialUse{}, Machines: []api.MachineUseInput{}}
+	upd := api.UpdateDiaryStep{BaseUpdatedAt: noConflict, DoneOn: d("2026-12-02"), AreaHa: "58", Materials: []api.MaterialUse{}, Machines: []api.MachineUseInput{}}
 	// Cán bộ HTX: chỉ xem.
 	e.fail(write(http.MethodPut, stepPath, e.sA, htxA, upd), http.StatusConflict, shared.CodePlanClosed)
-	e.fail(write(http.MethodPost, stepPath+"/unconfirm", e.sA, htxA, api.ReasonInput{}), http.StatusConflict, shared.CodePlanClosed)
+	e.fail(write(http.MethodPost, stepPath+"/unconfirm", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}), http.StatusConflict, shared.CodePlanClosed)
 	e.fail(write(http.MethodPost, "/v1/diary/confirmations", e.sA, htxA, api.ConfirmSteps{DoneOn: d("2026-12-01"), Items: []api.DiaryWorkInput{work(steps[1].Id, "60")}}), http.StatusConflict, shared.CodePlanClosed)
 	e.fail(write(http.MethodPost, "/v1/diary/steps/"+steps[1].Id.String()+"/photos", e.sA, htxA, api.PhotoInput{Id: uuid.Must(uuid.NewV7())}), http.StatusConflict, shared.CodePlanClosed)
 	e.fail(write(http.MethodPut, "/v1/plans/"+plan.Plan.Id.String(), e.mA, htxA, e.riceInput(api.PlanMemberInput{StaffId: m1, AreaHa: ptr("60")})), http.StatusConflict, shared.CodePlanClosed)
@@ -887,12 +887,12 @@ func TestHarvest(t *testing.T) {
 		t.Errorf("gửi lại đợt thu tạo bản trùng: %d", len(ov.Items))
 	}
 	// Xóa đợt ghi nhầm → thiếu diện tích, bước Thu hoạch mở lại; sửa đợt.
-	e.ok(write(http.MethodPost, "/v1/harvests/"+b2.Id.String()+"/delete", e.sA, htxA, api.ReasonInput{}), http.StatusOK, &ov)
+	e.ok(write(http.MethodPost, "/v1/harvests/"+b2.Id.String()+"/delete", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}), http.StatusOK, &ov)
 	if ov.Finished || ov.TotalQuantity != "80" || e.steps(rice.Plan.Id)[17].Status != api.DiaryStepStatusPending {
 		t.Errorf("xóa đợt: %+v", ov)
 	}
 	b1.Quantity = "81.5"
-	e.ok(write(http.MethodPut, "/v1/harvests/"+b1.Id.String(), e.sA, htxA, b1), http.StatusOK, &ov)
+	e.ok(write(http.MethodPut, "/v1/harvests/"+b1.Id.String(), e.sA, htxA, edited(b1)), http.StatusOK, &ov)
 	if ov.TotalQuantity != "81.5" {
 		t.Errorf("sửa đợt: %+v", ov)
 	}
@@ -929,7 +929,7 @@ func TestHarvest(t *testing.T) {
 		t.Errorf("kết thúc tay với lúa thu thiếu: %+v, bước %+v", ov, h)
 	}
 	b1.Quantity = "82"
-	e.ok(write(http.MethodPut, "/v1/harvests/"+b1.Id.String(), e.sA, htxA, b1), http.StatusOK, &ov)
+	e.ok(write(http.MethodPut, "/v1/harvests/"+b1.Id.String(), e.sA, htxA, edited(b1)), http.StatusOK, &ov)
 	if !ov.Finished || e.steps(rice.Plan.Id)[17].Status != api.DiaryStepStatusConfirmed {
 		t.Errorf("sửa đợt sau Kết thúc thu hoạch mở lại bước: %+v", ov)
 	}
@@ -937,10 +937,10 @@ func TestHarvest(t *testing.T) {
 	// Kế hoạch đã chốt: Cán bộ HTX không sửa, xóa đợt thu (FN-14 AC-04).
 	e.stocktake("2026-12-06", "saved")
 	e.ok(write(http.MethodPost, "/v1/plans/"+mango.Plan.Id.String()+"/close", e.mA, htxA, api.ReasonInput{}), http.StatusOK, nil)
-	e.fail(write(http.MethodPut, "/v1/harvests/"+m1.Id.String(), e.sA, htxA, m1), http.StatusConflict, shared.CodePlanClosed)
-	e.fail(write(http.MethodPost, "/v1/harvests/"+m1.Id.String()+"/delete", e.sA, htxA, api.ReasonInput{}), http.StatusConflict, shared.CodePlanClosed)
+	e.fail(write(http.MethodPut, "/v1/harvests/"+m1.Id.String(), e.sA, htxA, edited(m1)), http.StatusConflict, shared.CodePlanClosed)
+	e.fail(write(http.MethodPost, "/v1/harvests/"+m1.Id.String()+"/delete", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}), http.StatusConflict, shared.CodePlanClosed)
 	m1.Quantity, m1.Reason = "1250", ptr("Cân lại")
-	e.ok(write(http.MethodPut, "/v1/harvests/"+m1.Id.String(), e.mA, htxA, m1), http.StatusOK, &ov)
+	e.ok(write(http.MethodPut, "/v1/harvests/"+m1.Id.String(), e.mA, htxA, edited(m1)), http.StatusOK, &ov)
 	if !ov.Plan.AdjustedAfterClose || ov.TotalQuantity != "2750.5" {
 		t.Errorf("điều chỉnh đợt thu sau chốt: %+v", ov)
 	}

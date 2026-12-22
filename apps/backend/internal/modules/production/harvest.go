@@ -266,14 +266,26 @@ func (s *service) editableBatch(ctx context.Context, q querier, htxID, id uuid.U
 }
 
 func (s *service) UpdateHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.HarvestInput) (api.HarvestOverview, error) {
-	var planID uuid.UUID
-	now := s.now()
-	err := s.repo.inTx(ctx, func(tx pgx.Tx) error {
+	base, err := requireBase(in.BaseUpdatedAt)
+	if err != nil {
+		return api.HarvestOverview{}, err
+	}
+	planID, err := s.repo.batchPlan(ctx, s.repo.pool, htxID, id)
+	if err != nil {
+		return api.HarvestOverview{}, err
+	}
+	err = s.repo.inTx(ctx, func(tx pgx.Tx) error {
+		if err := s.lockPlan(ctx, tx, htxID, planID); err != nil {
+			return err
+		}
+		if _, err := s.lockBatch(ctx, tx, htxID, id, actor, base); err != nil {
+			return err
+		}
+		now := s.now()
 		before, p, reason, err := s.editableBatch(ctx, tx, htxID, id, actor, in.Reason, true)
 		if err != nil {
 			return err
 		}
-		planID = p.Id
 		other, err := s.repo.harvestTotals(ctx, tx, htxID, p.Id, &id)
 		if err != nil {
 			return err
@@ -308,15 +320,29 @@ func (s *service) UpdateHarvest(ctx context.Context, htxID uuid.UUID, actor Acto
 }
 
 // DeleteHarvest là "Xóa đợt này" (chỉ khi ghi nhầm): xóa mềm, giữ lịch sử.
-func (s *service) DeleteHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, reasonIn *string) (api.HarvestOverview, error) {
-	var planID uuid.UUID
-	now := s.now()
-	err := s.repo.inTx(ctx, func(tx pgx.Tx) error {
-		before, p, reason, err := s.editableBatch(ctx, tx, htxID, id, actor, reasonIn, true)
+func (s *service) DeleteHarvest(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.ReasonInput) (api.HarvestOverview, error) {
+	base, err := requireBase(in.BaseUpdatedAt)
+	if err != nil {
+		return api.HarvestOverview{}, err
+	}
+	planID, err := s.repo.batchPlan(ctx, s.repo.pool, htxID, id)
+	if err != nil {
+		return api.HarvestOverview{}, err
+	}
+	err = s.repo.inTx(ctx, func(tx pgx.Tx) error {
+		if err := s.lockPlan(ctx, tx, htxID, planID); err != nil {
+			return err
+		}
+		st, err := s.lockBatch(ctx, tx, htxID, id, actor, base)
+		if err != nil || st.deleted {
+			// Đã xóa (lockBatch chỉ cho qua khi chính người gửi xóa): gửi lại lần nữa thì coi là xong.
+			return err
+		}
+		now := s.now()
+		before, p, reason, err := s.editableBatch(ctx, tx, htxID, id, actor, in.Reason, true)
 		if err != nil {
 			return err
 		}
-		planID = p.Id
 		if err := s.repo.deleteBatch(ctx, tx, htxID, actor.ID, id, reason != "", now); err != nil {
 			return err
 		}
@@ -367,7 +393,7 @@ func (s *service) FinishHarvest(ctx context.Context, htxID uuid.UUID, actor Acto
 
 const batchSelect = `
 SELECT b.id, b.plan_id, b.harvested_on, b.area_ha::text, b.quantity::text, b.unit, b.moisture_pct::text, b.note,
-       b.adjusted_after_close, b.created_at, u.full_name, b.head_count
+       b.adjusted_after_close, b.created_at, u.full_name, b.head_count, b.updated_at
 FROM harvest_batch b JOIN "user" u ON u.id = b.created_by`
 
 func (r *repository) batches(ctx context.Context, q querier, htxID uuid.UUID, where string, args ...any) ([]api.HarvestBatch, error) {
@@ -385,7 +411,7 @@ ORDER BY b.harvested_on DESC, b.created_at DESC`, append([]any{htxID}, args...).
 			unit           string
 		)
 		err := row.Scan(&b.Id, &b.PlanId, &on, &area, &b.Quantity, &unit, &moisture, &b.Note, &b.AdjustedAfterClose,
-			&b.CreatedAt, &b.CreatedByName, &b.HeadCount)
+			&b.CreatedAt, &b.CreatedByName, &b.HeadCount, &b.UpdatedAt)
 		b.HarvestedOn, b.Unit, b.Quantity = date(on), api.YieldUnit(unit), fmtQty(rat(b.Quantity))
 		if area != nil {
 			a := fmtQty(rat(*area))

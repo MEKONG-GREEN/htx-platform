@@ -280,11 +280,11 @@ func TestLivestockDiaryHarvest(t *testing.T) {
 	}
 	// Sửa đợt cuối còn 10 con: mở lại; sửa vượt số con bị chặn.
 	edit := out(ptr(10), "4")
-	e.ok(write(http.MethodPut, "/v1/harvests/"+last.Id.String(), e.sA, htxA, edit), http.StatusOK, &ov)
+	e.ok(write(http.MethodPut, "/v1/harvests/"+last.Id.String(), e.sA, htxA, edited(edit)), http.StatusOK, &ov)
 	if ov.Finished || *ov.HeadOut != 35 {
 		t.Errorf("sửa thiếu số con chưa mở lại: %+v", ov)
 	}
-	if got := e.invalid(write(http.MethodPut, "/v1/harvests/"+last.Id.String(), e.sA, htxA, out(ptr(20), "4")))["headCount"]; got != "Tổng số con xuất chuồng vượt số con của kế hoạch (còn 15 con)" {
+	if got := e.invalid(write(http.MethodPut, "/v1/harvests/"+last.Id.String(), e.sA, htxA, edited(out(ptr(20), "4"))))["headCount"]; got != "Tổng số con xuất chuồng vượt số con của kế hoạch (còn 15 con)" {
 		t.Errorf("sửa vượt số con: %q", got)
 	}
 
