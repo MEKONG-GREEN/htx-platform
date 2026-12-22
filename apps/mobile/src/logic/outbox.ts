@@ -1,9 +1,16 @@
 import { ApiClientError } from '@htx/api-client';
 import type { ErrorCode } from '@htx/shared';
+import { RequestTimeoutError } from './timeout';
 
 /**
  * Luật thuần của hàng đợi ghi (src/lib/outbox.ts), tách ra để test không cần SQLite.
  */
+
+/**
+ * Thời gian chờ tối đa mỗi lần gửi một thao tác ghi. Máy chủ không trả lời trong khoảng này (sóng yếu, máy chủ treo)
+ * thì coi như mất mạng: giữ trong hàng đợi, báo "đã lưu trên máy", gửi lại sau cùng Idempotency-Key nên không trùng.
+ */
+export const OUTBOX_SEND_TIMEOUT_MS = 10_000;
 
 /** Khoảng tự gửi lại hàng đợi khi app đang mở (mất mạng rồi có lại thì lần kế tiếp sẽ gửi được). */
 export const OUTBOX_RETRY_MS = 30_000;
@@ -42,20 +49,30 @@ export const isPermanentError = (err: unknown): err is ApiClientError =>
  * hoặc lỗi khác không rõ.
  */
 export type OutboxFailure =
-  { kind: 'offline' } | { kind: 'busy' } | { kind: 'http'; status: number } | { kind: 'unknown' };
+  | { kind: 'offline' }
+  | { kind: 'timeout' }
+  | { kind: 'busy' }
+  | { kind: 'http'; status: number }
+  | { kind: 'unknown' };
 
 export function classifyFailure(err: unknown): OutboxFailure {
   if (err instanceof ApiClientError && err.code === IN_PROGRESS) return { kind: 'busy' };
   if (err instanceof ApiClientError) return { kind: 'http', status: err.status };
+  if (err instanceof RequestTimeoutError) return { kind: 'timeout' };
   if (err instanceof TypeError) return { kind: 'offline' };
   return { kind: 'unknown' };
 }
 
-/** Lần thử được tính vào giới hạn: mất mạng không tính. */
-export const countsAsAttempt = (failure: OutboxFailure) => failure.kind !== 'offline';
+/**
+ * Lần thử được tính vào giới hạn: mất mạng và quá thời gian chờ (sóng yếu) không tính, vì có sóng tốt lại là gửi được.
+ */
+export const countsAsAttempt = (failure: OutboxFailure) =>
+  failure.kind !== 'offline' && failure.kind !== 'timeout';
 
 /**
- * Mốc mục bắt đầu hỏng (ISO, lỗi không phải mất mạng đầu tiên); giữ mốc cũ nếu đã có. Mất mạng không đặt mốc.
+ * Mốc mục bắt đầu hỏng (ISO, lỗi không phải mất mạng đầu tiên); giữ mốc cũ nếu đã có. Mất mạng không đặt mốc; quá
+ * thời gian chờ thì đặt, để mục lần nào cũng quá hạn không đứng đầu hàng đợi chặn mọi thao tác sau mãi mà người dùng
+ * không biết (quá OUTBOX_STUCK_AFTER_MS thì chuyển 'failed', trang chủ báo).
  */
 export function stuckSinceAfter(
   failure: OutboxFailure,

@@ -23,7 +23,7 @@ import {
 import { useGps } from '@/hooks/useGps';
 import { htx } from '@/hooks/useProduction';
 import { useAddSample, useWeighBatch } from '@/hooks/useSales';
-import { queueUpload, sampleOwner, takePhoto } from '@/lib/photos';
+import { queueUpload, sampleOwner, takePhoto, uploadPending } from '@/lib/photos';
 import { errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { normalizeQty } from '@/logic/production';
@@ -99,6 +99,8 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
         },
         onSuccess: async (r) => {
           await queueUpload(htx(), sampleOwner(b.id), sampleId, photo.uri);
+          // Tải ngay lỗi (SQLite, mạng) thì ảnh vẫn trong hàng đợi, useOutboxSync thử lại sau.
+          void uploadPending().catch(() => undefined);
           if (r.status === 'queued') {
             setQueued(true);
             return;

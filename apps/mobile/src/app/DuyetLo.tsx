@@ -24,7 +24,7 @@ import { useGps } from '@/hooks/useGps';
 import { useHome } from '@/hooks/usePlatform';
 import { htx } from '@/hooks/useProduction';
 import { useAddBatchPhoto, useReviewBatch, useWeighBatch } from '@/hooks/useSales';
-import { batchOwner, queueUpload, takePhoto } from '@/lib/photos';
+import { batchOwner, queueUpload, takePhoto, uploadPending } from '@/lib/photos';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dmy, isManager } from '@/logic/production';
@@ -90,7 +90,10 @@ function Review({ batch: b }: { batch: WeighBatch }) {
       { batchId: b.id, body: shot.input },
       {
         onError: (e) => setBanner(loginErrorText(e)),
-        onSuccess: () => void queueUpload(htx(), batchOwner(b.id), shot.input.id, shot.uri),
+        onSuccess: () =>
+          void queueUpload(htx(), batchOwner(b.id), shot.input.id, shot.uri)
+            .then(() => uploadPending())
+            .catch(() => undefined),
       },
     );
   };

@@ -70,7 +70,7 @@ function Detail({ task: t }: { task: Task }) {
   const [reworkError, setReworkError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
 
-  const shown = t.photos.filter((p) => p.url);
+  const shown = t.photos.flatMap((p) => (p.url ? [{ id: p.id, url: p.url }] : []));
   const waiting = (local.data ?? []).filter((l) => !shown.some((p) => p.id === l.id));
   const count = Math.max(t.photos.length, shown.length + waiting.length);
   const badge = taskBadge(t);
@@ -225,8 +225,9 @@ function Detail({ task: t }: { task: Task }) {
       {count > 0 || t.actions.submit ? (
         <Panel title={vi.task.photos} sub={vi.task.photoCount(count)}>
           <View style={cs.grid}>
-            {shown.map((p) => (
-              <Image key={p.id} source={{ uri: p.url }} style={cs.photo} />
+            {shown.map((p, i) => (
+              // Link ảnh ký sẵn có hạn: link mới (sau khi làm mới dữ liệu) vẽ lại ô, bỏ trạng thái lỗi cũ.
+              <ResultPhoto key={`${p.id}:${p.url}`} url={p.url} label={vi.task.photoLabel(i + 1)} />
             ))}
             {waiting.map((p) => (
               <View key={p.id} style={cs.photoWrap}>
@@ -332,8 +333,56 @@ const cs = StyleSheet.create({
   tsTitle: { fontSize: fontSize.small, color: color.text, fontFamily: fonts.bold },
   tsSub: { fontSize: fontSize.caption, color: color.textMuted, fontFamily: fonts.regular },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: PHOTO_GAP },
-  photo: { width: '31%', aspectRatio: 1, borderRadius: radius.md },
   photoWrap: { width: '31%', gap: 2 },
   photoFill: { width: '100%', aspectRatio: 1, borderRadius: radius.md },
+  photoBox: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: color.neutralSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   photoWait: { fontSize: fontSize.small, color: color.textMuted, fontFamily: fonts.regular },
 });
+
+/**
+ * Ảnh kết quả đã tải lên: vẽ trong khung giống ảnh "Chờ tải lên" (ảnh đặt thẳng vào lưới không hiện trên iPhone),
+ * nền xám khi đang tải, tải lỗi thì báo chữ thay vì để trống.
+ */
+function ResultPhoto({ url, label }: { url: string; label: string }) {
+  const [failed, setFailed] = useState(false);
+  // Đổi key để Image tải lại từ đầu khi người dùng chạm thử lại (sóng yếu làm hỏng lần tải trước).
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <View style={cs.photoWrap}>
+      {failed ? (
+        <Pressable
+          style={cs.photoBox}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${vi.task.photoFailed}`}
+          accessibilityHint={vi.task.photoRetry}
+          onPress={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          <Text style={cs.photoWait}>{vi.task.photoFailed}</Text>
+          <Text style={cs.photoWait}>{vi.task.photoRetry}</Text>
+        </Pressable>
+      ) : (
+        <View style={cs.photoBox}>
+          <Image
+            key={attempt}
+            source={{ uri: url }}
+            style={cs.photoFill}
+            accessible
+            accessibilityLabel={label}
+            onError={() => setFailed(true)}
+          />
+        </View>
+      )}
+    </View>
+  );
+}

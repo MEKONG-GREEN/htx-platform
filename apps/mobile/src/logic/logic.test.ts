@@ -80,6 +80,16 @@ describe('FN-09 Đăng nhập', () => {
       'Không kết nối được máy chủ, kiểm tra mạng',
     );
   });
+
+  it('lỗi khác của máy chủ: kèm câu của ô sai đầu tiên (form đổi, đặt mật khẩu)', () => {
+    const err = new ApiClientError(400, 'VALIDATION_FAILED', 'Dữ liệu chưa hợp lệ', [
+      { path: 'password', message: 'Mật khẩu ít nhất 8 ký tự' },
+    ]);
+    expect(loginErrorText(err)).toBe('Dữ liệu chưa hợp lệ: Mật khẩu ít nhất 8 ký tự');
+    expect(loginErrorText(new ApiClientError(500, 'INTERNAL_ERROR', 'Lỗi máy chủ'))).toBe(
+      'Lỗi máy chủ',
+    );
+  });
 });
 
 describe('FN-10 Quên, đặt mật khẩu mới', () => {

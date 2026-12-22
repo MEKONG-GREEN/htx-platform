@@ -283,8 +283,9 @@ export function DateModal({
           <RangeCalendar
             from={value}
             to=""
-            onChange={(from) => {
-              onPick(from);
+            // Lịch chọn khoảng: chạm ngày sau ngày đang chọn thì ngày đó về `to`. Ô chọn một ngày nhận đúng ngày vừa chạm.
+            onChange={(from, to) => {
+              onPick(to || from);
               onClose();
             }}
           />

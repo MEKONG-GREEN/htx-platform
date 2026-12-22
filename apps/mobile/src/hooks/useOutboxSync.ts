@@ -1,14 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { OUTBOX_FAILED_KEY } from '@/hooks/useOutbox';
 import { flush } from '@/lib/outbox';
+import { uploadPending } from '@/lib/photos';
 import { OUTBOX_RETRY_MS } from '@/logic/outbox';
 
 /**
- * Tự gửi lại hàng đợi ghi (src/lib/outbox.ts): lúc mở app, khi quay lại app và mỗi 30 giây khi app đang mở. Gửi được
- * mục nào thì làm mới dữ liệu đang xem để danh sách hiện bản ghi vừa lưu; có mục không gửi được thì làm mới
- * dải báo lỗi ở trang chủ (OutboxFailed).
+ * Tự gửi lại hàng đợi ghi (src/lib/outbox.ts), rồi tải các ảnh đang chờ (src/lib/photos.ts): lúc mở app, khi quay lại
+ * app và mỗi 30 giây khi app đang mở. Gửi được
+ * mục nào, hay có mục vừa chuyển lỗi, thì làm mới dữ liệu đang xem (kể cả dải báo lỗi ở trang chủ, OutboxFailed).
  */
 export function useOutboxSync() {
   const queryClient = useQueryClient();
@@ -17,10 +17,18 @@ export function useOutboxSync() {
     const run = () => {
       flush()
         .then(({ sent, failed }) => {
-          if (sent > 0) void queryClient.invalidateQueries();
-          else if (failed > 0) void queryClient.invalidateQueries({ queryKey: OUTBOX_FAILED_KEY });
+          // Có mục vừa chuyển lỗi (ví dụ người khác đã sửa bản ghi trên máy chủ) cũng làm mới hết: màn đang xem phải
+          // hiện bản trên máy chủ, không giữ bản sửa trên máy đã bị từ chối; dải báo lỗi trang chủ cũng được làm mới.
+          if (sent > 0 || failed > 0) void queryClient.invalidateQueries();
         })
         // Lỗi đọc SQLite hay mạng: lần sau thử lại, mục vẫn nằm trong hàng đợi.
+        .catch(() => undefined)
+        // Sau khi gửi khai báo ảnh (outbox) mới tải tệp ảnh đang chờ lên kho; tải được ảnh nào thì làm mới dữ liệu
+        // để "Chờ tải lên" chuyển thành ảnh xem được.
+        .then(() => uploadPending())
+        .then((done) => {
+          if (done > 0) void queryClient.invalidateQueries();
+        })
         .catch(() => undefined);
     };
     run();

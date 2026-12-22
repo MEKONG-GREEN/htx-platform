@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { RequestTimeoutError } from './timeout';
 import { ApiClientError } from '@htx/api-client';
 import {
   OUTBOX_MAX_SERVER_TRIES,
   OUTBOX_MAX_UNKNOWN_TRIES,
   OUTBOX_STUCK_AFTER_MS,
   afterFailure,
+  countsAsAttempt,
   canSendNext,
   classifyFailure,
   isPermanentError,
@@ -24,6 +26,7 @@ const tries = (attempts: number) => ({ attempts, stuckSince: null });
 describe('hàng đợi ghi: phân loại lỗi khi gửi', () => {
   it('TypeError của fetch là mất mạng; ApiClientError là lỗi HTTP; lỗi khác là không rõ', () => {
     expect(classifyFailure(new TypeError('Network request failed'))).toEqual(offline);
+    expect(classifyFailure(new RequestTimeoutError())).toEqual({ kind: 'timeout' });
     expect(classifyFailure(new ApiClientError(502, 'INTERNAL_ERROR', 'Bad Gateway'))).toEqual(
       http(502),
     );
@@ -140,5 +143,19 @@ describe('hàng đợi ghi: đổi tài khoản giữa lúc đang gửi', () => 
   it('đã đăng xuất (không còn phiên) hoặc phiên đổi dù cùng người: dừng', () => {
     expect(canSendNext(itemA, null, 3, 3)).toBe(false);
     expect(canSendNext(itemA, ownerA, 3, 4)).toBe(false);
+  });
+});
+
+describe('hàng đợi ghi: máy chủ không trả lời quá OUTBOX_SEND_TIMEOUT_MS', () => {
+  const timeout = { kind: 'timeout' } as const;
+  const now = new Date('2026-12-22T07:00:00Z');
+  it('không tính lần thử, vẫn chờ gửi lại', () => {
+    expect(countsAsAttempt(timeout)).toBe(false);
+    expect(afterFailure(timeout, { attempts: 0, stuckSince: null }, now)).toBe('pending');
+  });
+  it('đặt mốc bắt đầu hỏng, quá OUTBOX_STUCK_AFTER_MS thì chuyển failed để trang chủ báo', () => {
+    expect(stuckSinceAfter(timeout, null, now)).toBe(now.toISOString());
+    const since = new Date(now.getTime() - OUTBOX_STUCK_AFTER_MS).toISOString();
+    expect(afterFailure(timeout, { attempts: 0, stuckSince: since }, now)).toBe('failed');
   });
 });

@@ -57,6 +57,7 @@ const plan = (over: Partial<PlanSummary> = {}): PlanSummary => ({
 
 const step = (over: Partial<DiaryStep> = {}): DiaryStep => ({
   id: 'st1',
+  updatedAt: '2026-12-01T03:00:00Z',
   planId: 'p1',
   position: 1,
   stageName: 'Làm đất',
@@ -198,6 +199,7 @@ describe('FN-16 sản lượng', () => {
   it('dòng đợt thu: diện tích, máy, độ ẩm', () => {
     const b: HarvestBatch = {
       id: 'b1',
+      updatedAt: '2027-04-20T03:00:00Z',
       planId: 'p1',
       harvestedOn: '2027-02-20',
       areaHa: '12.5',
