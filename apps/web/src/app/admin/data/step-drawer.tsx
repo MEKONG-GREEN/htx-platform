@@ -85,7 +85,8 @@ export function StepDrawer({
           <div className="flex flex-wrap gap-2">
             {step.photos.length === 0 ? <span className="text-text-muted">{t.noPhoto}</span> : null}
             {step.photos.map((p, i) => {
-              const label = t.photoChip(i + 1, formatDateTime(p.takenAt).slice(0, 5));
+              const time = formatDateTime(p.takenAt).slice(0, 5);
+              const label = p.url ? t.photoChip(i + 1, time) : t.photoChipWaiting(i + 1, time);
               return p.url ? (
                 <a
                   key={p.id}
@@ -97,7 +98,7 @@ export function StepDrawer({
                   {label}
                 </a>
               ) : (
-                <span key={p.id} className="adm-chip flex items-center">
+                <span key={p.id} className="adm-chip flex items-center text-text-muted">
                   {label}
                 </span>
               );

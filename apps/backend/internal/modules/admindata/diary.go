@@ -154,17 +154,19 @@ FROM machine_usage WHERE htx_id = $1 AND diary_step_id = $2 ORDER BY machine_typ
 
 func (s *service) stepPhotos(ctx context.Context, htxID, stepID uuid.UUID) ([]api.AdminStepPhoto, error) {
 	rows, err := s.pool.Query(ctx, `
-SELECT id, COALESCE(taken_at, created_at), object_key FROM diary_photo WHERE htx_id = $1 AND step_id = $2 ORDER BY taken_at, id`, htxID, stepID)
+SELECT id, COALESCE(taken_at, created_at), object_key, uploaded_at IS NOT NULL
+FROM diary_photo WHERE htx_id = $1 AND step_id = $2 ORDER BY COALESCE(taken_at, created_at), id`, htxID, stepID)
 	if err != nil {
 		return nil, fmt.Errorf("admindata: đọc ảnh bước: %w", err)
 	}
 	type photo struct {
 		api.AdminStepPhoto
-		key string
+		key      string
+		uploaded bool
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (photo, error) {
 		var p photo
-		err := r.Scan(&p.Id, &p.TakenAt, &p.key)
+		err := r.Scan(&p.Id, &p.TakenAt, &p.key, &p.uploaded)
 		return p, err
 	})
 	if err != nil {
@@ -172,7 +174,8 @@ SELECT id, COALESCE(taken_at, created_at), object_key FROM diary_photo WHERE htx
 	}
 	out := make([]api.AdminStepPhoto, 0, len(list))
 	for _, p := range list {
-		if s.files != nil {
+		// Ảnh mới khai báo, tệp chưa lên kho: không ký link xem (kho trả NoSuchKey), web hiện "Chờ tải lên".
+		if p.uploaded && s.files != nil {
 			u, err := s.files.PresignGet(ctx, p.key, photoTTL)
 			if err != nil {
 				return nil, fmt.Errorf("admindata: link ảnh: %w", err)

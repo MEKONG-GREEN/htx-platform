@@ -663,12 +663,15 @@ func TestExportDetailAndAccessLog(t *testing.T) {
 	}
 
 	step := e.firstStep(e.plan.Plan.Id)
-	e.exec(`INSERT INTO diary_photo (id, htx_id, step_id, object_key, created_by, created_at) VALUES ($1, $2, $3, 'nk/a.jpg', $4, now())`,
+	e.exec(`INSERT INTO diary_photo (id, htx_id, step_id, object_key, uploaded_at, created_by, created_at) VALUES ($1, $2, $3, 'nk/a.jpg', now(), $4, now())`,
+		uuid.Must(uuid.NewV7()), htxA, step, managerA)
+	// Ảnh mới khai báo, tệp chưa lên kho: không có link xem (kho sẽ trả NoSuchKey).
+	e.exec(`INSERT INTO diary_photo (id, htx_id, step_id, object_key, created_by, created_at) VALUES ($1, $2, $3, 'nk/b.jpg', $4, now())`,
 		uuid.Must(uuid.NewV7()), htxA, step, managerA)
 	var st api.AdminDiaryStep
 	e.admin("/v1/admin/data/diary/"+step.String(), &st)
 	if st.HtxId != htxA || !st.Deviation || st.Note == nil || *st.Note != "Sạ thưa hơn quy trình" || st.Guide == nil ||
-		len(st.Photos) != 1 || st.Photos[0].Url == nil || *st.Photos[0].Url != "https://kho.test/get/nk/a.jpg" ||
+		len(st.Photos) != 2 || st.Photos[0].Url == nil || *st.Photos[0].Url != "https://kho.test/get/nk/a.jpg" || st.Photos[1].Url != nil ||
 		st.ConfirmedByName == nil || *st.ConfirmedByName != "Quản lý A" || len(st.Reviews) != 0 {
 		t.Fatalf("chi tiết bước: %+v", st)
 	}
