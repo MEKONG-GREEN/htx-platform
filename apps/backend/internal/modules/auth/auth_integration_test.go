@@ -798,9 +798,20 @@ func expectRateLimited(t *testing.T, r resp, retry string) {
 	}
 }
 
+// stretchedRateLimits là DefaultRateLimits giữ nguyên luật và số lượt, cửa sổ dài gấp 60 lần. Bộ đếm hồi một lượt
+// sau mỗi window/limit (đăng nhập: 3 giây); các lần đăng nhập băm Argon2id, chạy -race trên CI mất hơn 3 giây, nên
+// lượt hồi giữa chừng làm lần vượt giới hạn lọt qua (test lúc qua lúc hỏng). Cửa sổ dài thì một lượt hồi sau 3 phút.
+func stretchedRateLimits() []httpserver.RateLimit {
+	limits := httpserver.DefaultRateLimits()
+	for i := range limits {
+		limits[i].Window *= 60
+	}
+	return limits
+}
+
 // H6: dội đăng nhập từ một IP (mỗi lần băm Argon2id ~19 MiB) bị chặn sau giới hạn, kèm Retry-After.
 func TestLoginRateLimitedPerIP(t *testing.T) {
-	e := setupWith(t, setupOptions{rateLimits: httpserver.DefaultRateLimits()})
+	e := setupWith(t, setupOptions{rateLimits: stretchedRateLimits()})
 	const ip = "198.51.100.7:5000"
 	login := func(remote string) (resp, string) {
 		req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", strings.NewReader(`{"phone":"0999999999","password":"x"}`))
