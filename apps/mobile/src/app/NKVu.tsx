@@ -41,6 +41,7 @@ import {
   stepSub,
   todayVn,
 } from '@/logic/production';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Nhật ký sản xuất bước 3/3: các bước theo giai đoạn; chọn nhiều bước đến hạn, nhập việc đã làm, chọn Ngày làm rồi
@@ -59,7 +60,7 @@ export default function NKVu() {
   const [pickDate, setPickDate] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
   const { plan, steps } = q.data;
@@ -106,7 +107,7 @@ export default function NKVu() {
         },
         onSuccess: (r) => {
           if (r.status === 'queued') {
-            setQueued(true);
+            setQueued(r.reason);
             return;
           }
           setSelected([]);
@@ -162,7 +163,7 @@ export default function NKVu() {
                 title={vi.diary.confirmDone}
                 onPress={submit}
                 loading={confirm.isPending}
-                disabled={queued}
+                disabled={queued !== null}
               />
             </View>
           </View>
@@ -170,7 +171,7 @@ export default function NKVu() {
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {plan.status === 'closed' ? <Strip text={vi.diary.closedNote} /> : null}
       {groupByStage(steps).map((g) => (
         <View key={g.index} style={st.group}>

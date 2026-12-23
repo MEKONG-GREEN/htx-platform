@@ -31,6 +31,7 @@ import {
   type CountForm,
 } from '@/logic/inventory';
 import { dmy, normalizeQty, todayVn } from '@/logic/production';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Kiểm kê vật tư (FN-17 B2–B4) theo thiết kế KiemKe: phiếu gồm mọi vật tư đã từng có trong kho (G5-14); ô Thực tế bắt
@@ -53,7 +54,7 @@ export default function KiemKe() {
 function Opener() {
   const open = useOpenStocktake();
   const { mutate } = open;
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   useEffect(() => {
     mutate(
       { id: Crypto.randomUUID(), countedOn: todayVn() },
@@ -61,7 +62,7 @@ function Opener() {
         onSuccess: (r) => {
           if (r.status === 'sent')
             router.replace({ pathname: '/KiemKe', params: { id: r.data.id } });
-          else setQueued(true);
+          else setQueued(r.reason);
         },
       },
     );
@@ -73,7 +74,7 @@ function Opener() {
   if (queued)
     return (
       <Screen bar={<AppBar title={vi.stocktake.title} close />}>
-        <Strip text={vi.form.offline} />
+        <Strip text={queued === 'server' ? queuedText(queued) : vi.form.offline} />
       </Screen>
     );
   return <Loading />;
@@ -129,7 +130,7 @@ function CountForm({ st }: { st: Stocktake }) {
         onSuccess: (r) => {
           setErrors({});
           setBanner(null);
-          if (r.status === 'queued') setNotice(vi.form.queued);
+          if (r.status === 'queued') setNotice(queuedText(r.reason));
           else router.replace({ pathname: '/KiemKeXong', params: { id: st.id } });
         },
       },

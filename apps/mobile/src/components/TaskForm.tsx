@@ -18,6 +18,7 @@ import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dm, dmy, todayVn } from '@/logic/production';
 import { checkTask, isoVn, progressOf, type TaskForm as Form } from '@/logic/task';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 const fromTask = (t: Task): Form => ({
   title: t.title,
@@ -59,7 +60,7 @@ export function TaskForm({ task }: { task?: Task }) {
   const [pickDate, setPickDate] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const set = (patch: Partial<Form>) => setF((v) => ({ ...v, ...patch }));
 
   const recipients = (opts.data?.assignees ?? []).map((p) => ({ value: p.id, label: p.fullName }));
@@ -91,7 +92,7 @@ export function TaskForm({ task }: { task?: Task }) {
         setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
       },
       onSuccess: (r) => {
-        if (r.status === 'queued') setQueued(true);
+        if (r.status === 'queued') setQueued(r.reason);
         else if (task) router.replace({ pathname: '/ChiTietViec', params: { id } });
         else router.replace({ pathname: '/GiaoViecXong', params: { id } });
       },
@@ -125,7 +126,7 @@ export function TaskForm({ task }: { task?: Task }) {
       title={task ? vi.task.save : vi.task.saveNew}
       onPress={save}
       loading={pending}
-      disabled={queued}
+      disabled={queued !== null}
     />
   );
 
@@ -151,7 +152,7 @@ export function TaskForm({ task }: { task?: Task }) {
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {task ? (
         <GreyStrip
           text={vi.task.last(

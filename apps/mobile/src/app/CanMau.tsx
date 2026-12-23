@@ -28,6 +28,7 @@ import { errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { normalizeQty } from '@/logic/production';
 import { nextRoll, samplePassed, stepWeight, validWeight } from '@/logic/sales';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 type YesNo = 'yes' | 'no';
 
@@ -53,7 +54,7 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
   const [tight, setTight] = useState<YesNo | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const draft = b.status === 'draft';
   const n = b.minSamples;
   const done = b.samples.length;
@@ -102,7 +103,7 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
           // Tải ngay lỗi (SQLite, mạng) thì ảnh vẫn trong hàng đợi, useOutboxSync thử lại sau.
           void uploadPending().catch(() => undefined);
           if (r.status === 'queued') {
-            setQueued(true);
+            setQueued(r.reason);
             return;
           }
           if (!next || done + 1 >= n) {
@@ -147,7 +148,7 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
                 title={vi.weigh.saveNext}
                 onPress={() => save(true)}
                 loading={add.isPending}
-                disabled={queued}
+                disabled={queued !== null}
               />
             </View>
           </View>
@@ -155,7 +156,7 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {!draft ? <Strip text={vi.weigh.sentReview} /> : null}
       <Strip text={vi.weigh.rule(formatNumber(b.minKg), formatNumber(b.maxKg))} />
       <View style={st.lotRow}>

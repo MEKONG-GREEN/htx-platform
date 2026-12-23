@@ -24,6 +24,7 @@ import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dmy, seasonName, todayVn } from '@/logic/production';
 import { checkCollection } from '@/logic/sales';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Phiếu thu gom rơm (form của DSThuGom; trạng thái lỗi ThuGomLoi, xong ThuGomXong; FN-23 B2): chọn kế hoạch rồi
@@ -42,7 +43,7 @@ export default function ThuGom() {
   const [pickDate, setPickDate] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (opts.isPending) return <Loading />;
   if (opts.isError) return <LoadError onRetry={() => void opts.refetch()} />;
   const members = opts.data.members;
@@ -76,7 +77,7 @@ export default function ThuGom() {
           setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
         },
         onSuccess: (r) => {
-          if (r.status === 'queued') setQueued(true);
+          if (r.status === 'queued') setQueued(r.reason);
           else router.replace({ pathname: '/ThuGomXong', params: { id } });
         },
       },
@@ -92,12 +93,12 @@ export default function ThuGom() {
           title={vi.collection.save}
           onPress={save}
           loading={create.isPending}
-          disabled={queued || members.length === 0}
+          disabled={queued !== null || members.length === 0}
         />
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {opts.data.strawReady ? null : <Strip text={vi.collection.strawNotReady} />}
       {members.length === 0 ? <Empty text={vi.collection.noMembers} /> : null}
       <Card>

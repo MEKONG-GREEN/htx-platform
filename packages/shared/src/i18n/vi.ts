@@ -917,6 +917,8 @@ export const vi = {
     back: 'Quay lại',
     offline: 'Không kết nối được máy chủ, kiểm tra mạng',
     queued: 'Đã lưu trên máy, sẽ gửi khi có mạng',
+    photoNotUploaded: (reason: string) => `${reason}. Ảnh vẫn còn trên máy, app sẽ tự tải lại.`,
+    queuedServer: 'Máy chủ đang lỗi. Đã lưu trên máy, app sẽ tự gửi lại',
     loadFailed: 'Không tải được dữ liệu',
   },
   main: {

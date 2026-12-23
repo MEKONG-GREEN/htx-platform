@@ -40,6 +40,7 @@ import {
   setMemberArea,
   sumMembers,
 } from '@/logic/production';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Sửa cây trong kế hoạch (FN-14 luồng phụ, AC-03): đã có nhật ký thì chỉ sửa thời gian; chưa có thì sửa được diện tích
@@ -68,7 +69,7 @@ function EditPlan({ d }: { d: PlanDetail }) {
   );
   const [yieldQty, setYield] = useState(d.plan.expectedYield);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const p = d.plan;
   const livestock = isLivestock(p);
   const closed = p.status === 'closed';
@@ -103,7 +104,7 @@ function EditPlan({ d }: { d: PlanDetail }) {
       {
         onError,
         onSuccess: (r) => {
-          if (r.status === 'queued') setQueued(true);
+          if (r.status === 'queued') setQueued(r.reason);
           else router.back();
         },
       },
@@ -146,13 +147,13 @@ function EditPlan({ d }: { d: PlanDetail }) {
             title={vi.plan.saveChanges}
             onPress={save}
             loading={update.isPending}
-            disabled={queued}
+            disabled={queued !== null}
           />
         ) : undefined
       }
     >
       {n > 0 ? <ErrorBanner text={errors._ ?? errorListText(errors)} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {closed ? <Strip text={vi.diary.closedNote} /> : null}
       <Card>
         <View style={st.field}>

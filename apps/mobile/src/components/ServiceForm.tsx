@@ -32,6 +32,7 @@ import {
   serviceLocked,
   type ServiceForm as Form,
 } from '@/logic/sales';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 const fromTicket = (t: ServiceTicket): Form => ({
   kind: t.kind,
@@ -79,7 +80,7 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
   const [pickDate, setPickDate] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const [asking, setAsking] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const set = (patch: Partial<Form>) => setF((v) => ({ ...v, ...patch }));
@@ -134,7 +135,7 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
         setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
       },
       onSuccess: (r) => {
-        if (r.status === 'queued') setQueued(true);
+        if (r.status === 'queued') setQueued(r.reason);
         else router.replace({ pathname: '/DichVuXong', params: { id } });
       },
     });
@@ -157,12 +158,12 @@ export function ServiceForm({ ticket }: { ticket?: ServiceTicket }) {
           title={ticket ? vi.service.saveChanges : vi.service.save}
           onPress={save}
           loading={create.isPending || update.isPending}
-          disabled={queued || locked}
+          disabled={queued !== null || locked}
         />
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {ticket ? (
         <GreyStrip
           text={

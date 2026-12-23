@@ -13,6 +13,7 @@ import { loginErrorText } from '@/logic/auth';
 import { linkBadge, otherHtx, toggleType, typesText } from '@/logic/link';
 import { dm, dmy } from '@/logic/production';
 import { isoVn } from '@/logic/task';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 const MONTHS: LinkMonths[] = [3, 6, 12];
 
@@ -34,7 +35,7 @@ function Decide({ link: l }: { link: Link }) {
   const [months, setMonths] = useState<LinkMonths>(l.months);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const open = l.actions.decide;
   const other = otherHtx(l);
   const badge = linkBadge(l);
@@ -61,7 +62,7 @@ function Decide({ link: l }: { link: Link }) {
           setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
         },
         onSuccess: (r) => {
-          if (r.status === 'queued') setQueued(true);
+          if (r.status === 'queued') setQueued(r.reason);
           else router.replace('/DSLienKet');
         },
       },
@@ -94,13 +95,13 @@ function Decide({ link: l }: { link: Link }) {
             title={vi.link.approve}
             onPress={() => send('approve')}
             loading={decide.isPending}
-            disabled={queued}
+            disabled={queued !== null}
           />
         ) : undefined
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {open ? (
         <GreyStrip text={vi.link.decideStrip(l.viewer.name, dm(isoVn(l.requestedAt)))} />
       ) : !l.outgoing ? (

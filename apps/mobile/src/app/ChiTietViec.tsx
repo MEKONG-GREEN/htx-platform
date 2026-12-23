@@ -37,6 +37,9 @@ import { loginErrorText } from '@/logic/auth';
 import { dm } from '@/logic/production';
 import { checkResult, taskBadge } from '@/logic/task';
 import { queuedFor, queueUpload, takePhoto, taskOwner, uploadPending } from '@/lib/photos';
+import { waitingReason } from '@/logic/photoQueue';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
+import type { SubmitResult } from '@/lib/outbox';
 
 const MAX_PHOTOS = 5;
 
@@ -68,10 +71,11 @@ function Detail({ task: t }: { task: Task }) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [reworkError, setReworkError] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
 
   const shown = t.photos.flatMap((p) => (p.url ? [{ id: p.id, url: p.url }] : []));
   const waiting = (local.data ?? []).filter((l) => !shown.some((p) => p.id === l.id));
+  const stuck = waitingReason(waiting);
   const count = Math.max(t.photos.length, shown.length + waiting.length);
   const badge = taskBadge(t);
 
@@ -80,8 +84,8 @@ function Detail({ task: t }: { task: Task }) {
     setErrors(fe);
     setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
   };
-  const done = (r: { status: 'sent' | 'queued' }) => {
-    if (r.status === 'queued') setQueued(true);
+  const done = (r: SubmitResult<unknown>) => {
+    if (r.status === 'queued') setQueued(r.reason);
   };
 
   const shoot = async () => {
@@ -94,8 +98,9 @@ function Detail({ task: t }: { task: Task }) {
       await addPhoto.mutateAsync({ id: t.id, body: shot.input });
       await queueUpload(htx(), owner, shot.input.id, shot.uri);
       await qc.invalidateQueries({ queryKey: ['photo-queue', owner] });
-      if ((await uploadPending()) > 0)
-        await qc.invalidateQueries({ queryKey: ['task', 'one', t.id] });
+      const uploaded = await uploadPending();
+      await qc.invalidateQueries({ queryKey: ['photo-queue', owner] });
+      if (uploaded > 0) await qc.invalidateQueries({ queryKey: ['task', 'one', t.id] });
     } catch (e) {
       setBanner(loginErrorText(e));
     } finally {
@@ -138,7 +143,7 @@ function Detail({ task: t }: { task: Task }) {
         <Button
           title={vi.task.approve}
           loading={review.isPending}
-          disabled={queued}
+          disabled={queued !== null}
           onPress={() =>
             review.mutate(
               { id: t.id, body: { decision: 'approve' } },
@@ -152,11 +157,16 @@ function Detail({ task: t }: { task: Task }) {
     <Button
       title={vi.task.receive}
       loading={receive.isPending}
-      disabled={queued}
+      disabled={queued !== null}
       onPress={() => receive.mutate({ id: t.id }, { onError: fail, onSuccess: done })}
     />
   ) : t.actions.submit ? (
-    <Button title={vi.task.submit} loading={submit.isPending} disabled={queued} onPress={send} />
+    <Button
+      title={vi.task.submit}
+      loading={submit.isPending}
+      disabled={queued !== null}
+      onPress={send}
+    />
   ) : undefined;
 
   return (
@@ -183,7 +193,7 @@ function Detail({ task: t }: { task: Task }) {
       footer={footer}
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {t.status === 'in_progress' && t.reworkReason ? (
         <Strip text={vi.task.reworkReason(t.reworkReason)} />
       ) : null}
@@ -236,6 +246,7 @@ function Detail({ task: t }: { task: Task }) {
               </View>
             ))}
           </View>
+          {stuck ? <FieldError text={vi.form.photoNotUploaded(stuck)} /> : null}
           <FieldError text={errors.photos} />
         </Panel>
       ) : null}

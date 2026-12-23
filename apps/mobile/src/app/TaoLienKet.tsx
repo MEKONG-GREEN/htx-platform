@@ -24,6 +24,7 @@ import { useCreateLink, useLink, useLinkOptions } from '@/hooks/useLink';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { checkLink, linkOptionsError, toggleType, type LinkForm } from '@/logic/link';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 const MONTHS: LinkMonths[] = [3, 6, 12];
 
@@ -51,7 +52,7 @@ function Form({ parent }: { parent: Link | undefined }) {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const set = (patch: Partial<LinkForm>) => setF((v) => ({ ...v, ...patch }));
   // Không lấy được danh sách HTX (chưa đồng ý điều khoản, mất mạng…): báo lý do thay vì để ô chọn trống.
   const optsError = !parent && opts.isError ? linkOptionsError(opts.error) : null;
@@ -89,7 +90,7 @@ function Form({ parent }: { parent: Link | undefined }) {
         setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
       },
       onSuccess: (r) => {
-        if (r.status === 'queued') setQueued(true);
+        if (r.status === 'queued') setQueued(r.reason);
         else router.replace({ pathname: '/LienKetXong', params: { id } });
       },
     });
@@ -108,14 +109,14 @@ function Form({ parent }: { parent: Link | undefined }) {
               title={vi.link.send}
               onPress={send}
               loading={create.isPending}
-              disabled={queued}
+              disabled={queued !== null}
             />
           </View>
         </View>
       }
     >
       {banner ? <ErrorBanner title={vi.form.errorTitle} text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       <Strip text={vi.link.newStrip} />
       {optsError ? (
         <View style={fs.optsError}>

@@ -21,6 +21,7 @@ import { useCreateQr, useQrList } from '@/hooks/useSales';
 import { loginErrorText } from '@/logic/auth';
 import { qty } from '@/logic/inventory';
 import { canWrite, dm } from '@/logic/production';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Xác thực QR (DSLoQR, FN-22 B1–B2): thẻ theo hợp đồng; Tạo QR chỉ khi đã ký đủ 2 bên (AC-01), Tạo lại QR làm mã cũ
@@ -32,7 +33,7 @@ export default function DSLoQR() {
   const create = useCreateQr();
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   // Mất mạng: yêu cầu tạo QR nằm trong hàng đợi, mã cũ vẫn dùng đến khi gửi được.
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const write = canWrite(home.data?.modules, 'qr');
 
   const make = (c: QrContract) =>
@@ -49,7 +50,7 @@ export default function DSLoQR() {
           }),
         onSuccess: (r) => {
           setFailed(null);
-          setQueued(r.status === 'queued');
+          setQueued(r.status === 'queued' ? r.reason : null);
           if (r.status === 'sent') {
             router.push({ pathname: '/LoQRXong', params: { id: c.contractId } });
           }
@@ -67,7 +68,7 @@ export default function DSLoQR() {
   return (
     <Screen bar={<AppBar title={vi.qr.listTitle} sub={vi.qr.listSub} />}>
       {failed ? <ErrorBanner title={vi.qr.errTitle} text={failed.text} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {list.isPending ? <Loading /> : null}
       {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
       {list.data?.length === 0 ? <Empty text={vi.qr.empty} /> : null}

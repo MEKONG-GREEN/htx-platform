@@ -30,6 +30,7 @@ import { useStep, useUnconfirm, useUpdateStep } from '@/hooks/useProduction';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { canAdjust, canWrite, dmy, isManager } from '@/logic/production';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Sửa việc đã xác nhận (FN-15 luồng phụ): sửa nội dung, Ngày làm, hoặc Bỏ xác nhận. Kế hoạch đã chốt thì chỉ Quản lý
@@ -70,7 +71,7 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const { plan, step: st } = d;
   const closed = plan.status === 'closed';
   const allowed = canAdjust(plan, canWrite(home.data?.modules, 'diary'), isManager(home.data));
@@ -108,7 +109,7 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
       {
         onError,
         onSuccess: (r) => {
-          if (r.status === 'queued') setQueued(true);
+          if (r.status === 'queued') setQueued(r.reason);
           else router.back();
         },
       },
@@ -158,13 +159,13 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
             title={vi.plan.saveChanges}
             onPress={save}
             loading={update.isPending}
-            disabled={queued}
+            disabled={queued !== null}
           />
         ) : undefined
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       <Card>
         {closed ? (
           <TextField

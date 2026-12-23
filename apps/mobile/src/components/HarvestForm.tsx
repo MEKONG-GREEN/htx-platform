@@ -22,6 +22,8 @@ import {
   showMoisture,
   todayVn,
 } from '@/logic/production';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
+import type { SubmitResult } from '@/lib/outbox';
 
 /**
  * Form ghi sản lượng ngày (KhaiBaoSanLuong) và sửa (SuaSanLuong), trạng thái lỗi SanLuongLoi (FN-16 B2–B4). Độ ẩm chỉ
@@ -53,7 +55,7 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const closed = p.status === 'closed';
   const livestock = isLivestock(p);
   const single = !livestock && p.harvestMode === 'single';
@@ -89,9 +91,9 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
     };
     const done = {
       onError,
-      onSuccess: (r: { status: string }) => {
+      onSuccess: (r: SubmitResult<unknown>) => {
         if (r.status === 'queued') {
-          setQueued(true);
+          setQueued(r.reason);
           return;
         }
         router.replace({
@@ -153,7 +155,7 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
             title={vi.harvest.saveChanges}
             onPress={save}
             loading={saving}
-            disabled={queued}
+            disabled={queued !== null}
           />
         ) : (
           <CancelSaveFooter
@@ -161,13 +163,13 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
             title={t.save}
             onPress={save}
             loading={saving}
-            disabled={queued}
+            disabled={queued !== null}
           />
         )
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {batch ? (
         <MutedNote
           text={vi.harvest.editStrip(dmy(batch.createdAt.slice(0, 10)), batch.createdByName)}
