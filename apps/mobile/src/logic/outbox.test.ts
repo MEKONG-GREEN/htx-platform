@@ -153,9 +153,32 @@ describe('hàng đợi ghi: máy chủ không trả lời quá OUTBOX_SEND_TIMEO
     expect(countsAsAttempt(timeout)).toBe(false);
     expect(afterFailure(timeout, { attempts: 0, stuckSince: null }, now)).toBe('pending');
   });
-  it('đặt mốc bắt đầu hỏng, quá OUTBOX_STUCK_AFTER_MS thì chuyển failed để trang chủ báo', () => {
-    expect(stuckSinceAfter(timeout, null, now)).toBe(now.toISOString());
+  it('không đặt mốc bắt đầu hỏng, sóng yếu lâu mấy cũng không chuyển failed', () => {
+    expect(stuckSinceAfter(timeout, null, now)).toBeNull();
     const since = new Date(now.getTime() - OUTBOX_STUCK_AFTER_MS).toISOString();
-    expect(afterFailure(timeout, { attempts: 0, stuckSince: since }, now)).toBe('failed');
+    expect(afterFailure(timeout, { attempts: 0, stuckSince: since }, now)).toBe('pending');
+  });
+  // Lỗi đã sửa: một lần quá hạn đặt mốc, mất mạng hơn 24 giờ giữ mốc đó, lần quá hạn kế tiếp chuyển mục sang 'failed',
+  // các thao tác xếp sau được gửi trước nó.
+  it('quá hạn, mất mạng hơn 24 giờ, rồi quá hạn lần nữa: vẫn chờ gửi, giữ thứ tự', () => {
+    const monday = new Date(now.getTime() - OUTBOX_STUCK_AFTER_MS - 60 * 60_000);
+    let item = { attempts: 0, stuckSince: null as string | null };
+    for (const [failure, at] of [
+      [timeout, monday],
+      [offline, new Date(monday.getTime() + 60_000)],
+      [timeout, now],
+    ] as const) {
+      expect(afterFailure(failure, item, at)).toBe('pending');
+      item = {
+        attempts: item.attempts + (countsAsAttempt(failure) ? 1 : 0),
+        stuckSince: stuckSinceAfter(failure, item.stuckSince, at),
+      };
+    }
+    expect(item).toEqual({ attempts: 0, stuckSince: null });
+  });
+  it('mốc hỏng có từ lỗi khác (401) thì lỗi do mạng không làm mục chuyển failed', () => {
+    const since = new Date(now.getTime() - OUTBOX_STUCK_AFTER_MS).toISOString();
+    expect(afterFailure(timeout, { attempts: 3, stuckSince: since }, now)).toBe('pending');
+    expect(stuckSinceAfter(timeout, since, now)).toBe(since);
   });
 });

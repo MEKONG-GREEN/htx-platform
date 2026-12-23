@@ -64,27 +64,30 @@ export function classifyFailure(err: unknown): OutboxFailure {
 }
 
 /**
- * Lần thử được tính vào giới hạn: mất mạng và quá thời gian chờ (sóng yếu) không tính, vì có sóng tốt lại là gửi được.
+ * Lỗi do mạng (mất mạng, quá thời gian chờ vì sóng yếu): không phải lỗi của mục, có sóng tốt lại là gửi được.
  */
-export const countsAsAttempt = (failure: OutboxFailure) =>
-  failure.kind !== 'offline' && failure.kind !== 'timeout';
+export const isNetworkFailure = (failure: OutboxFailure) =>
+  failure.kind === 'offline' || failure.kind === 'timeout';
+
+/** Lần thử được tính vào giới hạn: lỗi do mạng không tính. */
+export const countsAsAttempt = (failure: OutboxFailure) => !isNetworkFailure(failure);
 
 /**
- * Mốc mục bắt đầu hỏng (ISO, lỗi không phải mất mạng đầu tiên); giữ mốc cũ nếu đã có. Mất mạng không đặt mốc; quá
- * thời gian chờ thì đặt, để mục lần nào cũng quá hạn không đứng đầu hàng đợi chặn mọi thao tác sau mãi mà người dùng
- * không biết (quá OUTBOX_STUCK_AFTER_MS thì chuyển 'failed', trang chủ báo).
+ * Mốc mục bắt đầu hỏng (ISO, lỗi không do mạng đầu tiên); giữ mốc cũ nếu đã có. Lỗi do mạng (kể cả quá thời gian
+ * chờ) không đặt mốc: sóng yếu nhiều ngày không được làm mục chuyển 'failed' rồi các thao tác sau gửi trước nó. Máy chủ
+ * treo khi xử lý mục thì lần gửi lại cùng Idempotency-Key nhận 409 REQUEST_IN_PROGRESS (busy), lỗi đó vẫn đặt mốc.
  */
 export function stuckSinceAfter(
   failure: OutboxFailure,
   prev: string | null,
   now: Date,
 ): string | null {
-  if (prev !== null || failure.kind === 'offline') return prev;
+  if (prev !== null || isNetworkFailure(failure)) return prev;
   return now.toISOString();
 }
 
 /**
- * Trạng thái của mục sau một lần gửi lỗi. `item.attempts` là số lần đã thử (không kể mất mạng) trước lần này,
+ * Trạng thái của mục sau một lần gửi lỗi. `item.attempts` là số lần đã thử (không kể lỗi do mạng) trước lần này,
  * `item.stuckSince` là mốc bắt đầu hỏng trước lần này.
  */
 export function afterFailure(
@@ -92,7 +95,7 @@ export function afterFailure(
   item: { attempts: number; stuckSince: string | null },
   now: Date,
 ): 'pending' | 'failed' {
-  if (failure.kind === 'offline') return 'pending';
+  if (isNetworkFailure(failure)) return 'pending';
   const tries = item.attempts + 1;
   if (failure.kind === 'http') {
     if (isPermanentStatus(failure.status)) return 'failed';
