@@ -37,6 +37,8 @@ import {
   type LandUseRow,
 } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
+import type { SubmitResult } from '@/lib/outbox';
 
 /** Artboard KhaiBaoHTX, KhaiBaoHTXLoi, KhaiBaoHTXXong (FN-12 B2, B3, B5). Chỉ Quản lý HTX vào được màn này. */
 export default function KhaiBaoHTX() {
@@ -66,7 +68,7 @@ function Form({ profile }: { profile: HtxProfile }) {
     profile.areas.map((a) => ({ cropId: a.cropId, areaHa: a.areaHa })),
   );
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [done, setDone] = useState<{ profile: HtxProfile | null } | null>(null);
+  const [done, setDone] = useState<SubmitResult<HtxProfile> | null>(null);
   const communes = useCommunes(f.provinceCode || null);
   const save = useSaveProfile();
   const gps = useGps();
@@ -91,7 +93,7 @@ function Form({ profile }: { profile: HtxProfile }) {
       areas: areas.map((a) => ({ cropId: a.cropId, areaHa: a.areaHa.trim().replace(',', '.') })),
     };
     save.mutate(body, {
-      onSuccess: (r) => setDone({ profile: r.status === 'sent' ? r.data : null }),
+      onSuccess: setDone,
       onError: (e) => {
         if (e instanceof ApiClientError && e.code === 'TERMS_NOT_ACCEPTED')
           router.replace('/DieuKhoan');
@@ -103,9 +105,9 @@ function Form({ profile }: { profile: HtxProfile }) {
   if (done)
     return (
       <KhaiBaoHTXXong
-        saved={done.profile}
+        saved={done.status === 'sent' ? done.data : null}
         fallbackName={profile.name}
-        queued={done.profile === null}
+        queued={done.status === 'queued' ? done.reason : null}
       />
     );
 
@@ -256,7 +258,7 @@ function KhaiBaoHTXXong({
 }: {
   saved: HtxProfile | null;
   fallbackName: string;
-  queued: boolean;
+  queued: QueuedReason | null;
 }) {
   const rows: [string, string][] = saved
     ? [
@@ -276,7 +278,7 @@ function KhaiBaoHTXXong({
       // Không muốn lập kế hoạch hay nhập hồ sơ thành viên ngay thì "<" về Trang chủ.
       onBack={() => router.replace('/TrangChu')}
       title={vi.declare.doneTitle(saved?.name ?? fallbackName)}
-      sub={queued ? vi.form.queued : saved?.address}
+      sub={queued ? queuedText(queued) : saved?.address}
       rows={rows}
       next={[vi.declare.doneNext1, vi.declare.doneNext2, vi.declare.doneNext3]}
       primary={{

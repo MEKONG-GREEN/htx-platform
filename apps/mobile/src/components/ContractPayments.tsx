@@ -13,6 +13,7 @@ import { loginErrorText } from '@/logic/auth';
 import { groupMoneyInput, money, parseMoney } from '@/logic/money';
 import { dmy, todayVn } from '@/logic/production';
 import { contractRemaining } from '@/logic/report';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Tiền khách đã trả của hợp đồng đã ký / hoàn thành (G8-15): Đã thu, Khách còn nợ = giá trị − đã thu, các lần thu và
@@ -20,7 +21,7 @@ import { contractRemaining } from '@/logic/report';
  */
 export function ContractPayments({ contract }: { contract: Contract }) {
   const [open, setOpen] = useState(false);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const remaining = contractRemaining(contract);
   return (
     <Card style={st.card}>
@@ -40,7 +41,7 @@ export function ContractPayments({ contract }: { contract: Contract }) {
           {vi.contractPay.row(dmy(p.paidOn), money(p.amount))}
         </Text>
       ))}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {remaining > 0n ? (
         <GhostButton title={vi.contractPay.add} onPress={() => setOpen(true)} />
       ) : null}
@@ -50,7 +51,7 @@ export function ContractPayments({ contract }: { contract: Contract }) {
           remaining={remaining}
           onClose={(q) => {
             setOpen(false);
-            if (q) setQueued(true);
+            if (q) setQueued(q);
           }}
         />
       ) : null}
@@ -65,7 +66,7 @@ function PayModal({
 }: {
   contract: Contract;
   remaining: bigint;
-  onClose: (queued: boolean) => void;
+  onClose: (queued: QueuedReason | null) => void;
 }) {
   const pay = useContractPayment();
   const [id] = useState(() => Crypto.randomUUID());
@@ -82,17 +83,17 @@ function PayModal({
       {
         onError: (e) =>
           setError(fieldErrors(e).amount ?? firstError(fieldErrors(e)) ?? loginErrorText(e)),
-        onSuccess: (r) => onClose(r.status === 'queued'),
+        onSuccess: (r) => onClose(r.status === 'queued' ? r.reason : null),
       },
     );
   };
   return (
-    <Modal visible animationType="slide" onRequestClose={() => onClose(false)}>
+    <Modal visible animationType="slide" onRequestClose={() => onClose(null)}>
       <View style={st.modal}>
         <AppBar
           title={vi.contractPay.modalTitle}
           sub={contract.code}
-          onBack={() => onClose(false)}
+          onBack={() => onClose(null)}
         />
         {error ? <ErrorBanner text={error} /> : null}
         <TextField

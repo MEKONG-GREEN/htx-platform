@@ -26,6 +26,7 @@ import { money, qty } from '@/logic/inventory';
 import { unitPrice } from '@/logic/money';
 import { canWrite, isManager } from '@/logic/production';
 import { hasSignature } from '@/logic/sales';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Ký hợp đồng (KyHopDong, FN-21 B4): Quản lý HTX ký bằng ngón tay và tích đồng ý điều khoản (BR-07); bên mua ký qua
@@ -40,7 +41,7 @@ export default function KyHopDong() {
   const [agreed, setAgreed] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
   const c = q.data;
@@ -55,7 +56,8 @@ export default function KyHopDong() {
   ]);
   rows.push([vi.sign.value, money(c.amount)]);
 
-  const submit = () =>
+  const submit = () => {
+    setError(null);
     sign.mutate(
       { id: c.id, body: { signature: { strokes }, agreed } },
       {
@@ -64,11 +66,12 @@ export default function KyHopDong() {
           setError(f.signature ?? f.agreed ?? firstError(f) ?? loginErrorText(e));
         },
         onSuccess: (r) => {
-          if (r.status === 'queued') setQueued(true);
+          if (r.status === 'queued') setQueued(r.reason);
           else router.replace({ pathname: '/KyHopDongXong', params: { id: c.id } });
         },
       },
     );
+  };
 
   return (
     <Screen
@@ -82,7 +85,7 @@ export default function KyHopDong() {
                 title={vi.sign.confirm}
                 onPress={submit}
                 loading={sign.isPending}
-                disabled={!hasSignature(strokes) || !agreed || queued}
+                disabled={!hasSignature(strokes) || !agreed || queued !== null}
               />
             </View>
           </View>
@@ -93,7 +96,7 @@ export default function KyHopDong() {
           Nút quay lại trên thanh tiêu đề và phím Back của Android vẫn dùng được. */}
       <Stack.Screen options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
       {error ? <ErrorBanner text={error} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {!manager ? <Strip text={vi.sign.managerOnly} /> : null}
       <KV rows={rows} />
       <Card style={st.block}>

@@ -44,6 +44,7 @@ import {
 } from '@/logic/inventory';
 import { groupMoneyInput, unitPrice } from '@/logic/money';
 import { dmy, seasonName, todayVn } from '@/logic/production';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 const newLine = (): IssueLineForm => ({
   key: Crypto.randomUUID(),
@@ -78,7 +79,7 @@ export function IssueForm({ materialId }: { materialId?: string }) {
   ]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
 
   const items = stock.data?.items ?? [];
   const plan = plans.data?.find((p) => p.id === planId);
@@ -121,7 +122,7 @@ export function IssueForm({ materialId }: { materialId?: string }) {
         setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(err));
       },
       onSuccess: (r) => {
-        if (r.status === 'queued') setQueued(true);
+        if (r.status === 'queued') setQueued(r.reason);
         else router.replace({ pathname: '/PhieuXuatXong', params: { id } });
       },
     });
@@ -146,14 +147,14 @@ export function IssueForm({ materialId }: { materialId?: string }) {
               title={vi.issue.save}
               onPress={save}
               loading={create.isPending}
-              disabled={queued}
+              disabled={queued !== null}
             />
           </View>
         </View>
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {banner ? null : <Strip text={vi.issue.hint} />}
       <FormCard>
         <View style={is.field}>

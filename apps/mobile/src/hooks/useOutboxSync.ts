@@ -28,6 +28,8 @@ export function useOutboxSync() {
         .then(() => uploadPending())
         .then((done) => {
           if (done > 0) void queryClient.invalidateQueries();
+          // Không tải được thì vẫn đọc lại hàng đợi ảnh, để màn hiện lý do mới nhất.
+          else void queryClient.invalidateQueries({ queryKey: ['photo-queue'] });
         })
         .catch(() => undefined);
     };

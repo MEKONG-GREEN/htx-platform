@@ -1,5 +1,5 @@
 import { ApiClientError } from '@htx/api-client';
-import type { ErrorCode } from '@htx/shared';
+import { vi, type ErrorCode } from '@htx/shared';
 import { RequestTimeoutError } from './timeout';
 
 /**
@@ -38,25 +38,35 @@ export const isPermanentStatus = (status: number) =>
 const IN_PROGRESS: ErrorCode = 'REQUEST_IN_PROGRESS';
 
 /**
- * Lỗi gửi lại cũng hỏng (dữ liệu sai, không có quyền): bỏ khỏi hàng đợi hoặc chuyển 'failed'. 409 "đang xử lý" thì
- * không tính, vì lần gửi trước có thể vẫn đang lưu trên máy chủ.
+ * Mã lỗi 503 khi kho ảnh của máy chủ không dùng được (ký hợp đồng cần lưu ảnh chữ ký). Máy chủ chưa ghi gì, và kho
+ * thường hỏng lâu: báo ngay cho người dùng, không giữ trong hàng đợi để khỏi chặn các thao tác sau.
  */
-export const isPermanentError = (err: unknown): err is ApiClientError =>
-  err instanceof ApiClientError && err.code !== IN_PROGRESS && isPermanentStatus(err.status);
+const NO_STORAGE: ErrorCode = 'PHOTO_STORAGE_UNAVAILABLE';
 
 /**
- * Loại lỗi khi gửi: mất mạng thật (fetch ném TypeError), máy chủ đang xử lý lần gửi trước (busy), API trả mã HTTP,
- * hoặc lỗi khác không rõ.
+ * Lỗi phải báo ngay cho người dùng (dữ liệu sai, không có quyền, kho ảnh hỏng): bỏ khỏi hàng đợi hoặc chuyển 'failed'.
+ * 409 "đang xử lý" thì không tính, vì lần gửi trước có thể vẫn đang lưu trên máy chủ.
+ */
+export const isPermanentError = (err: unknown): err is ApiClientError =>
+  err instanceof ApiClientError &&
+  err.code !== IN_PROGRESS &&
+  (err.code === NO_STORAGE || isPermanentStatus(err.status));
+
+/**
+ * Loại lỗi khi gửi: mất mạng thật (fetch ném TypeError), máy chủ đang xử lý lần gửi trước (busy), kho ảnh của máy chủ
+ * hỏng (storage), API trả mã HTTP, hoặc lỗi khác không rõ.
  */
 export type OutboxFailure =
   | { kind: 'offline' }
   | { kind: 'timeout' }
   | { kind: 'busy' }
+  | { kind: 'storage' }
   | { kind: 'http'; status: number }
   | { kind: 'unknown' };
 
 export function classifyFailure(err: unknown): OutboxFailure {
   if (err instanceof ApiClientError && err.code === IN_PROGRESS) return { kind: 'busy' };
+  if (err instanceof ApiClientError && err.code === NO_STORAGE) return { kind: 'storage' };
   if (err instanceof ApiClientError) return { kind: 'http', status: err.status };
   if (err instanceof RequestTimeoutError) return { kind: 'timeout' };
   if (err instanceof TypeError) return { kind: 'offline' };
@@ -68,6 +78,16 @@ export function classifyFailure(err: unknown): OutboxFailure {
  */
 export const isNetworkFailure = (failure: OutboxFailure) =>
   failure.kind === 'offline' || failure.kind === 'timeout';
+
+/** Vì sao thao tác còn nằm trên máy: do mạng, hay máy chủ trả lỗi dù mạng bình thường. */
+export type QueuedReason = 'offline' | 'server';
+
+export const queuedReason = (failure: OutboxFailure): QueuedReason =>
+  isNetworkFailure(failure) ? 'offline' : 'server';
+
+/** Câu báo thao tác đã xếp hàng chờ, nói đúng nguyên nhân. */
+export const queuedText = (reason: QueuedReason): string =>
+  reason === 'server' ? vi.form.queuedServer : vi.form.queued;
 
 /** Lần thử được tính vào giới hạn: lỗi do mạng không tính. */
 export const countsAsAttempt = (failure: OutboxFailure) => !isNetworkFailure(failure);
@@ -96,6 +116,7 @@ export function afterFailure(
   now: Date,
 ): 'pending' | 'failed' {
   if (isNetworkFailure(failure)) return 'pending';
+  if (failure.kind === 'storage') return 'failed';
   const tries = item.attempts + 1;
   if (failure.kind === 'http') {
     if (isPermanentStatus(failure.status)) return 'failed';

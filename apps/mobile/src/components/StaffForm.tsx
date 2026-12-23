@@ -27,6 +27,8 @@ import {
   type StaffForm as Form,
   type VoiceResult,
 } from '@/logic/staff';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
+import type { SubmitResult } from '@/lib/outbox';
 
 type Mode = 'photo' | 'voice' | 'form';
 
@@ -46,7 +48,7 @@ export function StaffForm({ profile }: { profile?: StaffProfile }) {
   const [voice, setVoice] = useState<VoiceResult | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const [pickDate, setPickDate] = useState(false);
   const identityLocked = profile ? !profile.canEditIdentity : false;
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
@@ -61,9 +63,9 @@ export function StaffForm({ profile }: { profile?: StaffProfile }) {
     const body = staffBody(form, profile ? undefined : id);
     const done = {
       onError,
-      onSuccess: (r: { status: string }) => {
+      onSuccess: (r: SubmitResult<unknown>) => {
         if (r.status === 'queued') {
-          setQueued(true);
+          setQueued(r.reason);
           return;
         }
         if (another) {
@@ -161,14 +163,14 @@ export function StaffForm({ profile }: { profile?: StaffProfile }) {
               title={profile ? vi.staff.saveChanges : vi.staff.save}
               onPress={() => save(false)}
               loading={pending}
-              disabled={queued}
+              disabled={queued !== null}
             />
           </View>
         </View>
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {mode === 'photo' && !profile ? <Strip text={vi.staff.noService} /> : null}
       {mode === 'voice' && !profile ? (
         <VoiceCapture understood={voice ? understood(voice) : null} onText={onVoice} />

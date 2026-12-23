@@ -25,6 +25,8 @@ import { htx, useAddPhotoMeta, useStep } from '@/hooks/useProduction';
 import { loginErrorText } from '@/logic/auth';
 import { canAdjust, canWrite, dmy, isManager, machinesText } from '@/logic/production';
 import { queuedFor, queueUpload, takePhoto, uploadPending } from '@/lib/photos';
+import { FieldError } from '@/components/listParts';
+import { waitingReason } from '@/logic/photoQueue';
 
 const MAX_PHOTOS = 5;
 
@@ -46,6 +48,7 @@ export default function NKChiTiet() {
   const adjust = canAdjust(plan, write, isManager(home.data));
   const shown = photos.filter((p) => p.url);
   const waiting = (local.data ?? []).filter((l) => !shown.some((p) => p.id === l.id));
+  const stuck = waitingReason(waiting);
   const count = Math.max(photos.length, shown.length + waiting.length);
   const shoot = async () => {
     setError(null);
@@ -57,8 +60,9 @@ export default function NKChiTiet() {
       await add.mutateAsync({ stepId: st.id, body: shot.input });
       await queueUpload(htx(), st.id, shot.input.id, shot.uri);
       await qc.invalidateQueries({ queryKey: ['photo-queue', id] });
-      if ((await uploadPending()) > 0)
-        await qc.invalidateQueries({ queryKey: ['diary', 'step', id] });
+      const uploaded = await uploadPending();
+      await qc.invalidateQueries({ queryKey: ['photo-queue', id] });
+      if (uploaded > 0) await qc.invalidateQueries({ queryKey: ['diary', 'step', id] });
     } catch (e) {
       setError(loginErrorText(e));
     } finally {
@@ -169,6 +173,7 @@ export default function NKChiTiet() {
             </Pressable>
           ) : null}
         </View>
+        {stuck ? <FieldError text={vi.form.photoNotUploaded(stuck)} /> : null}
         <Text style={sx.muted}>
           {vi.diary.photoAnytime} {vi.diary.photoMax}
         </Text>

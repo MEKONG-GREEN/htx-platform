@@ -35,6 +35,7 @@ import {
   productKey,
   type ContractForm as Form,
 } from '@/logic/sales';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 interface Extra {
   buyerPartnerId: string | null;
@@ -92,7 +93,7 @@ export function ContractForm({ contract }: { contract?: Contract }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const [asking, setAsking] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const set = (patch: Partial<Form & Extra>) => setF((v) => ({ ...v, ...patch }));
@@ -138,7 +139,7 @@ export function ContractForm({ contract }: { contract?: Contract }) {
         setBanner(errorCount(fe) > 0 ? errorListText(fe) : loginErrorText(err));
       },
       onSuccess: (r) => {
-        if (r.status === 'queued') setQueued(true);
+        if (r.status === 'queued') setQueued(r.reason);
         else
           router.replace({
             pathname: '/DonBanXong',
@@ -181,7 +182,7 @@ export function ContractForm({ contract }: { contract?: Contract }) {
               title={vi.contract.saveEdit}
               onPress={save}
               loading={update.isPending}
-              disabled={queued || contract.cancelRequested === true}
+              disabled={queued !== null || contract.cancelRequested === true}
             />
           ) : (
             <CancelSaveFooter
@@ -189,7 +190,7 @@ export function ContractForm({ contract }: { contract?: Contract }) {
               title={vi.contract.saveNew}
               onPress={save}
               loading={create.isPending}
-              disabled={queued}
+              disabled={queued !== null}
             />
           )}
           {contract?.status === 'signed' && manager && !contract.cancelRequested ? (
@@ -210,7 +211,7 @@ export function ContractForm({ contract }: { contract?: Contract }) {
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {info ? <Strip text={info} /> : null}
       {contract ? null : <Strip text={vi.contract.newHint} />}
       {contract?.status === 'signed' && contract.effectiveOn ? (

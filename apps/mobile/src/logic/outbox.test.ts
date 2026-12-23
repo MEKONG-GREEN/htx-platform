@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RequestTimeoutError } from './timeout';
 import { ApiClientError } from '@htx/api-client';
+import { vi as text } from '@htx/shared';
 import {
   OUTBOX_MAX_SERVER_TRIES,
   OUTBOX_MAX_UNKNOWN_TRIES,
@@ -12,6 +13,8 @@ import {
   isPermanentError,
   isPermanentStatus,
   ownedBy,
+  queuedReason,
+  queuedText,
   sendable,
   stuckSinceAfter,
 } from './outbox';
@@ -180,5 +183,35 @@ describe('hàng đợi ghi: máy chủ không trả lời quá OUTBOX_SEND_TIMEO
     const since = new Date(now.getTime() - OUTBOX_STUCK_AFTER_MS).toISOString();
     expect(afterFailure(timeout, { attempts: 3, stuckSince: since }, now)).toBe('pending');
     expect(stuckSinceAfter(timeout, since, now)).toBe(since);
+  });
+});
+
+describe('hàng đợi ghi: máy chủ lỗi dù mạng bình thường', () => {
+  const noStorage = new ApiClientError(503, 'PHOTO_STORAGE_UNAVAILABLE', 'Chưa lưu được ảnh');
+
+  // Lỗi đã sửa: máy chủ không có kho ảnh, ký hợp đồng báo "sẽ gửi khi có mạng" và chữ ký nằm đầu hàng đợi chặn các
+  // thao tác sau.
+  it('kho ảnh hỏng: báo ngay cho người dùng, không giữ trong hàng đợi', () => {
+    expect(isPermanentError(noStorage)).toBe(true);
+    expect(afterFailure(classifyFailure(noStorage), { attempts: 0, stuckSince: null }, now)).toBe(
+      'failed',
+    );
+  });
+
+  it('5xx khác vẫn giữ để gửi lại', () => {
+    const err = new ApiClientError(503, 'INTERNAL_ERROR', 'x');
+    expect(isPermanentError(err)).toBe(false);
+    expect(afterFailure(classifyFailure(err), { attempts: 0, stuckSince: null }, now)).toBe(
+      'pending',
+    );
+  });
+
+  it('câu báo nói đúng nguyên nhân: mạng hay máy chủ', () => {
+    const reason = (err: unknown) => queuedReason(classifyFailure(err));
+    expect(reason(new TypeError('Network request failed'))).toBe('offline');
+    expect(reason(new RequestTimeoutError())).toBe('offline');
+    expect(reason(new ApiClientError(502, 'INTERNAL_ERROR', 'x'))).toBe('server');
+    expect(queuedText('offline')).toBe(text.form.queued);
+    expect(queuedText('server')).toBe(text.form.queuedServer);
   });
 });

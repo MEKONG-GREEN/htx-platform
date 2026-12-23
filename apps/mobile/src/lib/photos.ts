@@ -101,6 +101,11 @@ function db() {
         created_at TEXT NOT NULL
       );
     `);
+    // Bảng tạo từ bản trước chưa có cột lý do chưa tải được.
+    const cols = await d.getAllAsync<{ name: string }>('PRAGMA table_info(photo_queue)');
+    if (!cols.some((c) => c.name === 'last_error')) {
+      await d.execAsync('ALTER TABLE photo_queue ADD COLUMN last_error TEXT');
+    }
     return d;
   });
   return dbPromise;
@@ -155,11 +160,18 @@ export async function queueUpload(htxId: string, stepId: string, photoId: string
   );
 }
 
-/** Ảnh chờ tải lên của một bước (hiện "Chờ tải lên"). */
-export async function queuedFor(stepId: string): Promise<{ id: string; uri: string }[]> {
+/** Ảnh trên máy chờ tải lên; lastError là lý do lần tải gần nhất hỏng (null: chỉ cần chờ có mạng). */
+export interface WaitingPhoto {
+  id: string;
+  uri: string;
+  lastError: string | null;
+}
+
+/** Ảnh chờ tải lên của một bước (hiện "Chờ tải lên" kèm lý do nếu máy chủ trả lỗi). */
+export async function queuedFor(stepId: string): Promise<WaitingPhoto[]> {
   const d = await db();
-  return d.getAllAsync<{ id: string; uri: string }>(
-    'SELECT id, uri FROM photo_queue WHERE step_id = ? ORDER BY created_at',
+  return d.getAllAsync<WaitingPhoto>(
+    'SELECT id, uri, last_error AS lastError FROM photo_queue WHERE step_id = ? ORDER BY created_at',
     stepId,
   );
 }
@@ -238,6 +250,9 @@ async function uploadOnce(): Promise<number> {
     deleteFile: (it) => new File(it.uri).delete(),
     remove: async (it) => {
       await d.runAsync('DELETE FROM photo_queue WHERE id = ?', it.id);
+    },
+    failed: async (it, reason) => {
+      await d.runAsync('UPDATE photo_queue SET last_error = ? WHERE id = ?', reason, it.id);
     },
   });
 }

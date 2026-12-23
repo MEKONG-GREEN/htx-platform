@@ -1,3 +1,7 @@
+import { ApiClientError } from '@htx/api-client';
+import { vi } from '@htx/shared';
+import { writeErrorText } from './conflict';
+
 /**
  * Luật thuần của hàng đợi ảnh (src/lib/photos.ts), tách ra để test không cần SQLite, tệp hay mạng.
  */
@@ -22,6 +26,17 @@ export interface PhotoQueueDeps {
   markUploaded: (it: QueuedPhoto) => Promise<void>;
   deleteFile: (it: QueuedPhoto) => void;
   remove: (it: QueuedPhoto) => Promise<void>;
+  /** Ghi lý do ảnh chưa tải được để màn hiện cho người dùng; null là chỉ cần chờ (mất mạng...). */
+  failed: (it: QueuedPhoto, reason: string | null) => Promise<void>;
+}
+
+/**
+ * Lý do ảnh chưa tải được để hiện cho người dùng. Chỉ nói khi máy chủ trả lỗi thật; mất mạng, quá hạn, chờ đăng nhập lại
+ * (401) hay khai báo ảnh còn trong hàng đợi ghi nên máy chủ chưa biết ảnh (404) thì chờ là được, trả null.
+ */
+export function photoFailureText(err: unknown): string | null {
+  if (!(err instanceof ApiClientError) || err.status === 401 || err.status === 404) return null;
+  return writeErrorText(err) || vi.error.INTERNAL_ERROR;
 }
 
 /**
@@ -38,7 +53,10 @@ export async function drainPhotoQueue(
       if (deps.exists(it)) {
         const url = await deps.uploadUrl(it);
         const status = await deps.put(it, url);
-        if (status < 200 || status > 299) continue;
+        if (status < 200 || status > 299) {
+          await deps.failed(it, vi.error.PHOTO_STORAGE_UNAVAILABLE);
+          continue;
+        }
         await deps.markUploaded(it);
         try {
           deps.deleteFile(it);
@@ -48,11 +66,16 @@ export async function drainPhotoQueue(
       }
       await deps.remove(it);
       done++;
-    } catch {
-      // Giữ lại, lần sau thử tiếp.
+    } catch (err) {
+      // Giữ lại, lần sau thử tiếp. Không ghi được lý do (SQLite lỗi) cũng không chặn ảnh kế.
+      await deps.failed(it, photoFailureText(err)).catch(() => undefined);
     }
   }
   return done;
 }
+
+/** Lý do hiện dưới lưới ảnh: của ảnh đầu tiên có lỗi máy chủ, không có thì null. */
+export const waitingReason = (photos: readonly { lastError: string | null }[]): string | null =>
+  photos.find((p) => p.lastError !== null)?.lastError ?? null;
 
 export { withTimeout } from './timeout';

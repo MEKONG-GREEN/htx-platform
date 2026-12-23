@@ -24,6 +24,7 @@ import { useSaveTeam, useStaffList, useTeams } from '@/hooks/useStaff';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { toggleId } from '@/logic/staff';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 const NONE = '';
 
@@ -48,7 +49,7 @@ function TeamForm({ team }: { team: Team | undefined }) {
   const [pick, setPick] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   // Cán bộ đã ngừng vẫn hiện tên nếu đang là thành viên.
   const people = [
     ...active.map((p) => ({ id: p.id, label: `${p.code} · ${p.fullName}`, sub: p.hamlet })),
@@ -79,7 +80,7 @@ function TeamForm({ team }: { team: Team | undefined }) {
           setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
         },
         onSuccess: (r) => {
-          if (r.status === 'queued') setQueued(true);
+          if (r.status === 'queued') setQueued(r.reason);
           else router.back();
         },
       },
@@ -90,11 +91,16 @@ function TeamForm({ team }: { team: Team | undefined }) {
     <Screen
       bar={<AppBar title={team ? vi.team.editTitle : vi.team.addTitle} />}
       footer={
-        <Button title={vi.team.save} onPress={submit} loading={save.isPending} disabled={queued} />
+        <Button
+          title={vi.team.save}
+          onPress={submit}
+          loading={save.isPending}
+          disabled={queued !== null}
+        />
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       <Card>
         <TextField
           label={vi.team.name}

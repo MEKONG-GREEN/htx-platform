@@ -8,9 +8,11 @@ import {
   countsAsAttempt,
   isPermanentError,
   OUTBOX_SEND_TIMEOUT_MS,
+  queuedReason,
   sendable,
   stuckSinceAfter,
   type OutboxOwner,
+  type QueuedReason,
 } from '@/logic/outbox';
 import { writeErrorText } from '@/logic/conflict';
 import { withTimeout } from '@/logic/timeout';
@@ -129,6 +131,9 @@ export async function pendingCount(): Promise<number> {
   return (await mine('pending')).length;
 }
 
+/** Vì sao vòng gửi gần nhất dừng giữa chừng; submit() dùng để báo đúng khi phải xếp mục mới sau các mục cũ. */
+let stoppedBy: QueuedReason = 'offline';
+
 let flushing: Promise<{ sent: number; failed: number }> | null = null;
 
 /** Gửi lại hàng đợi; đang gửi dở thì trả về lần đang chạy, không chạy song song. */
@@ -202,8 +207,13 @@ async function flushOnce(): Promise<{ sent: number; failed: number }> {
       // Phiên bị xóa trong lúc gửi (refresh token bị từ chối, đăng xuất): không tính lần thử cho mục, dừng.
       if (!(await stillSendable(item, startGeneration))) break;
       const next = await recordFailure(d, item, err);
-      if (next === 'failed') failed++;
-      else break; // mất mạng, máy chủ lỗi: dừng, giữ thứ tự cho lần sau
+      if (next === 'failed') {
+        failed++;
+        continue;
+      }
+      // Mất mạng, máy chủ lỗi: dừng, giữ thứ tự cho lần sau.
+      stoppedBy = queuedReason(classifyFailure(err));
+      break;
     } finally {
       inFlight.delete(item.id);
     }
@@ -247,16 +257,18 @@ export async function discardFailed(): Promise<void> {
   }
 }
 
-export type SubmitResult<T> = { status: 'sent'; data: T } | { status: 'queued' };
+export type SubmitResult<T> =
+  { status: 'sent'; data: T } | { status: 'queued'; reason: QueuedReason };
 
 /**
  * Ghi qua outbox rồi gửi ngay mục đó để màn hình nhận kết quả (lưu xong, hoặc lỗi từng ô cần sửa):
  *  - Còn mục cũ chờ gửi: gửi các mục đó trước; vẫn còn thì xếp mục mới sau chúng, trả 'queued' (giữ đúng thứ tự,
  *    ví dụ sửa một bản ghi tạo lúc mất mạng).
  *  - Gửi được: xóa khỏi hàng đợi, trả response.
- *  - Lỗi 4xx (dữ liệu sai, không có quyền): xóa khỏi hàng đợi và ném ApiClientError để màn hiện lỗi; người dùng sửa
- *    rồi gửi lại thành mục mới.
- *  - Mất mạng, quá OUTBOX_SEND_TIMEOUT_MS không trả lời, 5xx: giữ trong hàng đợi (flush() gửi lại cùng Idempotency-Key), trả 'queued'.
+ *  - Lỗi 4xx (dữ liệu sai, không có quyền), kho ảnh của máy chủ hỏng: xóa khỏi hàng đợi và ném ApiClientError để màn
+ *    hiện lỗi; người dùng sửa hoặc chờ rồi gửi lại thành mục mới.
+ *  - Mất mạng, quá OUTBOX_SEND_TIMEOUT_MS không trả lời, 5xx khác: giữ trong hàng đợi (flush() gửi lại cùng
+ *    Idempotency-Key), trả 'queued' kèm lý do (do mạng hay do máy chủ) để màn báo đúng.
  */
 export async function submit<T>(input: {
   htxId: string;
@@ -268,7 +280,7 @@ export async function submit<T>(input: {
     await flush().catch(() => undefined);
     if ((await pendingCount()) > 0) {
       await enqueue(input);
-      return { status: 'queued' };
+      return { status: 'queued', reason: stoppedBy };
     }
   }
   const id = await enqueue(input);
@@ -300,7 +312,7 @@ export async function submit<T>(input: {
       stuckSinceAfter(failure, null, new Date()),
       id,
     );
-    return { status: 'queued' };
+    return { status: 'queued', reason: queuedReason(failure) };
   } finally {
     inFlight.delete(id);
   }

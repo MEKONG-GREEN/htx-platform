@@ -21,6 +21,7 @@ import { useFinishHarvest, useHarvest, useHarvestPlans } from '@/hooks/useProduc
 import { loginErrorText } from '@/logic/auth';
 import { harvestTitle, isLivestock, planAmount } from '@/logic/livestock';
 import { batchRow, canAdjust, canWrite, dmy, isManager, qtyText } from '@/logic/production';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /** Sản lượng thu hoạch (FN-16 B1): chưa chọn kế hoạch thì liệt kê kế hoạch tới bước Thu hoạch. */
 export default function DSSanLuong() {
@@ -74,7 +75,7 @@ function PlanHarvest({ planId }: { planId: string }) {
   const home = useHome();
   const finish = useFinishHarvest();
   // Mất mạng: kết thúc thu hoạch nằm trong hàng đợi; ẩn nút để không bấm lại nhiều lần.
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
   const { plan: p, items, finished, harvestedHa, totalQuantity, headOut } = q.data;
@@ -101,7 +102,10 @@ function PlanHarvest({ planId }: { planId: string }) {
       {
         text: t.finish,
         style: 'destructive',
-        onPress: () => finish.mutate(p.id, { onSuccess: (r) => setQueued(r.status === 'queued') }),
+        onPress: () =>
+          finish.mutate(p.id, {
+            onSuccess: (r) => setQueued(r.status === 'queued' ? r.reason : null),
+          }),
       },
     ]);
   return (
@@ -124,7 +128,7 @@ function PlanHarvest({ planId }: { planId: string }) {
       }
     >
       {finish.error ? <ErrorBanner text={loginErrorText(finish.error)} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       <PlanTabs planId={p.id} />
       {p.status === 'closed' ? <Strip text={vi.diary.closedNote} /> : null}
       {finished ? <Badge text={t.finished} tone="ok" /> : null}

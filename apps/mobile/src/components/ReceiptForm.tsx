@@ -59,6 +59,8 @@ import {
 import { dmy, todayVn } from '@/logic/production';
 import { compactMoney, groupMoneyInput } from '@/logic/money';
 import { queueUpload, receiptOwner, takePhoto, uploadPending } from '@/lib/photos';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
+import type { SubmitResult } from '@/lib/outbox';
 
 const MAX_PHOTOS = 5;
 /** Giá trị của lựa chọn "Không ghi hạn sử dụng" trong ô HSD. */
@@ -114,7 +116,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
   const [photos, setPhotos] = useState<{ id: string; uri: string; takenAt?: string }[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
@@ -192,9 +194,9 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
     };
     const done = {
       onError,
-      onSuccess: (r: { status: string }) => {
+      onSuccess: (r: SubmitResult<unknown>) => {
         if (r.status === 'queued') {
-          setQueued(true);
+          setQueued(r.reason);
           return;
         }
         void sendPhotos(id)
@@ -212,7 +214,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       title={receipt ? vi.receipt.saveChanges : vi.receipt.save}
       onPress={save}
       loading={create.isPending || update.isPending}
-      disabled={queued}
+      disabled={queued !== null}
     />
   );
   return (
@@ -241,7 +243,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {receipt ? (
         <GreyStrip text={vi.receipt.editStrip(dmy(receipt.receivedOn), receipt.createdByName)} />
       ) : null}

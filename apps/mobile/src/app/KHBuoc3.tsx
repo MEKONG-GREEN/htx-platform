@@ -25,6 +25,7 @@ import { loginErrorText } from '@/logic/auth';
 import { draftSubject, planAmount, sumHeads, toPlanInput } from '@/logic/livestock';
 import { dmy, qtyText, sumMembers } from '@/logic/production';
 import { patchDraft, setDraft, usePlanDraft } from '@/lib/planDraft';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /**
  * Bước 3/3: quy trình Admin soạn cho cây (hoặc vật nuôi), gợi ý theo giống; "Lưu kế hoạch" (FN-14 B4, B5). Lỗi là
@@ -36,7 +37,7 @@ export default function KHBuoc3() {
   const options = useProcessOptions(subject);
   const create = useCreatePlan();
   const [errors, setErrors] = useState<string[]>([]);
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (!draft || !subject) return <Empty />;
   const v = subject;
   const amount = planAmount({
@@ -58,7 +59,7 @@ export default function KHBuoc3() {
       },
       onSuccess: (r) => {
         if (r.status === 'queued') {
-          setQueued(true);
+          setQueued(r.reason);
           return;
         }
         setDraft(null);
@@ -87,14 +88,14 @@ export default function KHBuoc3() {
               title={vi.plan.save}
               onPress={save}
               loading={create.isPending}
-              disabled={queued}
+              disabled={queued !== null}
             />
           </View>
         </View>
       }
     >
       {errors.length > 0 ? <ErrorBanner text={errors.join(' ')} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       <View style={st.sum}>
         <View style={st.grow}>
           <Text style={st.sumTitle}>{vi.plan.summary(v.name, v.breedName, amount)}</Text>

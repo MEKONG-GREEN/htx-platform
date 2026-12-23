@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ApiClientError } from '@htx/api-client';
 import { RequestTimeoutError } from './timeout';
-import { drainPhotoQueue, withTimeout, type PhotoQueueDeps, type QueuedPhoto } from './photoQueue';
+import {
+  drainPhotoQueue,
+  photoFailureText,
+  waitingReason,
+  withTimeout,
+  type PhotoQueueDeps,
+  type QueuedPhoto,
+} from './photoQueue';
 
 const item = (id: string): QueuedPhoto => ({
   id,
@@ -27,6 +35,7 @@ function deps(
     remove: async (it) => {
       removed.push(it.id);
     },
+    failed: async () => undefined,
     ...over,
   };
 }
@@ -150,5 +159,58 @@ describe('drainPhotoQueue khi máy chủ không trả lời kịp', () => {
     expect(done).toBe(0);
     expect(d.removed).toEqual([]);
     expect(d.deleted).toEqual([]);
+  });
+});
+
+describe('lý do ảnh chưa tải lên được', () => {
+  const noStorage = new ApiClientError(503, 'PHOTO_STORAGE_UNAVAILABLE', 'Chưa lưu được ảnh');
+
+  // Lỗi đã sửa: máy chủ không có kho ảnh, ảnh nằm mãi ở "Chờ tải lên" mà không nói lý do.
+  it('máy chủ trả lỗi kho ảnh thì ghi lý do, giữ ảnh và đi tiếp ảnh sau', async () => {
+    const failed = vi.fn(async () => undefined);
+    const d = deps({
+      failed,
+      uploadUrl: async (it) => {
+        if (it.id === 'a') throw noStorage;
+        return 'https://kho.test/b';
+      },
+    });
+
+    expect(await drainPhotoQueue([item('a'), item('b')], d)).toBe(1);
+    expect(d.removed).toEqual(['b']);
+    expect(failed.mock.calls).toEqual([[item('a'), 'Chưa lưu được ảnh']]);
+  });
+
+  it('kho từ chối tệp (không phải 2xx) cũng ghi lý do', async () => {
+    const failed = vi.fn(async (_it: QueuedPhoto, _reason: string | null) => undefined);
+    await drainPhotoQueue([item('a')], deps({ failed, put: async () => 403 }));
+    expect(failed.mock.calls[0]?.[1]).toBeTruthy();
+  });
+
+  it('không ghi được lý do thì vẫn đi tiếp ảnh sau', async () => {
+    const d = deps({
+      put: async (it) => (it.id === 'a' ? 500 : 200),
+      failed: async () => {
+        throw new Error('SQLite lỗi');
+      },
+    });
+    expect(await drainPhotoQueue([item('a'), item('b')], d)).toBe(1);
+  });
+
+  it('mất mạng, quá hạn, 401, khai báo chưa tới máy chủ (404): chỉ cần chờ, không báo lỗi', () => {
+    for (const err of [
+      new TypeError('Network request failed'),
+      new RequestTimeoutError(),
+      new ApiClientError(401, 'UNAUTHENTICATED', 'x'),
+      new ApiClientError(404, 'NOT_FOUND', 'x'),
+    ]) {
+      expect(photoFailureText(err)).toBeNull();
+    }
+    expect(photoFailureText(new ApiClientError(502, 'INTERNAL_ERROR', ''))).toBeTruthy();
+  });
+
+  it('màn hiện lý do của ảnh lỗi đầu tiên', () => {
+    expect(waitingReason([{ lastError: null }, { lastError: 'a' }, { lastError: 'b' }])).toBe('a');
+    expect(waitingReason([{ lastError: null }])).toBeNull();
   });
 });

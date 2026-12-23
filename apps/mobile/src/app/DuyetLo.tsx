@@ -29,6 +29,7 @@ import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dmy, isManager } from '@/logic/production';
 import { checkReview } from '@/logic/sales';
+import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 type Result = 'passed' | 'failed';
 
@@ -55,7 +56,7 @@ function Review({ batch: b }: { batch: WeighBatch }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   // Mất mạng: kết quả duyệt nằm trong hàng đợi; ở lại màn báo cho người duyệt, ẩn nút để không gửi lại.
-  const [queued, setQueued] = useState(false);
+  const [queued, setQueued] = useState<QueuedReason | null>(null);
   const manager = isManager(home.data);
   const open = b.status === 'waiting_review' && manager && !queued;
   const failed = b.samples.filter((x) => !x.passed).length;
@@ -74,7 +75,7 @@ function Review({ batch: b }: { batch: WeighBatch }) {
           setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(err));
         },
         onSuccess: (res) => {
-          if (res.status === 'queued') setQueued(true);
+          if (res.status === 'queued') setQueued(res.reason);
           else router.replace('/DSThuGom');
         },
       },
@@ -149,7 +150,7 @@ function Review({ batch: b }: { batch: WeighBatch }) {
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={vi.form.queued} /> : null}
+      {queued ? <Strip text={queuedText(queued)} /> : null}
       {!manager ? <Strip text={vi.weigh.managerOnly} /> : null}
       {b.reviewedByName ? (
         <Strip text={vi.weigh.reviewed(vi.weigh.status[b.status], b.reviewedByName)} />
