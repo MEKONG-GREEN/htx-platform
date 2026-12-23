@@ -271,7 +271,7 @@ func catchAllPrefix(p netip.Prefix) bool {
 
 // loadStorage đọc S3_ENDPOINT, S3_PUBLIC_ENDPOINT, S3_BUCKET, S3_REGION (mặc định us-east-1), S3_ACCESS_KEY,
 // S3_SECRET_KEY. Máy dev dùng MinIO của `pnpm infra:up`. Có S3_ENDPOINT thì các biến còn lại bắt buộc; production
-// phải dùng https.
+// phải dùng https, trừ S3_ENDPOINT là dịch vụ trong cùng mạng Docker (http://minio:9000) và đã khai S3_PUBLIC_ENDPOINT.
 func loadStorage(getenv Getenv, env string) (Storage, error) {
 	raw := strings.TrimSpace(getenv("S3_ENDPOINT"))
 	if raw == "" {
@@ -287,22 +287,24 @@ func loadStorage(getenv Getenv, env string) (Storage, error) {
 	if s.Region == "" {
 		s.Region = "us-east-1"
 	}
-	parse := func(name, v string) *url.URL {
+	public := strings.TrimSpace(getenv("S3_PUBLIC_ENDPOINT"))
+	parse := func(name, v string, allowHTTP bool) *url.URL {
 		u, err := url.Parse(v)
 		switch {
 		case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.User != nil:
 			errs = append(errs, fmt.Errorf("%s: phải có dạng https://host[:port], không có đường dẫn", name))
 			return nil
-		case env == EnvProduction && u.Scheme != "https":
+		case env == EnvProduction && u.Scheme != "https" && (!allowHTTP || !isServiceName(u.Hostname())):
 			errs = append(errs, fmt.Errorf("%s: phải dùng https khi APP_ENV=production", name))
 			return nil
 		}
 		return u
 	}
-	s.Endpoint = parse("S3_ENDPOINT", raw)
+	// Thiếu S3_PUBLIC_ENDPOINT thì link cho điện thoại dùng chính S3_ENDPOINT, nên khi đó S3_ENDPOINT cũng phải https.
+	s.Endpoint = parse("S3_ENDPOINT", raw, public != "")
 	s.PublicEndpoint = s.Endpoint
-	if v := strings.TrimSpace(getenv("S3_PUBLIC_ENDPOINT")); v != "" {
-		s.PublicEndpoint = parse("S3_PUBLIC_ENDPOINT", v)
+	if public != "" {
+		s.PublicEndpoint = parse("S3_PUBLIC_ENDPOINT", public, false)
 	}
 	if s.Bucket == "" {
 		errs = append(errs, errors.New("S3_BUCKET: bắt buộc khi có S3_ENDPOINT"))
@@ -314,6 +316,12 @@ func loadStorage(getenv Getenv, env string) (Storage, error) {
 		return Storage{}, err
 	}
 	return s, nil
+}
+
+// isServiceName cho biết host là tên dịch vụ trong mạng Docker (một nhãn, không dấu chấm, không phải IP hay localhost):
+// kết nối không ra khỏi máy.
+func isServiceName(host string) bool {
+	return host != "" && host != "localhost" && !strings.ContainsAny(host, ".:")
 }
 
 // loadMail đọc SMTP_HOST, SMTP_PORT (mặc định 587), SMTP_FROM, SMTP_USERNAME, SMTP_PASSWORD. Máy dev dùng Mailpit

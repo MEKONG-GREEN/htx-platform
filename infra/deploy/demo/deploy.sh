@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy HTX Platform lên máy demo (infra/deploy/demo) từng bước, hỏi trước mỗi bước:
-# kiểm tra máy → sao lưu DB → lấy code → bổ sung .env → build và chạy → kiểm tra /health.
+# kiểm tra máy → sao lưu DB, ảnh → lấy code → bổ sung .env → build và chạy → kiểm tra /health.
 #
 # Chạy trên máy chủ, tại gốc repo (mặc định bản mới nhất của nhánh dev):
 #   bash infra/deploy/demo/deploy.sh [thư mục repo] [nhánh, tag hoặc commit]
@@ -23,6 +23,9 @@ COMPOSE_FILE=infra/deploy/demo/docker-compose.yml
 ENV_FILE=infra/deploy/demo/.env
 BACKUP_DIR=${BACKUP_DIR:-$REPO_DIR/../htx-backups}
 YES=${YES:-0}
+PHOTO_VOLUME=htx-platform-demo_minio-data
+# Image có sẵn trên máy (dịch vụ caddy), chỉ dùng lệnh tar.
+TAR_IMAGE=caddy:2.10-alpine
 
 bold() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 info() { printf '  %s\n' "$*"; }
@@ -71,7 +74,7 @@ dc ps --format 'table {{.Service}}\t{{.Status}}' 2>/dev/null | sed 's/^/    /' |
 ask "Tiếp tục?" || exit 0
 
 # ---------------------------------------------------------------------------------------------------------------------
-bold "Bước 1/6: Sao lưu cơ sở dữ liệu"
+bold "Bước 1/6: Sao lưu cơ sở dữ liệu và ảnh"
 info "Bản mới có migration xóa bảng (thửa đất, loại đất); migration không hoàn tác được nên phải sao lưu trước."
 BACKUP_FILE=""
 if ! postgres_running; then
@@ -84,6 +87,19 @@ elif ask "Sao lưu DB vào $BACKUP_DIR?"; then
   chmod 600 "$BACKUP_FILE"
   [ -s "$BACKUP_FILE" ] || fail "Tệp sao lưu rỗng: $BACKUP_FILE"
   ok "Đã sao lưu: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+fi
+
+# Ảnh và chữ ký nằm ngoài DB. Volume chưa có là máy chưa từng chạy bản có kho ảnh.
+if docker volume inspect "$PHOTO_VOLUME" >/dev/null 2>&1; then
+  if ask "Sao lưu kho ảnh vào $BACKUP_DIR?"; then
+    mkdir -p "$BACKUP_DIR"
+    chmod 700 "$BACKUP_DIR"
+    PHOTO_BACKUP="$BACKUP_DIR/htx-photos-$(date +%Y%m%d-%H%M%S).tar"
+    (umask 077 && docker run --rm --network none -v "$PHOTO_VOLUME:/data:ro" "$TAR_IMAGE" tar -C /data -cf - . >"$PHOTO_BACKUP")
+    ok "Đã sao lưu ảnh: $PHOTO_BACKUP ($(du -h "$PHOTO_BACKUP" | cut -f1))"
+  fi
+else
+  info "Chưa có kho ảnh: không có ảnh để sao lưu."
 fi
 
 # DB tạo từ bản NestJS (Prisma) không lên thẳng bản Go được (README: down -v một lần).
@@ -124,16 +140,18 @@ HTTP_PORT=$(grep -E '^HTTP_PORT=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f
 HTTP_PORT=${HTTP_PORT:-9086}
 
 # ---------------------------------------------------------------------------------------------------------------------
-bold "Bước 4/6: Build và chạy (migrate → seed → api → web → caddy)"
-info "Build image mất vài phút. Migration chạy tự động trước khi api mới bật."
+bold "Bước 4/6: Build và chạy (migrate → seed → minio → api → web → caddy)"
+info "Build image mất vài phút (lần đầu build thêm MinIO từ mã nguồn). Migration chạy tự động trước khi api mới bật."
 if ask "Chạy docker compose up -d --build --wait --remove-orphans?"; then
   if ! dc up -d --build --wait --remove-orphans; then
     warn "Có dịch vụ không lên. Log gần nhất:"
-    dc logs --tail=80 migrate seed api web caddy || true
+    dc logs --tail=80 migrate seed minio api web caddy || true
     warn "Quay lại bản cũ: git checkout $PREVIOUS && docker compose -f $COMPOSE_FILE up -d --build --wait"
     [ -n "$BACKUP_FILE" ] && warn "Khôi phục DB: docker compose -f $COMPOSE_FILE exec -T postgres pg_restore -U htx -d htx --clean --if-exists < $BACKUP_FILE"
     fail "Bước 4 lỗi. Gửi phần log trên (bỏ dòng có mật khẩu, token) để xem tiếp."
   fi
+  # Compose không tạo lại caddy khi chỉ nội dung Caddyfile đổi.
+  dc up -d --no-deps --force-recreate caddy
   ok "Các dịch vụ đã chạy."
 fi
 
@@ -152,13 +170,24 @@ check() {
   warn "$url → $body"
   return 1
 }
-if ask "Gọi /health trên máy chủ và qua tên miền?"; then
+# check_photos gọi kho ảnh qua tên miền không kèm chữ ký: MinIO phải từ chối bằng 403 AccessDenied. Trả khác là nginx hay
+# Caddy chưa chuyển /htx-photos/ tới MinIO, app sẽ không tải được ảnh.
+check_photos() {
+  local url=$1 body
+  body=$(curl -s --max-time 10 -w ' %{http_code}' "$url" || true)
+  case "$body" in
+    *AccessDenied*' 403') ok "$url → 403 (kho ảnh chạy, bucket riêng tư)" ;;
+    *) warn "$url → ${body##* }: kho ảnh chưa thông qua tên miền"; return 1 ;;
+  esac
+}
+if ask "Gọi /health và kho ảnh trên máy chủ, qua tên miền?"; then
   failed=0
   check "http://127.0.0.1:$HTTP_PORT/health" || failed=1
   check "https://$DOMAIN/health" || failed=1
+  check_photos "https://$DOMAIN/htx-photos/kiem-tra" || failed=1
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$DOMAIN/admin/login" || true)
   if [ "$code" = 200 ]; then ok "https://$DOMAIN/admin/login → 200"; else warn "https://$DOMAIN/admin/login → $code"; failed=1; fi
-  [ "$failed" = 0 ] || warn "Có kiểm tra lỗi: xem log bằng docker compose -f $COMPOSE_FILE logs --tail=200 api web caddy"
+  [ "$failed" = 0 ] || warn "Có kiểm tra lỗi: xem log bằng docker compose -f $COMPOSE_FILE logs --tail=200 minio api web caddy"
 fi
 
 # ---------------------------------------------------------------------------------------------------------------------

@@ -279,6 +279,36 @@ func TestLoadAPIStorage(t *testing.T) {
 	}
 }
 
+// Production: API gọi MinIO cùng mạng Docker bằng http được, nhưng link gửi cho điện thoại luôn phải https.
+func TestLoadAPIStorageInternalHTTPInProduction(t *testing.T) {
+	for _, tc := range []struct {
+		name, endpoint, public, wantErr string
+	}{
+		{name: "dịch vụ nội bộ, link công khai https", endpoint: "http://minio:9000", public: "https://htx.vn"},
+		{name: "thiếu địa chỉ công khai", endpoint: "http://minio:9000", wantErr: "S3_ENDPOINT"},
+		{name: "địa chỉ công khai http", endpoint: "http://minio:9000", public: "http://htx.vn", wantErr: "S3_PUBLIC_ENDPOINT"},
+		{name: "địa chỉ công khai là tên dịch vụ", endpoint: "http://minio:9000", public: "http://minio:9000", wantErr: "S3_PUBLIC_ENDPOINT"},
+		{name: "tên miền ngoài", endpoint: "http://s3.example.vn", public: "https://htx.vn", wantErr: "S3_ENDPOINT"},
+		{name: "địa chỉ IP", endpoint: "http://10.0.0.5:9000", public: "https://htx.vn", wantErr: "S3_ENDPOINT"},
+		{name: "địa chỉ IPv6", endpoint: "http://[fd00::5]:9000", public: "https://htx.vn", wantErr: "S3_ENDPOINT"},
+		{name: "localhost", endpoint: "http://localhost:9000", public: "https://htx.vn", wantErr: "S3_ENDPOINT"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := config.LoadAPI(env(prodEnv(map[string]string{"API_TRUSTED_PROXIES": "10.0.0.5", "S3_ENDPOINT": tc.endpoint,
+				"S3_PUBLIC_ENDPOINT": tc.public, "S3_BUCKET": "b", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "s"})))
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr+": phải dùng https") {
+					t.Fatalf("muốn lỗi %s phải dùng https, có: %v", tc.wantErr, err)
+				}
+				return
+			}
+			if err != nil || c.Storage.Endpoint.Host != "minio:9000" || c.Storage.PublicEndpoint.Scheme != "https" {
+				t.Fatalf("cấu hình hợp lệ bị từ chối: %v %+v", err, c.Storage)
+			}
+		})
+	}
+}
+
 func TestLoadBaseAcceptsPinoLevels(t *testing.T) {
 	for in, want := range map[string]slog.Level{"trace": slog.LevelDebug, "fatal": slog.LevelError, "INFO": slog.LevelInfo} {
 		b, err := config.LoadBase(env(map[string]string{"API_DATABASE_URL": devDB, "API_LOG_LEVEL": in}))
