@@ -3,16 +3,17 @@
 Chạy toàn bộ HTX Platform trên một máy Linux có Docker, sau reverse proxy có sẵn của máy (nginx giữ TLS). Đây là cách triển khai đang dùng cho https://demo-htx.mekonggreen.vn (máy dùng chung nginx với dự án khác). Bộ `infra/deploy` + workflow deploy-staging (docs/deploy-staging.md) dành cho VPS riêng, nơi Caddy được chiếm 80/443.
 
 ```
-Internet → nginx của máy (TLS) → 127.0.0.1:${HTTP_PORT} → caddy ─┬─ /v1/*, /health → api:4000 → postgres
-                                                                └─ còn lại        → web:3000
+Internet → nginx của máy (TLS) → 127.0.0.1:${HTTP_PORT} → caddy ─┬─ /v1/*, /health  → api:4000 → postgres, minio
+                                                                ├─ /htx-photos/*  → minio:9000 (link ký sẵn)
+                                                                └─ còn lại         → web:3000
 ```
 
 | Tệp                  | Việc                                                             |
 | -------------------- | ---------------------------------------------------------------- |
-| `docker-compose.yml` | postgres, migrate, api (image backend Go), web, caddy            |
+| `docker-compose.yml` | postgres, migrate, minio, api (image backend Go), web, caddy     |
 | `Caddyfile`          | Định tuyến trong máy; chỉ HTTP                                   |
 | `.env.example`       | Biến cấu hình; `gen-secrets.sh` chép thành `.env` và sinh bí mật |
-| `gen-secrets.sh`     | Sinh mật khẩu Postgres, `API_JWT_SECRET` (chạy lại an toàn)      |
+| `gen-secrets.sh`     | Sinh mật khẩu Postgres, khóa ký token, khóa kho ảnh              |
 | `smtp-config.sh`     | Kiểm tra, cấu hình và gửi thử SMTP (email mật khẩu tạm, OTP)     |
 
 Cần: Docker Engine và Docker Compose v2.20 trở lên, khoảng 4 GB RAM trống lúc build, `openssl` không bắt buộc.
@@ -65,6 +66,18 @@ bash infra/deploy/demo/smtp-config.sh --test ban@ten-mien   # gửi email thử 
 
 Script không in mật khẩu SMTP, sao lưu `.env` trước khi sửa và chỉ bật lại dịch vụ `api`. Dùng cổng 587 (STARTTLS); cổng 465 chưa được API hỗ trợ. Không đặt `SMTP_HOST=localhost`: api chạy trong container. Tên miền trong `SMTP_FROM` cần SPF, DKIM, DMARC theo hướng dẫn của nhà cung cấp email để thư không vào mục thư rác.
 
+## Kho ảnh (MinIO)
+
+Ảnh nhật ký, ảnh việc, ảnh cân, ảnh hóa đơn và chữ ký hợp đồng nằm trong volume `minio-data`, bucket `htx-photos` (tự tạo lúc bật, riêng tư). App và trình duyệt tải ảnh qua `https://<tên miền>/htx-photos/...` bằng link ký sẵn có hạn của API; MinIO không mở cổng và tắt trang quản trị. `Host` nằm trong chữ ký nên nginx phải giữ nguyên `Host` như cấu hình dưới, không thì mọi link trả 403 `SignatureDoesNotMatch`.
+
+Nhà phát hành MinIO chỉ còn cấp mã nguồn, không còn image dựng sẵn và không còn bảo trì bản cộng đồng. `infra/docker/minio.Dockerfile` build từ mã nguồn, cố định theo commit; lần build đầu tốn thêm vài phút.
+
+Kiểm tra: lệnh dưới phải trả `403` (có kho, chặn người không có link). `404` là đường dẫn chưa tới MinIO.
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://<tên miền>/htx-photos/kiem-tra
+```
+
 ## Reverse proxy của máy (nginx)
 
 Site của tên miền chuyển mọi đường dẫn vào Caddy và giữ nguyên `Host`. Next.js từ chối Server Action (đăng nhập web) khi `Origin` không khớp `Host`/`X-Forwarded-Host`.
@@ -83,7 +96,7 @@ location / {
 
 ## Cập nhật bản mới
 
-Cách nhanh: script `deploy.sh` làm từng bước, hỏi trước mỗi bước (sao lưu DB, lấy code, bổ sung `.env`, build và chạy, kiểm tra `/health`); lỗi thì in log và lệnh quay lại bản cũ. Mặc định lên bản mới nhất của `dev`; truyền tag hoặc commit làm tham số thứ hai:
+Cách nhanh: script `deploy.sh` làm từng bước, hỏi trước mỗi bước (sao lưu DB và ảnh, lấy code, bổ sung `.env`, build và chạy, kiểm tra `/health` và kho ảnh); lỗi thì in log và lệnh quay lại bản cũ. Mặc định lên bản mới nhất của `dev`; truyền tag hoặc commit làm tham số thứ hai:
 
 ```bash
 bash infra/deploy/demo/deploy.sh /opt/stacks/htx-platform origin/dev
@@ -95,6 +108,7 @@ Hoặc làm tay:
 git fetch --tags && git checkout <tag mới>
 sh infra/deploy/demo/gen-secrets.sh          # bổ sung biến mới nếu .env.example đổi
 docker compose -f infra/deploy/demo/docker-compose.yml up -d --build --wait
+docker compose -f infra/deploy/demo/docker-compose.yml up -d --no-deps --force-recreate caddy   # nạp Caddyfile mới
 ```
 
 Migration chạy tự động trước khi api mới bật. Máy từng chạy bản NestJS (DB tạo bằng Prisma, chỉ có dữ liệu mẫu) thì xóa dữ liệu một lần trước khi lên bản Go: `docker compose -f infra/deploy/demo/docker-compose.yml down -v`. Migration là forward-only: quay lại tag cũ không hoàn tác được thay đổi DB, nên sao lưu trước khi cập nhật bản có migration.
@@ -109,5 +123,15 @@ Migration chạy tự động trước khi api mới bật. Máy từng chạy b
 | Khôi phục DB           | `docker compose exec -T postgres pg_restore -U htx -d htx --clean --if-exists < tệp.dump` |
 | Dừng                   | `docker compose down` (giữ dữ liệu)                                                       |
 | Xóa sạch kể cả dữ liệu | `docker compose down -v --rmi local`                                                      |
+
+Sao lưu, khôi phục ảnh (khôi phục khi đã dừng `minio`):
+
+```bash
+docker run --rm -v htx-platform-demo_minio-data:/data:ro caddy:2.10-alpine tar -C /data -cf - . > htx-photos-$(date +%F).tar
+```
+
+```bash
+docker run --rm -i -v htx-platform-demo_minio-data:/data caddy:2.10-alpine tar -C /data -xf - < htx-photos.tar
+```
 
 `.env` chứa bí mật: quyền 600, không commit, không gửi qua chat. Đổi `POSTGRES_PASSWORD` sau khi DB đã tạo thì phải đổi cả mật khẩu vai `htx` trong Postgres.

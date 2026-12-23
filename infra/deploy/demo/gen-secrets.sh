@@ -42,6 +42,7 @@ done <"$dir/.env.example"
 
 fill POSTGRES_PASSWORD "$(rand_hex 24)"
 fill API_JWT_SECRET "$(rand_hex 32)"
+fill S3_SECRET_KEY "$(rand_hex 24)"
 fill BOOTSTRAP_ADMIN_PASSWORD "$(rand_hex 12)"
 fill SEED_PASSWORD "$(rand_hex 6)"
 
