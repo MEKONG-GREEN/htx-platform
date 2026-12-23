@@ -178,6 +178,7 @@ describe('danh sách và xuất chuồng', () => {
   it('dòng đợt xuất chuồng: số con, khối lượng', () => {
     const b: HarvestBatch = {
       id: 'b1',
+      updatedAt: '2027-04-20T03:00:00Z',
       planId: 'p1',
       harvestedOn: '2027-04-20',
       areaHa: '0',

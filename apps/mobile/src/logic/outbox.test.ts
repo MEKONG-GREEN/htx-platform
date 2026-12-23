@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { RequestTimeoutError } from './timeout';
 import { ApiClientError } from '@htx/api-client';
 import {
   OUTBOX_MAX_SERVER_TRIES,
   OUTBOX_MAX_UNKNOWN_TRIES,
   OUTBOX_STUCK_AFTER_MS,
   afterFailure,
+  countsAsAttempt,
   canSendNext,
   classifyFailure,
   isPermanentError,
@@ -24,6 +26,7 @@ const tries = (attempts: number) => ({ attempts, stuckSince: null });
 describe('hàng đợi ghi: phân loại lỗi khi gửi', () => {
   it('TypeError của fetch là mất mạng; ApiClientError là lỗi HTTP; lỗi khác là không rõ', () => {
     expect(classifyFailure(new TypeError('Network request failed'))).toEqual(offline);
+    expect(classifyFailure(new RequestTimeoutError())).toEqual({ kind: 'timeout' });
     expect(classifyFailure(new ApiClientError(502, 'INTERNAL_ERROR', 'Bad Gateway'))).toEqual(
       http(502),
     );
@@ -140,5 +143,42 @@ describe('hàng đợi ghi: đổi tài khoản giữa lúc đang gửi', () => 
   it('đã đăng xuất (không còn phiên) hoặc phiên đổi dù cùng người: dừng', () => {
     expect(canSendNext(itemA, null, 3, 3)).toBe(false);
     expect(canSendNext(itemA, ownerA, 3, 4)).toBe(false);
+  });
+});
+
+describe('hàng đợi ghi: máy chủ không trả lời quá OUTBOX_SEND_TIMEOUT_MS', () => {
+  const timeout = { kind: 'timeout' } as const;
+  const now = new Date('2026-12-22T07:00:00Z');
+  it('không tính lần thử, vẫn chờ gửi lại', () => {
+    expect(countsAsAttempt(timeout)).toBe(false);
+    expect(afterFailure(timeout, { attempts: 0, stuckSince: null }, now)).toBe('pending');
+  });
+  it('không đặt mốc bắt đầu hỏng, sóng yếu lâu mấy cũng không chuyển failed', () => {
+    expect(stuckSinceAfter(timeout, null, now)).toBeNull();
+    const since = new Date(now.getTime() - OUTBOX_STUCK_AFTER_MS).toISOString();
+    expect(afterFailure(timeout, { attempts: 0, stuckSince: since }, now)).toBe('pending');
+  });
+  // Lỗi đã sửa: một lần quá hạn đặt mốc, mất mạng hơn 24 giờ giữ mốc đó, lần quá hạn kế tiếp chuyển mục sang 'failed',
+  // các thao tác xếp sau được gửi trước nó.
+  it('quá hạn, mất mạng hơn 24 giờ, rồi quá hạn lần nữa: vẫn chờ gửi, giữ thứ tự', () => {
+    const monday = new Date(now.getTime() - OUTBOX_STUCK_AFTER_MS - 60 * 60_000);
+    let item = { attempts: 0, stuckSince: null as string | null };
+    for (const [failure, at] of [
+      [timeout, monday],
+      [offline, new Date(monday.getTime() + 60_000)],
+      [timeout, now],
+    ] as const) {
+      expect(afterFailure(failure, item, at)).toBe('pending');
+      item = {
+        attempts: item.attempts + (countsAsAttempt(failure) ? 1 : 0),
+        stuckSince: stuckSinceAfter(failure, item.stuckSince, at),
+      };
+    }
+    expect(item).toEqual({ attempts: 0, stuckSince: null });
+  });
+  it('mốc hỏng có từ lỗi khác (401) thì lỗi do mạng không làm mục chuyển failed', () => {
+    const since = new Date(now.getTime() - OUTBOX_STUCK_AFTER_MS).toISOString();
+    expect(afterFailure(timeout, { attempts: 3, stuckSince: since }, now)).toBe('pending');
+    expect(stuckSinceAfter(timeout, since, now)).toBe(since);
   });
 });

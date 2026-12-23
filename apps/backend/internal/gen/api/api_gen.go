@@ -363,6 +363,24 @@ func (e DiaryStepStatus) Valid() bool {
 	}
 }
 
+// Defines values for EditedByOtherEntity.
+const (
+	EditedByOtherEntityDiaryStep    EditedByOtherEntity = "diary_step"
+	EditedByOtherEntityHarvestBatch EditedByOtherEntity = "harvest_batch"
+)
+
+// Valid indicates whether the value is a known member of the EditedByOtherEntity enum.
+func (e EditedByOtherEntity) Valid() bool {
+	switch e {
+	case EditedByOtherEntityDiaryStep:
+		return true
+	case EditedByOtherEntityHarvestBatch:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorCode.
 const (
 	ErrorCodeACCOUNTLOCKED           ErrorCode = "ACCOUNT_LOCKED"
@@ -371,6 +389,7 @@ const (
 	ErrorCodeCONTRACTNOTSIGNED       ErrorCode = "CONTRACT_NOT_SIGNED"
 	ErrorCodeCONTRACTSTATUS          ErrorCode = "CONTRACT_STATUS"
 	ErrorCodeDOCUMENTCANCELLED       ErrorCode = "DOCUMENT_CANCELLED"
+	ErrorCodeEDITEDBYOTHER           ErrorCode = "EDITED_BY_OTHER"
 	ErrorCodeEMAILUNAVAILABLE        ErrorCode = "EMAIL_UNAVAILABLE"
 	ErrorCodeFORBIDDEN               ErrorCode = "FORBIDDEN"
 	ErrorCodeHQLOCATIONREQUIRED      ErrorCode = "HQ_LOCATION_REQUIRED"
@@ -416,6 +435,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeCONTRACTSTATUS:
 		return true
 	case ErrorCodeDOCUMENTCANCELLED:
+		return true
+	case ErrorCodeEDITEDBYOTHER:
 		return true
 	case ErrorCodeEMAILUNAVAILABLE:
 		return true
@@ -2196,7 +2217,7 @@ type AdminStepPhoto struct {
 	Id      openapi_types.UUID `json:"id"`
 	TakenAt time.Time          `json:"takenAt"`
 
-	// Url Link xem ảnh có hạn; không có khi chưa cấu hình kho ảnh
+	// Url Link xem ảnh có hạn; không có khi ảnh chưa tải lên kho hoặc chưa cấu hình kho ảnh
 	Url *string `json:"url,omitempty"`
 }
 
@@ -3073,6 +3094,9 @@ type DiaryStep struct {
 	StageName          string              `json:"stageName"`
 	Status             DiaryStepStatus     `json:"status"`
 	SuggestedMaterials []SuggestedMaterial `json:"suggestedMaterials"`
+
+	// UpdatedAt Lần sửa gần nhất trên máy chủ; app gửi lại làm baseUpdatedAt khi sửa, bỏ xác nhận bước
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // DiaryStepDetail defines model for DiaryStepDetail.
@@ -3108,6 +3132,19 @@ type DiaryWorkInput struct {
 	Note      *string            `json:"note,omitempty"`
 	StepId    openapi_types.UUID `json:"stepId"`
 }
+
+// EditedByOther details của lỗi EDITED_BY_OTHER: bản ghi đã được người khác sửa (hoặc xóa) trên máy chủ sau lần app tải về. Máy chủ giữ bản của mình; app báo người dùng xem lại.
+type EditedByOther struct {
+	// Deleted Bản ghi đã bị xóa trên máy chủ
+	Deleted       bool                `json:"deleted"`
+	Entity        EditedByOtherEntity `json:"entity"`
+	EntityId      openapi_types.UUID  `json:"entityId"`
+	UpdatedAt     time.Time           `json:"updatedAt"`
+	UpdatedByName *string             `json:"updatedByName,omitempty"`
+}
+
+// EditedByOtherEntity defines model for EditedByOther.Entity.
+type EditedByOtherEntity string
 
 // ErrorCode defines model for ErrorCode.
 type ErrorCode string
@@ -3178,13 +3215,19 @@ type HarvestBatch struct {
 
 	// Unit Đơn vị sản lượng của giống (FN-02 B2)
 	Unit YieldUnit `json:"unit"`
+
+	// UpdatedAt Lần sửa gần nhất trên máy chủ; app gửi lại làm baseUpdatedAt khi sửa, xóa đợt thu
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // HarvestInput defines model for HarvestInput.
 type HarvestInput struct {
 	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
-	AreaHa      *Quantity          `json:"areaHa,omitempty"`
-	HarvestedOn openapi_types.Date `json:"harvestedOn"`
+	AreaHa *Quantity `json:"areaHa,omitempty"`
+
+	// BaseUpdatedAt updatedAt của bản app đã tải về. Bản trên máy chủ đã được người khác sửa sau mốc này thì giữ bản máy chủ, trả EDITED_BY_OTHER. Bắt buộc khi sửa, bỏ qua khi tạo (BRD yêu cầu phi chức năng: làm việc khi mất mạng).
+	BaseUpdatedAt *time.Time         `json:"baseUpdatedAt,omitempty"`
+	HarvestedOn   openapi_types.Date `json:"harvestedOn"`
 
 	// HeadCount Số con xuất chuồng, bắt buộc với kế hoạch vật nuôi; tổng các đợt không vượt số con của kế hoạch
 	HeadCount *int `json:"headCount,omitempty"`
@@ -5035,6 +5078,9 @@ type Quantity = string
 
 // ReasonInput defines model for ReasonInput.
 type ReasonInput struct {
+	// BaseUpdatedAt updatedAt của bản app đã tải về. Bản trên máy chủ đã được người khác sửa sau mốc này thì giữ bản máy chủ, trả EDITED_BY_OTHER. Bắt buộc khi bỏ xác nhận bước nhật ký, xóa đợt thu (BRD yêu cầu phi chức năng: làm việc khi mất mạng).
+	BaseUpdatedAt *time.Time `json:"baseUpdatedAt,omitempty"`
+
 	// Reason Lý do của phiếu điều chỉnh, bắt buộc khi kế hoạch đã chốt (FN-14 BR-06)
 	Reason *string `json:"reason,omitempty"`
 }
@@ -6216,13 +6262,16 @@ type UnreadCount struct {
 // UpdateDiaryStep defines model for UpdateDiaryStep.
 type UpdateDiaryStep struct {
 	// AreaHa Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
-	AreaHa    Quantity           `json:"areaHa"`
-	Deviation bool               `json:"deviation"`
-	DoneOn    openapi_types.Date `json:"doneOn"`
-	Machines  []MachineUseInput  `json:"machines"`
-	Materials []MaterialUse      `json:"materials"`
-	Note      *string            `json:"note,omitempty"`
-	Reason    *string            `json:"reason,omitempty"`
+	AreaHa Quantity `json:"areaHa"`
+
+	// BaseUpdatedAt updatedAt của bản app đã tải về. Bản trên máy chủ đã được người khác sửa sau mốc này thì giữ bản máy chủ, trả EDITED_BY_OTHER (BRD yêu cầu phi chức năng: làm việc khi mất mạng).
+	BaseUpdatedAt time.Time          `json:"baseUpdatedAt"`
+	Deviation     bool               `json:"deviation"`
+	DoneOn        openapi_types.Date `json:"doneOn"`
+	Machines      []MachineUseInput  `json:"machines"`
+	Materials     []MaterialUse      `json:"materials"`
+	Note          *string            `json:"note,omitempty"`
+	Reason        *string            `json:"reason,omitempty"`
 }
 
 // UpdateSeason defines model for UpdateSeason.

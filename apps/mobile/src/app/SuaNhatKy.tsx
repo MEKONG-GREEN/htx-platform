@@ -98,7 +98,12 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
     update.mutate(
       {
         id: st.id,
-        body: { doneOn, ...workBody(value), ...(closed ? { reason: reason.trim() } : {}) },
+        body: {
+          baseUpdatedAt: st.updatedAt,
+          doneOn,
+          ...workBody(value),
+          ...(closed ? { reason: reason.trim() } : {}),
+        },
       },
       {
         onError,
@@ -118,7 +123,11 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
         style: 'destructive',
         onPress: () =>
           unconfirm.mutate(
-            { id: st.id, ...(closed ? { reason: reason.trim() } : {}) },
+            {
+              id: st.id,
+              baseUpdatedAt: st.updatedAt,
+              ...(closed ? { reason: reason.trim() } : {}),
+            },
             { onError, onSuccess: () => router.back() },
           ),
       },

@@ -16,6 +16,13 @@ import {
   weighSamplePhotoUploadUrl,
   type PhotoInput,
 } from '@htx/api-client';
+import {
+  drainPhotoQueue,
+  PHOTO_UPLOAD_TIMEOUT_MS,
+  withTimeout,
+  type QueuedPhoto,
+} from '@/logic/photoQueue';
+import { OUTBOX_SEND_TIMEOUT_MS } from '@/logic/outbox';
 
 /**
  * Hàng đợi ảnh nhật ký (FN-15 BR-06, G4-11). Chụp ảnh → nén cạnh dài 1.600 px (~500 KB, quyết định 08/12) → giữ tệp
@@ -40,40 +47,44 @@ export const batchOwner = (batchId: string) => `${BATCH}${batchId}`;
 /** Chủ của ảnh kết quả việc được giao trong hàng đợi. */
 export const taskOwner = (taskId: string) => `${TASK}${taskId}`;
 
+/** Tùy chọn gọi API ảnh: header HTX và tín hiệu hủy khi quá hạn. */
+interface CallOpts {
+  headers: Record<string, string>;
+  signal: AbortSignal;
+}
+
 /** API xin link tải lên và báo đã lên theo chủ của ảnh. */
 function apisFor(owner: string): {
-  url: (id: string, headers: Record<string, string>) => Promise<string>;
-  done: (id: string, headers: Record<string, string>) => Promise<unknown>;
+  url: (id: string, o: CallOpts) => Promise<string>;
+  done: (id: string, o: CallOpts) => Promise<unknown>;
 } {
   if (owner.startsWith(RECEIPT)) {
     return {
-      url: async (id, headers) => (await receiptPhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
-      done: (id, headers) => receiptPhotoUploaded(id, {}, { headers }),
+      url: async (id, o) => (await receiptPhotoUploadUrl(id, {}, o)).data.uploadUrl,
+      done: (id, o) => receiptPhotoUploaded(id, {}, o),
     };
   }
   if (owner.startsWith(SAMPLE)) {
     return {
-      url: async (id, headers) =>
-        (await weighSamplePhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
-      done: (id, headers) => weighSamplePhotoUploaded(id, {}, { headers }),
+      url: async (id, o) => (await weighSamplePhotoUploadUrl(id, {}, o)).data.uploadUrl,
+      done: (id, o) => weighSamplePhotoUploaded(id, {}, o),
     };
   }
   if (owner.startsWith(TASK)) {
     return {
-      url: async (id, headers) => (await taskPhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
-      done: (id, headers) => taskPhotoUploaded(id, {}, { headers }),
+      url: async (id, o) => (await taskPhotoUploadUrl(id, {}, o)).data.uploadUrl,
+      done: (id, o) => taskPhotoUploaded(id, {}, o),
     };
   }
   if (owner.startsWith(BATCH)) {
     return {
-      url: async (id, headers) =>
-        (await weighBatchPhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
-      done: (id, headers) => weighBatchPhotoUploaded(id, {}, { headers }),
+      url: async (id, o) => (await weighBatchPhotoUploadUrl(id, {}, o)).data.uploadUrl,
+      done: (id, o) => weighBatchPhotoUploaded(id, {}, o),
     };
   }
   return {
-    url: async (id, headers) => (await diaryPhotoUploadUrl(id, {}, { headers })).data.uploadUrl,
-    done: (id, headers) => diaryPhotoUploaded(id, {}, { headers }),
+    url: async (id, o) => (await diaryPhotoUploadUrl(id, {}, o)).data.uploadUrl,
+    done: (id, o) => diaryPhotoUploaded(id, {}, o),
   };
 }
 
@@ -153,37 +164,80 @@ export async function queuedFor(stepId: string): Promise<{ id: string; uri: stri
   );
 }
 
+let uploading: Promise<number> | null = null;
+let again = false;
+
 /**
- * Tải các ảnh đang chờ lên kho: xin link ký sẵn, PUT tệp, báo đã lên. Lỗi (mất mạng, khai báo chưa tới server) giữ
- * lại để lần sau; trả số ảnh đã tải.
+ * Tải các ảnh đang chờ lên kho: xin link ký sẵn, PUT tệp, báo đã lên. Ảnh lỗi (mất mạng, kho không tới được, khai báo
+ * chưa tới server) giữ lại cho lần sau và không chặn các ảnh khác; useOutboxSync gọi lại khi mở app, quay lại app và
+ * định kỳ. Chỉ chạy một lượt một lúc: gọi trong lúc đang chạy thì chạy thêm một lượt ngay sau, để ảnh vừa xếp hàng
+ * không phải chờ lần định kỳ. Trả số ảnh đã tải.
  */
-export async function uploadPending(): Promise<number> {
+export function uploadPending(): Promise<number> {
+  if (uploading) {
+    again = true;
+    return uploading;
+  }
+  uploading = (async () => {
+    let total = 0;
+    try {
+      do {
+        again = false;
+        total += await uploadOnce();
+      } while (again);
+    } finally {
+      // Bỏ cờ ngay sau lần kiểm `again` cuối, không chờ tới lượt microtask sau: lệnh gọi tới sau đó chạy lượt mới.
+      uploading = null;
+    }
+    return total;
+  })();
+  return uploading;
+}
+
+async function uploadOnce(): Promise<number> {
   const d = await db();
-  const items = await d.getAllAsync<{ id: string; htx_id: string; step_id: string; uri: string }>(
+  const rows = await d.getAllAsync<{ id: string; htx_id: string; step_id: string; uri: string }>(
     'SELECT id, htx_id, step_id, uri FROM photo_queue ORDER BY created_at',
   );
-  let done = 0;
-  for (const it of items) {
-    const headers = { 'X-Htx-Id': it.htx_id };
-    try {
-      const file = new File(it.uri);
-      if (file.exists) {
-        const api = apisFor(it.step_id);
-        const uploadUrl = await api.url(it.id, headers);
-        const res = await file.upload(uploadUrl, {
-          httpMethod: 'PUT',
-          mimeType: 'image/jpeg',
-          headers: { 'Content-Type': 'image/jpeg' },
-        });
-        if (res.status < 200 || res.status > 299) continue;
-        await api.done(it.id, headers);
-        file.delete();
-      }
+  const items: QueuedPhoto[] = rows.map((r) => ({
+    id: r.id,
+    htxId: r.htx_id,
+    owner: r.step_id,
+    uri: r.uri,
+  }));
+  const headers = (it: QueuedPhoto) => ({ 'X-Htx-Id': it.htxId });
+  return drainPhotoQueue(items, {
+    exists: (it) => new File(it.uri).exists,
+    // Xin link và báo đã lên cũng có hạn chờ: một lần gọi treo không được chặn cả hàng đợi ảnh đến khi mở lại app.
+    uploadUrl: (it) =>
+      withTimeout(
+        (signal) => apisFor(it.owner).url(it.id, { headers: headers(it), signal }),
+        OUTBOX_SEND_TIMEOUT_MS,
+      ),
+    put: async (it, url) => {
+      const res = await withTimeout(
+        (signal) =>
+          new File(it.uri).upload(url, {
+            httpMethod: 'PUT',
+            mimeType: 'image/jpeg',
+            headers: { 'Content-Type': 'image/jpeg' },
+            // Phiên nền của iOS có thể hoãn rất lâu: tải ngay khi app đang mở, quá hạn thì hủy và thử lại sau.
+            sessionType: 'foreground',
+            signal,
+          }),
+        PHOTO_UPLOAD_TIMEOUT_MS,
+      );
+      return res.status;
+    },
+    markUploaded: async (it) => {
+      await withTimeout(
+        (signal) => apisFor(it.owner).done(it.id, { headers: headers(it), signal }),
+        OUTBOX_SEND_TIMEOUT_MS,
+      );
+    },
+    deleteFile: (it) => new File(it.uri).delete(),
+    remove: async (it) => {
       await d.runAsync('DELETE FROM photo_queue WHERE id = ?', it.id);
-      done++;
-    } catch {
-      // Giữ lại, thử lần sau (mất mạng hoặc khai báo ảnh còn trong outbox).
-    }
-  }
-  return done;
+    },
+  });
 }

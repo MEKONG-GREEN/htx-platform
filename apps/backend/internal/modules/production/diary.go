@@ -366,6 +366,87 @@ func (s *service) editable(ctx context.Context, q querier, htxID, id uuid.UUID, 
 
 // UpdateStep là "Sửa nội dung" bước đã xác nhận (FN-15 luồng phụ, BR-05); kế hoạch đã chốt thì là phiếu điều chỉnh.
 func (s *service) UpdateStep(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.UpdateDiaryStep) (api.DiaryStep, error) {
+	base, err := baseFrom(in.BaseUpdatedAt)
+	if err != nil {
+		return api.DiaryStep{}, err
+	}
+	p, reason, w, err := s.checkUpdateStep(ctx, htxID, actor, id, base, in)
+	if err != nil {
+		return api.DiaryStep{}, err
+	}
+	err = s.repo.inTx(ctx, func(tx pgx.Tx) error {
+		return s.saveStepUpdate(ctx, tx, htxID, actor, id, base, p, w, reason)
+	})
+	if err != nil {
+		return api.DiaryStep{}, err
+	}
+	return s.repo.step(ctx, s.repo.pool, htxID, id, false)
+}
+
+// checkUpdateStep kiểm "Sửa nội dung" ngoài transaction; trả kế hoạch, lý do điều chỉnh (kế hoạch đã chốt) và nội
+// dung mới đã kiểm.
+func (s *service) checkUpdateStep(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, base time.Time, in api.UpdateDiaryStep) (planRow, string, work, error) {
+	if err := s.guardStep(ctx, htxID, id, actor, base); err != nil {
+		return planRow{}, "", work{}, err
+	}
+	_, p, err := s.editable(ctx, s.repo.pool, htxID, id, false)
+	if err != nil {
+		return p, "", work{}, err
+	}
+	reason, err := closedFor(p, actor, in.Reason)
+	if err != nil {
+		return p, "", work{}, err
+	}
+	var fe httpx.FieldErrors
+	doneOn := day(in.DoneOn.Time)
+	checkDoneOn(&fe, "doneOn", doneOn, vnToday(s.now()))
+	w, err := s.checkWork(ctx, &fe, "", p, workInput{in.AreaHa, in.Deviation, in.Note, in.Materials, in.Machines}, doneOn)
+	if err != nil {
+		return p, "", w, err
+	}
+	return p, reason, w, fe.Err()
+}
+
+// saveStepUpdate ghi "Sửa nội dung" trong transaction (thứ tự khóa: xem conflict.go).
+func (s *service) saveStepUpdate(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, actor Actor, id uuid.UUID, base time.Time, p planRow, w work, reason string) error {
+	if err := s.lockPlan(ctx, tx, htxID, p.Id); err != nil {
+		return err
+	}
+	if err := s.lockStep(ctx, tx, htxID, id, actor, base); err != nil {
+		return err
+	}
+	now := s.now()
+	before, lp, err := s.editable(ctx, tx, htxID, id, true)
+	if err != nil {
+		return err
+	}
+	if lp.Status != p.Status {
+		return apperr.New(shared.CodeConflict)
+	}
+	if err := s.repo.saveWork(ctx, tx, htxID, actor.ID, id, w, false, reason != "", now); err != nil {
+		return err
+	}
+	after, err := s.repo.step(ctx, tx, htxID, id, false)
+	if err != nil {
+		return err
+	}
+	if reason != "" {
+		if err := adjustment(ctx, tx, htxID, actor.ID, p.Id, "diary_step", id, before, after, reason, now); err != nil {
+			return err
+		}
+	}
+	return audit(ctx, tx, htxID, actor.ID, "diary.update", "diary_step", id, before, after, now)
+}
+
+// Unconfirm là "Bỏ xác nhận": bước quay lại danh sách cần làm (FN-15 luồng phụ, AC-03 không đổi tồn kho).
+func (s *service) Unconfirm(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, in api.ReasonInput) (api.DiaryStep, error) {
+	base, err := requireBase(in.BaseUpdatedAt)
+	if err != nil {
+		return api.DiaryStep{}, err
+	}
+	if err := s.guardStep(ctx, htxID, id, actor, base); err != nil {
+		return api.DiaryStep{}, err
+	}
 	_, p, err := s.editable(ctx, s.repo.pool, htxID, id, false)
 	if err != nil {
 		return api.DiaryStep{}, err
@@ -374,57 +455,14 @@ func (s *service) UpdateStep(ctx context.Context, htxID uuid.UUID, actor Actor, 
 	if err != nil {
 		return api.DiaryStep{}, err
 	}
-	var fe httpx.FieldErrors
-	doneOn := day(in.DoneOn.Time)
-	checkDoneOn(&fe, "doneOn", doneOn, vnToday(s.now()))
-	w, err := s.checkWork(ctx, &fe, "", p, workInput{in.AreaHa, in.Deviation, in.Note, in.Materials, in.Machines}, doneOn)
-	if err != nil {
-		return api.DiaryStep{}, err
-	}
-	if err := fe.Err(); err != nil {
-		return api.DiaryStep{}, err
-	}
-	now := s.now()
 	err = s.repo.inTx(ctx, func(tx pgx.Tx) error {
-		before, lp, err := s.editable(ctx, tx, htxID, id, true)
-		if err != nil {
+		if err := s.lockPlan(ctx, tx, htxID, p.Id); err != nil {
 			return err
 		}
-		if lp.Status != p.Status {
-			return apperr.New(shared.CodeConflict)
-		}
-		if err := s.repo.saveWork(ctx, tx, htxID, actor.ID, id, w, false, reason != "", now); err != nil {
+		if err := s.lockStep(ctx, tx, htxID, id, actor, base); err != nil {
 			return err
 		}
-		after, err := s.repo.step(ctx, tx, htxID, id, false)
-		if err != nil {
-			return err
-		}
-		if reason != "" {
-			if err := adjustment(ctx, tx, htxID, actor.ID, p.Id, "diary_step", id, before, after, reason, now); err != nil {
-				return err
-			}
-		}
-		return audit(ctx, tx, htxID, actor.ID, "diary.update", "diary_step", id, before, after, now)
-	})
-	if err != nil {
-		return api.DiaryStep{}, err
-	}
-	return s.repo.step(ctx, s.repo.pool, htxID, id, false)
-}
-
-// Unconfirm là "Bỏ xác nhận": bước quay lại danh sách cần làm (FN-15 luồng phụ, AC-03 không đổi tồn kho).
-func (s *service) Unconfirm(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID, reasonIn *string) (api.DiaryStep, error) {
-	_, p, err := s.editable(ctx, s.repo.pool, htxID, id, false)
-	if err != nil {
-		return api.DiaryStep{}, err
-	}
-	reason, err := closedFor(p, actor, reasonIn)
-	if err != nil {
-		return api.DiaryStep{}, err
-	}
-	now := s.now()
-	err = s.repo.inTx(ctx, func(tx pgx.Tx) error {
+		now := s.now()
 		before, lp, err := s.editable(ctx, tx, htxID, id, true)
 		if err != nil {
 			return err

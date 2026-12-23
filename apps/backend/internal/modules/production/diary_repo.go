@@ -21,7 +21,7 @@ const stepSelect = `
 SELECT d.id, d.plan_id, d.position, d.stage_name, d.name, d.guide, d.due_on, d.due_until, d.photo_required, d.machine_type_id,
        d.machine_type_name, d.suggested_materials, d.is_harvest, d.status, d.done_on, d.area_ha::text, d.deviation, d.note,
        d.confirmed_at, u.full_name, d.adjusted_after_close,
-       (SELECT count(*) FROM diary_photo ph WHERE ph.step_id = d.id)
+       (SELECT count(*) FROM diary_photo ph WHERE ph.step_id = d.id), d.updated_at
 FROM diary_step d LEFT JOIN "user" u ON u.id = d.confirmed_by`
 
 func scanStep(row pgx.Row) (api.DiaryStep, error) {
@@ -37,7 +37,7 @@ func scanStep(row pgx.Row) (api.DiaryStep, error) {
 	)
 	err := row.Scan(&st.Id, &st.PlanId, &st.Position, &st.StageName, &st.Name, &st.Guide, &due, &until, &st.PhotoRequired,
 		&st.MachineTypeId, &st.MachineTypeName, &sugg, &st.IsHarvest, &status, &done, &area, &st.Deviation, &st.Note,
-		&st.ConfirmedAt, &confirmedBy, &st.AdjustedAfterClose, &st.PhotoCount)
+		&st.ConfirmedAt, &confirmedBy, &st.AdjustedAfterClose, &st.PhotoCount, &st.UpdatedAt)
 	if err != nil {
 		return st, err
 	}

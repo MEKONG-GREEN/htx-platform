@@ -1,9 +1,16 @@
 import { ApiClientError } from '@htx/api-client';
 import type { ErrorCode } from '@htx/shared';
+import { RequestTimeoutError } from './timeout';
 
 /**
  * Luật thuần của hàng đợi ghi (src/lib/outbox.ts), tách ra để test không cần SQLite.
  */
+
+/**
+ * Thời gian chờ tối đa mỗi lần gửi một thao tác ghi. Máy chủ không trả lời trong khoảng này (sóng yếu, máy chủ treo)
+ * thì coi như mất mạng: giữ trong hàng đợi, báo "đã lưu trên máy", gửi lại sau cùng Idempotency-Key nên không trùng.
+ */
+export const OUTBOX_SEND_TIMEOUT_MS = 10_000;
 
 /** Khoảng tự gửi lại hàng đợi khi app đang mở (mất mạng rồi có lại thì lần kế tiếp sẽ gửi được). */
 export const OUTBOX_RETRY_MS = 30_000;
@@ -42,32 +49,45 @@ export const isPermanentError = (err: unknown): err is ApiClientError =>
  * hoặc lỗi khác không rõ.
  */
 export type OutboxFailure =
-  { kind: 'offline' } | { kind: 'busy' } | { kind: 'http'; status: number } | { kind: 'unknown' };
+  | { kind: 'offline' }
+  | { kind: 'timeout' }
+  | { kind: 'busy' }
+  | { kind: 'http'; status: number }
+  | { kind: 'unknown' };
 
 export function classifyFailure(err: unknown): OutboxFailure {
   if (err instanceof ApiClientError && err.code === IN_PROGRESS) return { kind: 'busy' };
   if (err instanceof ApiClientError) return { kind: 'http', status: err.status };
+  if (err instanceof RequestTimeoutError) return { kind: 'timeout' };
   if (err instanceof TypeError) return { kind: 'offline' };
   return { kind: 'unknown' };
 }
 
-/** Lần thử được tính vào giới hạn: mất mạng không tính. */
-export const countsAsAttempt = (failure: OutboxFailure) => failure.kind !== 'offline';
+/**
+ * Lỗi do mạng (mất mạng, quá thời gian chờ vì sóng yếu): không phải lỗi của mục, có sóng tốt lại là gửi được.
+ */
+export const isNetworkFailure = (failure: OutboxFailure) =>
+  failure.kind === 'offline' || failure.kind === 'timeout';
+
+/** Lần thử được tính vào giới hạn: lỗi do mạng không tính. */
+export const countsAsAttempt = (failure: OutboxFailure) => !isNetworkFailure(failure);
 
 /**
- * Mốc mục bắt đầu hỏng (ISO, lỗi không phải mất mạng đầu tiên); giữ mốc cũ nếu đã có. Mất mạng không đặt mốc.
+ * Mốc mục bắt đầu hỏng (ISO, lỗi không do mạng đầu tiên); giữ mốc cũ nếu đã có. Lỗi do mạng (kể cả quá thời gian
+ * chờ) không đặt mốc: sóng yếu nhiều ngày không được làm mục chuyển 'failed' rồi các thao tác sau gửi trước nó. Máy chủ
+ * treo khi xử lý mục thì lần gửi lại cùng Idempotency-Key nhận 409 REQUEST_IN_PROGRESS (busy), lỗi đó vẫn đặt mốc.
  */
 export function stuckSinceAfter(
   failure: OutboxFailure,
   prev: string | null,
   now: Date,
 ): string | null {
-  if (prev !== null || failure.kind === 'offline') return prev;
+  if (prev !== null || isNetworkFailure(failure)) return prev;
   return now.toISOString();
 }
 
 /**
- * Trạng thái của mục sau một lần gửi lỗi. `item.attempts` là số lần đã thử (không kể mất mạng) trước lần này,
+ * Trạng thái của mục sau một lần gửi lỗi. `item.attempts` là số lần đã thử (không kể lỗi do mạng) trước lần này,
  * `item.stuckSince` là mốc bắt đầu hỏng trước lần này.
  */
 export function afterFailure(
@@ -75,7 +95,7 @@ export function afterFailure(
   item: { attempts: number; stuckSince: string | null },
   now: Date,
 ): 'pending' | 'failed' {
-  if (failure.kind === 'offline') return 'pending';
+  if (isNetworkFailure(failure)) return 'pending';
   const tries = item.attempts + 1;
   if (failure.kind === 'http') {
     if (isPermanentStatus(failure.status)) return 'failed';

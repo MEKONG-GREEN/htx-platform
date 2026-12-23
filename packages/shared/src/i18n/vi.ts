@@ -1064,8 +1064,17 @@ export const vi = {
     declareNow: 'Khai báo ngay',
   },
   // Hàng đợi ghi trên mobile: thao tác không gửi được (4xx, máy chủ lỗi nhiều lần).
+  // BRD "Làm việc khi mất mạng": bản ghi đã bị người khác sửa trên máy chủ thì giữ bản máy chủ, báo người dùng xem lại.
+  conflict: {
+    someone: 'Người khác',
+    edited: (who: string, at: string) =>
+      `${who} đã sửa bản ghi này lúc ${at}. Đã giữ bản trên máy chủ, thay đổi của bạn chưa được lưu. Vui lòng xem lại rồi sửa nếu cần.`,
+    deleted: (who: string, at: string) =>
+      `${who} đã xóa bản ghi này lúc ${at}. Thay đổi của bạn chưa được lưu.`,
+  },
   outbox: {
     failed: (n: number) => `${n} thao tác chưa lưu được lên máy chủ`,
+    timeout: 'Máy chủ không trả lời kịp, app sẽ tự gửi lại khi sóng tốt hơn',
     lastError: (msg: string) => `Lỗi gần nhất: ${msg}`,
     retry: 'Gửi lại',
     discard: 'Bỏ',
@@ -2554,6 +2563,9 @@ export const vi = {
     photos: 'Ảnh kết quả',
     photoCount: (n: number) => `${n} ảnh`,
     photoWaiting: 'Chờ tải lên',
+    photoFailed: 'Không tải được ảnh',
+    photoRetry: 'Chạm để tải lại',
+    photoLabel: (n: number) => `Ảnh kết quả ${n}`,
     resultValue: 'Số liệu',
     resultNote: 'Ghi chú',
     reworkReason: (r: string) => `Lý do làm lại: ${r}`,
@@ -3180,6 +3192,7 @@ export const vi = {
     deviationNote: 'Ghi chú của HTX khi làm khác quy trình',
     photosLabel: 'Ảnh đính kèm',
     photoChip: (i: number, time: string) => `Ảnh ${i} · ${time}`,
+    photoChipWaiting: (i: number, time: string) => `Ảnh ${i} · ${time} · Chờ tải lên`,
     noPhoto: 'Chưa có ảnh',
     photoRequired: 'Bước bắt buộc chụp ảnh',
     reviewsLabel: 'Đã yêu cầu xem lại',

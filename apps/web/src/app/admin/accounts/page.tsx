@@ -21,7 +21,7 @@ import { AutoForm } from '@/components/admin/auto-form';
 import { href, load, queryString } from '@/lib/admin';
 import { WebSuaTaiKhoan, WebThemTaiKhoan } from './account-form';
 import { activationBadge, lastLogin, roleText, statusBadge } from './account-row';
-import { activeHtxOptions, otpEnabled } from './data';
+import { activeHtxOptions, otpEnabled, withAccountHtx } from './data';
 
 const t = vi.account;
 const LIST = '/admin/accounts';
@@ -57,6 +57,8 @@ export default async function WebTaiKhoan({ searchParams }: PageProps<'/admin/ac
   const editing = editId
     ? (list.items.find((a) => a.id === editId) ?? (await load((o) => adminAccountsGet(editId, o))))
     : undefined;
+  // Form sửa cần module HTX của tài khoản đang bật để hiện bảng quyền đã lưu.
+  const editHtxOptions = editing ? await withAccountHtx(htxOptions, editing.htxId) : htxOptions;
 
   const done = one(sp.done);
   const n = one(sp.n) ?? '';
@@ -174,6 +176,7 @@ export default async function WebTaiKhoan({ searchParams }: PageProps<'/admin/ac
             <WebSuaTaiKhoan
               key={editing.id}
               value={editing}
+              htxOptions={editHtxOptions}
               otpOn={otpOn}
               path={LIST}
               back={back}

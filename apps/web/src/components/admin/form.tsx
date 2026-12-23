@@ -69,7 +69,9 @@ export function Strip({ children, grey }: { children: ReactNode; grey?: boolean 
 
 export function FormGrid({ children }: { children: ReactNode }) {
   return (
-    <div className="grid flex-1 grid-cols-2 content-start gap-x-4 gap-y-3.5 overflow-y-auto px-6 py-[18px]">
+    // relative: ô radio/checkbox ẩn (sr-only, absolute) neo vào vùng cuộn này, nên khi được focus trình duyệt chỉ
+    // cuộn trong form, không cuộn khung trang Admin (lỗi drawer bị đẩy lên khi bấm quyền ở dòng dưới).
+    <div className="relative grid flex-1 grid-cols-2 content-start gap-x-4 gap-y-3.5 overflow-y-auto px-6 py-[18px]">
       {children}
     </div>
   );

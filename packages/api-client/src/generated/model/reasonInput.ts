@@ -7,6 +7,8 @@
  */
 
 export interface ReasonInput {
+  /** updatedAt của bản app đã tải về. Bản trên máy chủ đã được người khác sửa sau mốc này thì giữ bản máy chủ, trả EDITED_BY_OTHER. Bắt buộc khi bỏ xác nhận bước nhật ký, xóa đợt thu (BRD yêu cầu phi chức năng: làm việc khi mất mạng). */
+  baseUpdatedAt?: string;
   /**
      * Lý do của phiếu điều chỉnh, bắt buộc khi kế hoạch đã chốt (FN-14 BR-06)
      * @maxLength 500

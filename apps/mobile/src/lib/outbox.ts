@@ -7,10 +7,13 @@ import {
   classifyFailure,
   countsAsAttempt,
   isPermanentError,
+  OUTBOX_SEND_TIMEOUT_MS,
   sendable,
   stuckSinceAfter,
   type OutboxOwner,
 } from '@/logic/outbox';
+import { writeErrorText } from '@/logic/conflict';
+import { withTimeout } from '@/logic/timeout';
 import { loadSession, sessionGeneration } from './session';
 
 /**
@@ -136,7 +139,7 @@ export function flush(): Promise<{ sent: number; failed: number }> {
   return flushing;
 }
 
-const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const errText = writeErrorText;
 
 /**
  * Ghi lần gửi lỗi vào mục: số lần thử (mất mạng không tính), câu lỗi, mốc bắt đầu hỏng, trạng thái. Trả trạng thái mới.
@@ -183,11 +186,16 @@ async function flushOnce(): Promise<{ sent: number; failed: number }> {
     if (!(await stillSendable(item, startGeneration))) break;
     inFlight.add(item.id);
     try {
-      await htxFetch(item.path, {
-        method: item.method,
-        body: item.body,
-        headers: { 'Idempotency-Key': item.id, 'X-Htx-Id': item.htx_id },
-      });
+      await withTimeout(
+        (signal) =>
+          htxFetch(item.path, {
+            method: item.method,
+            body: item.body,
+            headers: { 'Idempotency-Key': item.id, 'X-Htx-Id': item.htx_id },
+            signal,
+          }),
+        OUTBOX_SEND_TIMEOUT_MS,
+      );
       await d.runAsync('DELETE FROM outbox WHERE id = ?', item.id);
       sent++;
     } catch (err) {
@@ -248,7 +256,7 @@ export type SubmitResult<T> = { status: 'sent'; data: T } | { status: 'queued' }
  *  - Gửi được: xóa khỏi hàng đợi, trả response.
  *  - Lỗi 4xx (dữ liệu sai, không có quyền): xóa khỏi hàng đợi và ném ApiClientError để màn hiện lỗi; người dùng sửa
  *    rồi gửi lại thành mục mới.
- *  - Mất mạng, 5xx: giữ trong hàng đợi (flush() gửi lại cùng Idempotency-Key), trả 'queued'.
+ *  - Mất mạng, quá OUTBOX_SEND_TIMEOUT_MS không trả lời, 5xx: giữ trong hàng đợi (flush() gửi lại cùng Idempotency-Key), trả 'queued'.
  */
 export async function submit<T>(input: {
   htxId: string;
@@ -267,11 +275,16 @@ export async function submit<T>(input: {
   inFlight.add(id);
   const d = await db();
   try {
-    const res = await htxFetch<{ data: T }>(input.path, {
-      method: input.method,
-      body: JSON.stringify(input.body),
-      headers: { 'Idempotency-Key': id, 'X-Htx-Id': input.htxId },
-    });
+    const res = await withTimeout(
+      (signal) =>
+        htxFetch<{ data: T }>(input.path, {
+          method: input.method,
+          body: JSON.stringify(input.body),
+          headers: { 'Idempotency-Key': id, 'X-Htx-Id': input.htxId },
+          signal,
+        }),
+      OUTBOX_SEND_TIMEOUT_MS,
+    );
     await d.runAsync('DELETE FROM outbox WHERE id = ?', id);
     return { status: 'sent', data: res.data };
   } catch (err) {

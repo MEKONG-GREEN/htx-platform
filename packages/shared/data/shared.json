@@ -225,6 +225,11 @@
       "message": "Dữ liệu đã thay đổi, vui lòng tải lại"
     },
     {
+      "code": "EDITED_BY_OTHER",
+      "status": 409,
+      "message": "Bản ghi đã được người khác sửa trên máy chủ. Đã giữ bản trên máy chủ, vui lòng xem lại"
+    },
+    {
       "code": "IDEMPOTENCY_KEY_REQUIRED",
       "status": 400,
       "message": "Thiếu mã chống gửi trùng (Idempotency-Key)"

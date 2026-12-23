@@ -11,6 +11,8 @@ import type { YieldUnit } from './yieldUnit';
 
 export interface HarvestBatch {
   id: string;
+  /** Lần sửa gần nhất trên máy chủ; app gửi lại làm baseUpdatedAt khi sửa, xóa đợt thu */
+  updatedAt: string;
   planId: string;
   harvestedOn: string;
   areaHa?: Quantity;

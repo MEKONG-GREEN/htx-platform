@@ -108,7 +108,7 @@ func TestMaterialAndMemberPlans(t *testing.T) {
 	if other, err := e.svc.DiaryMaterials(ctx, htxB, rice.Plan.Id); err != nil || len(other) != 0 {
 		t.Errorf("HTX B thấy vật tư nhật ký HTX A: %+v %v", other, err)
 	}
-	e.ok(write(http.MethodPost, "/v1/diary/steps/"+steps[3].Id.String()+"/unconfirm", e.sA, htxA, api.ReasonInput{}), http.StatusOK, nil)
+	e.ok(write(http.MethodPost, "/v1/diary/steps/"+steps[3].Id.String()+"/unconfirm", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}), http.StatusOK, nil)
 	if mats, err = e.svc.DiaryMaterials(ctx, htxA, rice.Plan.Id); err != nil || len(mats) != 0 {
 		t.Errorf("bước bỏ xác nhận vẫn tính vật tư: %+v %v", mats, err)
 	}

@@ -40,6 +40,7 @@ import {
 import { vi } from '@htx/shared';
 import { getHtxId } from '@/lib/session';
 import { submit } from '@/lib/outbox';
+import { editedByOther } from '@/logic/conflict';
 import { cached } from '@/lib/readCache';
 
 /**
@@ -248,6 +249,11 @@ function useWrite<In, Out>(
     onSuccess: async () => {
       await Promise.all(ALL.map((k) => qc.invalidateQueries({ queryKey: k })));
     },
+    // Bản ghi đã bị người khác sửa (EDITED_BY_OTHER): tải lại để màn hiện bản máy chủ và mốc mới, người dùng xem lại.
+    onError: async (err) => {
+      if (editedByOther(err))
+        await Promise.all(ALL.map((k) => qc.invalidateQueries({ queryKey: k })));
+    },
   });
 }
 
@@ -307,11 +313,12 @@ export const useUpdateStep = () =>
     (i) => i.body,
   );
 
+/** baseUpdatedAt: updatedAt của bước đã tải về; máy chủ đã có bản người khác sửa sau mốc này thì trả EDITED_BY_OTHER. */
 export const useUnconfirm = () =>
-  useWrite<{ id: string; reason?: string }, DiaryStep>(
+  useWrite<{ id: string; baseUpdatedAt: string; reason?: string }, DiaryStep>(
     'POST',
     (i) => `/v1/diary/steps/${i.id}/unconfirm`,
-    (i) => ({ reason: i.reason }) satisfies ReasonInput,
+    (i) => ({ baseUpdatedAt: i.baseUpdatedAt, reason: i.reason }) satisfies ReasonInput,
   );
 
 export const useAddPhotoMeta = () =>
@@ -335,11 +342,12 @@ export const useUpdateHarvest = () =>
     (i) => i.body,
   );
 
+/** baseUpdatedAt: updatedAt của đợt thu đã tải về (xem useUnconfirm). */
 export const useDeleteHarvest = () =>
-  useWrite<{ id: string; reason?: string }, HarvestOverview>(
+  useWrite<{ id: string; baseUpdatedAt: string; reason?: string }, HarvestOverview>(
     'POST',
     (i) => `/v1/harvests/${i.id}/delete`,
-    (i) => ({ reason: i.reason }) satisfies ReasonInput,
+    (i) => ({ baseUpdatedAt: i.baseUpdatedAt, reason: i.reason }) satisfies ReasonInput,
   );
 
 export const useFinishHarvest = () =>

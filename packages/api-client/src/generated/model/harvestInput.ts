@@ -9,6 +9,8 @@ import type { MachineUseInput } from './machineUseInput';
 import type { Quantity } from './quantity';
 
 export interface HarvestInput {
+  /** updatedAt của bản app đã tải về. Bản trên máy chủ đã được người khác sửa sau mốc này thì giữ bản máy chủ, trả EDITED_BY_OTHER. Bắt buộc khi sửa, bỏ qua khi tạo (BRD yêu cầu phi chức năng: làm việc khi mất mạng). */
+  baseUpdatedAt?: string;
   /** Bắt buộc khi tạo (UUID tạo trên máy) */
   id?: string;
   /** Bắt buộc khi tạo */

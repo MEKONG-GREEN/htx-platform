@@ -80,7 +80,7 @@ func (h *Handler) Register(r gin.IRouter, requireUser gin.HandlerFunc, g Guards)
 		return h.svc.UpdateStep(c.Request.Context(), htxID, a, id, in)
 	}))
 	de.POST("/v1/diary/steps/:id/unconfirm", write(http.StatusOK, true, func(c *gin.Context, htxID uuid.UUID, a Actor, id uuid.UUID, in api.ReasonInput) (api.DiaryStep, error) {
-		return h.svc.Unconfirm(c.Request.Context(), htxID, a, id, in.Reason)
+		return h.svc.Unconfirm(c.Request.Context(), htxID, a, id, in)
 	}))
 	de.POST("/v1/diary/steps/:id/photos", write(http.StatusCreated, true, func(c *gin.Context, htxID uuid.UUID, a Actor, id uuid.UUID, in api.PhotoInput) (api.DiaryPhoto, error) {
 		return h.svc.AddPhoto(c.Request.Context(), htxID, a, id, in)
@@ -92,7 +92,7 @@ func (h *Handler) Register(r gin.IRouter, requireUser gin.HandlerFunc, g Guards)
 		return h.svc.UpdateHarvest(c.Request.Context(), htxID, a, id, in)
 	}))
 	de.POST("/v1/harvests/:id/delete", write(http.StatusOK, true, func(c *gin.Context, htxID uuid.UUID, a Actor, id uuid.UUID, in api.ReasonInput) (api.HarvestOverview, error) {
-		return h.svc.DeleteHarvest(c.Request.Context(), htxID, a, id, in.Reason)
+		return h.svc.DeleteHarvest(c.Request.Context(), htxID, a, id, in)
 	}))
 	de.POST("/v1/harvests/plans/:id/finish", write(http.StatusOK, true, func(c *gin.Context, htxID uuid.UUID, a Actor, id uuid.UUID, _ api.ReasonInput) (api.HarvestOverview, error) {
 		return h.svc.FinishHarvest(c.Request.Context(), htxID, a, id)

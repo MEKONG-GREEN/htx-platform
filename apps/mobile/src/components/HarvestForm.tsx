@@ -106,10 +106,11 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
         });
       },
     };
-    if (batch) update.mutate({ id, body }, done);
+    if (batch) update.mutate({ id, body: { ...body, baseUpdatedAt: batch.updatedAt } }, done);
     else create.mutate({ id, planId: p.id, ...body }, done);
   };
   const askDelete = () => {
+    if (!batch) return;
     if (closed && !reason.trim()) {
       setErrors({ reason: vi.diary.reasonHint });
       setBanner(vi.form.errorCountSave(1));
@@ -122,7 +123,11 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
         style: 'destructive',
         onPress: () =>
           del.mutate(
-            { id, ...(closed ? { reason: reason.trim() } : {}) },
+            {
+              id,
+              baseUpdatedAt: batch.updatedAt,
+              ...(closed ? { reason: reason.trim() } : {}),
+            },
             { onError, onSuccess: () => router.back() },
           ),
       },

@@ -82,7 +82,7 @@ func TestDiaryEditErrors(t *testing.T) {
 	e := setup(t)
 	plan := e.createPlan(e.riceInput(api.PlanMemberInput{StaffId: m1, AreaHa: ptr("60")}))
 	steps := e.steps(plan.Plan.Id)
-	upd := api.UpdateDiaryStep{DoneOn: d("2026-12-01"), AreaHa: "60", Materials: []api.MaterialUse{}, Machines: []api.MachineUseInput{}}
+	upd := api.UpdateDiaryStep{BaseUpdatedAt: noConflict, DoneOn: d("2026-12-01"), AreaHa: "60", Materials: []api.MaterialUse{}, Machines: []api.MachineUseInput{}}
 	for _, c := range []struct {
 		name string
 		step uuid.UUID
@@ -96,7 +96,7 @@ func TestDiaryEditErrors(t *testing.T) {
 			if got := e.invalid(write(http.MethodPut, path, e.sA, htxA, upd))["id"]; got != c.want {
 				t.Errorf("sửa nội dung: %q, muốn %q", got, c.want)
 			}
-			if got := e.invalid(write(http.MethodPost, path+"/unconfirm", e.sA, htxA, api.ReasonInput{}))["id"]; got != c.want {
+			if got := e.invalid(write(http.MethodPost, path+"/unconfirm", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}))["id"]; got != c.want {
 				t.Errorf("bỏ xác nhận: %q, muốn %q", got, c.want)
 			}
 		})
@@ -104,7 +104,7 @@ func TestDiaryEditErrors(t *testing.T) {
 	missing := "/v1/diary/steps/" + uuid.Must(uuid.NewV7()).String()
 	e.fail(get(missing, e.sA, htxA), http.StatusNotFound, shared.CodeNotFound)
 	e.fail(write(http.MethodPut, missing, e.sA, htxA, upd), http.StatusNotFound, shared.CodeNotFound)
-	e.fail(write(http.MethodPost, missing+"/unconfirm", e.sA, htxA, api.ReasonInput{}), http.StatusNotFound, shared.CodeNotFound)
+	e.fail(write(http.MethodPost, missing+"/unconfirm", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}), http.StatusNotFound, shared.CodeNotFound)
 	e.fail(write(http.MethodPost, missing+"/photos", e.sA, htxA, api.PhotoInput{Id: uuid.Must(uuid.NewV7())}), http.StatusNotFound, shared.CodeNotFound)
 
 	// Sửa nội dung: ngày làm sau hôm nay, diện tích vượt kế hoạch.
@@ -150,7 +150,7 @@ func TestUnconfirmAfterClose(t *testing.T) {
 
 	// Sửa nội dung bước vật nuôi: chỉ máy Chăn nuôi; diện tích gửi lên bị bỏ qua.
 	path := "/v1/diary/steps/" + steps[1].Id.String()
-	upd := api.UpdateDiaryStep{DoneOn: d("2026-11-26"), AreaHa: "5", Materials: []api.MaterialUse{}, Machines: machine(e.harvester.Id)}
+	upd := api.UpdateDiaryStep{BaseUpdatedAt: noConflict, DoneOn: d("2026-11-26"), AreaHa: "5", Materials: []api.MaterialUse{}, Machines: machine(e.harvester.Id)}
 	if got := e.invalid(write(http.MethodPut, path, e.sA, htxA, upd))["machines[0].machineTypeId"]; got != "Chọn loại máy lĩnh vực Chăn nuôi" {
 		t.Errorf("máy Trồng trọt khi sửa nhật ký vật nuôi: %q", got)
 	}
@@ -164,11 +164,11 @@ func TestUnconfirmAfterClose(t *testing.T) {
 	e.stocktake("2026-12-06", "saved")
 	e.ok(write(http.MethodPost, "/v1/plans/"+plan.Plan.Id.String()+"/close", e.mA, htxA, api.ReasonInput{}), http.StatusOK, nil)
 	unconfirm := "/v1/diary/steps/" + steps[0].Id.String() + "/unconfirm"
-	if got := e.invalid(write(http.MethodPost, unconfirm, e.mA, htxA, api.ReasonInput{Reason: ptr("  ")}))["reason"]; got != "Nhập lý do điều chỉnh" {
+	if got := e.invalid(write(http.MethodPost, unconfirm, e.mA, htxA, api.ReasonInput{BaseUpdatedAt: base(), Reason: ptr("  ")}))["reason"]; got != "Nhập lý do điều chỉnh" {
 		t.Errorf("bỏ xác nhận sau chốt thiếu lý do: %q", got)
 	}
 	var back api.DiaryStep
-	e.ok(write(http.MethodPost, unconfirm, e.mA, htxA, api.ReasonInput{Reason: ptr("Ghi nhầm bước")}), http.StatusOK, &back)
+	e.ok(write(http.MethodPost, unconfirm, e.mA, htxA, api.ReasonInput{BaseUpdatedAt: base(), Reason: ptr("Ghi nhầm bước")}), http.StatusOK, &back)
 	if back.Status != api.DiaryStepStatusPending || back.DoneOn != nil || !back.AdjustedAfterClose {
 		t.Errorf("bỏ xác nhận sau chốt: %+v", back)
 	}
@@ -230,11 +230,11 @@ func TestHarvestErrors(t *testing.T) {
 		t.Errorf("đợt thu xoài: %+v", ov)
 	}
 	missing := "/v1/harvests/" + uuid.Must(uuid.NewV7()).String()
-	e.fail(write(http.MethodPut, missing, e.sA, htxA, b1), http.StatusNotFound, shared.CodeNotFound)
-	e.fail(write(http.MethodPost, missing+"/delete", e.sA, htxA, api.ReasonInput{}), http.StatusNotFound, shared.CodeNotFound)
+	e.fail(write(http.MethodPut, missing, e.sA, htxA, edited(b1)), http.StatusNotFound, shared.CodeNotFound)
+	e.fail(write(http.MethodPost, missing+"/delete", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}), http.StatusNotFound, shared.CodeNotFound)
 	b1bad := b1
 	b1bad.Quantity = "0"
-	if got := e.invalid(write(http.MethodPut, "/v1/harvests/"+b1.Id.String(), e.sA, htxA, b1bad))["quantity"]; got != "Sản lượng phải là số lớn hơn 0" {
+	if got := e.invalid(write(http.MethodPut, "/v1/harvests/"+b1.Id.String(), e.sA, htxA, edited(b1bad)))["quantity"]; got != "Sản lượng phải là số lớn hơn 0" {
 		t.Errorf("sửa đợt sản lượng 0: %q", got)
 	}
 
@@ -252,10 +252,10 @@ func TestHarvestErrors(t *testing.T) {
 	e.ok(write(http.MethodPost, "/v1/plans/"+pid.String()+"/close", e.mA, htxA, api.ReasonInput{}), http.StatusOK, nil)
 	e.fail(write(http.MethodPost, finish, e.mA, htxA, api.ReasonInput{}), http.StatusConflict, shared.CodePlanClosed)
 	e.fail(write(http.MethodPost, "/v1/harvests", e.mA, htxA, batch("2026-12-02", "5")), http.StatusConflict, shared.CodePlanClosed)
-	if got := e.invalid(write(http.MethodPost, "/v1/harvests/"+b1.Id.String()+"/delete", e.mA, htxA, api.ReasonInput{}))["reason"]; got != "Nhập lý do điều chỉnh" {
+	if got := e.invalid(write(http.MethodPost, "/v1/harvests/"+b1.Id.String()+"/delete", e.mA, htxA, api.ReasonInput{BaseUpdatedAt: base()}))["reason"]; got != "Nhập lý do điều chỉnh" {
 		t.Errorf("xóa đợt sau chốt thiếu lý do: %q", got)
 	}
-	e.ok(write(http.MethodPost, "/v1/harvests/"+b1.Id.String()+"/delete", e.mA, htxA, api.ReasonInput{Reason: ptr("Ghi trùng phiếu cân")}), http.StatusOK, &ov)
+	e.ok(write(http.MethodPost, "/v1/harvests/"+b1.Id.String()+"/delete", e.mA, htxA, api.ReasonInput{BaseUpdatedAt: base(), Reason: ptr("Ghi trùng phiếu cân")}), http.StatusOK, &ov)
 	if len(ov.Items) != 0 || ov.TotalQuantity != "0" || !ov.Plan.AdjustedAfterClose || !ov.Finished {
 		t.Errorf("xóa đợt sau chốt: %+v", ov)
 	}
@@ -296,13 +296,13 @@ func TestLivestockHarvestEdit(t *testing.T) {
 	}
 
 	// Xóa đợt 10 con: mở lại; sửa đợt 20 con thành 30 con: đủ lại, kèm máy Chăn nuôi.
-	e.ok(write(http.MethodPost, "/v1/harvests/"+b.Id.String()+"/delete", e.sA, htxA, api.ReasonInput{}), http.StatusOK, &ov)
+	e.ok(write(http.MethodPost, "/v1/harvests/"+b.Id.String()+"/delete", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: base()}), http.StatusOK, &ov)
 	if ov.Finished || *ov.HeadOut != 20 || len(ov.Items) != 1 || harvestStep().Status != api.DiaryStepStatusPending {
 		t.Errorf("xóa đợt mở lại xuất chuồng: %+v", ov)
 	}
 	edit := out(30, "9.25")
 	edit.Machines = machine(c.feeder.Id)
-	e.ok(write(http.MethodPut, "/v1/harvests/"+a.Id.String(), e.sA, htxA, edit), http.StatusOK, &ov)
+	e.ok(write(http.MethodPut, "/v1/harvests/"+a.Id.String(), e.sA, htxA, edited(edit)), http.StatusOK, &ov)
 	if !ov.Finished || *ov.HeadOut != 30 || ov.TotalQuantity != "9.25" || len(ov.Items[0].Machines) != 1 || ov.Items[0].Machines[0].WorkUnit != api.WorkUnitMachineHour {
 		t.Errorf("sửa đợt đủ số con: %+v", ov)
 	}
