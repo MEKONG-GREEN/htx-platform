@@ -18,7 +18,8 @@ import (
 // Chống ghi đè khi làm việc mất mạng (BRD yêu cầu phi chức năng "Làm việc khi mất mạng"): app gửi baseUpdatedAt là
 // updatedAt của bản đã tải về. Bản trên máy chủ đã được người khác sửa (hoặc xóa) sau mốc đó thì giữ bản máy chủ, trả
 // EDITED_BY_OTHER kèm ai sửa, lúc nào để app báo người dùng xem lại. Chính người gửi sửa sau mốc đó (các thao tác của
-// họ xếp hàng lúc mất mạng, gửi lần lượt) không tính là xung đột.
+// họ xếp hàng lúc mất mạng, gửi lần lượt) không tính là xung đột, trừ khi giữa mốc đó và lần sửa của họ còn có người
+// khác sửa (xem lịch sử trong audit_log): gửi bản dựa trên mốc cũ sẽ ghi đè thay đổi của người kia.
 
 // stamp là lần sửa gần nhất của một bản ghi trên máy chủ.
 type stamp struct {
@@ -44,18 +45,80 @@ func requireBase(base *time.Time) (time.Time, error) {
 	return baseFrom(*base)
 }
 
-// checkStamp trả EDITED_BY_OTHER khi bản máy chủ đã được người khác sửa sau base. So tới mili giây (cột lưu
-// timestamp(3), API trả lại đúng mốc đó).
-func checkStamp(s stamp, base time.Time, actor uuid.UUID, entity api.EditedByOtherEntity, id uuid.UUID) error {
-	if s.updatedBy != nil && *s.updatedBy == actor {
+// afterBase báo mốc t sau base. So tới mili giây (cột lưu timestamp(3), API trả lại đúng mốc đó).
+func afterBase(t, base time.Time) bool {
+	return t.Truncate(time.Millisecond).After(base.Truncate(time.Millisecond))
+}
+
+// byActor báo lần sửa gần nhất là của chính người gửi.
+func byActor(s stamp, actor uuid.UUID) bool {
+	return s.updatedBy != nil && *s.updatedBy == actor
+}
+
+// needsHistory báo phải xem audit_log: bản ghi đổi sau base nhưng lần sửa gần nhất là của chính người gửi, nên chưa
+// biết giữa base và lần đó có người khác sửa không.
+func needsHistory(s stamp, base time.Time, actor uuid.UUID) bool {
+	return afterBase(s.updatedAt, base) && byActor(s, actor)
+}
+
+// checkStamp trả EDITED_BY_OTHER khi bản máy chủ đã được người khác sửa sau base. other là lần sửa gần nhất của người
+// khác sau base theo audit_log (otherEdit), chỉ cần khi needsHistory; nil là không có.
+func checkStamp(s stamp, other *stamp, base time.Time, actor uuid.UUID, entity api.EditedByOtherEntity, id uuid.UUID) error {
+	if !afterBase(s.updatedAt, base) {
 		return nil
 	}
-	if !s.updatedAt.Truncate(time.Millisecond).After(base.Truncate(time.Millisecond)) {
-		return nil
+	if byActor(s, actor) {
+		if other == nil {
+			return nil
+		}
+		s = *other
 	}
 	return apperr.New(shared.CodeEditedByOther).WithDetails(api.EditedByOther{
 		Entity: entity, EntityId: id, UpdatedAt: s.updatedAt, UpdatedByName: s.updatedByName, Deleted: s.deleted,
 	})
+}
+
+// editActions là các thao tác (audit_log.action) làm đổi nội dung bản ghi; thêm ảnh (diary.photo) không tính. Thêm
+// thao tác ghi mới cho bước nhật ký hay đợt thu thì thêm vào đây.
+var editActions = map[api.EditedByOtherEntity][]string{
+	api.EditedByOtherEntityDiaryStep:    {"diary.confirm", "diary.update", "diary.unconfirm"},
+	api.EditedByOtherEntityHarvestBatch: {"harvest.create", "harvest.update", "harvest.delete"},
+}
+
+// otherEdit đọc lần sửa gần nhất của người khác (không phải actor) sau base trong audit_log; không có thì nil.
+func (r *repository) otherEdit(ctx context.Context, q querier, htxID uuid.UUID, entity api.EditedByOtherEntity, id, actor uuid.UUID, base time.Time) (*stamp, error) {
+	var (
+		st     stamp
+		action string
+	)
+	err := q.QueryRow(ctx, `
+SELECT a.created_at, a.user_id, u.full_name, a.action FROM audit_log a LEFT JOIN "user" u ON u.id = a.user_id
+WHERE a.htx_id = $1 AND a.entity = $2 AND a.entity_id = $3 AND a.created_at > $4
+  AND a.user_id IS DISTINCT FROM $5 AND a.action = ANY($6)
+ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
+		htxID, string(entity), id.String(), base.Truncate(time.Millisecond), actor, editActions[entity],
+	).Scan(&st.updatedAt, &st.updatedBy, &st.updatedByName, &action)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("production: đọc lịch sử sửa: %w", err)
+	}
+	st.deleted = action == "harvest.delete"
+	return &st, nil
+}
+
+// checkEdit là checkStamp, đọc thêm audit_log khi cần (needsHistory).
+func (s *service) checkEdit(ctx context.Context, q querier, htxID uuid.UUID, st stamp, base time.Time, actor uuid.UUID, entity api.EditedByOtherEntity, id uuid.UUID) error {
+	var other *stamp
+	if needsHistory(st, base, actor) {
+		o, err := s.repo.otherEdit(ctx, q, htxID, entity, id, actor, base)
+		if err != nil {
+			return err
+		}
+		other = o
+	}
+	return checkStamp(st, other, base, actor, entity, id)
 }
 
 // Thứ tự khóa trong transaction sửa bước nhật ký, đợt thu: kế hoạch trước (lockPlan), rồi tới bản ghi (lockStep,
@@ -96,7 +159,7 @@ func (s *service) guardStep(ctx context.Context, htxID, id uuid.UUID, actor Acto
 	if err != nil {
 		return err
 	}
-	return checkStamp(st, base, actor.ID, api.EditedByOtherEntityDiaryStep, id)
+	return s.checkEdit(ctx, s.repo.pool, htxID, st, base, actor.ID, api.EditedByOtherEntityDiaryStep, id)
 }
 
 // lockStep khóa bước nhật ký tới hết transaction rồi kiểm chưa bị người khác sửa sau base.
@@ -105,7 +168,7 @@ func (s *service) lockStep(ctx context.Context, tx pgx.Tx, htxID, id uuid.UUID, 
 	if err != nil {
 		return err
 	}
-	return checkStamp(st, base, actor.ID, api.EditedByOtherEntityDiaryStep, id)
+	return s.checkEdit(ctx, tx, htxID, st, base, actor.ID, api.EditedByOtherEntityDiaryStep, id)
 }
 
 // batchPlan đọc kế hoạch của đợt thu, kể cả đợt đã xóa, để khóa kế hoạch trước đợt thu.
@@ -122,7 +185,7 @@ func (r *repository) batchPlan(ctx context.Context, q querier, htxID, id uuid.UU
 }
 
 // lockBatch khóa đợt thu tới hết transaction rồi kiểm chưa bị người khác sửa hay xóa sau base. Trả lần sửa gần nhất
-// để DeleteHarvest biết đợt đã bị chính người gửi xóa (gửi lại lần nữa) thì coi là xong.
+// để DeleteHarvest biết đợt đã bị chính người gửi xóa (gửi lại lần nữa, hay xóa ở máy khác) thì coi là xong.
 func (s *service) lockBatch(ctx context.Context, tx pgx.Tx, htxID, id uuid.UUID, actor Actor, base time.Time) (stamp, error) {
 	var st stamp
 	err := tx.QueryRow(ctx, batchStampSQL+` FOR UPDATE OF b`, htxID, id).
@@ -133,5 +196,10 @@ func (s *service) lockBatch(ctx context.Context, tx pgx.Tx, htxID, id uuid.UUID,
 	if err != nil {
 		return st, fmt.Errorf("production: đọc lần sửa đợt thu: %w", err)
 	}
-	return st, checkStamp(st, base, actor.ID, api.EditedByOtherEntityHarvestBatch, id)
+	if st.deleted && byActor(st, actor.ID) {
+		// Chính người gửi đã xóa đợt: kết quả họ muốn đã có, không ghi đè ai. DeleteHarvest coi là xong; sửa thì
+		// editableBatch báo không tìm thấy.
+		return st, nil
+	}
+	return st, s.checkEdit(ctx, tx, htxID, st, base, actor.ID, api.EditedByOtherEntityHarvestBatch, id)
 }

@@ -169,3 +169,76 @@ func TestHarvestSameActorQueued(t *testing.T) {
 		t.Errorf("người khác xóa đợt đã xóa: %+v", got)
 	}
 }
+
+// Lỗi đã sửa: cán bộ sửa lúc mất mạng (mốc cũ), Quản lý HTX sửa trên máy chủ, rồi chính cán bộ sửa tiếp ở máy khác
+// (lần sửa gần nhất là của cán bộ). Bản xếp hàng mốc cũ tới sau vẫn phải báo Quản lý đã sửa, không ghi đè.
+func TestDiaryStepOtherEditBeforeOwnLaterEdit(t *testing.T) {
+	e := setup(t)
+	plan := e.createPlan(e.riceInput(api.PlanMemberInput{StaffId: m1, AreaHa: ptr("60")}))
+	e.ok(e.confirm("2026-12-01", work(e.steps(plan.Plan.Id)[0].Id, "60")), http.StatusOK, nil)
+	loaded := e.steps(plan.Plan.Id)[0]
+	path := "/v1/diary/steps/" + loaded.Id.String()
+	upd := func(area string, at time.Time) api.UpdateDiaryStep {
+		return api.UpdateDiaryStep{BaseUpdatedAt: at, DoneOn: d("2026-12-01"), AreaHa: area, Materials: []api.MaterialUse{}, Machines: []api.MachineUseInput{}}
+	}
+
+	*e.clock = now.Add(time.Hour)
+	var server api.DiaryStep
+	e.ok(write(http.MethodPut, path, e.mA, htxA, upd("55", loaded.UpdatedAt)), http.StatusOK, &server)
+	*e.clock = now.Add(2 * time.Hour)
+	e.ok(write(http.MethodPut, path, e.sA, htxA, upd("57", server.UpdatedAt)), http.StatusOK, nil) // máy khác, đã tải lại
+
+	*e.clock = now.Add(3 * time.Hour)
+	got := e.editedByOther(write(http.MethodPut, path, e.sA, htxA, upd("50", loaded.UpdatedAt)))
+	if got.UpdatedByName == nil || *got.UpdatedByName != "Quản lý A" || !got.UpdatedAt.Equal(server.UpdatedAt) || got.Deleted {
+		t.Errorf("chi tiết xung đột: %+v", got)
+	}
+	e.editedByOther(write(http.MethodPost, path+"/unconfirm", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: &loaded.UpdatedAt}))
+	if st := e.steps(plan.Plan.Id)[0]; st.AreaHa == nil || *st.AreaHa != "57" || st.Status != api.DiaryStepStatusConfirmed {
+		t.Errorf("bản máy chủ bị ghi đè: %+v", st)
+	}
+}
+
+func TestHarvestOtherEditBeforeOwnLaterEdit(t *testing.T) {
+	e := setup(t)
+	rice := e.createPlan(e.riceInput(api.PlanMemberInput{StaffId: m1, AreaHa: ptr("60")}))
+	*e.clock = time.Date(2027, 2, 28, 3, 0, 0, 0, time.UTC)
+	area := "20"
+	in := api.HarvestInput{Id: ptr(uuid.Must(uuid.NewV7())), PlanId: &rice.Plan.Id, HarvestedOn: d("2027-02-27"), AreaHa: &area,
+		Quantity: "5", Machines: []api.MachineUseInput{}}
+	var ov api.HarvestOverview
+	e.ok(write(http.MethodPost, "/v1/harvests", e.sA, htxA, in), http.StatusCreated, &ov)
+	loaded := ov.Items[0]
+	path := "/v1/harvests/" + loaded.Id.String()
+	with := func(qty string, at time.Time) api.HarvestInput {
+		x := in
+		x.Quantity, x.BaseUpdatedAt = qty, &at
+		return x
+	}
+
+	*e.clock = e.clock.Add(time.Hour)
+	e.ok(write(http.MethodPut, path, e.mA, htxA, with("5.5", loaded.UpdatedAt)), http.StatusOK, &ov)
+	server := ov.Items[0]
+	*e.clock = e.clock.Add(time.Hour)
+	e.ok(write(http.MethodPut, path, e.sA, htxA, with("5.8", server.UpdatedAt)), http.StatusOK, &ov)
+	mine := ov.Items[0]
+
+	*e.clock = e.clock.Add(time.Hour)
+	got := e.editedByOther(write(http.MethodPut, path, e.sA, htxA, with("6", loaded.UpdatedAt)))
+	if got.UpdatedByName == nil || *got.UpdatedByName != "Quản lý A" || !got.UpdatedAt.Equal(server.UpdatedAt) || got.Deleted {
+		t.Errorf("chi tiết xung đột đợt thu: %+v", got)
+	}
+	e.editedByOther(write(http.MethodPost, path+"/delete", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: &loaded.UpdatedAt}))
+	e.ok(get("/v1/harvests/plans/"+rice.Plan.Id.String(), e.sA, htxA), http.StatusOK, &ov)
+	if ov.TotalQuantity != "5.8" || len(ov.Items) != 1 {
+		t.Errorf("bản máy chủ bị ghi đè: %+v", ov)
+	}
+
+	// Cán bộ đã xóa đợt (bản mới nhất); lệnh xóa mốc cũ xếp hàng tới sau: kết quả đã có, coi là xong.
+	*e.clock = e.clock.Add(time.Hour)
+	e.ok(write(http.MethodPost, path+"/delete", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: &mine.UpdatedAt}), http.StatusOK, nil)
+	e.ok(write(http.MethodPost, path+"/delete", e.sA, htxA, api.ReasonInput{BaseUpdatedAt: &loaded.UpdatedAt}), http.StatusOK, &ov)
+	if len(ov.Items) != 0 {
+		t.Errorf("xóa gửi lại: còn %d đợt", len(ov.Items))
+	}
+}
