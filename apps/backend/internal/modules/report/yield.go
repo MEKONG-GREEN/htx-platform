@@ -41,43 +41,64 @@ WHERE htx_id = $1 AND plan_id = ANY($2) AND deleted_at IS NULL GROUP BY plan_id`
 	return out, nil
 }
 
-// kgMaterials đọc vật tư giống, phân (đơn vị kg) ghi trong nhật ký của mỗi kế hoạch (FN-15 BR-03).
-func (s *service) kgMaterials(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (seed, fert map[uuid.UUID]*big.Rat, err error) {
-	seed, fert = map[uuid.UUID]*big.Rat{}, map[uuid.UUID]*big.Rat{}
+// kgUse là giống, phân (kg) ghi trong nhật ký của mỗi kế hoạch. Unconverted là "tên (đơn vị)" của vật tư chưa đổi được ra
+// kg nên không nằm trong hai tổng.
+type kgUse struct {
+	Seed, Fert  map[uuid.UUID]*big.Rat
+	Unconverted []string
+}
+
+// kgMaterials đọc giống, phân ghi trong nhật ký của mỗi kế hoạch, đổi ra kg (FN-15 BR-03). Đơn vị kg tính nguyên; đơn vị
+// khác nhân số kg mỗi đơn vị khai ở danh mục. Đơn vị lúc ghi khác đơn vị đang khai (danh mục đã đổi quy cách, ví dụ Bao
+// 20kg sang Bao 25kg) thì coi là chưa đổi được, không nhân nhầm quy cách mới; khác chữ hoa, dấu cách
+// (Bao 20 kg) vẫn là một đơn vị.
+func (s *service) kgMaterials(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (kgUse, error) {
+	out := kgUse{Seed: map[uuid.UUID]*big.Rat{}, Fert: map[uuid.UUID]*big.Rat{}, Unconverted: []string{}}
 	if len(ids) == 0 {
-		return seed, fert, nil
+		return out, nil
 	}
 	rows, err := s.pool.Query(ctx, `
-SELECT ds.plan_id, m.material_group, sum(dm.qty)::text
-FROM diary_material dm
-JOIN diary_step ds ON ds.id = dm.step_id AND ds.htx_id = dm.htx_id
-JOIN material m ON m.id = dm.material_id
-WHERE dm.htx_id = $1 AND ds.plan_id = ANY($2) AND ds.status = 'confirmed' AND lower(dm.unit) = 'kg'
-  AND m.material_group IN ('seed', 'fertilizer')
-GROUP BY ds.plan_id, m.material_group`, htxID, ids)
+SELECT u.plan_id, u.material_group, u.material_name, u.unit, sum(u.qty * u.kg)::text
+FROM (
+  SELECT ds.plan_id, m.material_group, dm.material_name, dm.unit, dm.qty,
+         CASE WHEN lower(btrim(dm.unit)) = 'kg' THEN 1
+              WHEN replace(lower(dm.unit), ' ', '') = replace(lower(m.unit), ' ', '') THEN m.kg_per_unit END AS kg
+  FROM diary_material dm
+  JOIN diary_step ds ON ds.id = dm.step_id AND ds.htx_id = dm.htx_id
+  JOIN material m ON m.id = dm.material_id
+  WHERE dm.htx_id = $1 AND ds.plan_id = ANY($2) AND ds.status = 'confirmed' AND m.material_group IN ('seed', 'fertilizer')
+) u
+GROUP BY u.plan_id, u.material_group, u.material_name, u.unit, u.kg
+ORDER BY u.material_name, u.unit`, htxID, ids)
 	if err != nil {
-		return nil, nil, fmt.Errorf("report: đọc vật tư nhật ký: %w", err)
+		return out, fmt.Errorf("report: đọc vật tư nhật ký: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			id    uuid.UUID
-			group string
-			q     string
+			id                uuid.UUID
+			group, name, unit string
+			kg                *string
 		)
-		if err := rows.Scan(&id, &group, &q); err != nil {
-			return nil, nil, fmt.Errorf("report: đọc vật tư nhật ký: %w", err)
+		if err := rows.Scan(&id, &group, &name, &unit, &kg); err != nil {
+			return out, fmt.Errorf("report: đọc vật tư nhật ký: %w", err)
 		}
+		if kg == nil {
+			if label := name + " (" + unit + ")"; !slices.Contains(out.Unconverted, label) {
+				out.Unconverted = append(out.Unconverted, label)
+			}
+			continue
+		}
+		sum := out.Fert
 		if group == "seed" {
-			seed[id] = rat(q)
-		} else {
-			fert[id] = rat(q)
+			sum = out.Seed
 		}
+		sum[id] = add(orZero(sum[id]), rat(*kg))
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, fmt.Errorf("report: đọc vật tư nhật ký: %w", err)
+		return out, fmt.Errorf("report: đọc vật tư nhật ký: %w", err)
 	}
-	return seed, fert, nil
+	return out, nil
 }
 
 func orZero(r *big.Rat) *big.Rat {
@@ -233,22 +254,23 @@ func (s *service) Yield(ctx context.Context, htxID uuid.UUID, f Filter) (api.Yie
 		out.Totals = append(out.Totals, totals[k].row(k))
 	}
 
-	if out.Materials, err = s.materialsPerHa(ctx, htxID, sc); err != nil {
+	if out.Materials, out.Unconverted, err = s.materialsPerHa(ctx, htxID, sc); err != nil {
 		return out, err
 	}
 	out.History, err = s.yieldHistory(ctx, htxID, sc.Season, f.VarietyID)
 	return out, err
 }
 
-// materialsPerHa là vật tư giống, phân (kg) trên 1 ha của kế hoạch cây trồng, theo thành viên và cả HTX.
-func (s *service) materialsPerHa(ctx context.Context, htxID uuid.UUID, all scope) ([]api.MaterialPerHa, error) {
+// materialsPerHa là vật tư giống, phân (kg) trên 1 ha của kế hoạch cây trồng, theo thành viên và cả HTX, kèm tên vật tư
+// chưa đổi được ra kg.
+func (s *service) materialsPerHa(ctx context.Context, htxID uuid.UUID, all scope) ([]api.MaterialPerHa, []string, error) {
 	sc := all
 	sc.Shares = maps.Clone(all.Shares)
 	sc.onlyCrops()
 	out := []api.MaterialPerHa{}
-	seed, fert, err := s.kgMaterials(ctx, htxID, sc.planIDs())
+	use, err := s.kgMaterials(ctx, htxID, sc.planIDs())
 	if err != nil {
-		return out, err
+		return out, use.Unconverted, err
 	}
 	type mat struct{ seed, fert, area *big.Rat }
 	ms, sum := map[uuid.UUID]*mat{}, &mat{seed: zero(), fert: zero(), area: zero()}
@@ -260,7 +282,7 @@ func (s *service) materialsPerHa(ctx context.Context, htxID uuid.UUID, all scope
 				m = &mat{seed: zero(), fert: zero(), area: zero()}
 				ms[k] = m
 			}
-			sd, fe, ar := mul(orZero(seed[p.ID]), pt.Frac), mul(orZero(fert[p.ID]), pt.Frac), mul(p.Area, pt.Frac)
+			sd, fe, ar := mul(orZero(use.Seed[p.ID]), pt.Frac), mul(orZero(use.Fert[p.ID]), pt.Frac), mul(p.Area, pt.Frac)
 			m.seed, m.fert, m.area = add(m.seed, sd), add(m.fert, fe), add(m.area, ar)
 			sum.seed, sum.fert, sum.area = add(sum.seed, sd), add(sum.fert, fe), add(sum.area, ar)
 		}
@@ -278,7 +300,7 @@ func (s *service) materialsPerHa(ctx context.Context, htxID uuid.UUID, all scope
 		out = append(out, api.MaterialPerHa{Staff: api.ReportStaffRef{}, SeedKgPerHa: fmtQty(div(sum.seed, sum.area)),
 			FertilizerKgPerHa: fmtQty(div(sum.fert, sum.area))})
 	}
-	return out, nil
+	return out, use.Unconverted, nil
 }
 
 // yieldHistory là năng suất của 5 vụ gần nhất có sản lượng, tới vụ đang xem, cũ trước; chỉ kế hoạch cây trồng (năng

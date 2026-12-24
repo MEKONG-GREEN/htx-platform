@@ -19,4 +19,6 @@ export interface YieldReport {
   history: YieldHistory[];
   /** Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch cây trồng (không gồm kế hoạch vật nuôi); dòng không có staff là cả HTX */
   materials: MaterialPerHa[];
+  /** Giống, phân đã ghi trong nhật ký mà chưa tính được vào số kg (chưa khai số kg mỗi đơn vị, hoặc ghi theo đơn vị khác danh mục hiện tại), dạng "tên (đơn vị)" */
+  unconverted: string[];
 }

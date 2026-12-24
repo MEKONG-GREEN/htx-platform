@@ -675,6 +675,11 @@ export const vi = {
         'Thức ăn, Vắc-xin/Thuốc chỉ dùng cho vật nuôi. Quy trình, kế hoạch vật nuôi dùng hai nhóm này và Nhiên liệu.',
       unit: 'Đơn vị tính',
       unitPh: 'Ví dụ: Bao 50 kg',
+      kgPerUnit: 'Số kg mỗi đơn vị',
+      kgPerUnitPh: 'Ví dụ: 50',
+      kgPerUnitHint: 'Bao 50 kg thì nhập 50, để báo cáo cộng ra kg. Đơn vị là kg thì để trống.',
+      kgUnit: 'kg',
+      unitKg: (unit: string, kg: string) => `${unit} (${kg} kg)`,
       price: 'Giá tham khảo',
       priceUnit: 'đ',
       minStock: 'Nhắc khi tồn dưới',
@@ -2916,6 +2921,9 @@ export const vi = {
       minus: 'Giảm 100 đ',
       plus: 'Tăng 100 đ',
     },
+    unconverted: (names: string) =>
+      `Chưa tính vào số kg: ${names}. Danh mục Vật tư chưa khai Số kg mỗi đơn vị, hoặc nhật ký ghi theo đơn vị khác danh mục hiện tại.`,
+    unconvertedTitle: 'Vật tư chưa tính vào số kg',
     stats: {
       title: 'Thống kê vụ',
       seed: 'Giống đã dùng',

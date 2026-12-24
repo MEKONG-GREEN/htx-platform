@@ -20,4 +20,5 @@ export interface MaterialInput {
   unit: string;
   referencePrice?: Money;
   minStock?: Quantity;
+  kgPerUnit?: Quantity;
 }

@@ -22,6 +22,14 @@ import { seasonName } from './production';
  * vẽ biểu đồ mới đổi sang số thực.
  */
 
+/**
+ * Câu nêu giống, phân chưa cộng được vào số kg (chưa khai số kg mỗi đơn vị); null khi tính đủ. Máy chủ bản cũ chưa trả
+ * danh sách này thì coi như không có.
+ */
+export function unconvertedText(names: readonly string[] | undefined): string | null {
+  return names && names.length > 0 ? vi.report.unconverted(names.join(', ')) : null;
+}
+
 /** Chuỗi thập phân (có thể âm) → số nguyên phần nghìn; chuỗi sai là 0. */
 export function milli(s: string | undefined | null): bigint {
   if (!s) return 0n;

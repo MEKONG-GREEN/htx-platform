@@ -4158,6 +4158,9 @@ type Material struct {
 	Hidden bool               `json:"hidden"`
 	Id     openapi_types.UUID `json:"id"`
 
+	// KgPerUnit Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	KgPerUnit *Quantity `json:"kgPerUnit,omitempty"`
+
 	// MinStock Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
 	MinStock *Quantity `json:"minStock,omitempty"`
 	Name     string    `json:"name"`
@@ -4175,6 +4178,9 @@ type MaterialGroup string
 type MaterialInput struct {
 	// Group Nhóm vật tư (FN-03 mô tả). feed (Thức ăn), vet_medicine (Vắc-xin/Thuốc) chỉ dùng cho vật nuôi; vật nuôi chỉ dùng feed, vet_medicine, fuel
 	Group MaterialGroup `json:"group"`
+
+	// KgPerUnit Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
+	KgPerUnit *Quantity `json:"kgPerUnit,omitempty"`
 
 	// MinStock Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
 	MinStock *Quantity `json:"minStock,omitempty"`
@@ -5415,6 +5421,9 @@ type SeasonStatsReport struct {
 
 	// StrawTon Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
 	StrawTon Quantity `json:"strawTon"`
+
+	// Unconverted Giống, phân đã ghi trong nhật ký mà chưa tính được vào số kg (chưa khai số kg mỗi đơn vị, hoặc ghi theo đơn vị khác danh mục hiện tại), dạng "tên (đơn vị)"
+	Unconverted []string `json:"unconverted"`
 }
 
 // SeasonStatsStaff defines model for SeasonStatsStaff.
@@ -6589,6 +6598,9 @@ type YieldReport struct {
 	Materials []MaterialPerHa `json:"materials"`
 	Season    SeasonWindow    `json:"season"`
 	Totals    []YieldRow      `json:"totals"`
+
+	// Unconverted Giống, phân đã ghi trong nhật ký mà chưa tính được vào số kg (chưa khai số kg mỗi đơn vị, hoặc ghi theo đơn vị khác danh mục hiện tại), dạng "tên (đơn vị)"
+	Unconverted []string `json:"unconverted"`
 }
 
 // YieldRow Một dòng năng suất. Cây trồng (kind crop): areaHa, perHa theo diện tích kế hoạch. Vật nuôi (kind livestock): mỗi vật nuôi một dòng (name), headOut là số con đã xuất chuồng, perHead là khối lượng mỗi con; không có areaHa, perHa.

@@ -13,6 +13,12 @@ import { type FormState, backTo, decimalField, field, moneyField, mutate } from 
 
 const LIST = '/admin/catalog/materials';
 
+/** Số kg nhập "1.000" là một nghìn (dấu chấm hàng nghìn), không phải 1; số lẻ dùng dấu phẩy. */
+function kgField(form: FormData, name: string): string | undefined {
+  const v = decimalField(form, name);
+  return v && /^[1-9]\d{0,2}(\.\d{3})+$/.test(field(form, name) ?? '') ? v.replace(/\./g, '') : v;
+}
+
 export async function saveMaterial(_prev: FormState, form: FormData): Promise<FormState> {
   const id = field(form, 'id');
   const input = {
@@ -21,6 +27,7 @@ export async function saveMaterial(_prev: FormState, form: FormData): Promise<Fo
     unit: field(form, 'unit') ?? '',
     referencePrice: moneyField(form, 'referencePrice'),
     minStock: decimalField(form, 'minStock'),
+    kgPerUnit: kgField(form, 'kgPerUnit'),
   };
   return mutate(
     (o) => (id ? adminCatalogUpdateMaterial(id, input, o) : adminCatalogCreateMaterial(input, o)),

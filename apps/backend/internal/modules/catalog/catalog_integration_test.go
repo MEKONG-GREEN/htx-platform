@@ -547,6 +547,34 @@ func TestMaterialsAndMachineTypes(t *testing.T) {
 		t.Errorf("giá lẻ: %v", got)
 	}
 
+	// Số kg mỗi đơn vị: lưu, sửa, xóa được; chặn số không dương và đơn vị kg khai khác 1.
+	bag := api.MaterialInput{Name: "Phân NPK", Group: api.MaterialGroupFertilizer, Unit: "Bao 20kg", KgPerUnit: ptr(api.Quantity("20"))}
+	var npk api.Material
+	e.ok(http.MethodPost, "/v1/admin/catalog/materials", http.StatusCreated, bag, &npk)
+	if npk.KgPerUnit == nil || *npk.KgPerUnit != "20" {
+		t.Errorf("số kg mỗi đơn vị: %+v", npk)
+	}
+	path := "/v1/admin/catalog/materials/" + npk.Id.String()
+	bag.KgPerUnit = ptr(api.Quantity("25.5"))
+	e.ok(http.MethodPut, path, http.StatusOK, bag, &npk)
+	if npk.KgPerUnit == nil || *npk.KgPerUnit != "25.5" {
+		t.Errorf("sửa số kg mỗi đơn vị: %+v", npk)
+	}
+	bag.KgPerUnit = ptr(api.Quantity("0"))
+	if got := e.invalid(http.MethodPut, path, bag); got["kgPerUnit"] == "" {
+		t.Errorf("số kg bằng 0: %v", got)
+	}
+	bag.Unit, bag.KgPerUnit = "KG", ptr(api.Quantity("20"))
+	if got := e.invalid(http.MethodPut, path, bag); got["kgPerUnit"] == "" {
+		t.Errorf("đơn vị kg khai 20: %v", got)
+	}
+	bag.Unit, bag.KgPerUnit = "Bao 20kg", nil
+	var cleared api.Material
+	e.ok(http.MethodPut, path, http.StatusOK, bag, &cleared)
+	if cleared.KgPerUnit != nil {
+		t.Errorf("xóa số kg mỗi đơn vị: %+v", cleared)
+	}
+
 	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/machine-types", api.MachineTypeInput{Domain: api.MachineDomainCrop,
 		Name: "Máy gặt", FarmingStage: api.FarmingStageHarvest, WorkUnit: api.WorkUnitHa, CropGroups: []api.CropGroup{},
 	})["cropGroups"]; got != "Chọn ít nhất một nhóm cây hoặc Mọi cây" {

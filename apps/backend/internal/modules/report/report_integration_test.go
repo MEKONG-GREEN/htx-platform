@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -628,6 +629,47 @@ func TestYieldMechanizationStraw(t *testing.T) {
 		!ss.ByStaff[1].Harvested || ss.ByStaff[1].StrawTon != "0" || ss.ByStaff[1].SeedKg != "40" || ss.ByStaff[1].FertilizerKg != "80" {
 		t.Fatalf("thống kê theo thành viên: %+v", ss.ByStaff)
 	}
+}
+
+// Phân ghi theo bao: đổi ra kg theo số kg mỗi đơn vị ở danh mục; chưa khai, hoặc danh mục đã đổi quy cách, thì nêu tên
+// chứ không cộng thiếu âm thầm.
+func TestMaterialKgPerUnit(t *testing.T) {
+	e := setup(t)
+	e.data()
+	step := e.firstStep(e.plan.Plan.Id)
+	kg, npk, kali := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	e.exec(`INSERT INTO material (id, name, material_group, unit, created_by, updated_by) VALUES
+	        ($1, 'Phân lân thử', 'fertilizer', 'KG', $4, $4), ($2, 'NPK thử', 'fertilizer', 'Bao 20kg', $4, $4),
+	        ($3, 'Kali thử', 'fertilizer', 'Bao 20kg', $4, $4)`, kg, npk, kali, adminID)
+	e.exec(`INSERT INTO diary_material (step_id, htx_id, material_id, material_name, unit, qty) VALUES
+	        ($1, $2, $3, 'Phân lân thử', 'KG', 10), ($1, $2, $4, 'NPK thử', 'Bao 20kg', 12), ($1, $2, $5, 'Kali thử', 'Bao 20kg', 25)`,
+		step, htxA, kg, npk, kali)
+	check := func(wantKg, wantPerHa string, unconverted ...string) {
+		t.Helper()
+		var ss api.SeasonStatsReport
+		e.report("/v1/reports/season-stats", &ss)
+		if ss.FertilizerKg != wantKg || ss.FertilizerKinds != 3 || !slices.Equal(ss.Unconverted, unconverted) {
+			t.Fatalf("thống kê vụ: %s kg, %d loại, chưa đổi %v; cần %s kg, chưa đổi %v", ss.FertilizerKg, ss.FertilizerKinds,
+				ss.Unconverted, wantKg, unconverted)
+		}
+		var yr api.YieldReport
+		e.report("/v1/reports/yield", &yr)
+		if got := yr.Materials[len(yr.Materials)-1].FertilizerKgPerHa; got != wantPerHa || !slices.Equal(yr.Unconverted, unconverted) {
+			t.Fatalf("phân trên 1 ha cả HTX: %s, chưa đổi %v; cần %s, %v", got, yr.Unconverted, wantPerHa, unconverted)
+		}
+	}
+	// Kế hoạch 15 ha.
+	check("10", "0.667", "Kali thử (Bao 20kg)", "NPK thử (Bao 20kg)")
+	e.exec(`UPDATE material SET kg_per_unit = 20 WHERE id = $1`, npk)
+	check("250", "16.667", "Kali thử (Bao 20kg)")
+	e.exec(`UPDATE material SET kg_per_unit = 20 WHERE id = $1`, kali)
+	check("750", "50")
+	// Danh mục chỉ sửa cách viết đơn vị: vẫn là một quy cách.
+	e.exec(`UPDATE material SET unit = 'bao 20 kg' WHERE id = $1`, kali)
+	check("750", "50")
+	// Danh mục đổi sang bao 25 kg: dòng nhật ký cũ ghi "Bao 20kg" không nhân 25.
+	e.exec(`UPDATE material SET unit = 'Bao 25kg', kg_per_unit = 25 WHERE id = $1`, kali)
+	check("250", "16.667", "Kali thử (Bao 20kg)")
 }
 
 func (e *env) contract(qty string) api.Contract {

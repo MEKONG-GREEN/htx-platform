@@ -135,6 +135,7 @@ export function Input({
   bad,
   type = 'text',
   inputMode,
+  onChange,
 }: {
   name: string;
   id?: string;
@@ -144,6 +145,8 @@ export function Input({
   bad?: boolean;
   type?: string;
   inputMode?: 'decimal' | 'numeric' | 'text';
+  /** Gọi với giá trị vừa gõ, khi ô khác trên form phụ thuộc ô này. */
+  onChange?: (value: string) => void;
 }) {
   return (
     <div className={`adm-inp flex items-center gap-2 ${bad ? 'adm-inp-bad' : ''}`}>
@@ -152,6 +155,7 @@ export function Input({
         name={name}
         type={type}
         inputMode={inputMode}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
         defaultValue={defaultValue}
         placeholder={placeholder}
         aria-invalid={bad || undefined}

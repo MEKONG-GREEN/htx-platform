@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,13 +41,15 @@ type materialValues struct {
 	group      api.MaterialGroup
 	price      *int64
 	minStock   *string
+	kgPerUnit  *string
 }
 
 // checkMaterial kiểm vật tư (FN-03 B2, ngoại lệ): thiếu đơn vị, giá âm hoặc không phải số thì chặn. Không có
 // ngưỡng "giá quá thấp" (BRD v1.4 bỏ các ngưỡng cảnh báo).
 func checkMaterial(in api.MaterialInput) (materialValues, error) {
 	var fe fieldErrors
-	v := materialValues{name: cleanName(in.Name), unit: cleanName(in.Unit), group: in.Group, minStock: in.MinStock}
+	v := materialValues{name: cleanName(in.Name), unit: cleanName(in.Unit), group: in.Group, minStock: in.MinStock,
+		kgPerUnit: in.KgPerUnit}
 	if v.name == "" {
 		fe.add("name", "Nhập tên vật tư")
 	}
@@ -62,6 +66,13 @@ func checkMaterial(in api.MaterialInput) (materialValues, error) {
 	v.price = price
 	if _, ok := parseQuantity(in.MinStock); !ok {
 		fe.add("minStock", "Mức nhắc phải là số không âm")
+	}
+	kg, ok := parseQuantity(in.KgPerUnit)
+	switch {
+	case !ok || kg != nil && kg.Sign() <= 0:
+		fe.add("kgPerUnit", "Số kg mỗi đơn vị phải lớn hơn 0")
+	case kg != nil && strings.EqualFold(v.unit, "kg") && kg.Cmp(big.NewRat(1, 1)) != 0:
+		fe.add("kgPerUnit", "Đơn vị tính đã là kg thì để trống ô này")
 	}
 	return v, fe.err()
 }
@@ -252,16 +263,20 @@ func rejectIfUsed(ctx context.Context, tx pgx.Tx, inUseSQL string, id uuid.UUID,
 }
 
 const materialSelect = `
-SELECT id, name, material_group, unit, reference_price::text, min_stock::text, hidden, updated_at FROM material`
+SELECT id, name, material_group, unit, reference_price::text, min_stock::text, kg_per_unit::text, hidden, updated_at FROM material`
 
 var hideMaterial = hideSpec[api.Material]{update: `UPDATE material` + hideUpdate, entity: "material", get: getMaterial}
 
 func scanMaterial(row pgx.Row) (api.Material, error) {
 	var m api.Material
-	err := row.Scan(&m.Id, &m.Name, &m.Group, &m.Unit, &m.ReferencePrice, &m.MinStock, &m.Hidden, &m.UpdatedAt)
+	err := row.Scan(&m.Id, &m.Name, &m.Group, &m.Unit, &m.ReferencePrice, &m.MinStock, &m.KgPerUnit, &m.Hidden, &m.UpdatedAt)
 	if m.MinStock != nil {
 		t := trimZeros(*m.MinStock)
 		m.MinStock = &t
+	}
+	if m.KgPerUnit != nil {
+		t := trimZeros(*m.KgPerUnit)
+		m.KgPerUnit = &t
 	}
 	return m, err
 }
@@ -289,9 +304,9 @@ func (r *repository) saveMaterial(ctx context.Context, actor uuid.UUID, id *uuid
 			}
 			mid = newID
 			if _, err := tx.Exec(ctx, `
-INSERT INTO material (id, name, material_group, unit, reference_price, min_stock, created_by, created_at, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $7, $8)`,
-				mid, v.name, string(v.group), v.unit, v.price, v.minStock, actor, now); err != nil {
+INSERT INTO material (id, name, material_group, unit, reference_price, min_stock, kg_per_unit, created_by, created_at, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8, $9, $8, $9)`,
+				mid, v.name, string(v.group), v.unit, v.price, v.minStock, v.kgPerUnit, actor, now); err != nil {
 				return fmt.Errorf("catalog: tạo vật tư: %w", err)
 			}
 		} else {
@@ -311,8 +326,8 @@ VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $7, $8)`,
 			}
 			if _, err := tx.Exec(ctx, `
 UPDATE material SET name = $2, material_group = $3, unit = $4, reference_price = $5, min_stock = $6::numeric,
-                    updated_by = $7, updated_at = $8
-WHERE id = $1`, mid, v.name, string(v.group), v.unit, v.price, v.minStock, actor, now); err != nil {
+                    kg_per_unit = $7::numeric, updated_by = $8, updated_at = $9
+WHERE id = $1`, mid, v.name, string(v.group), v.unit, v.price, v.minStock, v.kgPerUnit, actor, now); err != nil {
 				return fmt.Errorf("catalog: sửa vật tư: %w", err)
 			}
 		}

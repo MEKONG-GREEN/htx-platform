@@ -13,7 +13,7 @@ import {
   TableRow,
 } from '@/components/charts';
 import { ReportScreen } from '@/components/ReportScreen';
-import { Empty, LoadError, Loading } from '@/components/ui';
+import { Empty, LoadError, Loading, Strip } from '@/components/ui';
 import { useHome } from '@/hooks/usePlatform';
 import { useReportSeasons, useStatsReport } from '@/hooks/useReport';
 import {
@@ -25,6 +25,7 @@ import {
   seasonLabel,
   share,
   staffLabel,
+  unconvertedText,
 } from '@/logic/report';
 import type { SeasonStatsStaff, UnitQuantity } from '@htx/api-client';
 
@@ -56,6 +57,7 @@ export default function ThongKeVu() {
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
+  const unconverted = unconvertedText(r.unconverted);
   const seedMax = maxOf(r.seeds.map((x) => x.quantity));
   return (
     <ReportScreen
@@ -97,6 +99,7 @@ export default function ThongKeVu() {
             ]),
           ],
         },
+        ...(unconverted ? [{ title: vi.report.unconvertedTitle, rows: [[unconverted]] }] : []),
       ]}
       tabs={
         <SeasonChips
@@ -128,6 +131,7 @@ export default function ThongKeVu() {
           sub={vi.report.stats.strawPct(pctOf(r.strawTon, r.strawExpectedTon))}
         />
       </StatGrid>
+      {unconverted ? <Strip text={unconverted} /> : null}
       {r.livestock.length > 0 ? (
         <Panel title={vi.report.stats.livestock}>
           {r.livestock.map((x) => (

@@ -1,6 +1,6 @@
 'use client';
 
-import { ENUMS, type MachineDomain, vi } from '@htx/shared';
+import { ENUMS, type MachineDomain, type MaterialGroup, vi } from '@htx/shared';
 import type { MachineType, Material } from '@htx/api-client';
 import {
   Chips,
@@ -48,6 +48,12 @@ function HideForm({
   );
 }
 
+/** Nhóm được báo cáo cộng ra kg (Thống kê vụ, Năng suất): chỉ hai nhóm này hỏi số kg mỗi đơn vị. */
+const KG_GROUPS: readonly string[] = ['fertilizer', 'seed'] satisfies readonly MaterialGroup[];
+
+/** Khóa so hai đơn vị như báo cáo: không phân biệt chữ hoa, dấu cách. */
+const unitKey = (unit: string) => unit.toLowerCase().replaceAll(' ', '');
+
 /** Thêm, sửa vật tư (FN-03). Giá tham khảo là số nguyên đồng; không cảnh báo giá thấp (BRD không có ngưỡng). */
 export function MaterialForm({
   value,
@@ -59,6 +65,10 @@ export function MaterialForm({
   cancelHref: string;
 }) {
   const { state, onSubmit, pending } = useDrawerForm(saveMaterial);
+  const [unit, setUnit] = useState(value?.unit ?? '');
+  // Đổi quy cách (Bao 20kg sang Bao 25kg) thì số kg cũ không còn đúng: xóa ô để Admin nhập lại.
+  const unitChanged = !!value && unitKey(value.unit) !== unitKey(unit);
+  const [group, setGroup] = useState<string>(value?.group ?? 'fertilizer');
   const err = state.errors ?? {};
   return (
     <>
@@ -77,11 +87,36 @@ export function MaterialForm({
               defaultValue={value?.group ?? 'fertilizer'}
               options={opts(ENUMS.materialGroup, c.materialGroup)}
               bad={!!err.group}
+              onChange={setGroup}
             />
           </Field>
           <Field label={t.unit} required error={err.unit} htmlFor="unit">
-            <Input name="unit" defaultValue={value?.unit} placeholder={t.unitPh} bad={!!err.unit} />
+            <Input
+              name="unit"
+              defaultValue={value?.unit}
+              placeholder={t.unitPh}
+              bad={!!err.unit}
+              onChange={setUnit}
+            />
           </Field>
+          {KG_GROUPS.includes(group) ? (
+            <Field
+              label={t.kgPerUnit}
+              error={err.kgPerUnit}
+              hint={t.kgPerUnitHint}
+              htmlFor="kgPerUnit"
+            >
+              <Input
+                key={unitChanged ? 'new-unit' : 'saved-unit'}
+                name="kgPerUnit"
+                inputMode="decimal"
+                defaultValue={unitChanged ? undefined : value?.kgPerUnit?.replace('.', ',')}
+                placeholder={t.kgPerUnitPh}
+                unit={t.kgUnit}
+                bad={!!err.kgPerUnit}
+              />
+            </Field>
+          ) : null}
           <Field label={t.price} error={err.referencePrice} htmlFor="referencePrice">
             <MoneyInput
               name="referencePrice"
