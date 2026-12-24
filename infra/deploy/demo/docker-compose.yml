@@ -101,6 +101,11 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # Thời tiết FN-29: .env không có biến thì dùng Open-Meteo gói miễn phí; để trống (WEATHER_PROVIDER=) là tắt.
+      WEATHER_PROVIDER: ${WEATHER_PROVIDER-openmeteo}
+      # Chỉ máy demo phi thương mại được đặt true (image chạy APP_ENV=production, mặc định chặn gói miễn phí). Không
+      # chép sang infra/deploy: production thật cần gói thương mại (G3-06).
+      WEATHER_ALLOW_NONCOMMERCIAL: 'true'
     depends_on:
       seed: { condition: service_completed_successfully }
       minio: { condition: service_healthy }
