@@ -15,8 +15,15 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
 )
 
-// FreshFor là thời gian dùng lại bản đã lấy. BR-01 cần cập nhật tối thiểu 3 giờ/lần; lấy lại sau 1 giờ.
-const FreshFor = time.Hour
+const (
+	// FreshFor là thời gian dùng lại bản dự báo đã lấy. BR-01 cần cập nhật tối thiểu 3 giờ/lần; lấy lại sau 1 giờ.
+	FreshFor = time.Hour
+	// PastFreshFor là thời gian dùng lại số liệu ngày đã qua khi nguồn còn có thể chỉnh lại.
+	PastFreshFor = 3 * time.Hour
+	// settledDays là số ngày sau ngày cuối kỳ thì số liệu coi như không đổi nữa (ERA5 trễ khoảng 5 ngày): bản lấy
+	// từ lúc đó dùng mãi, không gọi lại nguồn.
+	settledDays = 7
+)
 
 // minYear, maxYear là khoảng năm nhận khi xem thời tiết tháng, ngày.
 const (
@@ -35,8 +42,14 @@ type Service interface {
 	Day(ctx context.Context, htxID uuid.UUID, date time.Time) (api.WeatherDay, error)
 }
 
+// snapshots là nơi lưu bản đã lấy (repository thỏa).
+type snapshots interface {
+	get(ctx context.Context, htxID uuid.UUID, key string, out any) (time.Time, bool, error)
+	put(ctx context.Context, htxID uuid.UUID, key string, v any, at time.Time) error
+}
+
 type service struct {
-	repo     *repository
+	repo     snapshots
 	htxs     HtxLocations
 	provider Provider
 	logger   *slog.Logger
@@ -72,20 +85,31 @@ func (s *service) Month(ctx context.Context, htxID uuid.UUID, year int, month ti
 		return api.WeatherMonth{}, err
 	}
 	today := s.today()
-	// v2: bản lưu trước khi có condition và số liệu null (thiếu số từng lưu thành 0) thì bỏ, lấy lại.
-	key := fmt.Sprintf("month:v2:%04d-%02d@%s,%s", year, month, loc.Lat, loc.Lng)
-	data, at, stale, err := cached(ctx, s, htxID, key, today, func() (MonthData, error) {
-		if s.provider == nil {
-			return MonthData{}, errNoProvider
+	at := "@" + loc.Lat + "," + loc.Lng
+	first, last := pastRange(year, month, today)
+	past := snapshot[ObservedData]{data: ObservedData{Observed: []api.WeatherObservedDay{}}}
+	if !first.After(last) {
+		past, err = cached(ctx, s, htxID, fmt.Sprintf("observed:%04d-%02d%s", year, month, at), pastFresh(last, today),
+			func(ctx context.Context) (ObservedData, error) {
+				return s.provider.Observed(ctx, loc, year, month, today)
+			})
+		if err != nil {
+			return api.WeatherMonth{}, err
 		}
-		return s.provider.Month(ctx, loc, year, month, today)
-	})
+	}
+	next, err := cached(ctx, s, htxID, "forecast"+at, forecastFresh(today),
+		func(ctx context.Context) (ForecastData, error) { return s.provider.Forecast(ctx, loc, today) })
 	if err != nil {
 		return api.WeatherMonth{}, err
 	}
+	// Giờ cập nhật là của dự báo (app ghi cạnh dải dự báo); chỉ phần mưa đã qua bị cũ thì ghi giờ của phần đó.
+	fetchedAt := next.at
+	if past.stale && (!next.stale || past.at.Before(next.at)) {
+		fetchedAt = past.at
+	}
 	return api.WeatherMonth{
-		Year: year, Month: int(month), LocationName: name, Observed: data.Observed, Forecast: data.Forecast,
-		FetchedAt: at.UTC(), Stale: stale, Source: data.Source,
+		Year: year, Month: int(month), LocationName: name, Observed: past.data.Observed, Forecast: next.data.Forecast,
+		FetchedAt: fetchedAt.UTC(), Stale: past.stale || next.stale, Source: next.data.Source,
 	}, nil
 }
 
@@ -102,57 +126,104 @@ func (s *service) Day(ctx context.Context, htxID uuid.UUID, date time.Time) (api
 	if err != nil {
 		return api.WeatherDay{}, err
 	}
-	key := fmt.Sprintf("day:v2:%s@%s,%s", date.Format(time.DateOnly), loc.Lat, loc.Lng)
-	d, at, stale, err := cached(ctx, s, htxID, key, today, func() (DayData, error) {
-		if s.provider == nil {
-			return DayData{}, errNoProvider
-		}
-		return s.provider.Day(ctx, loc, date, today)
-	})
+	fresh := forecastFresh(today)
+	if date.Before(today) {
+		fresh = pastFresh(date, today)
+	}
+	// v2: bản lưu trước đó ghi số liệu thiếu thành 0, không dùng lại.
+	snap, err := cached(ctx, s, htxID, fmt.Sprintf("day:v2:%s@%s,%s", date.Format(time.DateOnly), loc.Lat, loc.Lng), fresh,
+		func(ctx context.Context) (DayData, error) { return s.provider.Day(ctx, loc, date, today) })
 	if err != nil {
 		return api.WeatherDay{}, err
 	}
+	d := snap.data
 	return api.WeatherDay{
 		Date: dateOf(date), LocationName: name, Kind: d.Kind, Summary: d.Summary, TempMaxC: d.TempMaxC,
-		TempMinC: d.TempMinC, RainMm: d.RainMm, RainNightMm: d.RainNightMm, Parts: d.Parts, FetchedAt: at.UTC(), Stale: stale, Source: d.Source,
+		TempMinC: d.TempMinC, RainMm: d.RainMm, RainNightMm: d.RainNightMm, Parts: d.Parts, FetchedAt: snap.at.UTC(), Stale: snap.stale, Source: d.Source,
 	}, nil
 }
 
-// sourced là số liệu có ghi nguồn (MonthData, DayData).
+// sourced là số liệu có ghi nguồn.
 type sourced interface{ source() api.WeatherSource }
 
-func (m MonthData) source() api.WeatherSource { return m.Source }
-func (d DayData) source() api.WeatherSource   { return d.Source }
+func (o ObservedData) source() api.WeatherSource { return o.Source }
+func (f ForecastData) source() api.WeatherSource { return f.Source }
+func (d DayData) source() api.WeatherSource      { return d.Source }
 
-// cached trả bản đã lưu khi còn mới (lấy trong FreshFor, cùng ngày hôm nay, cùng nguồn đang cấu hình); không thì lấy
-// mới và lưu lại. Đổi nguồn (mock sang Open-Meteo) thì lấy lại ngay, không trả số liệu của nguồn cũ như bản mới.
-// Lấy mới lỗi: còn bản cũ thì trả bản cũ kèm stale = true (FN-29 ngoại lệ), không có thì WEATHER_UNAVAILABLE. Sau
-// lần lỗi, trong FailureBackoff không gọi lại nguồn cho khóa đó; nhiều yêu cầu cùng HTX, cùng khóa chỉ gọi nguồn một lần.
-func cached[T sourced](ctx context.Context, s *service, htxID uuid.UUID, key string, today time.Time, fetch func() (T, error)) (T, time.Time, bool, error) {
-	var old T
-	at, found, err := s.repo.get(ctx, htxID, key, &old)
+// snapshot là số liệu kèm lúc lấy; stale là bản cũ do chưa lấy được bản mới.
+type snapshot[T any] struct {
+	data  T
+	at    time.Time
+	stale bool
+}
+
+// freshness cho biết bản lấy lúc at còn dùng được ở thời điểm now không.
+type freshness func(at, now time.Time) bool
+
+// forecastFresh: dự báo dùng lại trong FreshFor, sang ngày mới thì lấy lại.
+func forecastFresh(today time.Time) freshness {
+	return func(at, now time.Time) bool { return now.Sub(at) < FreshFor && sameDay(at, today) }
+}
+
+// pastFresh: số liệu ngày đã qua (last là ngày cuối kỳ) lấy sau khi đã ổn định thì dùng mãi, chưa thì dùng lại trong
+// PastFreshFor cùng ngày.
+func pastFresh(last, today time.Time) freshness {
+	settled := time.Date(last.Year(), last.Month(), last.Day()+settledDays, 0, 0, 0, 0, vnZone)
+	return func(at, now time.Time) bool {
+		return !at.Before(settled) || (now.Sub(at) < PastFreshFor && sameDay(at, today))
+	}
+}
+
+// pastRange trả ngày đầu và ngày cuối đã qua của tháng; tháng chưa có ngày nào qua thì ngày đầu sau ngày cuối.
+func pastRange(year int, month time.Month, today time.Time) (first, last time.Time) {
+	first = time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
+	return first, minDate(first.AddDate(0, 1, -1), today.AddDate(0, 0, -1))
+}
+
+// cached trả bản đã lưu khi còn mới (theo fresh, cùng nguồn đang cấu hình); không thì lấy mới và lưu lại. Đổi nguồn
+// (mock sang Open-Meteo) thì lấy lại ngay, không trả số liệu của nguồn cũ như bản mới. Lấy mới lỗi: còn bản cũ thì
+// trả bản cũ kèm stale = true (FN-29 ngoại lệ), không có thì WEATHER_UNAVAILABLE. Sau lần lỗi, trong thời gian chờ
+// (fetchGuard) không gọi lại nguồn; nhiều yêu cầu cùng HTX, cùng khóa chỉ gọi nguồn một lần. Lưu ngay trong lần lấy
+// để người mở đóng app giữa chừng vẫn không phí lượt gọi.
+func cached[T sourced](ctx context.Context, s *service, htxID uuid.UUID, key string, fresh freshness, fetch func(context.Context) (T, error)) (snapshot[T], error) {
+	var old snapshot[T]
+	at, found, err := s.repo.get(ctx, htxID, key, &old.data)
 	if err != nil {
-		return old, time.Time{}, false, err
+		return old, err
 	}
-	now := s.now()
-	sameSource := s.provider == nil || old.source() == s.provider.Source()
-	if found && sameSource && now.Sub(at) < FreshFor && sameDay(at, today) {
-		return old, at, false, nil
+	old.at = at
+	sameSource := s.provider == nil || old.data.source() == s.provider.Source()
+	if found && sameSource && fresh(at, s.now()) {
+		return old, nil
 	}
-	fresh, ferr := guarded(ctx, s.guard, htxID.String()+"|"+key, fetch)
-	if ferr == nil {
-		if err := s.repo.put(ctx, htxID, key, fresh, now); err != nil {
-			return fresh, now, false, err
+	ferr := errNoProvider
+	if s.provider != nil {
+		var got snapshot[T]
+		got, ferr = guarded(ctx, s.guard, htxID.String()+"|"+key, func(ctx context.Context) (snapshot[T], error) {
+			data, err := fetch(ctx)
+			if err != nil {
+				s.logger.WarnContext(ctx, "chưa lấy được thời tiết", "htx_id", htxID, "err", err)
+				return snapshot[T]{}, err
+			}
+			now := s.now()
+			if err := s.repo.put(ctx, htxID, key, data, now); err != nil {
+				// Đã có số liệu: vẫn trả cho người dùng, lần sau lấy lại.
+				s.logger.ErrorContext(ctx, "không lưu được bản thời tiết", "htx_id", htxID, "err", err)
+			}
+			return snapshot[T]{data: data, at: now}, nil
+		})
+		if ferr == nil {
+			return got, nil
 		}
-		return fresh, now, false, nil
-	}
-	if !errors.Is(ferr, errNoProvider) && !errors.Is(ferr, errBackoff) {
-		s.logger.WarnContext(ctx, "chưa lấy được thời tiết", "htx_id", htxID, "err", ferr)
+		if errors.Is(ferr, errFetchAborted) {
+			s.logger.ErrorContext(ctx, "lấy thời tiết dừng giữa chừng", "htx_id", htxID, "err", ferr)
+		}
 	}
 	if found {
-		return old, at, true, nil
+		old.stale = true
+		return old, nil
 	}
-	return old, time.Time{}, false, apperr.New(shared.CodeWeatherUnavailable).Wrap(ferr)
+	return old, apperr.New(shared.CodeWeatherUnavailable).Wrap(ferr)
 }
 
 func sameDay(at, today time.Time) bool {

@@ -8,6 +8,8 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
@@ -49,32 +51,38 @@ func NewOpenMeteo() *OpenMeteoProvider {
 // Source là Open-Meteo.
 func (*OpenMeteoProvider) Source() api.WeatherSource { return api.WeatherSourceOpenMeteo }
 
-// Month trả mưa các ngày đã qua của tháng (ngày cũ hơn openMeteoPastDays lấy ở API lịch sử) và ForecastDays ngày
-// dự báo từ today.
-func (p *OpenMeteoProvider) Month(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error) {
-	out := MonthData{Observed: []api.WeatherObservedDay{}, Forecast: []api.WeatherForecastDay{}, Source: api.WeatherSourceOpenMeteo}
-	first := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
-	obsEnd := minDate(first.AddDate(0, 1, -1), today.AddDate(0, 0, -1))
+// Observed trả mưa các ngày đã qua của tháng; ngày cũ hơn openMeteoPastDays lấy ở API lịch sử.
+func (p *OpenMeteoProvider) Observed(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (ObservedData, error) {
+	out := ObservedData{Observed: []api.WeatherObservedDay{}, Source: p.Source()}
+	first, last := pastRange(year, month, today)
 	cutoff := today.AddDate(0, 0, -openMeteoPastDays)
-
-	if first.Before(cutoff) && !first.After(obsEnd) {
-		old, err := p.fetch(ctx, p.archiveURL, loc, first, minDate(obsEnd, cutoff.AddDate(0, 0, -1)), false)
+	for _, part := range []struct {
+		base     string
+		from, to time.Time
+	}{
+		{p.archiveURL, first, minDate(last, cutoff.AddDate(0, 0, -1))},
+		{p.forecastURL, maxDate(first, cutoff), last},
+	} {
+		if part.from.After(part.to) {
+			continue
+		}
+		r, err := p.fetch(ctx, part.base, loc, part.from, part.to, false)
 		if err != nil {
 			return out, err
 		}
-		out.Observed = append(out.Observed, old.observed(first, obsEnd)...)
+		out.Observed = append(out.Observed, r.observed(part.from, part.to)...)
 	}
-	start := today
-	if recent := maxDate(first, cutoff); !recent.After(obsEnd) {
-		start = recent
-	}
-	r, err := p.fetch(ctx, p.forecastURL, loc, start, today.AddDate(0, 0, ForecastDays-1), false)
-	if err != nil {
-		return out, err
-	}
-	out.Observed = append(out.Observed, r.observed(maxDate(first, cutoff), obsEnd)...)
-	out.Forecast = r.forecast(today, today.AddDate(0, 0, ForecastDays-1))
 	return out, nil
+}
+
+// Forecast trả ForecastDays ngày dự báo từ today.
+func (p *OpenMeteoProvider) Forecast(ctx context.Context, loc Location, today time.Time) (ForecastData, error) {
+	last := today.AddDate(0, 0, ForecastDays-1)
+	r, err := p.fetch(ctx, p.forecastURL, loc, today, last, false)
+	if err != nil {
+		return ForecastData{}, err
+	}
+	return ForecastData{Forecast: r.forecast(today, last), Source: p.Source()}, nil
 }
 
 // Day trả chi tiết một ngày chia ba buổi; ngày từ today trở đi là dự báo, sau khoảng dự báo trả ErrOutOfRange.
@@ -157,7 +165,7 @@ func (p *OpenMeteoProvider) fetch(ctx context.Context, base string, loc Location
 			Reason string `json:"reason"`
 		}
 		_ = json.Unmarshal(body, &e) // lý do chỉ để ghi log; thân không phải JSON thì để trống
-		return r, &StatusError{StatusCode: res.StatusCode, Reason: e.Reason}
+		return r, &StatusError{StatusCode: res.StatusCode, Reason: e.Reason, RetryAfter: retryAfter(res.Header)}
 	}
 	if err := json.Unmarshal(body, &r); err != nil {
 		return r, fmt.Errorf("weather: Open-Meteo trả 200, không đọc được: %w", err)
@@ -173,6 +181,31 @@ func (p *OpenMeteoProvider) fetch(ctx context.Context, base string, loc Location
 type StatusError struct {
 	StatusCode int
 	Reason     string
+	// RetryAfter là thời gian nguồn yêu cầu chờ (header Retry-After dạng giây); 0 là không có.
+	RetryAfter time.Duration
+}
+
+func retryAfter(h http.Header) time.Duration {
+	s, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
+	if err != nil || s <= 0 {
+		return 0
+	}
+	return time.Duration(min(s, int(rateLimitMax/time.Second))) * time.Second
+}
+
+// rateLimitWait là thời gian ngừng gọi nguồn sau HTTP 429: theo Retry-After nếu có, không thì theo loại hạn mức
+// trong lý do ("Minutely/Hourly/Daily API request limit exceeded…").
+func (e *StatusError) rateLimitWait() time.Duration {
+	reason := strings.ToLower(e.Reason)
+	switch {
+	case e.RetryAfter > 0:
+		return min(max(e.RetryAfter, rateLimitMinute), rateLimitMax)
+	case strings.Contains(reason, "minutely"):
+		return rateLimitMinute
+	case strings.Contains(reason, "hourly"), strings.Contains(reason, "daily"):
+		return rateLimitMax
+	}
+	return rateLimitDefault
 }
 
 func (e *StatusError) Error() string {

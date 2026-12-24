@@ -62,13 +62,20 @@ func dateOf(t time.Time) types.Date {
 	return types.Date{Time: time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)}
 }
 
-// Month sinh mưa từ ngày 1 đến hôm qua (nếu thuộc tháng) và 7 ngày dự báo từ hôm nay.
-func (MockProvider) Month(_ context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error) {
-	out := MonthData{Observed: []api.WeatherObservedDay{}, Forecast: []api.WeatherForecastDay{}, Source: api.WeatherSourceMock}
-	for d := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC); d.Month() == month && d.Before(today); d = d.AddDate(0, 0, 1) {
+// Observed sinh mưa từ ngày 1 đến hôm qua (nếu thuộc tháng).
+func (p MockProvider) Observed(_ context.Context, loc Location, year int, month time.Month, today time.Time) (ObservedData, error) {
+	out := ObservedData{Observed: []api.WeatherObservedDay{}, Source: p.Source()}
+	first, last := pastRange(year, month, today)
+	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
 		rain, _ := mockRain(loc, d)
 		out.Observed = append(out.Observed, api.WeatherObservedDay{Date: dateOf(d), RainMm: tenthsStr(rain)})
 	}
+	return out, nil
+}
+
+// Forecast sinh 7 ngày dự báo từ hôm nay.
+func (p MockProvider) Forecast(_ context.Context, loc Location, today time.Time) (ForecastData, error) {
+	out := ForecastData{Forecast: []api.WeatherForecastDay{}, Source: p.Source()}
 	for i := range ForecastDays {
 		d := today.AddDate(0, 0, i)
 		day := mockDay(loc, d)

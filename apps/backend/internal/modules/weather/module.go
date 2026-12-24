@@ -21,9 +21,14 @@ type Location struct {
 	Lat, Lng string
 }
 
-// MonthData là số liệu của một tháng: mưa các ngày đã qua (Open-Meteo là số ước tính từ mô hình) và dự báo từ hôm nay.
-type MonthData struct {
+// ObservedData là mưa các ngày đã qua của một tháng (Open-Meteo là số ước tính từ mô hình).
+type ObservedData struct {
 	Observed []api.WeatherObservedDay `json:"observed"`
+	Source   api.WeatherSource        `json:"source"`
+}
+
+// ForecastData là dự báo ForecastDays ngày từ hôm nay, dùng chung cho mọi tháng đang xem.
+type ForecastData struct {
 	Forecast []api.WeatherForecastDay `json:"forecast"`
 	Source   api.WeatherSource        `json:"source"`
 }
@@ -45,8 +50,10 @@ type DayData struct {
 type Provider interface {
 	// Source là nguồn số liệu, app ghi dưới lịch (Open-Meteo bắt buộc ghi nguồn, CC BY 4.0).
 	Source() api.WeatherSource
-	// Month trả mưa các ngày trước today trong tháng và ForecastDays ngày dự báo từ today.
-	Month(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error)
+	// Observed trả mưa các ngày trước today trong tháng.
+	Observed(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (ObservedData, error)
+	// Forecast trả ForecastDays ngày dự báo từ today.
+	Forecast(ctx context.Context, loc Location, today time.Time) (ForecastData, error)
 	// Day trả chi tiết một ngày; ngày ngoài khoảng có số liệu trả ErrOutOfRange.
 	Day(ctx context.Context, loc Location, date, today time.Time) (DayData, error)
 }
