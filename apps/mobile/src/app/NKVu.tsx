@@ -7,6 +7,8 @@ import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/icons';
 import { Badge, Progress, Wizard } from '@/components/production';
+import { ReviewMine } from '@/components/Review';
+import { WaitingBadge } from '@/components/Waiting';
 import {
   DateModal,
   defaultWork,
@@ -42,31 +44,59 @@ import {
   todayVn,
 } from '@/logic/production';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
+import type { ConfirmOutcome } from '@/logic/confirmEach';
+
+/** Lỗi theo bước: id bước → lỗi từng ô ('' là lỗi chung của bước). */
+type StepErrors = Record<string, Record<string, string>>;
+
+const bannerOf = (errors: StepErrors): string =>
+  errorListText(
+    Object.fromEntries(
+      Object.entries(errors).flatMap(([id, e]) =>
+        Object.entries(e).map(([k, v]) => [`${id}.${k}`, v]),
+      ),
+    ),
+  );
+
+/** Lỗi máy chủ trả cho một bước: lỗi từng ô, không có thì câu lỗi chung. */
+function rejectedErrors(failed: ConfirmOutcome['failed']): StepErrors {
+  return Object.fromEntries(
+    failed.map(({ stepId, error }) => {
+      const own = itemErrors(fieldErrors(error), 0);
+      return [stepId, errorCount(own) > 0 ? own : { '': loginErrorText(error) }];
+    }),
+  );
+}
 
 /**
  * Nhật ký sản xuất bước 3/3: các bước theo giai đoạn; chọn nhiều bước đến hạn, nhập việc đã làm, chọn Ngày làm rồi
  * "Xác nhận đã làm" (FN-15 B3–B5, AC-01..03). Bước bắt buộc ảnh chưa có ảnh thì chặn (NKVuLoi).
  */
 export default function NKVu() {
-  const { planId } = useLocalSearchParams<{ planId: string }>();
+  // `step`, `review`: mở từ màn "Cần xem lại", bước đã bị người khác bỏ xác nhận.
+  const {
+    planId,
+    step: reviewStep,
+    review,
+  } = useLocalSearchParams<{ planId: string; step?: string; review?: string }>();
   const q = useSteps(planId);
   const home = useHome();
   const confirm = useConfirm();
   const today = todayVn();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(reviewStep ? [reviewStep] : []);
   const [work, setWork] = useState<Record<string, WorkValue>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [doneOn, setDoneOn] = useState(today);
   const [pickDate, setPickDate] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<StepErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const { plan, steps } = q.data;
   const edit = canWrite(home.data?.modules, 'diary') && plan.status !== 'closed';
   const chosen = steps
-    .filter((x) => selected.includes(x.id))
+    .filter((x) => x.status === 'pending' && selected.includes(x.id))
     .sort((a, b) => a.position - b.position);
   const valueOf = (x: DiaryStep) =>
     work[x.id] ??
@@ -78,6 +108,7 @@ export default function NKVu() {
   const toggle = (x: DiaryStep) => {
     setSelected(selected.includes(x.id) ? selected.filter((i) => i !== x.id) : [...selected, x.id]);
     setBanner(null);
+    setQueued(null);
   };
   const submit = () => {
     const miss = missingPhoto(chosen);
@@ -85,43 +116,51 @@ export default function NKVu() {
       setBanner(miss);
       return;
     }
-    // Dòng vật tư, máy chưa chọn loại: báo lỗi theo bước (khóa items[i]. như lỗi máy chủ), không gửi đi.
-    const bad: Record<string, string> = {};
-    chosen.forEach((x, i) => {
-      for (const [k, v] of Object.entries(workErrors(valueOf(x)))) bad[`items[${i}].${k}`] = v;
-    });
-    if (errorCount(bad) > 0) {
+    // Dòng vật tư, máy chưa chọn loại: báo lỗi theo bước, không gửi đi.
+    const bad: StepErrors = Object.fromEntries(
+      chosen
+        .map((x) => [x.id, workErrors(valueOf(x))] as const)
+        .filter(([, e]) => errorCount(e) > 0),
+    );
+    if (Object.keys(bad).length > 0) {
       setErrors(bad);
-      setBanner(errorListText(bad));
+      setBanner(bannerOf(bad));
       return;
     }
     setBanner(null);
     setErrors({});
+    setQueued(null);
     confirm.mutate(
-      { doneOn, items: chosen.map((x) => ({ stepId: x.id, ...workBody(valueOf(x)) })) },
       {
-        onError: (e) => {
-          const f = fieldErrors(e);
-          setErrors(f);
-          setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
-        },
-        onSuccess: (r) => {
-          if (r.status === 'queued') {
-            setQueued(r.reason);
-            return;
-          }
-          setSelected([]);
-          setWork({});
-          router.push({
-            pathname: '/NhatKyXong',
-            params: { planId: plan.id, n: String(chosen.length), doneOn },
-          });
-        },
+        doneOn,
+        items: chosen.map((x) => ({ stepId: x.id, ...workBody(valueOf(x)) })),
+        review: review && reviewStep ? { id: review, stepId: reviewStep } : undefined,
+      },
+      {
+        onError: (e) => setBanner(loginErrorText(e)),
+        onSuccess: finish,
       },
     );
   };
+  /** Bước đã ghi thì bỏ chọn; bước máy chủ từ chối giữ nguyên nội dung đã nhập để sửa rồi xác nhận lại. */
+  const finish = (r: ConfirmOutcome) => {
+    const rejected = r.failed.map((f) => f.stepId);
+    setSelected(rejected);
+    setWork((w) => Object.fromEntries(Object.entries(w).filter(([id]) => rejected.includes(id))));
+    setQueued(r.reason);
+    if (rejected.length > 0) {
+      const errs = rejectedErrors(r.failed);
+      setErrors(errs);
+      setBanner(bannerOf(errs));
+      return;
+    }
+    if (r.queued.length > 0) return;
+    router.push({
+      pathname: '/NhatKyXong',
+      params: { planId: plan.id, n: String(r.sent.length), doneOn },
+    });
+  };
   const openStep = steps.find((x) => x.id === open);
-  const openIndex = chosen.findIndex((x) => x.id === open);
   const ratio = plan.stepCount > 0 ? plan.doneCount / plan.stepCount : 0;
   return (
     <Screen
@@ -159,12 +198,7 @@ export default function NKVu() {
               </Text>
             </Pressable>
             <View style={st.bulkBtn}>
-              <Button
-                title={vi.diary.confirmDone}
-                onPress={submit}
-                loading={confirm.isPending}
-                disabled={queued !== null}
-              />
+              <Button title={vi.diary.confirmDone} onPress={submit} loading={confirm.isPending} />
             </View>
           </View>
         ) : undefined
@@ -172,6 +206,7 @@ export default function NKVu() {
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={queuedText(queued)} /> : null}
+      <ReviewMine reviewId={review} />
       {plan.status === 'closed' ? <Strip text={vi.diary.closedNote} /> : null}
       {groupByStage(steps).map((g) => (
         <View key={g.index} style={st.group}>
@@ -179,9 +214,8 @@ export default function NKVu() {
           <View style={st.list}>
             {g.steps.map((x, k) => {
               const pick = edit && x.status === 'pending' && !x.isHarvest;
-              const i = chosen.findIndex((c) => c.id === x.id);
-              const on = i >= 0;
-              const errs = on ? itemErrors(errors, i) : {};
+              const on = chosen.some((c) => c.id === x.id);
+              const errs = on ? (errors[x.id] ?? {}) : {};
               const done = x.status === 'confirmed';
               const needPhoto = x.photoRequired && x.photoCount === 0;
               const bad = on && needPhoto && banner !== null;
@@ -224,6 +258,7 @@ export default function NKVu() {
                     <Icon name="chevron" size={20} strokeWidth={2} color={color.textMuted} />
                   </View>
                   <View style={st.acts}>
+                    <WaitingBadge waiting={x.waiting} />
                     {done ? (
                       <Badge text={vi.diary.confirmedOn(x.doneOn ? dmy(x.doneOn) : '')} tone="ok" />
                     ) : isOverdue(x, today) ? (
@@ -299,7 +334,7 @@ export default function NKVu() {
             <WorkEditor
               value={valueOf(openStep)}
               onChange={(v) => setWork({ ...work, [openStep.id]: v })}
-              errors={openIndex >= 0 ? itemErrors(errors, openIndex) : {}}
+              errors={errors[openStep.id] ?? {}}
               plan={plan}
             />
           </Screen>

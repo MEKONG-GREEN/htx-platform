@@ -13,7 +13,7 @@ export default function KhongCoQuyen() {
   const { module } = useLocalSearchParams<{ module: string }>();
   const home = useHome();
   if (home.isPending) return <Loading />;
-  if (home.isError) return <LoadError onRetry={() => void home.refetch()} />;
+  if (home.isError) return <LoadError error={home.error} onRetry={() => void home.refetch()} />;
   const key = (MODULES as readonly string[]).includes(module) ? (module as ModuleKey) : null;
   const name = key ? vi.home.tile[key] : module;
   const m = home.data.modules.find((x) => x.module === key);

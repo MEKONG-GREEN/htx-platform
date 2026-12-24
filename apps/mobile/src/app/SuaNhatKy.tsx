@@ -7,6 +7,7 @@ import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
 import { Icon } from '@/components/icons';
+import { ReviewMine } from '@/components/Review';
 import {
   DateModal,
   WorkEditor,
@@ -25,6 +26,7 @@ import {
   cardShadow,
   fonts,
 } from '@/components/ui';
+import { useEditBase } from '@/hooks/useEditBase';
 import { useHome } from '@/hooks/usePlatform';
 import { useStep, useUnconfirm, useUpdateStep } from '@/hooks/useProduction';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
@@ -37,11 +39,11 @@ import { queuedText, type QueuedReason } from '@/logic/outbox';
  * HTX sửa, kèm Lý do điều chỉnh (G4-08).
  */
 export default function SuaNhatKy() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, review } = useLocalSearchParams<{ id: string; review?: string }>();
   const q = useStep(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
-  return <EditStep key={q.data.step.id} d={q.data} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  return <EditStep key={q.data.step.id} d={q.data} reviewId={review} />;
 }
 
 /** Nội dung đang có của việc, làm giá trị ban đầu của form. */
@@ -61,7 +63,7 @@ function initial(d: DiaryStepDetail): WorkValue {
   };
 }
 
-function EditStep({ d }: { d: DiaryStepDetail }) {
+function EditStep({ d, reviewId }: { d: DiaryStepDetail; reviewId: string | undefined }) {
   const home = useHome();
   const update = useUpdateStep();
   const unconfirm = useUnconfirm();
@@ -73,9 +75,11 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
   const [banner, setBanner] = useState<string | null>(null);
   const [queued, setQueued] = useState<QueuedReason | null>(null);
   const { plan, step: st } = d;
+  const edit = useEditBase(st.updatedAt);
   const closed = plan.status === 'closed';
   const allowed = canAdjust(plan, canWrite(home.data?.modules, 'diary'), isManager(home.data));
   const onError = (e: unknown) => {
+    edit.onError(e);
     const f = fieldErrors(e);
     setErrors(f);
     setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
@@ -99,8 +103,9 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
     update.mutate(
       {
         id: st.id,
+        replaces: reviewId,
         body: {
-          baseUpdatedAt: st.updatedAt,
+          baseUpdatedAt: edit.base,
           doneOn,
           ...workBody(value),
           ...(closed ? { reason: reason.trim() } : {}),
@@ -126,10 +131,14 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
           unconfirm.mutate(
             {
               id: st.id,
-              baseUpdatedAt: st.updatedAt,
+              baseUpdatedAt: edit.base,
+              replaces: reviewId,
               ...(closed ? { reason: reason.trim() } : {}),
             },
-            { onError, onSuccess: () => router.back() },
+            {
+              onError,
+              onSuccess: () => router.back(),
+            },
           ),
       },
     ]);
@@ -166,6 +175,7 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={queuedText(queued)} /> : null}
+      <ReviewMine reviewId={reviewId} />
       <Card>
         {closed ? (
           <TextField

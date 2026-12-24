@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { formatArea, formatNumber, vi } from '@htx/shared';
 import { space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { FilterChips, ListCard, ListRow } from '@/components/listParts';
 import { Badge } from '@/components/production';
+import { WaitingBadge } from '@/components/Waiting';
 import {
   AppBar,
   Empty,
@@ -21,7 +21,6 @@ import { useFinishHarvest, useHarvest, useHarvestPlans } from '@/hooks/useProduc
 import { loginErrorText } from '@/logic/auth';
 import { harvestTitle, isLivestock, planAmount } from '@/logic/livestock';
 import { batchRow, canAdjust, canWrite, dmy, isManager, qtyText } from '@/logic/production';
-import { queuedText, type QueuedReason } from '@/logic/outbox';
 
 /** Sản lượng thu hoạch (FN-16 B1): chưa chọn kế hoạch thì liệt kê kế hoạch tới bước Thu hoạch. */
 export default function DSSanLuong() {
@@ -32,7 +31,7 @@ export default function DSSanLuong() {
 function PlanList() {
   const q = useHarvestPlans();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <Screen bar={<AppBar title={vi.harvest.title} />}>
       {q.data.length === 0 ? <Empty text={vi.harvest.empty} /> : null}
@@ -74,11 +73,9 @@ function PlanHarvest({ planId }: { planId: string }) {
   const q = useHarvest(planId);
   const home = useHome();
   const finish = useFinishHarvest();
-  // Mất mạng: kết thúc thu hoạch nằm trong hàng đợi; ẩn nút để không bấm lại nhiều lần.
-  const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
-  const { plan: p, items, finished, harvestedHa, totalQuantity, headOut } = q.data;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  const { plan: p, items, finished, finishing, harvestedHa, totalQuantity, headOut } = q.data;
   const name = vi.plan.planRow(p.cropName, p.varietyName);
   const qty = qtyText(totalQuantity, p.yieldUnit);
   const livestock = isLivestock(p);
@@ -95,17 +92,14 @@ function PlanHarvest({ planId }: { planId: string }) {
       : vi.harvest.subMulti(name, formatArea(p.areaHa), qty);
   const write = canWrite(home.data?.modules, 'diary');
   const adjust = canAdjust(p, write, isManager(home.data));
-  const open = write && p.status !== 'closed' && !finished;
+  const open = write && p.status !== 'closed' && !finished && !finishing;
   const askFinish = () =>
     Alert.alert(t.finishTitle, t.finishBody, [
       { text: vi.common.cancel, style: 'cancel' },
       {
         text: t.finish,
         style: 'destructive',
-        onPress: () =>
-          finish.mutate(p.id, {
-            onSuccess: (r) => setQueued(r.status === 'queued' ? r.reason : null),
-          }),
+        onPress: () => finish.mutate(p.id),
       },
     ]);
   return (
@@ -120,7 +114,7 @@ function PlanHarvest({ planId }: { planId: string }) {
                 router.push({ pathname: '/KhaiBaoSanLuong', params: { planId: p.id } })
               }
             />
-            {items.length > 0 && !queued ? (
+            {items.length > 0 && !finish.isPending ? (
               <GhostButton title={t.finish} onPress={askFinish} />
             ) : null}
           </View>
@@ -128,7 +122,7 @@ function PlanHarvest({ planId }: { planId: string }) {
       }
     >
       {finish.error ? <ErrorBanner text={loginErrorText(finish.error)} /> : null}
-      {queued ? <Strip text={queuedText(queued)} /> : null}
+      {finishing ? <Strip text={vi.offline.finishWaiting} /> : null}
       <PlanTabs planId={p.id} />
       {p.status === 'closed' ? <Strip text={vi.diary.closedNote} /> : null}
       {finished ? <Badge text={t.finished} tone="ok" /> : null}
@@ -142,10 +136,13 @@ function PlanHarvest({ planId }: { planId: string }) {
               title={dmy(b.harvestedOn)}
               sub={batchRow(b)}
               extra={
-                b.adjustedAfterClose ? <Badge text={vi.plan.adjusted} tone="warn" /> : undefined
+                <View style={{ flexDirection: 'row', gap: space[2] }}>
+                  <WaitingBadge waiting={b.waiting} />
+                  {b.adjustedAfterClose ? <Badge text={vi.plan.adjusted} tone="warn" /> : null}
+                </View>
               }
               badge={{ text: qtyText(b.quantity, b.unit), tone: 'ok' }}
-              disabled={!adjust}
+              disabled={!adjust || b.waiting?.locked === true}
               onPress={() =>
                 router.push({ pathname: '/SuaSanLuong', params: { planId: p.id, id: b.id } })
               }

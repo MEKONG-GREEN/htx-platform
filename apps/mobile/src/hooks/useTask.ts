@@ -13,7 +13,7 @@ import {
   type TaskReviewInput,
   type TaskTab,
 } from '@htx/api-client';
-import { submit } from '@/lib/outbox';
+import { submit, type LocalPhoto } from '@/lib/outbox';
 import { cached } from '@/lib/readCache';
 import { htx } from './useProduction';
 
@@ -60,11 +60,18 @@ function useWrite<In, Out>(
   method: Method,
   path: (input: In) => string,
   body: (input: In) => unknown,
+  photo?: (input: In) => LocalPhoto | undefined,
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: In) =>
-      submit<Out>({ htxId: htx(), method, path: path(input), body: body(input) }),
+      submit<Out>({
+        htxId: htx(),
+        method,
+        path: path(input),
+        body: body(input),
+        photo: photo?.(input),
+      }),
     onSuccess: async () => {
       await Promise.all(
         [['task'], ['home'], ['notifications']].map((k) => qc.invalidateQueries({ queryKey: k })),
@@ -116,8 +123,9 @@ export const useSubmitTask = () =>
   );
 
 export const useAddTaskPhoto = () =>
-  useWrite<{ id: string; body: PhotoInput }, TaskPhoto>(
+  useWrite<{ id: string; body: PhotoInput; photo: LocalPhoto }, TaskPhoto>(
     'POST',
     (i) => `/v1/tasks/${i.id}/photos`,
     (i) => i.body,
+    (i) => i.photo,
   );

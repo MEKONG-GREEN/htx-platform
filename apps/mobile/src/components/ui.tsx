@@ -17,6 +17,7 @@ import { vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from './Button';
 import { Icon } from './icons';
+import { loadErrorText } from '@/logic/offlineRead';
 
 const IOS = Platform.OS === 'ios';
 
@@ -279,18 +280,24 @@ export function Loading() {
   );
 }
 
-/** Trạng thái tải lỗi kèm "Thử lại". */
+/** Trạng thái tải lỗi kèm "Thử lại". Truyền `error` để báo rõ khi mất mạng mà máy chưa có bản lưu;
+ * `action` là lối ra khác ngoài thử lại. */
 export function LoadError({
-  text = vi.form.loadFailed,
+  error,
+  text = loadErrorText(error),
   onRetry,
+  action,
 }: {
+  error?: unknown;
   text?: string;
   onRetry: () => void;
+  action?: { title: string; onPress: () => void };
 }) {
   return (
     <View style={[styles.center, { gap: space[3] }]}>
       <Text style={styles.muted}>{text}</Text>
       <GhostButton small title={vi.common.retry} onPress={onRetry} />
+      {action ? <GhostButton small title={action.title} onPress={action.onPress} /> : null}
     </View>
   );
 }

@@ -3,7 +3,6 @@ import type {
   MachineSource,
   MachineUseInput,
   MaterialUse,
-  PlanSummary,
   SuggestedMaterial,
 } from '@htx/api-client';
 import { isMaterialGroupAllowed, vi } from '@htx/shared';
@@ -15,6 +14,7 @@ import { AppBar, Card, GhostButton, LinkButton, Screen, fonts } from './ui';
 import { useMachineTypes, useMaterials } from '@/hooks/useProduction';
 import { useRowKeys } from '@/hooks/useRowKeys';
 import { suggestedQty } from '@/logic/production';
+import type { MachineScope } from '@/logic/reads';
 
 /** Nội dung một việc đã làm (FN-15 B4 a–c, So với quy trình, ghi chú): dùng ở xác nhận (NKVu) và SuaNhatKy. */
 export interface WorkValue {
@@ -42,9 +42,6 @@ export function defaultWork(
   };
 }
 
-/** Phần kế hoạch quyết định loại máy chọn được: lĩnh vực (cây trồng / vật nuôi) và nhóm cây. */
-export type MachinePlan = Pick<PlanSummary, 'kind' | 'cropGroup'>;
-
 export function WorkEditor({
   value,
   onChange,
@@ -54,7 +51,7 @@ export function WorkEditor({
   value: WorkValue;
   onChange: (v: WorkValue) => void;
   errors: Record<string, string>;
-  plan: MachinePlan;
+  plan: MachineScope;
 }) {
   const materials = useMaterials();
   const rows = useRowKeys(value.materials.length);
@@ -80,6 +77,7 @@ export function WorkEditor({
         <Text style={w.label}>{vi.diary.materials}</Text>
         <Text style={w.hint}>{vi.diary.materialsNote}</Text>
       </View>
+      {materials.isError ? <Text style={w.hint}>{vi.offline.listMissing}</Text> : null}
       {value.materials.map((m, i) => (
         <View key={rows.key(i)} style={w.block}>
           <SelectField
@@ -162,7 +160,7 @@ export function MachinesEditor({
   value: MachineUseInput[];
   onChange: (v: MachineUseInput[]) => void;
   errors: Record<string, string>;
-  plan: MachinePlan;
+  plan: MachineScope;
 }) {
   const machines = useMachineTypes(plan);
   const rows = useRowKeys(value.length);
@@ -173,6 +171,7 @@ export function MachinesEditor({
   };
   return (
     <View style={w.wrap}>
+      {machines.isError ? <Text style={w.hint}>{vi.offline.listMissing}</Text> : null}
       {value.map((m, i) => {
         const upd = (p: Partial<MachineUseInput>) =>
           onChange(value.map((x, j) => (j === i ? { ...x, ...p } : x)));

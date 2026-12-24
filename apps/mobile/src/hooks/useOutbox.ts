@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { deletePhotoFiles } from '@/lib/photos';
 import { discardFailed, failedItems, flush, retryFailed } from '@/lib/outbox';
 
 /** Khóa react-query của các mục hàng đợi không gửi được; useOutboxSync làm mới sau mỗi lần gửi. */
@@ -20,11 +21,11 @@ export function useRetryFailed() {
   });
 }
 
-/** Bỏ các mục lỗi (người dùng đã xác nhận). */
+/** Bỏ các mục lỗi cùng ảnh của chúng (người dùng đã xác nhận). */
 export function useDiscardFailed() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: discardFailed,
+    mutationFn: async () => deletePhotoFiles(await discardFailed()),
     onSettled: () => qc.invalidateQueries({ queryKey: OUTBOX_FAILED_KEY }),
   });
 }

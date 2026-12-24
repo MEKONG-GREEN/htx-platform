@@ -9,6 +9,8 @@ import { TextField } from './TextField';
 import { DateModal } from './WorkEditor';
 import { CancelSaveFooter, DangerZone, MutedNote, FieldBox, Unit } from './listParts';
 import { AppBar, Card, ErrorBanner, Screen, Strip } from './ui';
+import { ReviewMine } from './Review';
+import { useEditBase } from '@/hooks/useEditBase';
 import { useCreateHarvest, useDeleteHarvest, useUpdateHarvest } from '@/hooks/useProduction';
 import { errorCount, errorListText, fieldErrors, parseArea } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
@@ -30,7 +32,16 @@ import type { SubmitResult } from '@/lib/outbox';
  * với lúa, không bắt buộc (G4-09); kế hoạch đã chốt thì Quản lý HTX sửa kèm lý do (G4-08). Kế hoạch vật nuôi là
  * "Xuất chuồng": ngày, số con, khối lượng; không có diện tích, độ ẩm.
  */
-export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: HarvestBatch }) {
+export function HarvestForm({
+  data,
+  batch,
+  reviewId,
+}: {
+  data: HarvestOverview;
+  batch?: HarvestBatch;
+  /** Mục "Cần xem lại" mà lần sửa này thay thế. */
+  reviewId?: string | undefined;
+}) {
   const p = data.plan;
   const today = todayVn();
   const create = useCreateHarvest();
@@ -56,6 +67,7 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [queued, setQueued] = useState<QueuedReason | null>(null);
+  const edit = useEditBase(batch?.updatedAt ?? '');
   const closed = p.status === 'closed';
   const livestock = isLivestock(p);
   const single = !livestock && p.harvestMode === 'single';
@@ -63,6 +75,7 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
   const headLeft = headsLeft(p.headCount ?? 0, data.headOut ?? 0, batch?.headCount ?? null);
   const t = livestock ? vi.harvest.out : vi.harvest;
   const onError = (e: unknown) => {
+    edit.onError(e);
     const f = fieldErrors(e);
     setErrors(f);
     setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
@@ -93,7 +106,9 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
       onError,
       onSuccess: (r: SubmitResult<unknown>) => {
         if (r.status === 'queued') {
-          setQueued(r.reason);
+          // Đợt mới đã hiện "Chờ gửi" trong danh sách; đợt đang sửa thì ở lại màn báo cho người dùng.
+          if (batch) setQueued(r.reason);
+          else router.back();
           return;
         }
         router.replace({
@@ -108,7 +123,8 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
         });
       },
     };
-    if (batch) update.mutate({ id, body: { ...body, baseUpdatedAt: batch.updatedAt } }, done);
+    if (batch)
+      update.mutate({ id, body: { ...body, baseUpdatedAt: edit.base }, replaces: reviewId }, done);
     else create.mutate({ id, planId: p.id, ...body }, done);
   };
   const askDelete = () => {
@@ -127,10 +143,14 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
           del.mutate(
             {
               id,
-              baseUpdatedAt: batch.updatedAt,
+              baseUpdatedAt: edit.base,
+              replaces: reviewId,
               ...(closed ? { reason: reason.trim() } : {}),
             },
-            { onError, onSuccess: () => router.back() },
+            {
+              onError,
+              onSuccess: () => router.back(),
+            },
           ),
       },
     ]);
@@ -170,6 +190,7 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={queuedText(queued)} /> : null}
+      <ReviewMine reviewId={reviewId} plan={p} machines={batch?.machines ?? []} />
       {batch ? (
         <MutedNote
           text={vi.harvest.editStrip(dmy(batch.createdAt.slice(0, 10)), batch.createdByName)}

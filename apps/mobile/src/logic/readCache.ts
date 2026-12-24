@@ -15,5 +15,14 @@ export function readCacheKey(
   return JSON.stringify([READ_CACHE_VERSION, userId ?? null, htxId ?? null, ...key]);
 }
 
+/** Đầu khóa chung của mọi bản lưu có khóa truy vấn bắt đầu bằng `key` (gồm cả chính khóa đó). */
+export function readCachePrefix(
+  userId: string | null | undefined,
+  htxId: string | null | undefined,
+  key: readonly unknown[],
+): string {
+  return readCacheKey(userId, htxId, key).slice(0, -1);
+}
+
 /** Đầu khóa của bản lưu phiên bản hiện tại; dòng không bắt đầu bằng chuỗi này là của bản app cũ. */
 export const READ_CACHE_KEY_PREFIX = `[${READ_CACHE_VERSION},`;

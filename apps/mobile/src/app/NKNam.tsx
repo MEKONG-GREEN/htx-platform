@@ -32,7 +32,19 @@ export default function NKNam() {
   const [picked, setPicked] = useState<string | null>(null);
   const q = useDiarySeasons(year);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) {
+    return (
+      <LoadError
+        error={q.error}
+        onRetry={() => void q.refetch()}
+        action={
+          year === null
+            ? undefined
+            : { title: vi.offline.currentYear, onPress: () => setYear(null) }
+        }
+      />
+    );
+  }
   const d = q.data;
   const cur = d.items.find((x) => x.season.seasonId === picked) ?? d.items[0];
   return (

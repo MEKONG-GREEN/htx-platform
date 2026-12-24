@@ -4168,7 +4168,7 @@ paths:
     post:
       operationId: Collection_confirmStep
       tags: [sales]
-      description: 'Quyền: module Kinh doanh, Nhập. Xác nhận bước: ghi ngày, GPS, người làm. Bước 5 tự Xong khi lô Đạt; bước 6 Nhập kho khóa tới khi bước 5 Xong (AC-01, STEP_LOCKED).'
+      description: 'Quyền: module Kinh doanh, Nhập. Xác nhận bước: ghi ngày, GPS, người làm. Bước 5 tự Xong khi lô Đạt; bước 6 Nhập kho khóa tới khi bước 5 Xong (AC-01, STEP_LOCKED). Bước đã được người khác xác nhận trả EDITED_BY_OTHER.'
       security:
         - bearer: []
       parameters:
@@ -4255,7 +4255,7 @@ paths:
     post:
       operationId: Weigh_addSample
       tags: [sales]
-      description: 'Quyền: module Kinh doanh, Nhập. "Lưu, cân tiếp": cuộn mẫu có ảnh (bắt buộc), kg lẻ 0,1, bó chặt; kết quả theo BR-01 (AC-02). Đủ số cuộn kiểm thì lô chuyển Chờ duyệt.'
+      description: 'Quyền: module Kinh doanh, Nhập. "Lưu, cân tiếp": cuộn mẫu có ảnh (bắt buộc), kg lẻ 0,1, bó chặt; kết quả theo BR-01 (AC-02). Đủ số cuộn kiểm thì lô chuyển Chờ duyệt. Cuộn đã được người khác cân trả EDITED_BY_OTHER; lô đã đủ cuộn trả WEIGH_BATCH_FULL.'
       security:
         - bearer: []
       parameters:
@@ -7224,6 +7224,7 @@ components:
         - LINK_EXPIRED
         - QR_EXPIRED
         - STEP_LOCKED
+        - WEIGH_BATCH_FULL
         - TASK_STATUS
         - LINK_STATUS
         - REQUEST_IN_PROGRESS
@@ -9221,14 +9222,15 @@ components:
     EditedByOther:
       type: object
       description: >-
-        details của lỗi EDITED_BY_OTHER: bản ghi đã được người khác sửa (hoặc xóa) trên máy chủ sau lần app tải về.
-        Máy chủ giữ bản của mình; app báo người dùng xem lại.
+        details của lỗi EDITED_BY_OTHER: bản ghi đã được người khác ghi, sửa (hoặc xóa) trên máy chủ sau lần app tải về.
+        Máy chủ giữ bản của mình; app báo người dùng xem lại. collection_step: entityId là id phiếu thu gom, kèm stepNo.
+        weigh_sample: entityId là id cuộn mẫu đang giữ trên máy chủ, kèm rollNo.
       required: [entity, entityId, updatedAt, deleted]
       additionalProperties: false
       properties:
         entity:
           type: string
-          enum: [diary_step, harvest_batch]
+          enum: [diary_step, harvest_batch, collection_step, weigh_sample]
         entityId:
           type: string
           format: uuid
@@ -9240,6 +9242,12 @@ components:
         deleted:
           type: boolean
           description: Bản ghi đã bị xóa trên máy chủ
+        stepNo:
+          type: integer
+          description: Số bước (nhật ký, phiếu thu gom) đã được người khác xác nhận; không có khi xung đột là do sửa hay bỏ xác nhận
+        rollNo:
+          type: integer
+          description: Số cuộn đã được người khác cân
     ReasonInput:
       type: object
       additionalProperties: false

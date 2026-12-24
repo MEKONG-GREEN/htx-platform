@@ -210,7 +210,7 @@ func TestWeighRules(t *testing.T) {
 	e.sample(b.Id, 20, "21", true)
 	e.sample(b.Id, 30, "19", true)
 	// Lô đã Chờ duyệt: không cân thêm.
-	e.fail(write(http.MethodPost, samplePath, e.sA, htxA, sampleIn(40, "20")), http.StatusConflict, shared.CodeConflict)
+	e.fail(write(http.MethodPost, samplePath, e.sA, htxA, sampleIn(40, "20")), http.StatusConflict, shared.CodeWeighBatchFull)
 
 	reviewPath := "/v1/sales/weigh-batches/" + b.Id.String() + "/review"
 	if got := e.invalid(write(http.MethodPost, reviewPath, e.mA, htxA, api.WeighReviewInput{Result: "ok"}))["result"]; got != "Chọn kết quả lô" {

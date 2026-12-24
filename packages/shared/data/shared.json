@@ -340,6 +340,11 @@
       "message": "Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho"
     },
     {
+      "code": "WEIGH_BATCH_FULL",
+      "status": 409,
+      "message": "Lô đã đủ cuộn kiểm và chuyển Chờ duyệt nên không nhận thêm cuộn"
+    },
+    {
       "code": "TASK_STATUS",
       "status": 409,
       "message": "Trạng thái việc đã thay đổi, vui lòng tải lại"

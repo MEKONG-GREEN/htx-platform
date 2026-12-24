@@ -29,7 +29,7 @@ import {
   type StocktakeCreate,
   type StocktakeInput,
 } from '@htx/api-client';
-import { submit } from '@/lib/outbox';
+import { submit, type LocalPhoto } from '@/lib/outbox';
 import { cached } from '@/lib/readCache';
 import { htx } from './useProduction';
 
@@ -148,11 +148,22 @@ function useWrite<In, Out>(
   method: Method,
   path: (input: In) => string,
   body: (input: In) => unknown,
+  photo?: (input: In) => LocalPhoto | undefined,
+  saveOnly?: (input: In) => boolean,
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: In) =>
-      submit<Out>({ htxId: htx(), method, path: path(input), body: body(input) }),
+      submit<Out>(
+        {
+          htxId: htx(),
+          method,
+          path: path(input),
+          body: body(input),
+          photo: photo?.(input),
+        },
+        { saveOnly: saveOnly?.(input) ?? false },
+      ),
     onSuccess: async () => {
       await Promise.all(
         [['inventory'], ['staff'], ['home']].map((k) => qc.invalidateQueries({ queryKey: k })),
@@ -189,11 +200,17 @@ export const useCancelReceipt = () =>
     (i) => i.body,
   );
 
+/** `saveOnly`: phiếu vừa không gửi được, chỉ lưu ảnh trên máy, không chờ mạng từng ảnh. */
 export const useAddReceiptPhoto = () =>
-  useWrite<{ receiptId: string; body: PhotoInput }, ReceiptPhoto>(
+  useWrite<
+    { receiptId: string; body: PhotoInput; photo: LocalPhoto; saveOnly: boolean },
+    ReceiptPhoto
+  >(
     'POST',
     (i) => `/v1/inventory/receipts/${i.receiptId}/photos`,
     (i) => i.body,
+    (i) => i.photo,
+    (i) => i.saveOnly,
   );
 
 export const useCreateIssue = () =>

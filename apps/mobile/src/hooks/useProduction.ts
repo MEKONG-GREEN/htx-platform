@@ -2,15 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   catalogListLivestock,
   catalogListLivestockBreeds,
-  catalogListMachineTypes,
-  catalogListMaterials,
   catalogListVarieties,
-  diaryPlans,
-  diarySeasons,
-  diaryStep,
-  diarySteps,
-  harvestOverview,
-  harvestPlans,
   planCopySources,
   planGet,
   planLandFree,
@@ -30,7 +22,6 @@ import {
   type PlanDetail,
   type PlanInput,
   type PlanKind,
-  type PlanSummary,
   type PlanSeasonSummary,
   type ProcessFeedbackInput,
   type ReasonInput,
@@ -39,9 +30,20 @@ import {
 } from '@htx/api-client';
 import { vi } from '@htx/shared';
 import { getHtxId } from '@/lib/session';
-import { submit } from '@/lib/outbox';
+import { submit, type LocalPhoto } from '@/lib/outbox';
 import { editedByOther } from '@/logic/conflict';
-import { cached } from '@/lib/readCache';
+import { confirmEach } from '@/logic/confirmEach';
+import { CONFIRM_PATH } from '@/logic/outboxRefs';
+import { offlineQuery } from '@/lib/readCache';
+import {
+  diaryPlansRead,
+  diarySeasonsRead,
+  harvestPlansRead,
+  hasMachineTypes,
+  machineTypesRead,
+  materialsRead,
+  type MachineScope,
+} from '@/logic/reads';
 
 /**
  * Kế hoạch, nhật ký, sản lượng (FN-14..16). Đọc qua @htx/api-client (react-query giữ bản đã tải khi mất mạng); ghi
@@ -127,54 +129,12 @@ export const useCopySources = (seasonId: string | null, enabled: boolean) =>
   });
 
 export const useDiarySeasons = (year: number | null) =>
-  useQuery({
-    queryKey: ['diary', 'seasons', year],
-    queryFn: () =>
-      cached(
-        ['diary', 'seasons', year],
-        async () => (await diarySeasons(year === null ? undefined : { year })).data,
-      ),
-  });
+  useQuery(offlineQuery(diarySeasonsRead(year)));
 
 export const useDiaryPlans = (seasonId: string | undefined) =>
-  useQuery({
-    queryKey: ['diary', 'plans', seasonId],
-    enabled: !!seasonId,
-    queryFn: () =>
-      cached(
-        ['diary', 'plans', seasonId],
-        async () => (await diaryPlans({ seasonId: seasonId ?? '' })).data.items,
-      ),
-  });
+  useQuery({ ...offlineQuery(diaryPlansRead(seasonId ?? '')), enabled: !!seasonId });
 
-export const useSteps = (planId: string | undefined) =>
-  useQuery({
-    queryKey: ['diary', 'steps', planId],
-    enabled: !!planId,
-    queryFn: () =>
-      cached(['diary', 'steps', planId], async () => (await diarySteps(planId ?? '')).data),
-  });
-
-export const useStep = (id: string | undefined) =>
-  useQuery({
-    queryKey: ['diary', 'step', id],
-    enabled: !!id,
-    queryFn: () => cached(['diary', 'step', id], async () => (await diaryStep(id ?? '')).data),
-  });
-
-export const useHarvestPlans = () =>
-  useQuery({
-    queryKey: ['harvest', 'plans'],
-    queryFn: () => cached(['harvest', 'plans'], async () => (await harvestPlans()).data.items),
-  });
-
-export const useHarvest = (planId: string | undefined) =>
-  useQuery({
-    queryKey: ['harvest', 'plan', planId],
-    enabled: !!planId,
-    queryFn: () =>
-      cached(['harvest', 'plan', planId], async () => (await harvestOverview(planId ?? '')).data),
-  });
+export const useHarvestPlans = () => useQuery(offlineQuery(harvestPlansRead()));
 
 export const useVarieties = () =>
   useQuery({
@@ -182,37 +142,11 @@ export const useVarieties = () =>
     queryFn: async () => (await catalogListVarieties()).data.items,
   });
 
-export const useMaterials = () =>
-  useQuery({
-    queryKey: ['catalog', 'materials', 'visible'],
-    queryFn: async () => (await catalogListMaterials()).data.items,
-  });
+export const useMaterials = () => useQuery(offlineQuery(materialsRead()));
 
-/** Kế hoạch lưu mã nhóm cây lúc lưu; mã rỗng thì chưa hỏi loại máy. */
-const isCropGroup = (g: string | undefined): g is string => g !== undefined && g !== '';
-
-/**
- * Loại máy chọn được cho kế hoạch: kế hoạch vật nuôi chỉ máy lĩnh vực Chăn nuôi; kế hoạch cây trồng chỉ máy Trồng trọt
- * áp dụng cho nhóm cây của kế hoạch.
- */
-export const useMachineTypes = (plan: Pick<PlanSummary, 'kind' | 'cropGroup'> | undefined) => {
-  const livestock = plan?.kind === 'livestock';
-  const cropGroup = plan?.cropGroup;
-  return useQuery({
-    queryKey: ['catalog', 'machine-types', livestock ? 'livestock' : 'crop', cropGroup],
-    enabled: livestock || isCropGroup(cropGroup),
-    queryFn: async () =>
-      (
-        await catalogListMachineTypes(
-          livestock
-            ? { domain: 'livestock' }
-            : isCropGroup(cropGroup)
-              ? { domain: 'crop', cropGroup }
-              : { domain: 'crop' },
-        )
-      ).data.items,
-  });
-};
+/** Loại máy chọn được cho kế hoạch (xem machineTypesRead). */
+export const useMachineTypes = (plan: MachineScope | undefined) =>
+  useQuery({ ...offlineQuery(machineTypesRead(plan)), enabled: hasMachineTypes(plan) });
 
 /** Vật nuôi đang dùng (KHBuoc2 tab Vật nuôi). */
 export const useLivestock = () =>
@@ -228,6 +162,9 @@ export const useLivestockBreeds = () =>
     queryFn: async () => (await catalogListLivestockBreeds()).data.items,
   });
 
+/** Đọc kèm phần đang chờ gửi trên máy. */
+export { useHarvest, useStep, useSteps } from './usePending';
+
 export function htx(): string {
   const id = getHtxId();
   if (!id) throw new Error(vi.error.FORBIDDEN);
@@ -236,16 +173,37 @@ export function htx(): string {
 
 const ALL = [['plan'], ['diary'], ['harvest'], ['home']];
 
+/** Bước đang xác nhận lại từ mục "Cần xem lại" `id`. */
+interface ReviewedStep {
+  id: string;
+  stepId: string;
+}
+
+/** Mục "Cần xem lại" mà lần ghi này sửa lại. */
+interface Replacing {
+  replaces?: string | undefined;
+}
+const replacesOf = (i: Replacing) => i.replaces;
+
 /** Ghi qua outbox rồi làm mới dữ liệu sản xuất. */
 function useWrite<In, Out>(
   method: 'POST' | 'PUT',
   path: (input: In) => string,
   body: (input: In) => unknown,
+  photo?: (input: In) => LocalPhoto | undefined,
+  replaces?: (input: In) => string | undefined,
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: In) =>
-      submit<Out>({ htxId: htx(), method, path: path(input), body: body(input) }),
+      submit<Out>({
+        htxId: htx(),
+        method,
+        path: path(input),
+        body: body(input),
+        photo: photo?.(input),
+        replaces: replaces?.(input),
+      }),
     onSuccess: async () => {
       await Promise.all(ALL.map((k) => qc.invalidateQueries({ queryKey: k })));
     },
@@ -299,33 +257,57 @@ export const useSendFeedback = () =>
     (b) => b,
   );
 
-export const useConfirm = () =>
-  useWrite<ConfirmSteps, ConfirmResult>(
-    'POST',
-    () => '/v1/diary/confirmations',
-    (b) => b,
-  );
+/**
+ * Xác nhận nhiều bước: mỗi bước là một thao tác riêng, nên một bước bị từ chối không làm hỏng các bước khác. Bước đầu
+ * đã không gửi được vì mạng hay máy chủ thì các bước sau chỉ lưu trên máy, không bắt người dùng chờ từng bước.
+ */
+export function useConfirm() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ doneOn, items, review }: ConfirmSteps & { review?: ReviewedStep | undefined }) =>
+      confirmEach(items, (item, saveOnly) =>
+        submit<ConfirmResult>(
+          {
+            htxId: htx(),
+            method: 'POST',
+            path: CONFIRM_PATH,
+            body: { doneOn, items: [item] } satisfies ConfirmSteps,
+            replaces: review?.stepId === item.stepId ? review.id : undefined,
+          },
+          { saveOnly },
+        ),
+      ),
+    onSettled: async () => {
+      await Promise.all(ALL.map((k) => qc.invalidateQueries({ queryKey: k })));
+    },
+  });
+}
 
 export const useUpdateStep = () =>
-  useWrite<{ id: string; body: UpdateDiaryStep }, DiaryStep>(
+  useWrite<{ id: string; body: UpdateDiaryStep } & Replacing, DiaryStep>(
     'PUT',
     (i) => `/v1/diary/steps/${i.id}`,
     (i) => i.body,
+    undefined,
+    replacesOf,
   );
 
 /** baseUpdatedAt: updatedAt của bước đã tải về; máy chủ đã có bản người khác sửa sau mốc này thì trả EDITED_BY_OTHER. */
 export const useUnconfirm = () =>
-  useWrite<{ id: string; baseUpdatedAt: string; reason?: string }, DiaryStep>(
+  useWrite<{ id: string; baseUpdatedAt: string; reason?: string } & Replacing, DiaryStep>(
     'POST',
     (i) => `/v1/diary/steps/${i.id}/unconfirm`,
     (i) => ({ baseUpdatedAt: i.baseUpdatedAt, reason: i.reason }) satisfies ReasonInput,
+    undefined,
+    replacesOf,
   );
 
 export const useAddPhotoMeta = () =>
-  useWrite<{ stepId: string; body: PhotoInput }, DiaryPhoto>(
+  useWrite<{ stepId: string; body: PhotoInput; photo: LocalPhoto }, DiaryPhoto>(
     'POST',
     (i) => `/v1/diary/steps/${i.stepId}/photos`,
     (i) => i.body,
+    (i) => i.photo,
   );
 
 export const useCreateHarvest = () =>
@@ -336,18 +318,22 @@ export const useCreateHarvest = () =>
   );
 
 export const useUpdateHarvest = () =>
-  useWrite<{ id: string; body: HarvestInput }, HarvestOverview>(
+  useWrite<{ id: string; body: HarvestInput } & Replacing, HarvestOverview>(
     'PUT',
     (i) => `/v1/harvests/${i.id}`,
     (i) => i.body,
+    undefined,
+    replacesOf,
   );
 
 /** baseUpdatedAt: updatedAt của đợt thu đã tải về (xem useUnconfirm). */
 export const useDeleteHarvest = () =>
-  useWrite<{ id: string; baseUpdatedAt: string; reason?: string }, HarvestOverview>(
+  useWrite<{ id: string; baseUpdatedAt: string; reason?: string } & Replacing, HarvestOverview>(
     'POST',
     (i) => `/v1/harvests/${i.id}/delete`,
     (i) => ({ baseUpdatedAt: i.baseUpdatedAt, reason: i.reason }) satisfies ReasonInput,
+    undefined,
+    replacesOf,
   );
 
 export const useFinishHarvest = () =>

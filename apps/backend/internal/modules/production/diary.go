@@ -226,6 +226,11 @@ func (s *service) Confirm(ctx context.Context, htxID uuid.UUID, actor Actor, in 
 	if err != nil {
 		return api.ConfirmResult{}, err
 	}
+	for _, st := range steps {
+		if err := s.confirmedByOther(ctx, s.repo.pool, htxID, actor.ID, st); err != nil {
+			return api.ConfirmResult{}, err
+		}
+	}
 	if p.Status == api.PlanStatusClosed {
 		return api.ConfirmResult{}, apperr.New(shared.CodePlanClosed)
 	}
@@ -265,6 +270,9 @@ func (s *service) Confirm(ctx context.Context, htxID uuid.UUID, actor Actor, in 
 		for i, st := range steps {
 			cur, err := s.repo.step(ctx, tx, htxID, st.Id, true)
 			if err != nil {
+				return err
+			}
+			if err := s.confirmedByOther(ctx, tx, htxID, actor.ID, cur); err != nil {
 				return err
 			}
 			if cur.Status != api.DiaryStepStatusPending {

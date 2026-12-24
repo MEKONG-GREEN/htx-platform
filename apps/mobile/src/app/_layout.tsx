@@ -11,8 +11,11 @@ import { StatusBar } from 'expo-status-bar';
 import { configureApiClient } from '@htx/api-client';
 import { color } from '@htx/ui-tokens';
 import { useOutboxSync } from '@/hooks/useOutboxSync';
+import { usePrefetchLoop } from '@/hooks/usePrefetch';
 import { API_URL } from '@/lib/config';
+import { setScreenData } from '@/lib/readCache';
 import { getAccessToken, getHtxId, refreshSession, setSessionExpiredHandler } from '@/lib/session';
+import { shouldRetryRead } from '@/logic/offlineRead';
 
 configureApiClient({ baseUrl: API_URL, getAccessToken, getHtxId, refreshSession });
 
@@ -23,7 +26,15 @@ focusManager.setEventListener((onFocus) => {
 });
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+  defaultOptions: { queries: { retry: shouldRetryRead, staleTime: 30_000 } },
+});
+
+// Bản mới của máy chủ về sau (sóng yếu, tải trước) thay vào màn đang mở; màn chưa mở thì chỉ lưu trên máy.
+setScreenData({
+  has: (key) => queryClient.getQueryData(key) !== undefined,
+  update: (key, data) => {
+    if (queryClient.getQueryState(key)) queryClient.setQueryData(key, data);
+  },
 });
 
 // Phiên hết hạn hẳn: bỏ dữ liệu của người cũ đang hiện và về màn đăng nhập.
@@ -54,8 +65,9 @@ export default function RootLayout() {
   );
 }
 
-/** Gửi lại các thao tác ghi đang chờ trong hàng đợi (mất mạng, lỗi máy chủ). */
+/** Gửi lại các thao tác ghi đang chờ trong hàng đợi (mất mạng, lỗi máy chủ); tải trước dữ liệu để dùng khi mất mạng. */
 function OutboxSync() {
   useOutboxSync();
+  usePrefetchLoop();
   return null;
 }

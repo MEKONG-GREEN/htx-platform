@@ -2,13 +2,16 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { HomeInfo, ModuleKey } from '@htx/api-client';
-import { vi } from '@htx/shared';
+import { formatDateTime, vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Icon, MODULE_ICON, type IconName } from '@/components/icons';
 import { OutboxFailed } from '@/components/OutboxFailed';
+import { ReviewBanner } from '@/components/Review';
+import { OutboxWaiting } from '@/components/Waiting';
 import { PhotoHero, SHADE_HOME } from '@/components/PhotoHero';
 import { fonts, LoadError, Loading } from '@/components/ui';
 import { useHome, useWeatherDay } from '@/hooks/usePlatform';
+import { usePrefetchStatus } from '@/hooks/usePrefetch';
 import { useMyTasks, useTasks } from '@/hooks/useTask';
 import { dayTitle, homeTiles, isoDay, moduleAccess, type Tile } from '@/logic/home';
 import { taskBadge, taskRow } from '@/logic/task';
@@ -22,13 +25,24 @@ import HERO from '../../assets/images/hero-home.jpg';
 export default function TrangChu() {
   const home = useHome();
   if (home.isPending) return <Loading />;
-  if (home.isError) return <LoadError onRetry={() => void home.refetch()} />;
+  // Đổi sang HTX chưa có bản lưu lúc mất mạng: còn đường quay lại HTX cũ.
+  if (home.isError) {
+    return (
+      <LoadError
+        error={home.error}
+        onRetry={() => void home.refetch()}
+        action={{ title: vi.home.switchRole, onPress: openRoles }}
+      />
+    );
+  }
   return home.data.role === 'manager' ? (
     <TrangChuDaiDien home={home.data} />
   ) : (
     <TrangChuGioiHan home={home.data} />
   );
 }
+
+const openRoles = () => router.push({ pathname: '/ChonVaiTro', params: { manual: '1' } });
 
 const openModule = (m: ModuleKey) =>
   router.push({ pathname: '/m/[module]', params: { module: m } });
@@ -92,7 +106,7 @@ function Shell({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={accountLabel}
-                onPress={() => router.push({ pathname: '/ChonVaiTro', params: { manual: '1' } })}
+                onPress={openRoles}
                 style={({ pressed }) => [styles.heroAccount, pressed && styles.pressed]}
               >
                 <Icon name="person" size={26} color={color.textOnPrimary} />
@@ -102,9 +116,12 @@ function Shell({
           </View>
         </PhotoHero>
         <View style={{ padding: space[4], gap: space[3] }}>
+          <ReviewBanner />
           <OutboxFailed />
+          <OutboxWaiting />
           <Banners home={home} />
           {children}
+          <OfflineReady />
         </View>
       </ScrollView>
       <View style={[styles.nav, { paddingBottom: insets.bottom }]}>
@@ -218,6 +235,17 @@ function ToReview({ home }: { home: HomeInfo }) {
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/** Đang tải hay đã có đủ dữ liệu để dùng khi mất mạng (tải trước, src/lib/prefetch.ts). */
+function OfflineReady() {
+  const s = usePrefetchStatus();
+  if (s.status === 'idle') return null;
+  return (
+    <Text style={styles.weatherSub}>
+      {s.status === 'running' ? vi.offline.preparing : vi.offline.ready(formatDateTime(s.at))}
+    </Text>
   );
 }
 

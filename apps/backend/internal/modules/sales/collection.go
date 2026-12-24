@@ -419,21 +419,21 @@ func (s *service) ConfirmStep(ctx context.Context, htxID uuid.UUID, actor Actor,
 	if err := fe.Err(); err != nil {
 		return api.CollectionTicket{}, err
 	}
-	now := s.now()
 	err := s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
+		now := s.now() // sau khi khóa, để giờ ghi không lùi so với người ghi trước
 		var status string
 		err := tx.QueryRow(ctx, `SELECT status FROM collection_ticket WHERE htx_id = $1 AND id = $2 FOR UPDATE`, htxID, id).Scan(&status)
 		if err != nil {
 			return notFound(err, "phiếu thu gom")
 		}
-		var done, weighDone bool
-		if err := tx.QueryRow(ctx, `
-SELECT EXISTS (SELECT 1 FROM collection_step WHERE htx_id = $1 AND ticket_id = $2 AND step_no = $3),
-       EXISTS (SELECT 1 FROM collection_step WHERE htx_id = $1 AND ticket_id = $2 AND step_no = 5)`, htxID, id, no).Scan(&done, &weighDone); err != nil {
-			return fmt.Errorf("sales: đọc bước: %w", err)
+		done, err := s.stepDone(ctx, tx, htxID, id, actor.ID, no, in.ReceivedRolls)
+		if err != nil || done {
+			return err
 		}
-		if done {
-			return nil
+		var weighDone bool
+		if err := tx.QueryRow(ctx, `
+SELECT EXISTS (SELECT 1 FROM collection_step WHERE htx_id = $1 AND ticket_id = $2 AND step_no = $3)`, htxID, id, stepWeigh).Scan(&weighDone); err != nil {
+			return fmt.Errorf("sales: đọc bước: %w", err)
 		}
 		if status == string(api.CollectionStatusDone) || status == string(api.CollectionStatusEnded) {
 			return apperr.New(shared.CodeConflict)

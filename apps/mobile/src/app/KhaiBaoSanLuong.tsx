@@ -8,6 +8,6 @@ export default function KhaiBaoSanLuong() {
   const { planId } = useLocalSearchParams<{ planId: string }>();
   const q = useHarvest(planId);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   return <HarvestForm data={q.data} />;
 }

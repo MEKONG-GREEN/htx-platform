@@ -5,11 +5,15 @@ import { useHarvest } from '@/hooks/useProduction';
 
 /** Sửa hoặc xóa sản lượng một ngày (FN-16 luồng phụ). */
 export default function SuaSanLuong() {
-  const { planId, id } = useLocalSearchParams<{ planId: string; id: string }>();
+  const { planId, id, review } = useLocalSearchParams<{
+    planId: string;
+    id: string;
+    review?: string;
+  }>();
   const q = useHarvest(planId);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const batch = q.data.items.find((b) => b.id === id);
   if (!batch) return <Empty />;
-  return <HarvestForm key={batch.id} data={q.data} batch={batch} />;
+  return <HarvestForm key={batch.id} data={q.data} batch={batch} reviewId={review} />;
 }

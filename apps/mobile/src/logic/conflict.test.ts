@@ -46,6 +46,18 @@ describe('xung đột chỉnh sửa (BRD làm việc khi mất mạng)', () => {
     );
   });
 
+  it('người khác xác nhận bước, cân cuộn: câu báo nêu số bước, số cuộn', () => {
+    const base = { entityId: 'x', updatedAt: '2026-12-08T04:00:00Z', updatedByName: 'Cán bộ B' };
+    const at = '11:00 08/12/2026';
+    for (const entity of ['diary_step', 'collection_step'])
+      expect(writeErrorText(conflict({ ...base, entity, stepNo: 6 }))).toBe(
+        text.conflict.confirmedStep('Cán bộ B', 6, at),
+      );
+    expect(writeErrorText(conflict({ ...base, entity: 'weigh_sample', rollNo: 12 }))).toBe(
+      text.conflict.weighedRoll('Cán bộ B', 12, at),
+    );
+  });
+
   it('writeErrorText: xung đột ra câu riêng, lỗi khác giữ câu máy chủ', () => {
     const err = conflict({
       entity: 'diary_step',

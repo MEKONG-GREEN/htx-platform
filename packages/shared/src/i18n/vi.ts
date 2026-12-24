@@ -919,7 +919,27 @@ export const vi = {
     queued: 'Đã lưu trên máy, sẽ gửi khi có mạng',
     photoNotUploaded: (reason: string) => `${reason}. Ảnh vẫn còn trên máy, app sẽ tự tải lại.`,
     queuedServer: 'Máy chủ đang lỗi. Đã lưu trên máy, app sẽ tự gửi lại',
+    queuedHeld:
+      'Đã lưu trên máy. Đang chờ một thao tác trước chưa gửi được, mở trang chủ để gửi lại hoặc bỏ',
     loadFailed: 'Không tải được dữ liệu',
+  },
+  // Làm việc khi mất mạng: đọc bản lưu trên máy, tải trước dữ liệu.
+  offline: {
+    noCopy: 'Cần mở app khi có mạng ít nhất một lần',
+    preparing: 'Đang tải dữ liệu để dùng khi mất mạng…',
+    ready: (at: string) => `Đã có dữ liệu để dùng khi mất mạng (${at})`,
+    currentYear: 'Về năm hiện tại',
+    listMissing: 'Chưa có danh mục trên máy. Mở app khi có mạng để tải.',
+    oldPhotos: 'Ảnh đã tải lên chỉ xem được khi có mạng',
+    waiting: 'Chờ gửi',
+    rejected: 'Chưa gửi được',
+    waitingOps: (n: number) => `${n} thao tác`,
+    waitingPhotos: (n: number) => `${n} ảnh`,
+    waitingAll: (parts: string) => `${parts} đang chờ gửi`,
+    waitingHint: 'App tự gửi khi có mạng, giữ app mở để gửi nhanh hơn.',
+    finishWaiting: 'Kết thúc thu hoạch đang chờ gửi',
+    batchNeedsNetwork:
+      'Lập phiếu cân cần có mạng, vì máy chủ cấp mã lô và chọn cuộn mẫu. Thử lại khi có mạng.',
   },
   main: {
     eyebrow: 'NỀN TẢNG NÔNG NGHIỆP SỐ HTX',
@@ -1073,6 +1093,63 @@ export const vi = {
       `${who} đã sửa bản ghi này lúc ${at}. Đã giữ bản trên máy chủ, thay đổi của bạn chưa được lưu. Vui lòng xem lại rồi sửa nếu cần.`,
     deleted: (who: string, at: string) =>
       `${who} đã xóa bản ghi này lúc ${at}. Thay đổi của bạn chưa được lưu.`,
+    confirmedStep: (who: string, no: number, at: string) =>
+      `${who} đã xác nhận bước ${no} lúc ${at}. Đã giữ bản trên máy chủ, phần bạn nhập chưa được lưu. Vui lòng xem lại.`,
+    weighedRoll: (who: string, no: number, at: string) =>
+      `${who} đã cân cuộn số ${no} lúc ${at}. Đã giữ bản trên máy chủ, lần cân của bạn chưa được lưu. Vui lòng xem lại.`,
+  },
+  // Màn "Cần xem lại": người khác đã ghi trước trên máy chủ, người dùng chọn từng mục.
+  review: {
+    title: 'Cần xem lại',
+    banner: (n: number) => `${n} mục cần xem lại`,
+    bannerHint: 'Người khác đã ghi trước trên máy chủ. Bấm để so sánh và chọn từng mục.',
+    empty: 'Không còn mục nào cần xem lại',
+    resolved: 'Mục này đã được xử lý',
+    enteredAt: (at: string) => `Bạn nhập lúc ${at}`,
+    serverAt: (who: string, at: string) => `${who} ghi lúc ${at}`,
+    deletedAt: (who: string, at: string) => `${who} đã xóa lúc ${at}`,
+    kind: {
+      stepDone: 'Nhật ký: xác nhận bước',
+      stepDoneNo: (no: number) => `Nhật ký: xác nhận bước ${no}`,
+      stepEdit: 'Nhật ký: sửa việc đã xác nhận',
+      stepUndo: 'Nhật ký: bỏ xác nhận việc',
+      harvestEdit: (d: string) => `Sản lượng: sửa đợt ngày ${d}`,
+      harvestDelete: 'Sản lượng: xóa đợt thu',
+      ticketStep: (step: string) => `Thu gom rơm: ${step}`,
+      sample: (no: number) => `Cân mẫu: cuộn số ${no}`,
+      other: 'Thao tác khác',
+    },
+    mine: 'Bản trên máy',
+    server: 'Bản máy chủ',
+    myAction: (action: string) => `Bạn đã chọn: ${action}`,
+    undo: 'Bỏ xác nhận việc này',
+    remove: 'Xóa đợt này',
+    differs: 'Khác',
+    none: '—',
+    same: 'Hai bản giống nhau.',
+    serverPending: 'Bước này hiện chưa được xác nhận trên máy chủ.',
+    serverGone: 'Bản ghi này không còn trên máy chủ.',
+    needsNetwork: 'Cần có mạng để tải bản máy chủ mới nhất.',
+    unknownPlan:
+      'Không tìm thấy đợt này trong dữ liệu trên máy, có thể đợt đã bị xóa. Bạn có thể dùng bản server.',
+    reload: 'Tải lại',
+    useServer: 'Dùng bản server',
+    useServerTitle: 'Dùng bản server?',
+    useServerBody:
+      'Bản bạn nhập và ảnh đang chờ của mục này sẽ bị xóa khỏi máy, không khôi phục được.',
+    notSeen: 'Chưa tải được bản máy chủ, bạn chưa xem được nội dung bản đó.',
+    machineCount: (n: number) => `${n} máy`,
+    rowLabel: (label: string, mine: string, server: string, differs: boolean) =>
+      `${label}${differs ? ', khác nhau' : ''}. Bản trên máy: ${mine}. Bản máy chủ: ${server}`,
+    edit: 'Sửa lại từ bản server',
+    noEdit: 'Mục này không sửa được sau khi người khác đã ghi. Mở để xem, hoặc dùng bản server.',
+    noRight: 'Bạn không có quyền sửa bản ghi này.',
+    openTicket: 'Mở phiếu',
+    openBatch: 'Mở lô cân',
+    formTitle: 'Bạn đã nhập trước đó',
+    formHint: 'Biểu mẫu bên dưới lấy từ máy chủ. Đối chiếu rồi sửa chỗ cần thiết.',
+    unknownMachine: 'Máy',
+    unknownMaterial: 'Vật tư',
   },
   outbox: {
     failed: (n: number) => `${n} thao tác chưa lưu được lên máy chủ`,
@@ -1082,7 +1159,8 @@ export const vi = {
     discard: 'Bỏ',
     discardTitle: 'Bỏ các thao tác chưa lưu?',
     discardBody:
-      'Dữ liệu của các thao tác này sẽ mất, không khôi phục được. Bạn có thể nhập lại sau.',
+      'Dữ liệu và ảnh của các thao tác này sẽ mất, không khôi phục được. Thao tác đang chờ chúng sẽ được giữ lại để bạn chọn gửi hoặc bỏ.',
+    parentDiscarded: 'Thao tác trước của mục này đã bị bỏ. Kiểm tra rồi chọn gửi lại hoặc bỏ.',
   },
   home: {
     // Artboard TrangChuDaiDien: "Thứ Ba, 01/12 (23/10 ÂL)".
@@ -1704,6 +1782,7 @@ export const vi = {
     photo: 'Chụp ảnh hóa đơn',
     photos: (n: number) => `${n}/5`,
     photoMax: 'Mỗi phiếu tối đa 5 ảnh',
+    photosRejected: (n: number) => `Phiếu đã lưu, còn ${n} ảnh không lưu được`,
     photoPending: 'Ảnh đang chờ gửi',
     date: 'Ngày nhập',
     source: 'Nguồn vật tư',
@@ -2390,6 +2469,11 @@ export const vi = {
     saveDraft: 'Lưu tạm',
     saveNext: 'Lưu, cân tiếp',
     sentReview: 'Đã đủ cuộn kiểm, lô chuyển sang chờ duyệt',
+    enoughWaiting: 'Đã cân đủ cuộn kiểm. Lô chuyển sang chờ duyệt khi gửi xong.',
+    returned: 'Lô được trả lại để sửa. Nhập số cuộn cần cân lại.',
+    returnedNote: (note: string) => `Lô được trả lại để sửa: ${note}. Nhập số cuộn cần cân lại.`,
+    savedNext: (no: number) =>
+      `Đã lưu cuộn #${String(no).padStart(3, '0')} trên máy, cân tiếp cuộn sau`,
     photoMissing: 'Chụp ảnh cuộn trước khi lưu',
     photoDenied: 'Chưa có quyền dùng máy ảnh. Mở Cài đặt để cho phép.',
     rollInvalid: 'Nhập số cuộn',

@@ -21,11 +21,13 @@ import {
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
 import { useHome } from '@/hooks/usePlatform';
-import { htx, useAddPhotoMeta, useStep } from '@/hooks/useProduction';
+import { WaitingBadge } from '@/components/Waiting';
+import { useAddPhotoMeta, useStep } from '@/hooks/useProduction';
 import { loginErrorText } from '@/logic/auth';
 import { canAdjust, canWrite, dmy, isManager, machinesText } from '@/logic/production';
-import { queuedFor, queueUpload, takePhoto, uploadPending } from '@/lib/photos';
+import { queuedFor, takePhoto, uploadPending } from '@/lib/photos';
 import { FieldError } from '@/components/listParts';
+import { photoTotal } from '@/logic/offlineLists';
 import { waitingReason } from '@/logic/photoQueue';
 
 const MAX_PHOTOS = 5;
@@ -42,14 +44,20 @@ export default function NKChiTiet() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const { plan, step: st, photos } = q.data;
   const write = canWrite(home.data?.modules, 'diary');
   const adjust = canAdjust(plan, write, isManager(home.data));
   const shown = photos.filter((p) => p.url);
   const waiting = (local.data ?? []).filter((l) => !shown.some((p) => p.id === l.id));
   const stuck = waitingReason(waiting);
-  const count = Math.max(photos.length, shown.length + waiting.length);
+  const count = photoTotal({
+    listed: photos.length,
+    shown: shown.length,
+    waiting: waiting.length,
+    undeclared: waiting.filter((l) => !l.declared).length,
+    counted: st.photoCount,
+  });
   const shoot = async () => {
     setError(null);
     setBusy(true);
@@ -57,11 +65,12 @@ export default function NKChiTiet() {
       const shot = await takePhoto(await gps.get());
       if (shot.status === 'denied') setError(vi.diary.cameraDenied);
       if (shot.status !== 'ok') return;
-      await add.mutateAsync({ stepId: st.id, body: shot.input });
-      await queueUpload(htx(), st.id, shot.input.id, shot.uri);
-      await qc.invalidateQueries({ queryKey: ['photo-queue', id] });
+      await add.mutateAsync({
+        stepId: st.id,
+        body: shot.input,
+        photo: { id: shot.input.id, owner: st.id, uri: shot.uri },
+      });
       const uploaded = await uploadPending();
-      await qc.invalidateQueries({ queryKey: ['photo-queue', id] });
       if (uploaded > 0) await qc.invalidateQueries({ queryKey: ['diary', 'step', id] });
     } catch (e) {
       setError(loginErrorText(e));
@@ -84,7 +93,7 @@ export default function NKChiTiet() {
       st.machines.length > 0 ? machinesText(st.machines) : vi.diary.kvNoMachines,
     ]);
   const canShoot = write && plan.status !== 'closed' && count < MAX_PHOTOS;
-  const canEdit = st.status === 'confirmed' && adjust;
+  const canEdit = st.status === 'confirmed' && adjust && !st.waiting?.locked;
   return (
     <Screen
       bar={
@@ -125,6 +134,7 @@ export default function NKChiTiet() {
       ) : (
         <Badge text={vi.diary.dueOn(dmy(st.dueOn))} tone="neutral" />
       )}
+      <WaitingBadge waiting={st.waiting} />
       {st.adjustedAfterClose ? <Badge text={vi.plan.adjusted} tone="warn" /> : null}
       {st.guide ? (
         <Card>
@@ -173,6 +183,9 @@ export default function NKChiTiet() {
             </Pressable>
           ) : null}
         </View>
+        {photos.length === 0 && st.photoCount > 0 ? (
+          <Text style={sx.muted}>{vi.offline.oldPhotos}</Text>
+        ) : null}
         {stuck ? <FieldError text={vi.form.photoNotUploaded(stuck)} /> : null}
         <Text style={sx.muted}>
           {vi.diary.photoAnytime} {vi.diary.photoMax}

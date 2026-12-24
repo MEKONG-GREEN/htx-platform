@@ -133,3 +133,4 @@ export async function setRoleChosen(htxId: string): Promise<Session | null> {
 export const getAccessToken = () => current?.accessToken;
 export const getHtxId = () => current?.htxId;
 export const getUserId = () => current?.user.id;
+export const getUserName = () => current?.user.fullName;

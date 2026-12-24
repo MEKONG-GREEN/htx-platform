@@ -28,6 +28,7 @@ export default function ChonVaiTro() {
   const choose = async (c: RoleCard) => {
     if (!c.membership) return;
     const htxId = c.membership.htxId;
+    const before = session.data?.htxId;
     try {
       const saved = await setRoleChosen(htxId);
       if (saved?.htxId !== htxId) throw new Error('role not saved');
@@ -35,7 +36,12 @@ export default function ChonVaiTro() {
       void submit({ htxId, method: 'PUT', path: '/v1/me/last-role', body: { htxId } }).catch(
         () => undefined,
       );
-      await qc.invalidateQueries();
+      // Đổi HTX: bỏ hẳn dữ liệu HTX cũ đang giữ, kẻo mất mạng thì màn hình dùng tên, quyền của HTX cũ. Không chờ tải
+      // lại, để sóng yếu không giữ người dùng ở màn này.
+      if (htxId !== before) {
+        void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' });
+        void qc.invalidateQueries({ queryKey: ['session'] });
+      } else void qc.invalidateQueries();
       router.replace('/TrangChu');
     } catch {
       setFailed(true);

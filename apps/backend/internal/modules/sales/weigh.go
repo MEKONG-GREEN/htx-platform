@@ -333,7 +333,8 @@ SELECT id, object_key, uploaded_at IS NOT NULL FROM weigh_batch_photo WHERE htx_
 
 var weightPattern = regexp.MustCompile(`^\d{1,3}(\.\d)?$`)
 
-// AddSample: "Lưu, cân tiếp" (B4). Ảnh bắt buộc; cân lại cùng số cuộn khi lô còn Nháp thì thay kết quả cũ. Đủ số cuộn kiểm
+// AddSample: "Lưu, cân tiếp" (B4). Ảnh bắt buộc; người cân tự cân lại cùng số cuộn khi lô còn Nháp thì
+// thay kết quả cũ, cuộn người khác đã cân thì giữ bản máy chủ (rollTaken). Đủ số cuộn kiểm
 // tối thiểu thì lô chuyển Chờ duyệt, phiếu thu gom Chờ duyệt, Quản lý HTX nhận thông báo.
 func (s *service) AddSample(ctx context.Context, htxID uuid.UUID, actor Actor, batchID uuid.UUID, in api.WeighSampleInput) (api.WeighBatch, error) {
 	var fe httpx.FieldErrors
@@ -349,10 +350,10 @@ func (s *service) AddSample(ctx context.Context, htxID uuid.UUID, actor Actor, b
 	if err := fe.Err(); err != nil {
 		return api.WeighBatch{}, err
 	}
-	now := s.now()
 	toReview := false
 	var code string
 	err := s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
+		now := s.now() // sau khi khóa: so được với giờ cân, giờ trả lại đang lưu
 		b, err := s.loadBatch(ctx, tx, htxID, batchID, true)
 		if err != nil {
 			return err
@@ -370,10 +371,13 @@ func (s *service) AddSample(ctx context.Context, htxID uuid.UUID, actor Actor, b
 			return fmt.Errorf("sales: đọc cuộn mẫu: %w", err)
 		}
 		if b.Status != api.WeighBatchStatusDraft {
-			return apperr.New(shared.CodeConflict)
+			return s.closedToSamples(ctx, tx, htxID, b, actor.ID, in.RollNo)
 		}
 		if in.RollNo < 1 || in.RollNo > b.TotalRolls {
 			return httpx.InvalidField("rollNo", fmt.Sprintf("Số cuộn từ 1 đến %d", b.TotalRolls))
+		}
+		if err := s.checkReweigh(ctx, tx, htxID, b, actor.ID, in); err != nil {
+			return err
 		}
 		passed := SamplePassed(in.WeightKg, b.MinKg, b.MaxKg, in.Tight)
 		if _, err := tx.Exec(ctx, `DELETE FROM weigh_sample WHERE htx_id = $1 AND batch_id = $2 AND roll_no = $3`, htxID, batchID, in.RollNo); err != nil {
@@ -544,8 +548,8 @@ func (s *service) ReviewBatch(ctx context.Context, htxID uuid.UUID, actor Actor,
 	if note != nil && len([]rune(*note)) > 1000 {
 		return api.WeighBatch{}, httpx.InvalidField("note", "Ý kiến tối đa 1000 ký tự")
 	}
-	now := s.now()
 	err := s.repo.inTx(ctx, htxID, func(tx pgx.Tx) error {
+		now := s.now() // sau khi khóa: giờ trả lại phải sau giờ cân của mọi cuộn đang lưu
 		b, err := s.loadBatch(ctx, tx, htxID, batchID, true)
 		if err != nil {
 			return err

@@ -276,7 +276,10 @@ export function stepWeight(s: string, delta: 1 | -1): string {
 }
 
 /** Cuộn gợi ý tiếp theo: số gợi ý đầu tiên chưa cân. */
-export function nextRoll(b: Pick<WeighBatch, 'suggestedRolls' | 'samples'>): number | null {
+export function nextRoll(b: {
+  suggestedRolls: readonly number[];
+  samples: readonly { rollNo: number }[];
+}): number | null {
   const done = new Set(b.samples.map((x) => x.rollNo));
   return b.suggestedRolls.find((n) => !done.has(n)) ?? null;
 }

@@ -79,15 +79,21 @@ export function classifyFailure(err: unknown): OutboxFailure {
 export const isNetworkFailure = (failure: OutboxFailure) =>
   failure.kind === 'offline' || failure.kind === 'timeout';
 
-/** Vì sao thao tác còn nằm trên máy: do mạng, hay máy chủ trả lỗi dù mạng bình thường. */
-export type QueuedReason = 'offline' | 'server';
+/**
+ * Vì sao thao tác còn nằm trên máy: do mạng, máy chủ trả lỗi dù mạng bình thường, hay một mục trước của cùng bản ghi
+ * chưa gửi được (src/logic/outboxRefs.ts).
+ */
+export type QueuedReason = 'offline' | 'server' | 'held';
 
 export const queuedReason = (failure: OutboxFailure): QueuedReason =>
   isNetworkFailure(failure) ? 'offline' : 'server';
 
 /** Câu báo thao tác đã xếp hàng chờ, nói đúng nguyên nhân. */
 export const queuedText = (reason: QueuedReason): string =>
-  reason === 'server' ? vi.form.queuedServer : vi.form.queued;
+  ({ offline: vi.form.queued, server: vi.form.queuedServer, held: vi.form.queuedHeld })[reason];
+
+/** Mục đã gửi giữ lại để hiện tối đa bấy lâu nếu không có bản đọc nào thay được nó. */
+export const OUTBOX_KEEP_SENT_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Lần thử được tính vào giới hạn: lỗi do mạng không tính. */
 export const countsAsAttempt = (failure: OutboxFailure) => !isNetworkFailure(failure);
@@ -143,15 +149,6 @@ export function ownedBy(
 ): boolean {
   if (item.userId !== null) return item.userId === owner.userId;
   return owner.htxIds.includes(item.htxId);
-}
-
-/** Mục flush() được gửi: của người đang đăng nhập và không đang được submit() gửi (tránh gửi cùng lúc hai lần). */
-export function sendable<T extends { id: string; userId: string | null; htxId: string }>(
-  rows: readonly T[],
-  owner: OutboxOwner,
-  inFlight: ReadonlySet<string>,
-): T[] {
-  return rows.filter((r) => !inFlight.has(r.id) && ownedBy(r, owner));
 }
 
 /**

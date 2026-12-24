@@ -2,12 +2,13 @@ import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { PhotoInput, WeighBatch } from '@htx/api-client';
+import type { PhotoInput } from '@htx/api-client';
 import { formatNumber, vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/icons';
 import { Badge } from '@/components/production';
+import { WaitingBadge } from '@/components/Waiting';
 import {
   AppBar,
   Card,
@@ -21,14 +22,14 @@ import {
   fonts,
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
-import { htx } from '@/hooks/useProduction';
 import { useAddSample, useWeighBatch } from '@/hooks/useSales';
-import { queueUpload, sampleOwner, takePhoto, uploadPending } from '@/lib/photos';
+import { sampleOwner, takePhoto, uploadPending } from '@/lib/photos';
 import { errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { normalizeQty } from '@/logic/production';
 import { nextRoll, samplePassed, stepWeight, validWeight } from '@/logic/sales';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
+import { countedSamples, enoughSamples, type WeighView } from '@/logic/pending';
 
 type YesNo = 'yes' | 'no';
 
@@ -40,24 +41,32 @@ export default function CanMau() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useWeighBatch(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   return <Weigh batch={q.data} />;
 }
 
-function Weigh({ batch: b }: { batch: WeighBatch }) {
+function Weigh({ batch: b }: { batch: WeighView }) {
   const add = useAddSample();
   const gps = useGps();
   const [sampleId, setSampleId] = useState(() => Crypto.randomUUID());
-  const [roll, setRoll] = useState(() => String(nextRoll(b) ?? ''));
+  const counted = countedSamples(b);
+  // Lô bị trả lại: cân lại đúng cuộn Quản lý yêu cầu, không gợi ý cuộn khác.
+  const suggest = (rolls: readonly { rollNo: number }[]) =>
+    b.reviewedAt
+      ? ''
+      : String(nextRoll({ suggestedRolls: b.suggestedRolls, samples: rolls }) ?? '');
+  const [roll, setRoll] = useState(() => suggest(counted));
   const [photo, setPhoto] = useState<{ uri: string; input: PhotoInput } | null>(null);
   const [weight, setWeight] = useState('');
   const [tight, setTight] = useState<YesNo | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
-  const [queued, setQueued] = useState<QueuedReason | null>(null);
-  const draft = b.status === 'draft';
+  const [saved, setSaved] = useState<{ reason: QueuedReason; rollNo: number } | null>(null);
   const n = b.minSamples;
-  const done = b.samples.length;
+  const done = counted.length;
+  const enough = enoughSamples(b);
+  const draft = b.status === 'draft' && !enough;
+  const returned = draft && !!b.reviewedAt;
   const passed =
     tight !== null && validWeight(normalizeQty(weight))
       ? samplePassed(normalizeQty(weight), b.minKg, b.maxKg, tight === 'yes')
@@ -74,6 +83,7 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
   };
 
   const save = (next: boolean) => {
+    if (add.isPending) return;
     const e: Record<string, string> = {};
     if (!/^\d{1,9}$/.test(roll.trim())) e.rollNo = vi.weigh.rollInvalid;
     if (!photo) e.photo = vi.weigh.photoMissing;
@@ -81,16 +91,20 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
     if (!tight) e.tight = vi.weigh.tight;
     setErrors(e);
     if (Object.values(e).some(Boolean) || !photo || !tight) return;
+    const rollNo = Number(roll.trim());
+    setBanner(null);
+    setSaved(null);
     add.mutate(
       {
         batchId: b.id,
         body: {
           id: sampleId,
-          rollNo: Number(roll.trim()),
+          rollNo,
           weightKg: normalizeQty(weight),
           tight: tight === 'yes',
           photo: { ...photo.input, id: sampleId },
         },
+        photo: { id: sampleId, owner: sampleOwner(b.id), uri: photo.uri },
       },
       {
         onError: (err) => {
@@ -98,23 +112,21 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
           setErrors(f);
           setBanner(Object.keys(f).length > 0 ? errorListText(f) : loginErrorText(err));
         },
-        onSuccess: async (r) => {
-          await queueUpload(htx(), sampleOwner(b.id), sampleId, photo.uri);
+        onSuccess: (r) => {
           // Tải ngay lỗi (SQLite, mạng) thì ảnh vẫn trong hàng đợi, useOutboxSync thử lại sau.
           void uploadPending().catch(() => undefined);
-          if (r.status === 'queued') {
-            setQueued(r.reason);
-            return;
-          }
-          if (!next || done + 1 >= n) {
+          // Cân lại một cuộn thì thay lần trước, không tính thêm.
+          const weighed = [...counted.filter((x) => x.rollNo !== rollNo), { rollNo }];
+          if (!next || weighed.length >= n) {
             router.replace('/DSThuGom');
             return;
           }
+          if (r.status === 'queued') setSaved({ reason: r.reason, rollNo });
           setSampleId(Crypto.randomUUID());
           setPhoto(null);
           setWeight('');
           setTight(null);
-          setRoll('');
+          setRoll(suggest(weighed));
         },
       },
     );
@@ -148,7 +160,6 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
                 title={vi.weigh.saveNext}
                 onPress={() => save(true)}
                 loading={add.isPending}
-                disabled={queued !== null}
               />
             </View>
           </View>
@@ -156,8 +167,14 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
       }
     >
       {banner ? <ErrorBanner text={banner} /> : null}
-      {queued ? <Strip text={queuedText(queued)} /> : null}
-      {!draft ? <Strip text={vi.weigh.sentReview} /> : null}
+      {saved ? (
+        <Strip text={`${vi.weigh.savedNext(saved.rollNo)}. ${queuedText(saved.reason)}`} />
+      ) : null}
+      {returned ? (
+        <Strip text={b.reviewNote ? vi.weigh.returnedNote(b.reviewNote) : vi.weigh.returned} />
+      ) : null}
+      {enough ? <Strip text={vi.weigh.enoughWaiting} /> : null}
+      {b.status !== 'draft' ? <Strip text={vi.weigh.sentReview} /> : null}
       <Strip text={vi.weigh.rule(formatNumber(b.minKg), formatNumber(b.maxKg))} />
       <View style={st.lotRow}>
         <Text style={st.lot}>{vi.weigh.lot(formatNumber(b.totalRolls), n)}</Text>
@@ -165,7 +182,7 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
       </View>
       <View style={st.segs}>
         {Array.from({ length: n }, (_, i) => {
-          const x = b.samples[i];
+          const x = counted[i];
           const bg = x
             ? x.passed
               ? color.brand
@@ -273,6 +290,7 @@ function Weigh({ batch: b }: { batch: WeighBatch }) {
                 <Text style={st.sampleMeta}>
                   {vi.weigh.sampleMeta(formatNumber(x.weightKg), x.tight)}
                 </Text>
+                <WaitingBadge waiting={x.waiting} />
                 <Badge
                   text={x.passed ? vi.weigh.passed : vi.weigh.failed}
                   tone={x.passed ? 'ok' : 'danger'}

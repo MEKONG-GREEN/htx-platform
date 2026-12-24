@@ -1,10 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  collectionGet,
-  collectionList,
-  collectionOptions,
+  ApiClientError,
   contractGet,
-  contractList,
   qrLabel,
   qrList,
   salesPartners,
@@ -15,10 +12,8 @@ import {
   serviceMachineReport,
   serviceOptions,
   weighCandidates,
-  weighGet,
   type CancelInput,
   type CollectionInput,
-  type CollectionStatus,
   type CollectionTicket,
   type Contract,
   type ContractInput,
@@ -39,8 +34,9 @@ import {
   type WeighSample,
   type WeighSampleInput,
 } from '@htx/api-client';
-import { submit } from '@/lib/outbox';
-import { cached } from '@/lib/readCache';
+import { submit, submitOnline, type LocalPhoto } from '@/lib/outbox';
+import { cached, offlineQuery } from '@/lib/readCache';
+import { collectionOptionsRead, contractsRead } from '@/logic/reads';
 import { htx } from './useProduction';
 
 /**
@@ -89,21 +85,7 @@ export const useMachineReport = (year: number | null) =>
 // ---------- Hợp đồng ----------
 
 export const useContracts = (q: string, tab: ContractTab | null) =>
-  useQuery({
-    queryKey: ['sales', 'contracts', q, tab],
-    queryFn: () =>
-      cached(
-        ['sales', 'contracts', q, tab],
-        async () =>
-          (
-            await contractList({
-              pageSize: 100,
-              ...(q.trim() ? { q: q.trim() } : {}),
-              ...(tab ? { tab } : {}),
-            })
-          ).data,
-      ),
-  });
+  useQuery(offlineQuery(contractsRead(q, tab)));
 
 export const useContract = (id: string | undefined) =>
   useQuery({
@@ -142,48 +124,16 @@ export const useQrLabel = (contractId: string | undefined) =>
 
 // ---------- Thu gom ----------
 
-export const useCollections = (q: string, tab: CollectionStatus | null) =>
-  useQuery({
-    queryKey: ['sales', 'collections', q, tab],
-    queryFn: () =>
-      cached(
-        ['sales', 'collections', q, tab],
-        async () =>
-          (
-            await collectionList({
-              pageSize: 100,
-              ...(q.trim() ? { q: q.trim() } : {}),
-              ...(tab ? { tab } : {}),
-            })
-          ).data,
-      ),
-  });
+/** Đọc kèm phần đang chờ gửi trên máy. */
+export { useCollection, useCollections, useWeighBatch } from './usePending';
 
-export const useCollection = (id: string | undefined) =>
-  useQuery({
-    queryKey: ['sales', 'collection', id],
-    enabled: !!id,
-    queryFn: async () => (await collectionGet(id ?? '')).data,
-  });
-
-export const useCollectionOptions = () =>
-  useQuery({
-    queryKey: ['sales', 'collection-options'],
-    queryFn: async () => (await collectionOptions()).data,
-  });
+export const useCollectionOptions = () => useQuery(offlineQuery(collectionOptionsRead()));
 
 export const useWeighCandidates = (enabled: boolean) =>
   useQuery({
     queryKey: ['sales', 'weigh-candidates'],
     enabled,
     queryFn: async () => (await weighCandidates()).data.items,
-  });
-
-export const useWeighBatch = (id: string | undefined) =>
-  useQuery({
-    queryKey: ['sales', 'weigh', id],
-    enabled: !!id,
-    queryFn: async () => (await weighGet(id ?? '')).data,
   });
 
 // ---------- Bảng giá ----------
@@ -198,21 +148,31 @@ export const usePrices = () =>
 
 type Method = 'POST' | 'PUT';
 
+const ALL = [['service'], ['sales'], ['qr'], ['inventory'], ['staff'], ['home']];
+
 function useWrite<In, Out>(
   method: Method,
   path: (input: In) => string,
   body: (input: In) => unknown,
+  photo?: (input: In) => LocalPhoto | undefined,
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: In) =>
-      submit<Out>({ htxId: htx(), method, path: path(input), body: body(input) }),
+      submit<Out>({
+        htxId: htx(),
+        method,
+        path: path(input),
+        body: body(input),
+        photo: photo?.(input),
+      }),
     onSuccess: async () => {
-      await Promise.all(
-        [['service'], ['sales'], ['qr'], ['inventory'], ['staff'], ['home']].map((k) =>
-          qc.invalidateQueries({ queryKey: k }),
-        ),
-      );
+      await Promise.all(ALL.map((k) => qc.invalidateQueries({ queryKey: k })));
+    },
+    // Dữ liệu trên máy chủ đã khác bản đang xem (người khác ghi trước, lô đã đủ cuộn): tải lại để hiện bản máy chủ.
+    onError: async (err) => {
+      if (err instanceof ApiClientError && err.status === 409)
+        await Promise.all(ALL.map((k) => qc.invalidateQueries({ queryKey: k })));
     },
   });
 }
@@ -297,25 +257,35 @@ export const useConfirmStep = () =>
     (i) => i.body,
   );
 
-export const useCreateBatch = () =>
-  useWrite<WeighBatchInput, WeighBatch>(
-    'POST',
-    () => '/v1/sales/weigh-batches',
-    (b) => b,
-  );
+/** Lập phiếu cân chỉ làm khi có mạng (submitOnline). `key`: giữ nguyên khi gửi lại đúng nội dung cũ. */
+export function useCreateBatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, body }: { key: string; body: WeighBatchInput }) =>
+      submitOnline<WeighBatch>(
+        { htxId: htx(), method: 'POST', path: '/v1/sales/weigh-batches', body },
+        key,
+      ),
+    onSettled: async () => {
+      await Promise.all(ALL.map((k) => qc.invalidateQueries({ queryKey: k })));
+    },
+  });
+}
 
 export const useAddSample = () =>
-  useWrite<{ batchId: string; body: WeighSampleInput }, WeighSample>(
+  useWrite<{ batchId: string; body: WeighSampleInput; photo: LocalPhoto }, WeighSample>(
     'POST',
     (i) => `/v1/sales/weigh-batches/${i.batchId}/samples`,
     (i) => i.body,
+    (i) => i.photo,
   );
 
 export const useAddBatchPhoto = () =>
-  useWrite<{ batchId: string; body: PhotoInput }, WeighPhoto>(
+  useWrite<{ batchId: string; body: PhotoInput; photo: LocalPhoto }, WeighPhoto>(
     'POST',
     (i) => `/v1/sales/weigh-batches/${i.batchId}/photos`,
     (i) => i.body,
+    (i) => i.photo,
   );
 
 export const useReviewBatch = () =>

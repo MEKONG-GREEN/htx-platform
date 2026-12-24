@@ -13,7 +13,7 @@ export default function ModuleEntry() {
   const { module } = useLocalSearchParams<{ module: string }>();
   const home = useHome();
   if (home.isPending) return <Loading />;
-  if (home.isError) return <LoadError onRetry={() => void home.refetch()} />;
+  if (home.isError) return <LoadError error={home.error} onRetry={() => void home.refetch()} />;
   if (moduleAccess(home.data, module) !== 'ok') {
     return <Redirect href={{ pathname: '/KhongCoQuyen', params: { module } }} />;
   }

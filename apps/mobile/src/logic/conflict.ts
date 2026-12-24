@@ -2,29 +2,62 @@ import { ApiClientError, type EditedByOther } from '@htx/api-client';
 import { formatDateTime, vi } from '@htx/shared';
 
 /**
- * Chi tiết lỗi EDITED_BY_OTHER (BRD "Làm việc khi mất mạng"): bản ghi đã bị người khác sửa hoặc xóa trên máy chủ sau
- * lần app tải về, máy chủ giữ bản của mình. Không phải lỗi này thì null.
+ * Loại bản ghi app biết báo xung đột. Khai dạng Record để thêm loại mới trong openapi.yaml mà quên ở đây thì
+ * typecheck báo lỗi.
+ */
+const KNOWN: Record<EditedByOther['entity'], true> = {
+  diary_step: true,
+  harvest_batch: true,
+  collection_step: true,
+  weigh_sample: true,
+};
+
+const isKnown = (v: unknown): v is EditedByOther['entity'] =>
+  typeof v === 'string' && Object.hasOwn(KNOWN, v);
+
+/**
+ * Chi tiết lỗi EDITED_BY_OTHER (BRD "Làm việc khi mất mạng"): bản ghi đã được người khác ghi, sửa hoặc xóa trên máy chủ
+ * sau lần app tải về, máy chủ giữ bản của mình. Không phải lỗi này thì null.
  */
 export function editedByOther(err: unknown): EditedByOther | null {
   if (!(err instanceof ApiClientError) || err.code !== 'EDITED_BY_OTHER') return null;
-  const d = err.details as Partial<Record<keyof EditedByOther, unknown>> | undefined;
+  return conflictFrom(err.details);
+}
+
+/** Đọc chi tiết xung đột đã lưu cùng thao tác (cột conflict của outbox); hỏng hay không có thì null. */
+export function savedConflict(json: string | null): EditedByOther | null {
+  if (!json) return null;
+  try {
+    return conflictFrom(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
+function conflictFrom(details: unknown): EditedByOther | null {
+  const d = details as Partial<Record<keyof EditedByOther, unknown>> | null | undefined;
   if (typeof d?.updatedAt !== 'string' || typeof d.entityId !== 'string') return null;
   // Loại bản ghi app chưa biết (máy chủ bản mới hơn): không đoán nhãn, coi như lỗi thường.
-  if (d.entity !== 'harvest_batch' && d.entity !== 'diary_step') return null;
+  if (!isKnown(d.entity)) return null;
   return {
     entity: d.entity,
     entityId: d.entityId,
     updatedAt: d.updatedAt,
     deleted: d.deleted === true,
     ...(typeof d.updatedByName === 'string' ? { updatedByName: d.updatedByName } : {}),
+    ...(typeof d.stepNo === 'number' ? { stepNo: d.stepNo } : {}),
+    ...(typeof d.rollNo === 'number' ? { rollNo: d.rollNo } : {}),
   };
 }
 
-/** Câu báo người dùng xem lại: ai sửa (hoặc xóa) bản ghi lúc nào, đã giữ bản trên máy chủ. */
+/** Câu báo người dùng xem lại: ai ghi, sửa (hoặc xóa) bản ghi lúc nào, đã giữ bản trên máy chủ. */
 export function editedByOtherText(info: EditedByOther): string {
   const who = info.updatedByName ?? vi.conflict.someone;
   const at = formatDateTime(info.updatedAt);
-  return info.deleted ? vi.conflict.deleted(who, at) : vi.conflict.edited(who, at);
+  if (info.deleted) return vi.conflict.deleted(who, at);
+  if (info.stepNo !== undefined) return vi.conflict.confirmedStep(who, info.stepNo, at);
+  if (info.rollNo !== undefined) return vi.conflict.weighedRoll(who, info.rollNo, at);
+  return vi.conflict.edited(who, at);
 }
 
 /** Câu lỗi của ô đầu tiên trong details (lỗi VALIDATION_FAILED), không có thì null. */

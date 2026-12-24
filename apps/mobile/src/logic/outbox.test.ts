@@ -15,7 +15,6 @@ import {
   ownedBy,
   queuedReason,
   queuedText,
-  sendable,
   stuckSinceAfter,
 } from './outbox';
 
@@ -117,15 +116,6 @@ describe('hàng đợi ghi: mục của ai', () => {
   it('mục cũ chưa lưu người tạo chỉ nhận khi cùng HTX với người đang đăng nhập', () => {
     expect(ownedBy({ userId: null, htxId: 'h-1' }, owner)).toBe(true);
     expect(ownedBy({ userId: null, htxId: 'h-2' }, owner)).toBe(false);
-  });
-
-  it('flush() bỏ qua mục của người khác và mục submit() đang gửi', () => {
-    const rows = [
-      { id: '1', userId: 'u-a', htxId: 'h-1' },
-      { id: '2', userId: 'u-b', htxId: 'h-1' },
-      { id: '3', userId: 'u-a', htxId: 'h-1' },
-    ];
-    expect(sendable(rows, owner, new Set(['3'])).map((r) => r.id)).toEqual(['1']);
   });
 });
 

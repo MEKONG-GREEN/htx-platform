@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CollectionTicket } from '@htx/api-client';
 import { formatArea, formatNumber, vi } from '@htx/shared';
@@ -10,6 +10,7 @@ import { Unit } from '@/components/listParts';
 import { TextField } from '@/components/TextField';
 import { Icon } from '@/components/icons';
 import { Badge, Check, Progress, s } from '@/components/production';
+import { WaitingBadge } from '@/components/Waiting';
 import {
   AppBar,
   Card,
@@ -30,7 +31,9 @@ import {
   useCreateBatch,
   useWeighCandidates,
 } from '@/hooks/useSales';
+import { NeedsNetworkError } from '@/lib/outbox';
 import { fieldErrors, firstError } from '@/logic/area';
+import type { TicketView } from '@/logic/pending';
 import { loginErrorText } from '@/logic/auth';
 import { canWrite, dm, dmy, isManager, seasonName, todayVn } from '@/logic/production';
 import { stepState, ticketProgress } from '@/logic/sales';
@@ -47,18 +50,20 @@ export default function PhieuThuGom() {
   const [confirming, setConfirming] = useState<number | null>(null);
   const [batching, setBatching] = useState(false);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const t = q.data;
-  const write = canWrite(home.data?.modules, 'sales');
+  // Phiếu máy chủ chưa có: chỉ xem tới khi gửi xong.
+  const write = canWrite(home.data?.modules, 'sales') && !t.waiting?.locked;
   const step4 = t.steps.find((x) => x.no === 4)?.done ?? false;
   const canBatch =
     write && t.status === 'waiting_weigh' && step4 && (!t.batchId || t.batchStatus === 'failed');
   const pct = ticketProgress(t);
   return (
-    <Screen bar={<AppBar title={vi.collection.detailTitle} sub={t.code} />}>
+    <Screen bar={<AppBar title={vi.collection.detailTitle} sub={t.code || vi.offline.waiting} />}>
       <Card style={st.head}>
         <View style={st.headRow}>
           <Text style={st.headName}>{t.staffName}</Text>
+          <WaitingBadge waiting={t.waiting} />
           <Badge
             text={
               t.status === 'waiting_weigh'
@@ -145,7 +150,7 @@ function StepRow({
   write,
   onPress,
 }: {
-  ticket: CollectionTicket;
+  ticket: TicketView;
   no: number;
   name: string;
   first: boolean;
@@ -168,7 +173,8 @@ function StepRow({
             : state === 'locked'
               ? vi.collection.lockedStep
               : null;
-  const disabled = !write || state !== 'open';
+  // Bước vừa bị máy chủ từ chối: gửi lại hoặc bỏ ở trang chủ trước.
+  const disabled = !write || state !== 'open' || step?.waiting !== undefined;
   return (
     <View style={[st.step, !first && st.stepLine]}>
       <Pressable
@@ -189,10 +195,14 @@ function StepRow({
         <Text style={[st.stepName, (done || fixed) && st.stepNameDim]}>{name}</Text>
         {sub ? <Text style={st.stepSub}>{sub}</Text> : null}
       </View>
-      <Badge
-        text={done ? vi.collection.stepDoneBadge : vi.collection.stepTodo}
-        tone={done ? 'ok' : 'neutral'}
-      />
+      {step?.waiting && step.waiting.state !== 'sent' ? (
+        <WaitingBadge waiting={step.waiting} />
+      ) : (
+        <Badge
+          text={done ? vi.collection.stepDoneBadge : vi.collection.stepTodo}
+          tone={done ? 'ok' : 'neutral'}
+        />
+      )}
     </View>
   );
 }
@@ -289,6 +299,8 @@ function BatchModal({ ticket, onClose }: { ticket: CollectionTicket; onClose: ()
   const [point, setPoint] = useState('');
   const [ids, setIds] = useState<string[]>([ticket.id]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Gửi lại đúng nội dung cũ (mất mạng sau khi máy chủ đã lưu) thì giữ Idempotency-Key, để không tạo hai lô.
+  const attempt = useRef<{ content: string; key: string } | null>(null);
   const toggle = (x: string) =>
     setIds((cur) => (cur.includes(x) ? cur.filter((v) => v !== x) : [...cur, x]));
   const save = () => {
@@ -297,16 +309,22 @@ function BatchModal({ ticket, onClose }: { ticket: CollectionTicket; onClose: ()
     if (ids.length === 0) e.ticketIds = vi.collection.err.tickets;
     setErrors(e);
     if (Object.keys(e).length > 0) return;
+    const body = { id, collectionPoint: point.trim(), ticketIds: ids };
+    const content = JSON.stringify(body);
+    if (attempt.current?.content !== content)
+      attempt.current = { content, key: Crypto.randomUUID() };
     create.mutate(
-      { id, collectionPoint: point.trim(), ticketIds: ids },
+      { key: attempt.current.key, body },
       {
         onError: (err) => {
           const f = fieldErrors(err);
-          setErrors(Object.keys(f).length > 0 ? f : { ticketIds: loginErrorText(err) });
+          const text =
+            err instanceof NeedsNetworkError ? vi.offline.batchNeedsNetwork : loginErrorText(err);
+          setErrors(Object.keys(f).length > 0 ? f : { ticketIds: text });
         },
-        onSuccess: (r) => {
+        onSuccess: () => {
           onClose();
-          if (r.status === 'sent') router.push({ pathname: '/CanMau', params: { id } });
+          router.push({ pathname: '/CanMau', params: { id } });
         },
       },
     );
@@ -317,7 +335,12 @@ function BatchModal({ ticket, onClose }: { ticket: CollectionTicket; onClose: ()
       <Screen
         bar={<AppBar title={vi.collection.batchTitle} onBack={onClose} />}
         footer={
-          <Button title={vi.collection.batchSave} onPress={save} loading={create.isPending} />
+          <Button
+            title={vi.collection.batchSave}
+            onPress={save}
+            loading={create.isPending}
+            disabled={candidates.isError}
+          />
         }
       >
         <TextField
@@ -331,7 +354,8 @@ function BatchModal({ ticket, onClose }: { ticket: CollectionTicket; onClose: ()
         <Strip text={vi.collection.batchTickets} />
         {errors.ticketIds ? <ErrorBanner text={errors.ticketIds} /> : null}
         {candidates.isPending ? <Loading /> : null}
-        {!candidates.isPending && items.length === 0 ? (
+        {candidates.isError ? <Strip text={vi.offline.batchNeedsNetwork} /> : null}
+        {candidates.isSuccess && items.length === 0 ? (
           <Empty text={vi.collection.batchNoTickets} />
         ) : null}
         {items.map((x) => (

@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Modal, StyleSheet, Text, View } from 'react-native';
 import type { Receipt, StockSource } from '@htx/api-client';
 import { ENUMS, vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
@@ -42,7 +42,6 @@ import {
   useSuppliers,
   useUpdateReceipt,
 } from '@/hooks/useInventory';
-import { htx } from '@/hooks/useProduction';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import {
@@ -58,7 +57,7 @@ import {
 } from '@/logic/inventory';
 import { dmy, todayVn } from '@/logic/production';
 import { compactMoney, groupMoneyInput } from '@/logic/money';
-import { queueUpload, receiptOwner, takePhoto, uploadPending } from '@/lib/photos';
+import { receiptOwner, takePhoto, uploadPending } from '@/lib/photos';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
 import type { SubmitResult } from '@/lib/outbox';
 
@@ -117,6 +116,8 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [queued, setQueued] = useState<QueuedReason | null>(null);
+  // Từ lúc bấm Lưu tới lúc rời màn, gồm cả lúc gửi ảnh: không cho bấm lại.
+  const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
@@ -163,19 +164,33 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       ]);
   };
 
-  /** Khai báo ảnh qua outbox rồi xếp tệp vào hàng đợi tải lên. */
-  const sendPhotos = async (receiptId: string) => {
+  /**
+   * Khai báo ảnh qua outbox, tệp xếp cùng lúc vào hàng đợi tải lên. Ảnh nào bị từ chối thì báo sau khi đã thử hết các
+   * ảnh, phiếu đã lưu rồi nên không giữ người dùng ở form.
+   */
+  const sendPhotos = async (offline: boolean) => {
+    let saveOnly = offline;
+    const rejected: unknown[] = [];
     for (const p of photos) {
-      await addPhoto.mutateAsync({
-        receiptId,
-        body: { id: p.id, ...(p.takenAt ? { takenAt: p.takenAt } : {}) },
-      });
-      await queueUpload(htx(), receiptOwner(receiptId), p.id, p.uri);
+      try {
+        const r = await addPhoto.mutateAsync({
+          receiptId: id,
+          body: { id: p.id, ...(p.takenAt ? { takenAt: p.takenAt } : {}) },
+          photo: { id: p.id, owner: receiptOwner(id), uri: p.uri },
+          saveOnly,
+        });
+        if (r.status === 'queued') saveOnly = true;
+      } catch (e) {
+        rejected.push(e);
+      }
     }
-    if (photos.length > 0) void uploadPending();
+    if (photos.length > 0) void uploadPending().catch(() => undefined);
+    if (rejected.length > 0)
+      Alert.alert(vi.receipt.photosRejected(rejected.length), loginErrorText(rejected[0]));
   };
 
   const save = () => {
+    if (busy) return;
     const e = checkReceipt(source, date, lines, receipt ? reason : null);
     setErrors(e);
     setBanner(errorCount(e) > 0 ? vi.form.errorCountSave(errorCount(e)) : null);
@@ -192,16 +207,22 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(receipt ? { reason: reason.trim() } : { id }),
     };
+    setBusy(true);
     const done = {
-      onError,
-      onSuccess: (r: SubmitResult<unknown>) => {
+      onError: (err: unknown) => {
+        setBusy(false);
+        onError(err);
+      },
+      onSuccess: async (r: SubmitResult<unknown>) => {
         if (r.status === 'queued') {
           setQueued(r.reason);
+          // Phiếu nằm trong hàng đợi thì ảnh xếp ngay sau nó, không bỏ ảnh.
+          await sendPhotos(true);
+          setBusy(false);
           return;
         }
-        void sendPhotos(id)
-          .catch(() => undefined)
-          .finally(() => router.replace({ pathname: '/PhieuNhapXong', params: { id } }));
+        await sendPhotos(false);
+        router.replace({ pathname: '/PhieuNhapXong', params: { id } });
       },
     };
     if (receipt) update.mutate({ id, body }, done);
@@ -213,7 +234,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
     <Button
       title={receipt ? vi.receipt.saveChanges : vi.receipt.save}
       onPress={save}
-      loading={create.isPending || update.isPending}
+      loading={busy}
       disabled={queued !== null}
     />
   );
