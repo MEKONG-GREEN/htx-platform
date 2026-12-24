@@ -1,4 +1,4 @@
-// Package weather là lịch thời tiết theo vị trí trụ sở HTX (BRD v1.8 FN-29): lượng mưa thực đo trong tháng, dự
+// Package weather là lịch thời tiết theo vị trí trụ sở HTX (BRD v1.8 FN-29): lượng mưa các ngày đã qua trong tháng, dự
 // báo 7 ngày tới, chi tiết một ngày theo buổi. Nguồn dữ liệu qua interface Provider (nhà cung cấp do Dev Lead chọn,
 // Mục IX.1): MockProvider cho máy dev, OpenMeteoProvider (Open-Meteo.com, gói miễn phí chỉ để thử, G3-06). Bản lấy được lưu ở weather_snapshot: còn mới thì dùng lại, không lấy
 // được bản mới thì trả bản gần nhất kèm thời điểm (luồng ngoại lệ).
@@ -21,9 +21,14 @@ type Location struct {
 	Lat, Lng string
 }
 
-// MonthData là số liệu của một tháng: mưa thực đo các ngày đã qua và dự báo từ hôm nay.
-type MonthData struct {
+// ObservedData là mưa các ngày đã qua của một tháng (Open-Meteo là số ước tính từ mô hình).
+type ObservedData struct {
 	Observed []api.WeatherObservedDay `json:"observed"`
+	Source   api.WeatherSource        `json:"source"`
+}
+
+// ForecastData là dự báo ForecastDays ngày từ hôm nay, dùng chung cho mọi tháng đang xem.
+type ForecastData struct {
 	Forecast []api.WeatherForecastDay `json:"forecast"`
 	Source   api.WeatherSource        `json:"source"`
 }
@@ -32,19 +37,23 @@ type MonthData struct {
 type DayData struct {
 	Kind     api.WeatherDayKind `json:"kind"`
 	Summary  string             `json:"summary"`
-	TempMaxC int                `json:"tempMaxC"`
-	TempMinC int                `json:"tempMinC"`
-	RainMm   string             `json:"rainMm"`
-	Parts    []api.WeatherPart  `json:"parts"`
-	Source   api.WeatherSource  `json:"source"`
+	TempMaxC *int               `json:"tempMaxC"`
+	TempMinC *int               `json:"tempMinC"`
+	RainMm   *string            `json:"rainMm"`
+	// RainNightMm là mưa 00–06h, có trong RainMm nhưng không thuộc buổi nào.
+	RainNightMm *string           `json:"rainNightMm"`
+	Parts       []api.WeatherPart `json:"parts"`
+	Source      api.WeatherSource `json:"source"`
 }
 
 // Provider lấy thời tiết từ nhà cung cấp. Ngày tính theo giờ Việt Nam; today là hôm nay.
 type Provider interface {
 	// Source là nguồn số liệu, app ghi dưới lịch (Open-Meteo bắt buộc ghi nguồn, CC BY 4.0).
 	Source() api.WeatherSource
-	// Month trả mưa thực đo các ngày trước today trong tháng và ForecastDays ngày dự báo từ today.
-	Month(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error)
+	// Observed trả mưa các ngày trước today trong tháng.
+	Observed(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (ObservedData, error)
+	// Forecast trả ForecastDays ngày dự báo từ today.
+	Forecast(ctx context.Context, loc Location, today time.Time) (ForecastData, error)
 	// Day trả chi tiết một ngày; ngày ngoài khoảng có số liệu trả ErrOutOfRange.
 	Day(ctx context.Context, loc Location, date, today time.Time) (DayData, error)
 }

@@ -8,6 +8,8 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
@@ -49,32 +51,38 @@ func NewOpenMeteo() *OpenMeteoProvider {
 // Source là Open-Meteo.
 func (*OpenMeteoProvider) Source() api.WeatherSource { return api.WeatherSourceOpenMeteo }
 
-// Month trả mưa các ngày đã qua của tháng (ngày cũ hơn openMeteoPastDays lấy ở API lịch sử) và ForecastDays ngày
-// dự báo từ today.
-func (p *OpenMeteoProvider) Month(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error) {
-	out := MonthData{Observed: []api.WeatherObservedDay{}, Forecast: []api.WeatherForecastDay{}, Source: api.WeatherSourceOpenMeteo}
-	first := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
-	obsEnd := minDate(first.AddDate(0, 1, -1), today.AddDate(0, 0, -1))
+// Observed trả mưa các ngày đã qua của tháng; ngày cũ hơn openMeteoPastDays lấy ở API lịch sử.
+func (p *OpenMeteoProvider) Observed(ctx context.Context, loc Location, year int, month time.Month, today time.Time) (ObservedData, error) {
+	out := ObservedData{Observed: []api.WeatherObservedDay{}, Source: p.Source()}
+	first, last := pastRange(year, month, today)
 	cutoff := today.AddDate(0, 0, -openMeteoPastDays)
-
-	if first.Before(cutoff) && !first.After(obsEnd) {
-		old, err := p.fetch(ctx, p.archiveURL, loc, first, minDate(obsEnd, cutoff.AddDate(0, 0, -1)), false)
+	for _, part := range []struct {
+		base     string
+		from, to time.Time
+	}{
+		{p.archiveURL, first, minDate(last, cutoff.AddDate(0, 0, -1))},
+		{p.forecastURL, maxDate(first, cutoff), last},
+	} {
+		if part.from.After(part.to) {
+			continue
+		}
+		r, err := p.fetch(ctx, part.base, loc, part.from, part.to, false)
 		if err != nil {
 			return out, err
 		}
-		out.Observed = append(out.Observed, old.observed(first, obsEnd)...)
+		out.Observed = append(out.Observed, r.observed(part.from, part.to)...)
 	}
-	start := today
-	if recent := maxDate(first, cutoff); !recent.After(obsEnd) {
-		start = recent
-	}
-	r, err := p.fetch(ctx, p.forecastURL, loc, start, today.AddDate(0, 0, ForecastDays-1), false)
-	if err != nil {
-		return out, err
-	}
-	out.Observed = append(out.Observed, r.observed(maxDate(first, cutoff), obsEnd)...)
-	out.Forecast = r.forecast(today, today.AddDate(0, 0, ForecastDays-1))
 	return out, nil
+}
+
+// Forecast trả ForecastDays ngày dự báo từ today.
+func (p *OpenMeteoProvider) Forecast(ctx context.Context, loc Location, today time.Time) (ForecastData, error) {
+	last := today.AddDate(0, 0, ForecastDays-1)
+	r, err := p.fetch(ctx, p.forecastURL, loc, today, last, false)
+	if err != nil {
+		return ForecastData{}, err
+	}
+	return ForecastData{Forecast: r.forecast(today, last), Source: p.Source()}, nil
 }
 
 // Day trả chi tiết một ngày chia ba buổi; ngày từ today trở đi là dự báo, sau khoảng dự báo trả ErrOutOfRange.
@@ -157,7 +165,7 @@ func (p *OpenMeteoProvider) fetch(ctx context.Context, base string, loc Location
 			Reason string `json:"reason"`
 		}
 		_ = json.Unmarshal(body, &e) // lý do chỉ để ghi log; thân không phải JSON thì để trống
-		return r, &StatusError{StatusCode: res.StatusCode, Reason: e.Reason}
+		return r, &StatusError{StatusCode: res.StatusCode, Reason: e.Reason, RetryAfter: retryAfter(res.Header)}
 	}
 	if err := json.Unmarshal(body, &r); err != nil {
 		return r, fmt.Errorf("weather: Open-Meteo trả 200, không đọc được: %w", err)
@@ -173,6 +181,31 @@ func (p *OpenMeteoProvider) fetch(ctx context.Context, base string, loc Location
 type StatusError struct {
 	StatusCode int
 	Reason     string
+	// RetryAfter là thời gian nguồn yêu cầu chờ (header Retry-After dạng giây); 0 là không có.
+	RetryAfter time.Duration
+}
+
+func retryAfter(h http.Header) time.Duration {
+	s, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
+	if err != nil || s <= 0 {
+		return 0
+	}
+	return time.Duration(min(s, int(rateLimitMax/time.Second))) * time.Second
+}
+
+// rateLimitWait là thời gian ngừng gọi nguồn sau HTTP 429: theo Retry-After nếu có, không thì theo loại hạn mức
+// trong lý do ("Minutely/Hourly/Daily API request limit exceeded…").
+func (e *StatusError) rateLimitWait() time.Duration {
+	reason := strings.ToLower(e.Reason)
+	switch {
+	case e.RetryAfter > 0:
+		return min(max(e.RetryAfter, rateLimitMinute), rateLimitMax)
+	case strings.Contains(reason, "minutely"):
+		return rateLimitMinute
+	case strings.Contains(reason, "hourly"), strings.Contains(reason, "daily"):
+		return rateLimitMax
+	}
+	return rateLimitDefault
 }
 
 func (e *StatusError) Error() string {
@@ -206,12 +239,16 @@ func (r omResponse) forecast(from, to time.Time) []api.WeatherForecastDay {
 			continue
 		}
 		out = append(out, api.WeatherForecastDay{
-			Date: dateOf(d), Summary: summaryOf(atInt(r.Daily.Code, i)), TempMaxC: round(at(r.Daily.TempMax, i)),
+			Date: dateOf(d), Condition: conditionOf(atInt(r.Daily.Code, i)), Summary: summaryOf(atInt(r.Daily.Code, i), false),
+			TempMaxC: round(at(r.Daily.TempMax, i)),
 			TempMinC: round(at(r.Daily.TempMin, i)), RainChancePct: round(at(r.Daily.ChanceMx, i)),
 		})
 	}
 	return out
 }
+
+// nightLo, nightHi là 00–06h: tính vào tổng mưa của ngày nhưng không thuộc buổi nào.
+const nightLo, nightHi = 0, 6
 
 // dayParts là ba buổi (FN-29 B3) theo giờ kết thúc, tính từ 00:00 của ngày: Sáng (6, 12], Chiều (12, 18], Tối (18, 24].
 var dayParts = []struct {
@@ -230,8 +267,8 @@ func (r omResponse) day(date, today time.Time) (DayData, error) {
 		return DayData{}, fmt.Errorf("weather: Open-Meteo không có số liệu ngày %s", date.Format(time.DateOnly))
 	}
 	out := DayData{
-		Kind: api.WeatherDayKindForecast, Summary: summaryOf(atInt(r.Daily.Code, i)), TempMaxC: round(at(r.Daily.TempMax, i)),
-		TempMinC: round(at(r.Daily.TempMin, i)), RainMm: mmStr(deref(at(r.Daily.Rain, i))), Source: api.WeatherSourceOpenMeteo,
+		Kind: api.WeatherDayKindForecast, Summary: summaryOf(atInt(r.Daily.Code, i), false), TempMaxC: round(at(r.Daily.TempMax, i)),
+		TempMinC: round(at(r.Daily.TempMin, i)), RainMm: mmPtr(at(r.Daily.Rain, i)), RainNightMm: r.rainBetween(date, nightLo, nightHi), Source: api.WeatherSourceOpenMeteo,
 	}
 	if date.Before(today) {
 		out.Kind = api.WeatherDayKindObserved
@@ -242,25 +279,43 @@ func (r omResponse) day(date, today time.Time) (DayData, error) {
 	return out, nil
 }
 
+// hourIn đổi giờ thứ i ra số giờ tính từ 00:00 của date; ok = false khi ngoài (lo, hi].
+func (r omResponse) hourIn(date time.Time, i, lo, hi int) bool {
+	t, err := time.Parse("2006-01-02T15:04", r.Hourly.Time[i])
+	if err != nil {
+		return false
+	}
+	hour := int(t.Sub(date) / time.Hour)
+	return hour > lo && hour <= hi
+}
+
+// rainBetween cộng mưa các giờ trong (lo, hi]; nil khi nguồn không có giờ nào.
+func (r omResponse) rainBetween(date time.Time, lo, hi int) *string {
+	var sum *float64
+	for i := range r.Hourly.Time {
+		if v := at(r.Hourly.Rain, i); v != nil && r.hourIn(date, i, lo, hi) {
+			total := deref(sum) + *v
+			sum = &total
+		}
+	}
+	return mmPtr(sum)
+}
+
 // part gộp các giờ của một buổi: mưa cộng dồn, khả năng mưa lấy cao nhất, nhiệt độ, gió, độ ẩm lấy trung bình,
-// trời lấy mã thời tiết nặng nhất.
+// trời lấy mã thời tiết nặng nhất. Chỉ số không có giờ nào thì nil.
 func (r omResponse) part(date time.Time, part api.DayPart, lo, hi int) api.WeatherPart {
-	var rain, chance float64
+	var chance *float64
 	var temp, wind, hum mean
 	var east, north float64
 	code := -1
 	h := r.Hourly
-	for i, s := range h.Time {
-		t, err := time.Parse("2006-01-02T15:04", s)
-		if err != nil {
+	for i := range h.Time {
+		if !r.hourIn(date, i, lo, hi) {
 			continue
 		}
-		hour := int(t.Sub(date) / time.Hour)
-		if hour <= lo || hour > hi {
-			continue
+		if v := at(h.Chance, i); v != nil && (chance == nil || *v > *chance) {
+			chance = v
 		}
-		rain += deref(at(h.Rain, i))
-		chance = math.Max(chance, deref(at(h.Chance, i)))
 		temp.add(at(h.Temp, i))
 		wind.add(at(h.Wind, i))
 		hum.add(at(h.Humidity, i))
@@ -278,8 +333,9 @@ func (r omResponse) part(date time.Time, part api.DayPart, lo, hi int) api.Weath
 		c = &code
 	}
 	return api.WeatherPart{
-		Part: part, Summary: summaryOf(c), TempC: temp.round(), RainMm: mmStr(rain), RainChancePct: round(&chance),
-		WindKmh: wind.round(), WindDir: compass(east, north), HumidityPct: hum.round(),
+		Part: part, Summary: summaryOf(c, part == api.DayPartEvening), TempC: temp.round(), RainMm: r.rainBetween(date, lo, hi),
+		RainChancePct: round(chance),
+		WindKmh:       wind.round(), WindDir: compass(east, north), HumidityPct: hum.round(),
 	}
 }
 
@@ -295,26 +351,54 @@ func (m *mean) add(v *float64) {
 	}
 }
 
-func (m mean) round() int {
+func (m mean) round() *int {
 	if m.n == 0 {
-		return 0
+		return nil
 	}
-	return int(math.Round(m.sum / float64(m.n)))
+	v := m.sum / float64(m.n)
+	return round(&v)
 }
 
 // compass đổi hướng gió trung bình (cộng vector) ra 8 hướng viết tắt tiếng Việt; hướng là phía gió thổi đến
-// (quy ước khí tượng, như Open-Meteo).
-func compass(east, north float64) string {
+// (quy ước khí tượng, như Open-Meteo). Lặng gió hoặc không có số liệu thì nil.
+func compass(east, north float64) *string {
+	if math.Hypot(east, north) < 1e-6 {
+		return nil
+	}
 	deg := math.Mod(math.Atan2(east, north)*180/math.Pi+360, 360)
-	return mockWinds[int(math.Round(deg/45))%len(mockWinds)]
+	return &mockWinds[int(math.Round(deg/45))%len(mockWinds)]
 }
 
-// summaryOf đổi mã thời tiết WMO ra chữ tiếng Việt ngắn.
-func summaryOf(code *int) string {
+// conditionOf đổi mã thời tiết WMO ra loại để app chọn biểu tượng.
+func conditionOf(code *int) api.WeatherCondition {
+	if code == nil {
+		return api.WeatherConditionUnknown
+	}
+	switch c := *code; {
+	case c == 0 || c == 1:
+		return api.WeatherConditionClear
+	case c == 2 || c == 3:
+		return api.WeatherConditionCloudy
+	case c == 45 || c == 48:
+		return api.WeatherConditionFog
+	case c >= 51 && c <= 86:
+		return api.WeatherConditionRain
+	case c >= 95 && c <= 99:
+		return api.WeatherConditionStorm
+	}
+	return api.WeatherConditionUnknown
+}
+
+// summaryOf đổi mã thời tiết WMO ra chữ tiếng Việt ngắn; night là buổi tối, trời quang không gọi là nắng.
+func summaryOf(code *int, night bool) string {
 	if code == nil {
 		return "Không rõ"
 	}
 	switch c := *code; {
+	case night && c == 0:
+		return "Trời quang"
+	case night && c == 1:
+		return "Ít mây"
 	case c == 0:
 		return "Nắng"
 	case c == 1:
@@ -354,11 +438,22 @@ func mmStr(v float64) string {
 	return tenthsStr(uint64(math.Round(math.Max(v, 0) * 10)))
 }
 
-func round(v *float64) int {
+// mmPtr là mmStr cho số có thể thiếu.
+func mmPtr(v *float64) *string {
 	if v == nil {
-		return 0
+		return nil
 	}
-	return int(math.Round(*v))
+	s := mmStr(*v)
+	return &s
+}
+
+// round làm tròn số nguyên; nguồn không có số liệu thì nil, không đổi thành 0.
+func round(v *float64) *int {
+	if v == nil {
+		return nil
+	}
+	n := int(math.Round(*v))
+	return &n
 }
 
 func deref(v *float64) float64 {

@@ -14,12 +14,16 @@ export interface WeatherDay {
   source: WeatherSource;
   date: string;
   locationName: string;
-  /** Dự báo hay số liệu đã đo */
+  /** Dự báo hay số liệu ngày đã qua */
   kind: WeatherDayKind;
   summary: string;
-  tempMaxC: number;
-  tempMinC: number;
-  rainMm: Quantity;
+  /** @nullable */
+  tempMaxC: number | null;
+  /** @nullable */
+  tempMinC: number | null;
+  rainMm: Quantity | null;
+  /** Mưa 00–06h, có trong rainMm nhưng không thuộc buổi nào */
+  rainNightMm: Quantity | null;
   parts: WeatherPart[];
   fetchedAt: string;
   stale: boolean;

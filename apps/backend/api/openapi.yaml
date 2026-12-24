@@ -2764,7 +2764,7 @@ paths:
       operationId: Weather_month
       tags: [weather]
       description: >-
-        Quyền: thành viên của HTX; HTX chưa có vị trí trụ sở (FN-29 điều kiện) thì 422 HQ_LOCATION_REQUIRED. Lượng mưa thực đo từng ngày của tháng
+        Quyền: thành viên của HTX; HTX chưa có vị trí trụ sở (FN-29 điều kiện) thì 422 HQ_LOCATION_REQUIRED. Lượng mưa từng ngày đã qua của tháng
         và dự báo 7 ngày tới (B1, B2). Không lấy được từ nhà cung cấp thì trả bản gần nhất kèm thời điểm, stale =
         true (ngoại lệ); chưa từng lấy được thì 503 WEATHER_UNAVAILABLE.
       security:
@@ -9071,6 +9071,7 @@ components:
       enum: [morning, afternoon, evening]
     WeatherPart:
       type: object
+      description: Một buổi; chỉ số nguồn không có thì là null (app hiện "–"), không phải 0
       required: [part, summary, tempC, rainMm, rainChancePct, windKmh, windDir, humidityPct]
       additionalProperties: false
       properties:
@@ -9080,33 +9081,49 @@ components:
           type: string
         tempC:
           type: integer
+          nullable: true
         rainMm:
-          $ref: '#/components/schemas/Quantity'
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
         rainChancePct:
           type: integer
+          nullable: true
         windKmh:
           type: integer
+          nullable: true
         windDir:
           type: string
+          nullable: true
           description: Hướng gió viết tắt tiếng Việt (Đ, ĐB, B…)
         humidityPct:
           type: integer
+          nullable: true
+    WeatherCondition:
+      type: string
+      description: Loại thời tiết để app chọn biểu tượng; unknown là nguồn không có mã thời tiết
+      enum: [clear, cloudy, fog, rain, storm, unknown]
     WeatherForecastDay:
       type: object
-      required: [date, summary, tempMaxC, tempMinC, rainChancePct]
+      required: [date, condition, summary, tempMaxC, tempMinC, rainChancePct]
       additionalProperties: false
       properties:
         date:
           type: string
           format: date
+        condition:
+          $ref: '#/components/schemas/WeatherCondition'
         summary:
           type: string
         tempMaxC:
           type: integer
+          nullable: true
         tempMinC:
           type: integer
+          nullable: true
         rainChancePct:
           type: integer
+          nullable: true
     WeatherObservedDay:
       type: object
       required: [date, rainMm]
@@ -9139,7 +9156,7 @@ components:
           description: Tên HTX có trụ sở dùng để lấy thời tiết
         observed:
           type: array
-          description: Lượng mưa thực đo các ngày đã qua của tháng
+          description: Lượng mưa các ngày đã qua của tháng (Open-Meteo là số ước tính từ mô hình, không phải trạm đo)
           items:
             $ref: '#/components/schemas/WeatherObservedDay'
         forecast:
@@ -9165,6 +9182,7 @@ components:
           tempMaxC,
           tempMinC,
           rainMm,
+          rainNightMm,
           parts,
           fetchedAt,
           stale,
@@ -9182,15 +9200,24 @@ components:
         kind:
           type: string
           enum: [forecast, observed]
-          description: Dự báo hay số liệu đã đo
+          description: Dự báo hay số liệu ngày đã qua
         summary:
           type: string
         tempMaxC:
           type: integer
+          nullable: true
         tempMinC:
           type: integer
+          nullable: true
         rainMm:
-          $ref: '#/components/schemas/Quantity'
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
+        rainNightMm:
+          nullable: true
+          description: Mưa 00–06h, có trong rainMm nhưng không thuộc buổi nào
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
         parts:
           type: array
           items:

@@ -53,7 +53,8 @@ type API struct {
 	Auth           Auth
 	Mail           Mail
 	// WeatherProvider là nguồn thời tiết (FN-29): trống là tắt (API trả WEATHER_UNAVAILABLE), "mock" là số liệu
-	// giả để dev, "openmeteo" là Open-Meteo gói miễn phí (chỉ để thử nghiệm, G3-06). Cả hai cấm ở production.
+	// giả để dev, "openmeteo" là Open-Meteo gói miễn phí (chỉ để thử nghiệm, G3-06). Cả hai cấm ở production; riêng
+	// "openmeteo" được phép khi WEATHER_ALLOW_NONCOMMERCIAL=true (máy demo chạy image production, phi thương mại).
 	WeatherProvider string
 	// Storage là kho ảnh S3/MinIO (FN-15 ảnh nhật ký, G4-11).
 	Storage Storage
@@ -205,6 +206,14 @@ func LoadAPI(getenv Getenv) (API, error) {
 		errs = append(errs, errors.New("PUBLIC_WEB_URL: phải có dạng https://ten-mien"))
 	}
 
+	allowNonCommercial := false
+	switch v := strings.TrimSpace(getenv("WEATHER_ALLOW_NONCOMMERCIAL")); v {
+	case "", "false":
+	case "true":
+		allowNonCommercial = true
+	default:
+		errs = append(errs, fmt.Errorf("WEATHER_ALLOW_NONCOMMERCIAL=%q: chỉ nhận true hoặc false", v))
+	}
 	switch w := strings.TrimSpace(getenv("WEATHER_PROVIDER")); w {
 	case WeatherOff:
 	case WeatherMock:
@@ -213,8 +222,8 @@ func LoadAPI(getenv Getenv) (API, error) {
 		}
 		c.WeatherProvider = w
 	case WeatherOpenMeteo:
-		if base.Env == EnvProduction {
-			errs = append(errs, errors.New("WEATHER_PROVIDER=openmeteo: gói miễn phí Open-Meteo chỉ để thử nghiệm, production cần gói thương mại"))
+		if base.Env == EnvProduction && !allowNonCommercial {
+			errs = append(errs, errors.New("WEATHER_PROVIDER=openmeteo: gói miễn phí Open-Meteo chỉ để thử nghiệm, production cần gói thương mại (máy demo phi thương mại: WEATHER_ALLOW_NONCOMMERCIAL=true)"))
 		}
 		c.WeatherProvider = w
 	default:

@@ -62,43 +62,50 @@ func dailyJSON(q map[string]string) string {
 
 func date(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
 
-func TestOpenMeteoMonthSplitsObservedAndForecast(t *testing.T) {
+func TestOpenMeteoObservedAndForecast(t *testing.T) {
 	f := &fakeOpenMeteo{bodies: map[string]func(map[string]string) string{"/forecast": dailyJSON, "/archive": dailyJSON}}
 	p := f.start(t)
-	today := date(2026, 12, 9)
+	ctx, today := context.Background(), date(2026, 12, 9)
 
-	m, err := p.Month(context.Background(), testLoc, 2026, time.December, today)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(f.queries) != 1 || !strings.Contains(f.queries[0], "start_date=2026-12-01") || !strings.Contains(f.queries[0], "end_date=2026-12-15") {
-		t.Fatalf("tháng này chỉ gọi API dự báo từ ngày 1 đến hết 7 ngày tới: %v", f.queries)
-	}
-	if len(m.Observed) != 8 || m.Observed[0].RainMm != "1" || m.Observed[7].Date.Format(time.DateOnly) != "2026-12-08" {
-		t.Errorf("mưa đã qua: %+v", m.Observed)
-	}
-	if len(m.Forecast) != ForecastDays || m.Forecast[0].Date.Format(time.DateOnly) != "2026-12-09" {
-		t.Fatalf("dự báo: %+v", m.Forecast)
-	}
-	if fc := m.Forecast[0]; fc.Summary != "Mưa nhỏ" || fc.TempMaxC != 31 || fc.TempMinC != 24 || fc.RainChancePct != 70 {
-		t.Errorf("một ngày dự báo: %+v", fc)
-	}
-	if m.Source != api.WeatherSourceOpenMeteo {
-		t.Errorf("nguồn: %q", m.Source)
+	for _, c := range []struct {
+		name    string
+		month   time.Month
+		queries []string // đường dẫn, start_date, end_date của từng lần gọi
+		days    int
+	}{
+		{"tháng này", time.December, []string{"/forecast 2026-12-01 2026-12-08"}, 8},
+		{"tháng cũ hơn 90 ngày", time.August, []string{"/archive 2026-08-01 2026-08-31"}, 31},
+		{"tháng vắt qua mốc 90 ngày", time.September, []string{"/archive 2026-09-01 2026-09-09", "/forecast 2026-09-10 2026-09-30"}, 30},
+	} {
+		f.queries = nil
+		o, err := p.Observed(ctx, testLoc, 2026, c.month, today)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(f.queries) != len(c.queries) || len(o.Observed) != c.days || o.Source != api.WeatherSourceOpenMeteo {
+			t.Fatalf("%s: %d ngày, gọi %v", c.name, len(o.Observed), f.queries)
+		}
+		for i, q := range c.queries {
+			w := strings.Fields(q)
+			if g := f.queries[i]; !strings.HasPrefix(g, w[0]+"?") || !strings.Contains(g, "start_date="+w[1]) || !strings.Contains(g, "end_date="+w[2]) {
+				t.Errorf("%s: gọi %s, muốn %s", c.name, g, q)
+			}
+		}
+		if o.Observed[0].RainMm != "1" || o.Observed[0].Date.Day() != 1 {
+			t.Errorf("%s: ngày đầu %+v", c.name, o.Observed[0])
+		}
 	}
 
-	// Tháng cũ hơn 90 ngày: mưa lấy ở API lịch sử, dự báo vẫn từ hôm nay.
 	f.queries = nil
-	m, err = p.Month(context.Background(), testLoc, 2026, time.August, today)
+	n, err := p.Forecast(ctx, testLoc, today)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.queries) != 2 || !strings.HasPrefix(f.queries[0], "/archive?") || !strings.Contains(f.queries[0], "end_date=2026-08-31") ||
-		!strings.Contains(f.queries[1], "start_date=2026-12-09") {
-		t.Fatalf("tháng cũ: %v", f.queries)
+	if len(f.queries) != 1 || len(n.Forecast) != ForecastDays || n.Forecast[0].Date.Format(time.DateOnly) != "2026-12-09" {
+		t.Fatalf("dự báo: %+v, gọi %v", n.Forecast, f.queries)
 	}
-	if len(m.Observed) != 31 || len(m.Forecast) != ForecastDays {
-		t.Errorf("tháng cũ: %d ngày mưa, %d ngày dự báo", len(m.Observed), len(m.Forecast))
+	if fc := n.Forecast[0]; fc.Summary != "Mưa nhỏ" || fc.Condition != api.WeatherConditionRain || val(fc.TempMaxC) != 31 || val(fc.TempMinC) != 24 || val(fc.RainChancePct) != 70 {
+		t.Errorf("một ngày dự báo: %+v", fc)
 	}
 }
 
@@ -131,14 +138,14 @@ func TestOpenMeteoDayParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Kind != api.WeatherDayKindForecast || d.Summary != "Mưa dông" || d.RainMm != "9" || len(d.Parts) != 3 {
+	if d.Kind != api.WeatherDayKindForecast || d.Summary != "Mưa dông" || val(d.RainMm) != "9" || len(d.Parts) != 3 {
 		t.Fatalf("ngày: %+v", d)
 	}
 	morning, afternoon := d.Parts[0], d.Parts[1]
-	if morning.RainMm != "0" || morning.Summary != "Nắng nhẹ" || morning.RainChancePct != 10 || morning.WindDir != "Đ" {
+	if val(morning.RainMm) != "0" || morning.Summary != "Nắng nhẹ" || val(morning.RainChancePct) != 10 || val(morning.WindDir) != "Đ" {
 		t.Errorf("buổi sáng: %+v", morning)
 	}
-	if afternoon.RainMm != "9" || afternoon.RainChancePct != 80 || afternoon.Summary != "Mưa dông" || afternoon.HumidityPct != 80 || afternoon.WindKmh != 10 {
+	if val(afternoon.RainMm) != "9" || val(afternoon.RainChancePct) != 80 || afternoon.Summary != "Mưa dông" || val(afternoon.HumidityPct) != 80 || val(afternoon.WindKmh) != 10 {
 		t.Errorf("buổi chiều: %+v", afternoon)
 	}
 
@@ -154,7 +161,7 @@ func TestOpenMeteoDayParts(t *testing.T) {
 func TestOpenMeteoErrors(t *testing.T) {
 	f := &fakeOpenMeteo{bodies: map[string]func(map[string]string) string{}}
 	p := f.start(t)
-	_, err := p.Month(context.Background(), testLoc, 2026, time.December, date(2026, 12, 9))
+	_, err := p.Forecast(context.Background(), testLoc, date(2026, 12, 9))
 	if err == nil || !strings.Contains(err.Error(), "out of allowed range") {
 		t.Errorf("lỗi của Open-Meteo phải kèm lý do: %v", err)
 	}
@@ -163,14 +170,15 @@ func TestOpenMeteoErrors(t *testing.T) {
 func TestOpenMeteoStatusError(t *testing.T) {
 	for _, code := range []int{http.StatusTooManyRequests, http.StatusBadGateway} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", "120")
 			w.WriteHeader(code)
 			_, _ = w.Write([]byte("<html>upstream</html>"))
 		}))
 		p := &OpenMeteoProvider{client: srv.Client(), forecastURL: srv.URL + "/forecast", archiveURL: srv.URL + "/archive"}
-		_, err := p.Month(context.Background(), testLoc, 2026, time.December, date(2026, 12, 9))
+		_, err := p.Forecast(context.Background(), testLoc, date(2026, 12, 9))
 		srv.Close()
 		var se *StatusError
-		if !errors.As(err, &se) || se.StatusCode != code || !strings.Contains(err.Error(), fmt.Sprintf("HTTP %d", code)) {
+		if !errors.As(err, &se) || se.StatusCode != code || se.RetryAfter != 2*time.Minute || !strings.Contains(err.Error(), fmt.Sprintf("HTTP %d", code)) {
 			t.Errorf("mã %d phải báo rõ mã HTTP: %v", code, err)
 		}
 	}
@@ -182,13 +190,68 @@ func TestCompassAndSummary(t *testing.T) {
 		want string
 	}{{0, "B"}, {44, "ĐB"}, {90, "Đ"}, {200, "N"}, {315, "TB"}, {350, "B"}} {
 		e, n := 10*sinDeg(c.deg), 10*cosDeg(c.deg)
-		if got := compass(e, n); got != c.want {
+		if got := val(compass(e, n)); got != c.want {
 			t.Errorf("compass(%v) = %q, muốn %q", c.deg, got, c.want)
 		}
 	}
-	if summaryOf(nil) != "Không rõ" || summaryOf(ptr(3)) != "Nhiều mây" || summaryOf(ptr(82)) != "Mưa rào to" {
+	if summaryOf(nil, false) != "Không rõ" || summaryOf(ptr(3), true) != "Nhiều mây" || summaryOf(ptr(82), true) != "Mưa rào to" {
 		t.Error("summaryOf sai")
 	}
+}
+
+// Số liệu thiếu phải là nil (app hiện "–"), không đổi thành 0; buổi tối trời quang không gọi là nắng; mưa 00–06h
+// tách riêng vì không thuộc buổi nào.
+func TestOpenMeteoDayMissingValuesAndNight(t *testing.T) {
+	body := func(map[string]string) string {
+		return `{"daily":{"time":["2026-06-01"],"precipitation_sum":[12.5],"weather_code":[0],"temperature_2m_max":[null],"temperature_2m_min":[0]},
+"hourly":{"time":["2026-06-01T00:00","2026-06-01T03:00","2026-06-01T06:00","2026-06-01T10:00","2026-06-01T20:00"],
+"precipitation":[7,4.5,8,null,0],"weather_code":[63,63,63,0,0],"temperature_2m":[24,24,24,null,0],"wind_speed_10m":[1,1,1,null,0],"wind_direction_10m":[0,0,0,null,0]}}`
+	}
+	f := &fakeOpenMeteo{bodies: map[string]func(map[string]string) string{"/archive": body}}
+	d, err := f.start(t).Day(context.Background(), testLoc, date(2026, 6, 1), date(2026, 12, 9))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.TempMaxC != nil || d.TempMinC == nil || *d.TempMinC != 0 {
+		t.Errorf("cao thiếu phải nil, thấp 0 độ thật phải giữ 0: %v %v", d.TempMaxC, d.TempMinC)
+	}
+	// 00:00 là mưa của giờ cuối hôm trước, không tính.
+	if val(d.RainMm) != "12.5" || val(d.RainNightMm) != "12.5" {
+		t.Errorf("mưa ngày %q, mưa đêm %q", val(d.RainMm), val(d.RainNightMm))
+	}
+	morning, evening := d.Parts[0], d.Parts[2]
+	if morning.TempC != nil || morning.RainMm != nil || morning.RainChancePct != nil || morning.WindKmh != nil || morning.WindDir != nil || morning.HumidityPct != nil {
+		t.Errorf("buổi sáng thiếu số liệu phải nil: %+v", morning)
+	}
+	if morning.Summary != "Nắng" || evening.Summary != "Trời quang" {
+		t.Errorf("trời quang: sáng %q, tối %q", morning.Summary, evening.Summary)
+	}
+	if evening.TempC == nil || val(evening.RainMm) != "0" || evening.WindKmh == nil || evening.WindDir != nil {
+		t.Errorf("số 0 thật phải giữ, lặng gió không có hướng: %+v", evening)
+	}
+}
+
+func TestConditionOf(t *testing.T) {
+	if conditionOf(nil) != api.WeatherConditionUnknown {
+		t.Error("thiếu mã phải là unknown")
+	}
+	for code, want := range map[int]api.WeatherCondition{
+		0: api.WeatherConditionClear, 3: api.WeatherConditionCloudy, 45: api.WeatherConditionFog, 61: api.WeatherConditionRain,
+		82: api.WeatherConditionRain, 95: api.WeatherConditionStorm, 99: api.WeatherConditionStorm, 100: api.WeatherConditionUnknown,
+	} {
+		if got := conditionOf(&code); got != want {
+			t.Errorf("conditionOf(%d) = %q, muốn %q", code, got, want)
+		}
+	}
+}
+
+// val đọc con trỏ; nil trả giá trị rỗng để so sánh gọn.
+func val[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
 }
 
 func sinDeg(d float64) float64 { return math.Sin(d * math.Pi / 180) }

@@ -7,7 +7,7 @@
  */
 
 /**
- * Dự báo hay số liệu đã đo
+ * Dự báo hay số liệu ngày đã qua
  */
 export type WeatherDayKind = typeof WeatherDayKind[keyof typeof WeatherDayKind];
 

@@ -33,7 +33,7 @@ func TestFetchGuardBackoffAfterFailure(t *testing.T) {
 	ctx := context.Background()
 	var calls atomic.Int32
 	upstream := errors.New("Open-Meteo trả HTTP 429")
-	failing := func() (MonthData, error) { calls.Add(1); return MonthData{}, upstream }
+	failing := func(context.Context) (ForecastData, error) { calls.Add(1); return ForecastData{}, upstream }
 
 	if _, err := guarded(ctx, g, "k", failing); !errors.Is(err, upstream) {
 		t.Fatalf("lần đầu phải trả lỗi của nguồn: %v", err)
@@ -51,8 +51,8 @@ func TestFetchGuardBackoffAfterFailure(t *testing.T) {
 	}
 
 	clock.add(2 * FailureBackoff)
-	want := MonthData{Source: "open-meteo"}
-	got, err := guarded(ctx, g, "k", func() (MonthData, error) { calls.Add(1); return want, nil })
+	want := ForecastData{Source: "open-meteo"}
+	got, err := guarded(ctx, g, "k", func(context.Context) (ForecastData, error) { calls.Add(1); return want, nil })
 	if err != nil || got.Source != want.Source || calls.Load() != 3 {
 		t.Fatalf("hết thời gian chờ phải gọi lại nguồn: %+v %v (%d lần)", got, err, calls.Load())
 	}
@@ -63,15 +63,72 @@ func TestFetchGuardBackoffAfterFailure(t *testing.T) {
 	}
 }
 
-func TestFetchGuardCanceledLeaderIsNotBackoff(t *testing.T) {
+// Người mở đầu tiên đóng app: lần lấy vẫn chạy tiếp, người đang chờ cùng số liệu nhận được kết quả.
+func TestFetchGuardCanceledLeaderKeepsWaiters(t *testing.T) {
 	g := newFetchGuard(time.Now)
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := guarded(ctx, g, "k", func() (DayData, error) { return DayData{}, ctx.Err() }); !errors.Is(err, context.Canceled) {
-		t.Fatalf("lỗi hủy: %v", err)
+	started, release := make(chan struct{}), make(chan struct{})
+	fetch := func(ctx context.Context) (DayData, error) {
+		close(started)
+		<-release
+		return DayData{Summary: "Mưa rào"}, ctx.Err()
 	}
-	if _, err := guarded(context.Background(), g, "k", func() (DayData, error) { return DayData{}, nil }); err != nil {
-		t.Fatalf("yêu cầu bị hủy không được tính là nguồn lỗi: %v", err)
+	leader, waiter := make(chan error, 1), make(chan error, 1)
+	go func() { _, err := guarded(ctx, g, "k", fetch); leader <- err }()
+	<-started
+	go func() {
+		d, err := guarded(context.Background(), g, "k", fetch)
+		if err == nil && d.Summary != "Mưa rào" {
+			err = errors.New("sai kết quả")
+		}
+		waiter <- err
+	}()
+	waitFor(t, func() bool { g.mu.Lock(); defer g.mu.Unlock(); return g.inflight["k"].waiters == 1 })
+	cancel()
+	if err := <-leader; !errors.Is(err, context.Canceled) {
+		t.Fatalf("người đóng app phải thoát ngay: %v", err)
+	}
+	close(release)
+	if err := <-waiter; err != nil {
+		t.Fatalf("người đang chờ phải nhận được kết quả: %v", err)
+	}
+}
+
+func TestFetchGuardRecoversPanic(t *testing.T) {
+	g := newFetchGuard(time.Now)
+	_, err := guarded(context.Background(), g, "k", func(context.Context) (DayData, error) { panic("lỗi thử") })
+	if !errors.Is(err, errFetchAborted) {
+		t.Fatalf("panic phải thành lỗi: %v", err)
+	}
+}
+
+// Quá hạn mức thì ngừng gọi nguồn cho mọi khóa, lâu theo loại hạn mức.
+func TestFetchGuardRateLimitBlocksAllKeys(t *testing.T) {
+	for _, c := range []struct {
+		err  *StatusError
+		want time.Duration
+	}{
+		{&StatusError{StatusCode: 429, Reason: "Minutely API request limit exceeded. Please try again in one minute."}, time.Minute},
+		{&StatusError{StatusCode: 429, Reason: "Daily API request limit exceeded. Please try again tomorrow."}, time.Hour},
+		{&StatusError{StatusCode: 429}, 5 * time.Minute},
+		{&StatusError{StatusCode: 429, RetryAfter: 10 * time.Minute}, 10 * time.Minute},
+		{&StatusError{StatusCode: 502}, 0},
+	} {
+		clock := &fakeClock{t: time.Date(2026, 12, 9, 1, 0, 0, 0, time.UTC)}
+		g := newFetchGuard(clock.now)
+		ctx := context.Background()
+		_, _ = guarded(ctx, g, "a", func(context.Context) (DayData, error) { return DayData{}, c.err })
+		ok := func(context.Context) (DayData, error) { return DayData{}, nil }
+		if c.want > 0 {
+			clock.add(c.want - time.Second)
+			if _, err := guarded(ctx, g, "b", ok); !errors.Is(err, errBackoff) {
+				t.Errorf("%v: khóa khác phải ngừng gọi: %v", c.err, err)
+			}
+			clock.add(time.Second)
+		}
+		if _, err := guarded(ctx, g, "b", ok); err != nil {
+			t.Errorf("%v: hết thời gian chờ phải gọi lại: %v", c.err, err)
+		}
 	}
 }
 
@@ -80,7 +137,7 @@ func TestFetchGuardDedupsConcurrentFetches(t *testing.T) {
 	const n = 8
 	var calls atomic.Int32
 	started, release := make(chan struct{}), make(chan struct{})
-	fetch := func() (DayData, error) {
+	fetch := func(context.Context) (DayData, error) {
 		if calls.Add(1) == 1 {
 			close(started)
 		}

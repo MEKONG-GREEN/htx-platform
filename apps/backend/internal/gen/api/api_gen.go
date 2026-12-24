@@ -1722,6 +1722,36 @@ func (e TaskTab) Valid() bool {
 	}
 }
 
+// Defines values for WeatherCondition.
+const (
+	WeatherConditionClear   WeatherCondition = "clear"
+	WeatherConditionCloudy  WeatherCondition = "cloudy"
+	WeatherConditionFog     WeatherCondition = "fog"
+	WeatherConditionRain    WeatherCondition = "rain"
+	WeatherConditionStorm   WeatherCondition = "storm"
+	WeatherConditionUnknown WeatherCondition = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the WeatherCondition enum.
+func (e WeatherCondition) Valid() bool {
+	switch e {
+	case WeatherConditionClear:
+		return true
+	case WeatherConditionCloudy:
+		return true
+	case WeatherConditionFog:
+		return true
+	case WeatherConditionRain:
+		return true
+	case WeatherConditionStorm:
+		return true
+	case WeatherConditionUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WeatherDayKind.
 const (
 	WeatherDayKindForecast WeatherDayKind = "forecast"
@@ -6368,37 +6398,43 @@ type Visibility struct {
 	Hidden bool `json:"hidden"`
 }
 
+// WeatherCondition Loại thời tiết để app chọn biểu tượng; unknown là nguồn không có mã thời tiết
+type WeatherCondition string
+
 // WeatherDay defines model for WeatherDay.
 type WeatherDay struct {
 	Date      openapi_types.Date `json:"date"`
 	FetchedAt time.Time          `json:"fetchedAt"`
 
-	// Kind Dự báo hay số liệu đã đo
+	// Kind Dự báo hay số liệu ngày đã qua
 	Kind         WeatherDayKind `json:"kind"`
 	LocationName string         `json:"locationName"`
 	Parts        []WeatherPart  `json:"parts"`
+	RainMm       *Quantity      `json:"rainMm"`
 
-	// RainMm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
-	RainMm Quantity `json:"rainMm"`
+	// RainNightMm Mưa 00–06h, có trong rainMm nhưng không thuộc buổi nào
+	RainNightMm *Quantity `json:"rainNightMm"`
 
 	// Source Nguồn số liệu (app ghi nguồn dưới lịch): mock là số liệu giả cho máy dev; open_meteo là Open-Meteo.com, giấy phép CC BY 4.0, gói miễn phí chỉ để thử nghiệm (G3-06)
 	Source   WeatherSource `json:"source"`
 	Stale    bool          `json:"stale"`
 	Summary  string        `json:"summary"`
-	TempMaxC int           `json:"tempMaxC"`
-	TempMinC int           `json:"tempMinC"`
+	TempMaxC *int          `json:"tempMaxC"`
+	TempMinC *int          `json:"tempMinC"`
 }
 
-// WeatherDayKind Dự báo hay số liệu đã đo
+// WeatherDayKind Dự báo hay số liệu ngày đã qua
 type WeatherDayKind string
 
 // WeatherForecastDay defines model for WeatherForecastDay.
 type WeatherForecastDay struct {
+	// Condition Loại thời tiết để app chọn biểu tượng; unknown là nguồn không có mã thời tiết
+	Condition     WeatherCondition   `json:"condition"`
 	Date          openapi_types.Date `json:"date"`
-	RainChancePct int                `json:"rainChancePct"`
+	RainChancePct *int               `json:"rainChancePct"`
 	Summary       string             `json:"summary"`
-	TempMaxC      int                `json:"tempMaxC"`
-	TempMinC      int                `json:"tempMinC"`
+	TempMaxC      *int               `json:"tempMaxC"`
+	TempMinC      *int               `json:"tempMinC"`
 }
 
 // WeatherMonth defines model for WeatherMonth.
@@ -6413,7 +6449,7 @@ type WeatherMonth struct {
 	LocationName string `json:"locationName"`
 	Month        int    `json:"month"`
 
-	// Observed Lượng mưa thực đo các ngày đã qua của tháng
+	// Observed Lượng mưa các ngày đã qua của tháng (Open-Meteo là số ước tính từ mô hình, không phải trạm đo)
 	Observed []WeatherObservedDay `json:"observed"`
 
 	// Source Nguồn số liệu (app ghi nguồn dưới lịch): mock là số liệu giả cho máy dev; open_meteo là Open-Meteo.com, giấy phép CC BY 4.0, gói miễn phí chỉ để thử nghiệm (G3-06)
@@ -6432,22 +6468,20 @@ type WeatherObservedDay struct {
 	RainMm Quantity `json:"rainMm"`
 }
 
-// WeatherPart defines model for WeatherPart.
+// WeatherPart Một buổi; chỉ số nguồn không có thì là null (app hiện "–"), không phải 0
 type WeatherPart struct {
-	HumidityPct int `json:"humidityPct"`
+	HumidityPct *int `json:"humidityPct"`
 
 	// Part Buổi: Sáng 06–12h, Chiều 12–18h, Tối 18–24h (FN-29 B3)
-	Part          DayPart `json:"part"`
-	RainChancePct int     `json:"rainChancePct"`
-
-	// RainMm Số không âm có tối đa 3 chữ số thập phân, dạng chuỗi (dấu chấm)
-	RainMm  Quantity `json:"rainMm"`
-	Summary string   `json:"summary"`
-	TempC   int      `json:"tempC"`
+	Part          DayPart   `json:"part"`
+	RainChancePct *int      `json:"rainChancePct"`
+	RainMm        *Quantity `json:"rainMm"`
+	Summary       string    `json:"summary"`
+	TempC         *int      `json:"tempC"`
 
 	// WindDir Hướng gió viết tắt tiếng Việt (Đ, ĐB, B…)
-	WindDir string `json:"windDir"`
-	WindKmh int    `json:"windKmh"`
+	WindDir *string `json:"windDir"`
+	WindKmh *int    `json:"windKmh"`
 }
 
 // WeatherSource Nguồn số liệu (app ghi nguồn dưới lịch): mock là số liệu giả cho máy dev; open_meteo là Open-Meteo.com, giấy phép CC BY 4.0, gói miễn phí chỉ để thử nghiệm (G3-06)
