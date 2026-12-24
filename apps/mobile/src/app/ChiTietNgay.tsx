@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { ApiClientError } from '@htx/api-client';
-import { formatDateTime, formatNumber, vi } from '@htx/shared';
+import { formatDateTime, vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { Icon } from '@/components/icons';
 import { PhotoHero, type ShadeStop } from '@/components/PhotoHero';
@@ -9,6 +9,7 @@ import { Badge } from '@/components/production';
 import { AppBar, Empty, fonts, LoadError, Loading, Screen } from '@/components/ui';
 import { useWeatherDay } from '@/hooks/usePlatform';
 import { dayTitle } from '@/logic/home';
+import { degText, hasNightRain, mmText, NO_VALUE, pctText, windText } from '@/logic/weather';
 import HERO from '../../assets/images/hero-home.jpg';
 
 /** Artboard ChiTietNgay (FN-29 B3): tổng quát, cao/thấp, tổng mưa; theo buổi Sáng, Chiều, Tối. */
@@ -49,12 +50,15 @@ export default function ChiTietNgay() {
           </View>
           <PhotoHero source={HERO} shade={SHADE_DAY} style={styles.hero}>
             <View style={styles.heroRow}>
-              <Text style={styles.big}>{d.tempMaxC}°</Text>
+              <Text style={styles.big}>{degText(d.tempMaxC)}</Text>
               <View style={styles.heroText}>
                 <Text style={styles.darkMain}>{d.summary}</Text>
                 <Text style={styles.darkSub}>
-                  {vi.weather.hiLoRain(d.tempMaxC, d.tempMinC, formatNumber(d.rainMm))}
+                  {vi.weather.hiLoRain(degText(d.tempMaxC), degText(d.tempMinC), mmText(d.rainMm))}
                 </Text>
+                {hasNightRain(d.rainNightMm) ? (
+                  <Text style={styles.darkSub}>{vi.weather.nightRain(mmText(d.rainNightMm))}</Text>
+                ) : null}
               </View>
             </View>
           </PhotoHero>
@@ -71,13 +75,16 @@ export default function ChiTietNgay() {
                   <Text style={styles.partTitle}>{vi.weather.parts[p.part]}</Text>
                   <Text style={styles.partSub}>{p.summary}</Text>
                 </View>
-                <Text style={styles.partTemp}>{p.tempC}°</Text>
+                <Text style={styles.partTemp}>{degText(p.tempC)}</Text>
               </View>
               <View style={styles.grid}>
-                <Cell k={vi.weather.rain} v={`${formatNumber(p.rainMm)} ${vi.weather.mm}`} />
-                <Cell k={vi.weather.chance} v={`${p.rainChancePct}%`} />
-                <Cell k={vi.weather.windLabel} v={`${p.windKmh} ${p.windDir}`} />
-                <Cell k={vi.weather.humidity} v={`${p.humidityPct}%`} />
+                <Cell
+                  k={vi.weather.rain}
+                  v={p.rainMm === null ? NO_VALUE : `${mmText(p.rainMm)} ${vi.weather.mm}`}
+                />
+                <Cell k={vi.weather.chance} v={pctText(p.rainChancePct)} />
+                <Cell k={vi.weather.windLabel} v={windText(p.windKmh, p.windDir)} />
+                <Cell k={vi.weather.humidity} v={pctText(p.humidityPct)} />
               </View>
             </View>
           ))}

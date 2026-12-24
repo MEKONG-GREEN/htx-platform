@@ -478,6 +478,7 @@ export * from './varietyList';
 export * from './verifyOtpRequest';
 export * from './verifyOtpResponse';
 export * from './visibility';
+export * from './weatherCondition';
 export * from './weatherDay';
 export * from './weatherDayKind';
 export * from './weatherDayParams';

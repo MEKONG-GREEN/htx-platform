@@ -72,7 +72,8 @@ func (s *service) Month(ctx context.Context, htxID uuid.UUID, year int, month ti
 		return api.WeatherMonth{}, err
 	}
 	today := s.today()
-	key := fmt.Sprintf("month:%04d-%02d@%s,%s", year, month, loc.Lat, loc.Lng)
+	// v2: bản lưu trước khi có condition và số liệu null (thiếu số từng lưu thành 0) thì bỏ, lấy lại.
+	key := fmt.Sprintf("month:v2:%04d-%02d@%s,%s", year, month, loc.Lat, loc.Lng)
 	data, at, stale, err := cached(ctx, s, htxID, key, today, func() (MonthData, error) {
 		if s.provider == nil {
 			return MonthData{}, errNoProvider
@@ -101,7 +102,7 @@ func (s *service) Day(ctx context.Context, htxID uuid.UUID, date time.Time) (api
 	if err != nil {
 		return api.WeatherDay{}, err
 	}
-	key := fmt.Sprintf("day:%s@%s,%s", date.Format(time.DateOnly), loc.Lat, loc.Lng)
+	key := fmt.Sprintf("day:v2:%s@%s,%s", date.Format(time.DateOnly), loc.Lat, loc.Lng)
 	d, at, stale, err := cached(ctx, s, htxID, key, today, func() (DayData, error) {
 		if s.provider == nil {
 			return DayData{}, errNoProvider
@@ -113,7 +114,7 @@ func (s *service) Day(ctx context.Context, htxID uuid.UUID, date time.Time) (api
 	}
 	return api.WeatherDay{
 		Date: dateOf(date), LocationName: name, Kind: d.Kind, Summary: d.Summary, TempMaxC: d.TempMaxC,
-		TempMinC: d.TempMinC, RainMm: d.RainMm, Parts: d.Parts, FetchedAt: at.UTC(), Stale: stale, Source: d.Source,
+		TempMinC: d.TempMinC, RainMm: d.RainMm, RainNightMm: d.RainNightMm, Parts: d.Parts, FetchedAt: at.UTC(), Stale: stale, Source: d.Source,
 	}, nil
 }
 

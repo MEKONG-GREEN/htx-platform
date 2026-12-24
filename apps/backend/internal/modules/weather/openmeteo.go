@@ -206,12 +206,16 @@ func (r omResponse) forecast(from, to time.Time) []api.WeatherForecastDay {
 			continue
 		}
 		out = append(out, api.WeatherForecastDay{
-			Date: dateOf(d), Summary: summaryOf(atInt(r.Daily.Code, i)), TempMaxC: round(at(r.Daily.TempMax, i)),
+			Date: dateOf(d), Condition: conditionOf(atInt(r.Daily.Code, i)), Summary: summaryOf(atInt(r.Daily.Code, i), false),
+			TempMaxC: round(at(r.Daily.TempMax, i)),
 			TempMinC: round(at(r.Daily.TempMin, i)), RainChancePct: round(at(r.Daily.ChanceMx, i)),
 		})
 	}
 	return out
 }
+
+// nightLo, nightHi là 00–06h: tính vào tổng mưa của ngày nhưng không thuộc buổi nào.
+const nightLo, nightHi = 0, 6
 
 // dayParts là ba buổi (FN-29 B3) theo giờ kết thúc, tính từ 00:00 của ngày: Sáng (6, 12], Chiều (12, 18], Tối (18, 24].
 var dayParts = []struct {
@@ -230,8 +234,8 @@ func (r omResponse) day(date, today time.Time) (DayData, error) {
 		return DayData{}, fmt.Errorf("weather: Open-Meteo không có số liệu ngày %s", date.Format(time.DateOnly))
 	}
 	out := DayData{
-		Kind: api.WeatherDayKindForecast, Summary: summaryOf(atInt(r.Daily.Code, i)), TempMaxC: round(at(r.Daily.TempMax, i)),
-		TempMinC: round(at(r.Daily.TempMin, i)), RainMm: mmStr(deref(at(r.Daily.Rain, i))), Source: api.WeatherSourceOpenMeteo,
+		Kind: api.WeatherDayKindForecast, Summary: summaryOf(atInt(r.Daily.Code, i), false), TempMaxC: round(at(r.Daily.TempMax, i)),
+		TempMinC: round(at(r.Daily.TempMin, i)), RainMm: mmPtr(at(r.Daily.Rain, i)), RainNightMm: r.rainBetween(date, nightLo, nightHi), Source: api.WeatherSourceOpenMeteo,
 	}
 	if date.Before(today) {
 		out.Kind = api.WeatherDayKindObserved
@@ -242,25 +246,43 @@ func (r omResponse) day(date, today time.Time) (DayData, error) {
 	return out, nil
 }
 
+// hourIn đổi giờ thứ i ra số giờ tính từ 00:00 của date; ok = false khi ngoài (lo, hi].
+func (r omResponse) hourIn(date time.Time, i, lo, hi int) bool {
+	t, err := time.Parse("2006-01-02T15:04", r.Hourly.Time[i])
+	if err != nil {
+		return false
+	}
+	hour := int(t.Sub(date) / time.Hour)
+	return hour > lo && hour <= hi
+}
+
+// rainBetween cộng mưa các giờ trong (lo, hi]; nil khi nguồn không có giờ nào.
+func (r omResponse) rainBetween(date time.Time, lo, hi int) *string {
+	var sum *float64
+	for i := range r.Hourly.Time {
+		if v := at(r.Hourly.Rain, i); v != nil && r.hourIn(date, i, lo, hi) {
+			total := deref(sum) + *v
+			sum = &total
+		}
+	}
+	return mmPtr(sum)
+}
+
 // part gộp các giờ của một buổi: mưa cộng dồn, khả năng mưa lấy cao nhất, nhiệt độ, gió, độ ẩm lấy trung bình,
-// trời lấy mã thời tiết nặng nhất.
+// trời lấy mã thời tiết nặng nhất. Chỉ số không có giờ nào thì nil.
 func (r omResponse) part(date time.Time, part api.DayPart, lo, hi int) api.WeatherPart {
-	var rain, chance float64
+	var chance *float64
 	var temp, wind, hum mean
 	var east, north float64
 	code := -1
 	h := r.Hourly
-	for i, s := range h.Time {
-		t, err := time.Parse("2006-01-02T15:04", s)
-		if err != nil {
+	for i := range h.Time {
+		if !r.hourIn(date, i, lo, hi) {
 			continue
 		}
-		hour := int(t.Sub(date) / time.Hour)
-		if hour <= lo || hour > hi {
-			continue
+		if v := at(h.Chance, i); v != nil && (chance == nil || *v > *chance) {
+			chance = v
 		}
-		rain += deref(at(h.Rain, i))
-		chance = math.Max(chance, deref(at(h.Chance, i)))
 		temp.add(at(h.Temp, i))
 		wind.add(at(h.Wind, i))
 		hum.add(at(h.Humidity, i))
@@ -278,8 +300,9 @@ func (r omResponse) part(date time.Time, part api.DayPart, lo, hi int) api.Weath
 		c = &code
 	}
 	return api.WeatherPart{
-		Part: part, Summary: summaryOf(c), TempC: temp.round(), RainMm: mmStr(rain), RainChancePct: round(&chance),
-		WindKmh: wind.round(), WindDir: compass(east, north), HumidityPct: hum.round(),
+		Part: part, Summary: summaryOf(c, part == api.DayPartEvening), TempC: temp.round(), RainMm: r.rainBetween(date, lo, hi),
+		RainChancePct: round(chance),
+		WindKmh:       wind.round(), WindDir: compass(east, north), HumidityPct: hum.round(),
 	}
 }
 
@@ -295,26 +318,54 @@ func (m *mean) add(v *float64) {
 	}
 }
 
-func (m mean) round() int {
+func (m mean) round() *int {
 	if m.n == 0 {
-		return 0
+		return nil
 	}
-	return int(math.Round(m.sum / float64(m.n)))
+	v := m.sum / float64(m.n)
+	return round(&v)
 }
 
 // compass đổi hướng gió trung bình (cộng vector) ra 8 hướng viết tắt tiếng Việt; hướng là phía gió thổi đến
-// (quy ước khí tượng, như Open-Meteo).
-func compass(east, north float64) string {
+// (quy ước khí tượng, như Open-Meteo). Lặng gió hoặc không có số liệu thì nil.
+func compass(east, north float64) *string {
+	if math.Hypot(east, north) < 1e-6 {
+		return nil
+	}
 	deg := math.Mod(math.Atan2(east, north)*180/math.Pi+360, 360)
-	return mockWinds[int(math.Round(deg/45))%len(mockWinds)]
+	return &mockWinds[int(math.Round(deg/45))%len(mockWinds)]
 }
 
-// summaryOf đổi mã thời tiết WMO ra chữ tiếng Việt ngắn.
-func summaryOf(code *int) string {
+// conditionOf đổi mã thời tiết WMO ra loại để app chọn biểu tượng.
+func conditionOf(code *int) api.WeatherCondition {
+	if code == nil {
+		return api.WeatherConditionUnknown
+	}
+	switch c := *code; {
+	case c == 0 || c == 1:
+		return api.WeatherConditionClear
+	case c == 2 || c == 3:
+		return api.WeatherConditionCloudy
+	case c == 45 || c == 48:
+		return api.WeatherConditionFog
+	case c >= 51 && c <= 86:
+		return api.WeatherConditionRain
+	case c >= 95 && c <= 99:
+		return api.WeatherConditionStorm
+	}
+	return api.WeatherConditionUnknown
+}
+
+// summaryOf đổi mã thời tiết WMO ra chữ tiếng Việt ngắn; night là buổi tối, trời quang không gọi là nắng.
+func summaryOf(code *int, night bool) string {
 	if code == nil {
 		return "Không rõ"
 	}
 	switch c := *code; {
+	case night && c == 0:
+		return "Trời quang"
+	case night && c == 1:
+		return "Ít mây"
 	case c == 0:
 		return "Nắng"
 	case c == 1:
@@ -354,11 +405,22 @@ func mmStr(v float64) string {
 	return tenthsStr(uint64(math.Round(math.Max(v, 0) * 10)))
 }
 
-func round(v *float64) int {
+// mmPtr là mmStr cho số có thể thiếu.
+func mmPtr(v *float64) *string {
 	if v == nil {
-		return 0
+		return nil
 	}
-	return int(math.Round(*v))
+	s := mmStr(*v)
+	return &s
+}
+
+// round làm tròn số nguyên; nguồn không có số liệu thì nil, không đổi thành 0.
+func round(v *float64) *int {
+	if v == nil {
+		return nil
+	}
+	n := int(math.Round(*v))
+	return &n
 }
 
 func deref(v *float64) float64 {
