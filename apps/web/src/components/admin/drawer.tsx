@@ -36,7 +36,7 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="absolute top-0 right-0 bottom-0 z-20 flex w-[620px] flex-col bg-surface shadow-xl outline-none"
+        className="absolute top-0 right-0 bottom-0 z-20 flex w-[620px] max-w-full flex-col bg-surface shadow-xl outline-none"
       >
         <div className="flex h-[72px] flex-none items-center gap-3 border-b border-divider px-6">
           <div className="flex flex-1 flex-col leading-tight">

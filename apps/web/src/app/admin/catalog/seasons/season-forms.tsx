@@ -72,7 +72,7 @@ export function NewYearForm({
           );
         })}
         {err.seasons ? (
-          <p className="col-span-2 text-xs font-semibold text-danger">{err.seasons}</p>
+          <p className="md:col-span-2 text-xs font-semibold text-danger">{err.seasons}</p>
         ) : null}
       </FormGrid>
       <DrawerFooter cancelHref={cancelHref} saveLabel={t.saveNew} pending={pending} />

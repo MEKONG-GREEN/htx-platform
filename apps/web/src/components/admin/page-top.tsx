@@ -29,9 +29,9 @@ export async function PageTop({
   const items = Array.isArray(crumb) ? crumb : [crumb];
   const user = parseSessionUser((await cookies()).get(USER_COOKIE)?.value);
   return (
-    <header className="flex h-[72px] flex-none items-center gap-4 border-b border-divider bg-surface px-7">
-      <div className="flex flex-1 flex-col leading-tight">
-        <nav aria-label={vi.admin.breadcrumb} className="text-xs text-text-muted">
+    <header className="flex h-[72px] flex-none items-center gap-4 border-b border-divider bg-surface px-7 max-md:gap-2 max-md:px-4">
+      <div className="flex min-w-0 flex-1 flex-col leading-tight">
+        <nav aria-label={vi.admin.breadcrumb} className="truncate text-xs text-text-muted">
           {items.map(toLink).map(({ label, href }) => (
             <span key={label}>
               {href ? (
@@ -46,7 +46,7 @@ export async function PageTop({
           ))}
           <span aria-current="page">{title}</span>
         </nav>
-        <b className="text-xl tracking-tight">{title}</b>
+        <b className="truncate text-xl tracking-tight max-md:text-lg">{title}</b>
       </div>
       <UserMenu user={user} />
     </header>

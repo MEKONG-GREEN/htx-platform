@@ -106,6 +106,7 @@ export const vi = {
     breadcrumb: 'Đường dẫn',
     company: 'Mekong Green',
     navCatalog: 'Danh mục dùng chung',
+    menu: 'Menu',
     navManage: 'Tổ chức',
     navHtx: 'Hợp tác xã',
     navAccounts: 'Tài khoản',

@@ -6,7 +6,11 @@ import { ToastAutoClose } from './toast-auto-close';
 export type { Crumb } from './page-top';
 
 export function Content({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-7 py-[22px]">{children}</div>;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-7 py-[22px] max-md:px-4">
+      {children}
+    </div>
+  );
 }
 
 /** Hàng công cụ: tìm, tab, nút thêm. */
@@ -50,7 +54,7 @@ export function SearchBox({
 }) {
   return (
     <form
-      className="flex h-10 w-60 items-center rounded-md border-[1.5px] border-border bg-surface px-3"
+      className="flex h-10 w-60 items-center max-md:w-full rounded-md border-[1.5px] border-border bg-surface px-3"
       role="search"
     >
       {Object.entries(keep).map(([k, v]) =>
@@ -75,10 +79,19 @@ const TONE: Record<Tone, string> = {
   err: 'bg-danger-soft text-danger',
 };
 
-export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+export function Badge({
+  tone,
+  wrap,
+  children,
+}: {
+  tone: Tone;
+  /** Nhãn dài trong cột hẹp: xuống dòng thay vì đè sang cột bên. */
+  wrap?: boolean;
+  children: ReactNode;
+}) {
   return (
     <span
-      className={`inline-flex h-6 items-center rounded-sm px-2 text-xs font-bold whitespace-nowrap ${TONE[tone]}`}
+      className={`inline-flex items-center rounded-sm px-2 text-xs font-bold ${wrap ? 'min-h-6 py-1' : 'h-6 whitespace-nowrap'} ${TONE[tone]}`}
     >
       {children}
     </span>
@@ -99,18 +112,23 @@ export function Table({
 }) {
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-lg bg-surface shadow-sm">
-      <div
-        className="grid items-center border-b border-divider bg-surface-alt"
-        style={{ gridTemplateColumns: template }}
-      >
-        {cols.map((c) => (
-          <div key={c} className="adm-th">
-            {c}
+      {/* Màn hẹp: bảng giữ bề ngang đọc được và cuộn ngang trong khung, cột không bị bóp. */}
+      <div className="max-md:overflow-x-auto">
+        <div className="max-md:min-w-[760px]">
+          <div
+            className="grid items-center border-b border-divider bg-surface-alt"
+            style={{ gridTemplateColumns: template }}
+          >
+            {cols.map((c) => (
+              <div key={c} className="adm-th">
+                {c}
+              </div>
+            ))}
+            <div className="adm-th" />
           </div>
-        ))}
-        <div className="adm-th" />
+          <div role="table">{children}</div>
+        </div>
       </div>
-      <div role="table">{children}</div>
       {footer}
     </div>
   );
@@ -228,7 +246,7 @@ export function Toast({
   return (
     <div
       role={error ? 'alert' : 'status'}
-      className={`absolute top-[88px] right-7 z-30 flex w-[400px] flex-col gap-1.5 rounded-lg border-l-4 bg-surface px-4 py-3.5 shadow-lg ${error ? 'border-danger' : 'border-primary'}`}
+      className={`absolute top-[88px] right-7 z-30 flex w-[400px] max-w-[calc(100vw-2rem)] flex-col max-md:top-[152px] max-md:right-4 gap-1.5 rounded-lg border-l-4 bg-surface px-4 py-3.5 shadow-lg ${error ? 'border-danger' : 'border-primary'}`}
     >
       {error ? null : <ToastAutoClose closeHref={closeHref} />}
       <div className="flex items-start gap-2">

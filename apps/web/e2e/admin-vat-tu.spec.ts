@@ -58,4 +58,22 @@ test.describe.serial('Web Admin: đổi nhóm trên form vật tư', () => {
     await expect(input(page, 'name')).toHaveValue(name);
     await expect(input(page, 'unit')).toHaveValue(unit);
   });
+
+  test('thêm vật tư trùng tên, nhóm, đơn vị với dòng đã có thì báo ở ô tên, không lưu', async () => {
+    await page.goto(LIST);
+    await page.getByRole('link', { name: vi.admin.edit, exact: true }).first().click();
+    await expect(page.getByRole('dialog', { name: t.title2 })).toBeVisible();
+    const name = await input(page, 'name').inputValue();
+    const unit = await input(page, 'unit').inputValue();
+    const group = await page.locator('#material input[name="group"]:checked').inputValue();
+
+    await page.goto(`${LIST}?new=1`);
+    await pickGroup(page, group as keyof typeof vi.catalog.materialGroup);
+    await input(page, 'name').fill(name.toUpperCase());
+    await input(page, 'unit').fill(unit);
+    await page.locator('button[form="material"], #material button[type="submit"]').first().click();
+
+    await expect(page.locator('#material')).toContainText('đã có trong nhóm này');
+    await expect(input(page, 'name')).toHaveValue(name.toUpperCase());
+  });
 });

@@ -41,7 +41,7 @@ export default async function WebTongQuan() {
             },
           ]}
         />
-        <div className="grid min-h-0 flex-1 grid-cols-[1.4fr_1fr] gap-3.5">
+        <div className="grid min-h-0 flex-1 grid-cols-[1.4fr_1fr] gap-3.5 max-md:grid-cols-1">
           <Panel title={t.sowingTitle(season)}>
             <Bars rows={d.sowing.map((s) => ({ key: s.htxId, name: s.htxName, pct: s.pct }))} />
           </Panel>

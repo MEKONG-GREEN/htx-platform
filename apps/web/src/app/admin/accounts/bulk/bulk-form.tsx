@@ -136,7 +136,7 @@ function CheckResult({
   const label = pending ? t.creating : check.valid === 0 ? t.noneValid : t.create(check.valid);
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-3 max-md:grid-cols-1">
         <Stat label={t.statTotal} value={check.total} />
         <Stat label={t.statValid} value={check.valid} tone="ok" />
         <Stat label={t.statError} value={bad} tone="err" />
