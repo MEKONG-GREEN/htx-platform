@@ -66,6 +66,12 @@ bash infra/deploy/demo/smtp-config.sh --test ban@ten-mien   # gửi email thử 
 
 Script không in mật khẩu SMTP, sao lưu `.env` trước khi sửa và chỉ bật lại dịch vụ `api`. Dùng cổng 587 (STARTTLS); cổng 465 chưa được API hỗ trợ. Không đặt `SMTP_HOST=localhost`: api chạy trong container. Tên miền trong `SMTP_FROM` cần SPF, DKIM, DMARC theo hướng dẫn của nhà cung cấp email để thư không vào mục thư rác.
 
+## Thời tiết (Open-Meteo)
+
+Máy demo dùng Open-Meteo.com gói miễn phí (`WEATHER_PROVIDER=openmeteo`): chỉ cho mục đích phi thương mại, dưới 10.000 lượt/ngày. Image chạy `APP_ENV=production` vốn chặn gói này; `docker-compose.yml` của máy demo mở riêng bằng `WEATHER_ALLOW_NONCOMMERCIAL=true`. Không chép biến này sang production thật: khi bắt đầu dùng thương mại phải mua gói trả phí hoặc đổi nguồn (G3-06).
+
+Container `api` cần ra được `api.open-meteo.com` và `archive-api.open-meteo.com` (cổng 443), và HTX phải có vị trí trụ sở. Muốn tắt thì đặt `WEATHER_PROVIDER=` (để trống) trong `.env` rồi bật lại `api`.
+
 ## Kho ảnh (MinIO)
 
 Ảnh nhật ký, ảnh việc, ảnh cân, ảnh hóa đơn và chữ ký hợp đồng nằm trong volume `minio-data`, bucket `htx-photos` (tự tạo lúc bật, riêng tư). App và trình duyệt tải ảnh qua `https://<tên miền>/htx-photos/...` bằng link ký sẵn có hạn của API; MinIO không mở cổng và tắt trang quản trị. `Host` nằm trong chữ ký nên nginx phải giữ nguyên `Host` như cấu hình dưới, không thì mọi link trả 403 `SignatureDoesNotMatch`.

@@ -9,6 +9,7 @@ import { OutboxFailed } from '@/components/OutboxFailed';
 import { PhotoHero, SHADE_HOME } from '@/components/PhotoHero';
 import { fonts, LoadError, Loading } from '@/components/ui';
 import { useHome, useWeatherDay } from '@/hooks/usePlatform';
+import { degText, maxRainChance } from '@/logic/weather';
 import { useMyTasks, useTasks } from '@/hooks/useTask';
 import { dayTitle, homeTiles, isoDay, moduleAccess, type Tile } from '@/logic/home';
 import { taskBadge, taskRow } from '@/logic/task';
@@ -234,7 +235,7 @@ function Weather() {
   );
   const d = day.data;
   const part = d ? (d.parts[hour < 12 ? 0 : hour < 18 ? 1 : 2] ?? d.parts[0]) : undefined;
-  const chance = d ? Math.max(0, ...d.parts.map((p) => p.rainChancePct)) : 0;
+  const chance = d ? maxRainChance(d.parts) : null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -243,14 +244,15 @@ function Weather() {
     >
       {d && part ? (
         <>
-          <Text style={styles.temp}>{part.tempC}°</Text>
+          <Text style={styles.temp}>{degText(part.tempC)}</Text>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroWeatherMain}>
-              {d.summary} · {vi.home.rainChance(chance)}
+              {d.summary}
+              {chance === null ? null : ` · ${vi.home.rainChance(chance)}`}
             </Text>
             <Text style={styles.heroWeatherSub}>
-              {vi.home.tempHiLo(d.tempMaxC, d.tempMinC)} ·{' '}
-              {vi.home.wind(part.windKmh, part.windDir)}
+              {vi.home.tempHiLo(degText(d.tempMaxC), degText(d.tempMinC))}
+              {part.windKmh === null ? null : ` · ${vi.home.wind(part.windKmh, part.windDir)}`}
             </Text>
           </View>
         </>

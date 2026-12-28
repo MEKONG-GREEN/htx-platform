@@ -7,10 +7,11 @@ import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Icon, type IconName } from '@/components/icons';
 import { AppBar, Empty, fonts, GhostButton, LoadError, Loading, Screen } from '@/components/ui';
 import { useHome, useWeatherMonth } from '@/hooks/usePlatform';
+import { degText, pctText, WEATHER_ICON } from '@/logic/weather';
 import { lunarMonthsOf, monthGrid, shiftMonth } from '@/logic/calendar';
 import { isoDay, vnDate } from '@/logic/home';
 
-/** Artboard LichThoiTiet (FN-29 B1–B2): lịch tháng có âm lịch, mưa thực đo; dải dự báo 7 ngày tới. */
+/** Artboard LichThoiTiet (FN-29 B1–B2): lịch tháng có âm lịch, mưa ước tính; dải dự báo 7 ngày tới. */
 export default function LichThoiTiet() {
   const now = new Date();
   const today = vnDate(now);
@@ -137,6 +138,7 @@ export default function LichThoiTiet() {
                 <Pressable
                   key={f.date}
                   accessibilityRole="button"
+                  accessibilityLabel={`${f.date} ${f.summary}`}
                   onPress={() => openDay(f.date)}
                   style={styles.fc}
                 >
@@ -144,9 +146,16 @@ export default function LichThoiTiet() {
                     style={styles.fcDate}
                   >{`${f.date.slice(8, 10)}/${f.date.slice(5, 7)}`}</Text>
                   <Text style={styles.fcLunar}>{`${l.day}/${l.month}`}</Text>
-                  <Icon name="rain" size={26} strokeWidth={1.6} color={color.secondary} />
-                  <Text style={styles.fcTemp}>{`${f.tempMaxC}°/${f.tempMinC}°`}</Text>
-                  <Text style={styles.fcRain}>{`${f.rainChancePct}%`}</Text>
+                  <Icon
+                    name={WEATHER_ICON[f.condition]}
+                    size={26}
+                    strokeWidth={1.6}
+                    color={color.secondary}
+                  />
+                  <Text
+                    style={styles.fcTemp}
+                  >{`${degText(f.tempMaxC)}/${degText(f.tempMinC)}`}</Text>
+                  <Text style={styles.fcRain}>{pctText(f.rainChancePct)}</Text>
                 </Pressable>
               );
             })}

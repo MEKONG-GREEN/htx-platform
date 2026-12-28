@@ -5137,7 +5137,7 @@ export const getWeatherMonthUrl = (params: WeatherMonthParams,) => {
 }
 
 /**
- * Quyền: thành viên của HTX; HTX chưa có vị trí trụ sở (FN-29 điều kiện) thì 422 HQ_LOCATION_REQUIRED. Lượng mưa thực đo từng ngày của tháng và dự báo 7 ngày tới (B1, B2). Không lấy được từ nhà cung cấp thì trả bản gần nhất kèm thời điểm, stale = true (ngoại lệ); chưa từng lấy được thì 503 WEATHER_UNAVAILABLE.
+ * Quyền: thành viên của HTX; HTX chưa có vị trí trụ sở (FN-29 điều kiện) thì 422 HQ_LOCATION_REQUIRED. Lượng mưa từng ngày đã qua của tháng và dự báo 7 ngày tới (B1, B2). Không lấy được từ nhà cung cấp thì trả bản gần nhất kèm thời điểm, stale = true (ngoại lệ); chưa từng lấy được thì 503 WEATHER_UNAVAILABLE.
  */
 export const weatherMonth = async (params: WeatherMonthParams, options?: Parameters<typeof htxFetch>[1]): Promise<weatherMonthResponse> => {
 
