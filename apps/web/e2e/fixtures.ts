@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { vi } from '@htx/shared';
 
 /** Địa chỉ API và Mailpit của máy dev; đổi bằng biến môi trường khi chạy nơi khác. */
 const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4000';
@@ -69,4 +70,13 @@ export async function createTempAccount(request: APIRequestContext): Promise<Tem
   const created = (await res.json()) as { password: string | null; emailSent: boolean };
   const tempPassword = created.password ?? (await tempPasswordFromMail(request, email));
   return { ...account, tempPassword };
+}
+
+/** Đăng nhập trang Admin bằng tài khoản Admin mẫu. */
+export async function loginAsAdmin(page: Page): Promise<void> {
+  await page.goto('/admin/login');
+  await page.getByLabel(vi.auth.phone).fill(ADMIN_PHONE);
+  await page.getByLabel(vi.auth.password, { exact: true }).fill(ADMIN_PASSWORD);
+  await page.getByRole('button', { name: vi.auth.submit }).click();
+  await expect(page).toHaveURL('/admin/overview');
 }

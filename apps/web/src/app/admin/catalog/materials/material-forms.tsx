@@ -69,6 +69,8 @@ export function MaterialForm({
   // Đổi quy cách (Bao 20kg sang Bao 25kg) thì số kg cũ không còn đúng: xóa ô để Admin nhập lại.
   const unitChanged = !!value && unitKey(value.unit) !== unitKey(unit);
   const [group, setGroup] = useState<string>(value?.group ?? 'fertilizer');
+  // Thêm mới mà đổi nhóm là nhập vật tư khác: xóa trắng các ô. Khi sửa thì giữ, đổi nhóm là để chữa nhóm chọn sai.
+  const entry = value ? 'saved' : group;
   const err = state.errors ?? {};
   return (
     <>
@@ -79,7 +81,13 @@ export function MaterialForm({
         <Strip grey={!!value}>{value ? t.last : t.hint}</Strip>
         <FormGrid>
           <Field label={t.name} required wide error={err.name} htmlFor="name">
-            <Input name="name" defaultValue={value?.name} placeholder={t.namePh} bad={!!err.name} />
+            <Input
+              key={entry}
+              name="name"
+              defaultValue={value?.name}
+              placeholder={t.namePh}
+              bad={!!err.name}
+            />
           </Field>
           <Field label={t.group} required wide error={err.group} hint={t.groupHint}>
             <Chips
@@ -92,6 +100,7 @@ export function MaterialForm({
           </Field>
           <Field label={t.unit} required error={err.unit} htmlFor="unit">
             <Input
+              key={entry}
               name="unit"
               defaultValue={value?.unit}
               placeholder={t.unitPh}
@@ -107,7 +116,7 @@ export function MaterialForm({
               htmlFor="kgPerUnit"
             >
               <Input
-                key={unitChanged ? 'new-unit' : 'saved-unit'}
+                key={unitChanged ? 'new-unit' : entry}
                 name="kgPerUnit"
                 inputMode="decimal"
                 defaultValue={unitChanged ? undefined : value?.kgPerUnit?.replace('.', ',')}
@@ -119,6 +128,7 @@ export function MaterialForm({
           ) : null}
           <Field label={t.price} error={err.referencePrice} htmlFor="referencePrice">
             <MoneyInput
+              key={entry}
               name="referencePrice"
               defaultValue={value?.referencePrice}
               unit={t.priceUnit}
@@ -127,6 +137,7 @@ export function MaterialForm({
           </Field>
           <Field label={t.minStock} error={err.minStock} htmlFor="minStock">
             <Input
+              key={entry}
               name="minStock"
               inputMode="decimal"
               defaultValue={value?.minStock?.replace('.', ',')}
