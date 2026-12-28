@@ -677,7 +677,8 @@ export const vi = {
       unitPh: 'Ví dụ: Bao 50 kg',
       kgPerUnit: 'Số kg mỗi đơn vị',
       kgPerUnitPh: 'Ví dụ: 50',
-      kgPerUnitHint: 'Bao 50 kg thì nhập 50, để báo cáo cộng ra kg. Đơn vị là kg thì để trống.',
+      kgPerUnitHint:
+        'Bao 50 kg thì nhập 50, để báo cáo cộng ra kg. Đơn vị là kg thì để trống. Đổi số này không tính lại nhật ký đã ghi.',
       kgUnit: 'kg',
       unitKg: (unit: string, kg: string) => `${unit} (${kg} kg)`,
       price: 'Giá tham khảo',

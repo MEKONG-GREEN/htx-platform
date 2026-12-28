@@ -341,11 +341,45 @@ WHERE id = $1`, mid, v.name, string(v.group), v.unit, v.price, v.minStock, v.kgP
 			return err
 		}
 		if before == nil {
+			if err := recordKg(ctx, tx, nil, out, now); err != nil {
+				return err
+			}
 			return audit(ctx, tx, actor, "material.create", "material", mid, nil, out, now)
+		}
+		if err := recordKg(ctx, tx, before, out, now); err != nil {
+			return err
 		}
 		return audit(ctx, tx, actor, "material.update", "material", mid, *before, out, now)
 	})
 	return out, err
+}
+
+// recordKg ghi mốc mới của số kg mỗi đơn vị khi số đó hoặc đơn vị tính đổi, để báo cáo giữ số cũ cho nhật ký đã ghi.
+func recordKg(ctx context.Context, tx pgx.Tx, before *api.Material, after api.Material, now time.Time) error {
+	if before == nil && after.KgPerUnit == nil {
+		return nil
+	}
+	if before != nil && before.Unit == after.Unit && sameKg(before.KgPerUnit, after.KgPerUnit) {
+		return nil
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return fmt.Errorf("catalog: tạo id: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+INSERT INTO material_kg_history (id, material_id, unit, kg_per_unit, effective_from) VALUES ($1, $2, $3, $4::numeric, $5)`,
+		id, after.Id, after.Unit, after.KgPerUnit, now); err != nil {
+		return fmt.Errorf("catalog: lưu lịch sử số kg mỗi đơn vị: %w", err)
+	}
+	return nil
+}
+
+// sameKg so hai số đọc từ cùng một cột nên cùng cách viết.
+func sameKg(a, b *api.Quantity) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func (r *repository) listMaterials(ctx context.Context, f MaterialFilter, pg, size int) (api.MaterialList, error) {

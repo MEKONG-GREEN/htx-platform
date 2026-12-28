@@ -631,8 +631,8 @@ func TestYieldMechanizationStraw(t *testing.T) {
 	}
 }
 
-// Phân ghi theo bao: đổi ra kg theo số kg mỗi đơn vị ở danh mục; chưa khai, hoặc danh mục đã đổi quy cách, thì nêu tên
-// chứ không cộng thiếu âm thầm.
+// Phân ghi theo bao: đổi ra kg theo số kg mỗi đơn vị ở danh mục; đơn vị chưa khai số kg thì nêu tên chứ không cộng thiếu
+// âm thầm.
 func TestMaterialKgPerUnit(t *testing.T) {
 	e := setup(t)
 	e.data()
@@ -658,18 +658,72 @@ func TestMaterialKgPerUnit(t *testing.T) {
 			t.Fatalf("phân trên 1 ha cả HTX: %s, chưa đổi %v; cần %s, %v", got, yr.Unconverted, wantPerHa, unconverted)
 		}
 	}
+	save := func(id uuid.UUID, name, unit, perUnit string) {
+		t.Helper()
+		e.ok(write(http.MethodPut, "/v1/admin/catalog/materials/"+id.String(), e.admin, htxA, api.MaterialInput{Name: name,
+			Group: api.MaterialGroupFertilizer, Unit: unit, KgPerUnit: &perUnit}), http.StatusOK, nil)
+	}
 	// Kế hoạch 15 ha.
 	check("10", "0.667", "Kali thử (Bao 20kg)", "NPK thử (Bao 20kg)")
-	e.exec(`UPDATE material SET kg_per_unit = 20 WHERE id = $1`, npk)
+	save(npk, "NPK thử", "Bao 20kg", "20")
 	check("250", "16.667", "Kali thử (Bao 20kg)")
-	e.exec(`UPDATE material SET kg_per_unit = 20 WHERE id = $1`, kali)
+	save(kali, "Kali thử", "Bao 20kg", "20")
 	check("750", "50")
 	// Danh mục chỉ sửa cách viết đơn vị: vẫn là một quy cách.
-	e.exec(`UPDATE material SET unit = 'bao 20 kg' WHERE id = $1`, kali)
+	save(kali, "Kali thử", "bao 20 kg", "20")
 	check("750", "50")
-	// Danh mục đổi sang bao 25 kg: dòng nhật ký cũ ghi "Bao 20kg" không nhân 25.
-	e.exec(`UPDATE material SET unit = 'Bao 25kg', kg_per_unit = 25 WHERE id = $1`, kali)
-	check("250", "16.667", "Kali thử (Bao 20kg)")
+	// Danh mục đổi sang bao 25 kg: dòng nhật ký cũ ghi "Bao 20kg" vẫn nhân 20.
+	save(kali, "Kali thử", "Bao 25kg", "25")
+	check("750", "50")
+}
+
+// Đổi số kg mỗi đơn vị (bao 50 kg sang 40 kg) không tính lại phần đã ghi: nhật ký giữ số đang áp dụng lúc xác nhận, chỉ
+// phần ghi sau khi đổi mới theo số mới. Khai lần đầu thì tính cho cả nhật ký đã ghi, vì trước đó chưa có số nào.
+func TestMaterialKgKeepsPastRecords(t *testing.T) {
+	e := setup(t)
+	plan2 := e.data()
+	oldStep, newStep := e.firstStep(e.plan.Plan.Id), e.firstStep(plan2.Plan.Id)
+	start := *e.clock
+	record := func(step, material uuid.UUID, unit, qty string, at time.Time) {
+		t.Helper()
+		e.exec(`UPDATE diary_step SET status = 'confirmed', done_on = '2026-12-02', confirmed_at = $2, confirmed_by = $3 WHERE id = $1`,
+			step, at, managerA)
+		e.exec(`INSERT INTO diary_material (step_id, htx_id, material_id, material_name, unit, qty) VALUES ($1, $2, $3, 'NPK thử', $4, $5::numeric)`,
+			step, htxA, material, unit, qty)
+	}
+	in := api.MaterialInput{Name: "NPK thử", Group: api.MaterialGroupFertilizer, Unit: "Bao"}
+	var m api.Material
+	e.ok(write(http.MethodPost, "/v1/admin/catalog/materials", e.admin, htxA, in), http.StatusCreated, &m)
+	setKg := func(after time.Duration, unit, kg string) {
+		t.Helper()
+		*e.clock = start.Add(after)
+		in.Unit, in.KgPerUnit = unit, &kg
+		e.ok(write(http.MethodPut, "/v1/admin/catalog/materials/"+m.Id.String(), e.admin, htxA, in), http.StatusOK, nil)
+	}
+	check := func(when, want string) {
+		t.Helper()
+		var ss api.SeasonStatsReport
+		e.report("/v1/reports/season-stats", &ss)
+		if ss.FertilizerKg != want || len(ss.Unconverted) != 0 {
+			t.Fatalf("%s: %s kg, chưa đổi %v; cần %s kg", when, ss.FertilizerKg, ss.Unconverted, want)
+		}
+	}
+
+	record(oldStep, m.Id, "Bao", "10", start)
+	setKg(time.Hour, "Bao", "50")
+	check("khai lần đầu", "500")
+	setKg(2*time.Hour, "Bao", "40")
+	check("đổi sang 40 kg", "500")
+	record(newStep, m.Id, "Bao", "10", start.Add(3*time.Hour))
+	check("ghi thêm sau khi đổi", "900")
+	setKg(4*time.Hour, "Bao", "30")
+	check("đổi lần nữa", "900")
+	setKg(5*time.Hour, "Bao 25kg", "25")
+	check("đổi cả đơn vị tính", "900")
+	*e.clock = start.Add(6 * time.Hour)
+	in.KgPerUnit, in.ClearKgPerUnit = nil, ptr(true)
+	e.ok(write(http.MethodPut, "/v1/admin/catalog/materials/"+m.Id.String(), e.admin, htxA, in), http.StatusOK, nil)
+	check("xóa số kg", "900")
 }
 
 func (e *env) contract(qty string) api.Contract {

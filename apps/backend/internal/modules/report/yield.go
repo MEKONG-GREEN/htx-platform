@@ -49,9 +49,9 @@ type kgUse struct {
 }
 
 // kgMaterials đọc giống, phân ghi trong nhật ký của mỗi kế hoạch, đổi ra kg (FN-15 BR-03). Đơn vị kg tính nguyên; đơn vị
-// khác nhân số kg mỗi đơn vị khai ở danh mục. Đơn vị lúc ghi khác đơn vị đang khai (danh mục đã đổi quy cách, ví dụ Bao
-// 20kg sang Bao 25kg) thì coi là chưa đổi được, không nhân nhầm quy cách mới; khác chữ hoa, dấu cách
-// (Bao 20 kg) vẫn là một đơn vị.
+// khác nhân số kg mỗi đơn vị áp dụng lúc bước được xác nhận, nên đổi số ở danh mục không tính lại vụ đã ghi. Lúc đó chưa
+// khai thì lấy số khai đầu tiên sau đó. Chỉ dùng số khai cho đúng đơn vị đã ghi (Bao 20kg không nhân số của Bao 25kg);
+// khác chữ hoa, dấu cách (Bao 20 kg) vẫn là một đơn vị. Đơn vị chưa từng khai thì coi là chưa đổi được.
 func (s *service) kgMaterials(ctx context.Context, htxID uuid.UUID, ids []uuid.UUID) (kgUse, error) {
 	out := kgUse{Seed: map[uuid.UUID]*big.Rat{}, Fert: map[uuid.UUID]*big.Rat{}, Unconverted: []string{}}
 	if len(ids) == 0 {
@@ -62,7 +62,15 @@ SELECT u.plan_id, u.material_group, u.material_name, u.unit, sum(u.qty * u.kg)::
 FROM (
   SELECT ds.plan_id, m.material_group, dm.material_name, dm.unit, dm.qty,
          CASE WHEN lower(btrim(dm.unit)) = 'kg' THEN 1
-              WHEN replace(lower(dm.unit), ' ', '') = replace(lower(m.unit), ' ', '') THEN m.kg_per_unit END AS kg
+              ELSE coalesce(
+                (SELECT h.kg_per_unit FROM material_kg_history h
+                 WHERE h.material_id = dm.material_id AND h.effective_from <= ds.confirmed_at
+                   AND replace(lower(h.unit), ' ', '') = replace(lower(dm.unit), ' ', '')
+                 ORDER BY h.effective_from DESC, h.id DESC LIMIT 1),
+                (SELECT h.kg_per_unit FROM material_kg_history h
+                 WHERE h.material_id = dm.material_id AND h.effective_from > ds.confirmed_at AND h.kg_per_unit IS NOT NULL
+                   AND replace(lower(h.unit), ' ', '') = replace(lower(dm.unit), ' ', '')
+                 ORDER BY h.effective_from, h.id LIMIT 1)) END AS kg
   FROM diary_material dm
   JOIN diary_step ds ON ds.id = dm.step_id AND ds.htx_id = dm.htx_id
   JOIN material m ON m.id = dm.material_id
