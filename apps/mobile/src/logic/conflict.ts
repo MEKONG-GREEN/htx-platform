@@ -1,5 +1,6 @@
 import { ApiClientError, type EditedByOther } from '@htx/api-client';
 import { formatDateTime, vi } from '@htx/shared';
+import { isNetworkError } from './network';
 
 /**
  * Loại bản ghi app biết báo xung đột. Khai dạng Record để thêm loại mới trong openapi.yaml mà quên ở đây thì
@@ -80,7 +81,7 @@ export function writeErrorText(err: unknown): string {
     const field = firstFieldMessage(err);
     return field ? `${err.message}: ${field}` : err.message;
   }
-  // fetch ném TypeError khi mất mạng, câu tiếng Anh của hệ thống ("Network request failed") không hiện cho người dùng.
-  if (err instanceof TypeError) return vi.form.offline;
+  // Mất mạng: câu tiếng Anh của hệ thống ("Network request failed") không hiện cho người dùng.
+  if (isNetworkError(err)) return vi.form.offline;
   return err instanceof Error ? err.message : String(err);
 }

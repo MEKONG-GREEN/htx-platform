@@ -76,9 +76,13 @@ export async function htxFetch<T>(url: string, options: RequestInit = {}): Promi
   // Response không phải JSON (file Excel mẫu) trả nguyên Blob.
   const type = res.headers.get('Content-Type') ?? '';
   if (res.ok && type !== '' && !type.includes('json')) {
-    return { data: await res.blob(), status: res.status, headers: res.headers } as T;
+    return {
+      data: await readBody(() => res.blob()),
+      status: res.status,
+      headers: res.headers,
+    } as T;
   }
-  const text = await res.text();
+  const text = await readBody(() => res.text());
   const parsed = parseJson(text);
 
   if (!res.ok) {
@@ -96,6 +100,18 @@ export async function htxFetch<T>(url: string, options: RequestInit = {}): Promi
     throw new ApiClientError(res.status, GENERIC_ERROR_CODE, 'Invalid JSON in API response');
   }
   return { data: parsed.value, status: res.status, headers: res.headers } as T;
+}
+
+/**
+ * Đọc thân response. Mạng đứt giữa chừng thì ném TypeError như fetch chuẩn: fetch của Expo ném lỗi thô của hệ điều hành,
+ * nơi gọi không nhận ra là mất mạng.
+ */
+async function readBody<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (cause) {
+    throw new TypeError('Network request failed', { cause });
+  }
 }
 
 type ParsedBody = { ok: true; value: unknown } | { ok: false };

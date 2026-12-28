@@ -40,7 +40,7 @@ export default function DSPhieuNhap() {
       <SearchBox value={q} onChangeText={setQ} placeholder={vi.receipt.search} />
       <FilterChips<Tab> options={tabs} value={tab} onChange={setTab} />
       {list.isPending ? <Loading /> : null}
-      {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
+      {list.isError ? <LoadError error={list.error} onRetry={() => void list.refetch()} /> : null}
       {list.data?.items.length === 0 ? <Empty text={vi.receipt.empty} /> : null}
       {items.length > 0 ? (
         <ListCard>

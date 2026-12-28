@@ -48,6 +48,7 @@ const responses: Record<string, unknown> = {
     modules: [
       { module: 'diary', enabled: true, level: 'edit' },
       { module: 'sales', enabled: true, level: 'edit' },
+      { module: 'inventory', enabled: true, level: 'edit' },
     ],
   },
   '/v1/catalog/crop-groups': { items: [{ code: 'rice' }] },
@@ -61,6 +62,10 @@ const responses: Record<string, unknown> = {
   '/v1/sales/contracts': { items: [], counts: {} },
   '/v1/sales/collection-options': { members: [{ staffId: 'n1' }], strawReady: true },
   '/v1/sales/collections': { items: [ticket], counts: { all: 1 } },
+  '/v1/inventory': { warehouseName: 'Kho A', items: [] },
+  '/v1/inventory/suppliers': { items: [{ id: 'n1' }] },
+  '/v1/inventory/receipts': { items: [] },
+  '/v1/inventory/issues': { items: [] },
   '/v1/sales/weigh-batches/b1': { id: 'b1', status: 'draft', samples: [] },
 };
 
@@ -131,6 +136,11 @@ describe('mở lại app khi mất mạng sau khi đứng ở trang chủ chờ 
     await expect(open(r.collectionOptionsRead())).resolves.toMatchObject({ strawReady: true });
     await expect(open(r.collectionRead('t1'))).resolves.toMatchObject({ id: 't1' });
     await expect(open(r.weighBatchRead('b1'))).resolves.toMatchObject({ id: 'b1' });
+    // Kho: TonVatTu > DSPhieuNhap, DSPhieuXuat, PhieuNhap.
+    await expect(open(r.stockRead())).resolves.toMatchObject({ warehouseName: 'Kho A' });
+    await expect(open(r.suppliersRead())).resolves.toEqual([{ id: 'n1' }]);
+    await expect(open(r.receiptsRead('', null))).resolves.toMatchObject({ items: [] });
+    await expect(open(r.issuesRead('', null))).resolves.toMatchObject({ items: [] });
   });
 
   it('tải trước hỏng giữa chừng không làm mất bản mới của lần đọc trên màn', async () => {

@@ -40,7 +40,7 @@ export default function TonVatTu() {
   const q = useStock();
   const [editing, setEditing] = useState<StockItem | null>(null);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const o = q.data;
   const write = canWrite(home.data?.modules, 'inventory');
   const stocktakeSub = o.draftStocktakeId

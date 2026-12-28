@@ -12,7 +12,11 @@ import {
   diarySteps,
   harvestOverview,
   harvestPlans,
+  inventoryOverview,
+  inventorySuppliers,
+  issueList,
   meHome,
+  receiptList,
   weighGet,
   type CollectionList,
   type CollectionStatus,
@@ -22,7 +26,9 @@ import {
   type DiarySeasonList,
   type DiaryStepDetail,
   type DiaryStepList,
+  type IssuePurpose,
   type PlanSummary,
+  type ReceiptTab,
 } from '@htx/api-client';
 import {
   filterCollections,
@@ -196,4 +202,26 @@ export const collectionOptionsRead = () => ({
 export const weighBatchRead = (id: string) => ({
   key: ['sales', 'weigh', id],
   load: async (signal: AbortSignal) => (await weighGet(id, { signal })).data,
+});
+
+export const stockRead = () => ({
+  key: ['inventory', 'overview'],
+  load: async (signal: AbortSignal) => (await inventoryOverview({ signal })).data,
+});
+
+export const suppliersRead = () => ({
+  key: ['inventory', 'suppliers'],
+  load: async (signal: AbortSignal) => (await inventorySuppliers(undefined, { signal })).data.items,
+});
+
+export const receiptsRead = (q: string, source: ReceiptTab | null) => ({
+  key: ['inventory', 'receipts', q, source],
+  load: async (signal: AbortSignal) =>
+    (await receiptList({ ...listParams(q, null), ...(source ? { source } : {}) }, { signal })).data,
+});
+
+export const issuesRead = (q: string, purpose: IssuePurpose | null) => ({
+  key: ['inventory', 'issues', q, purpose],
+  load: async (signal: AbortSignal) =>
+    (await issueList({ ...listParams(q, null), ...(purpose ? { purpose } : {}) }, { signal })).data,
 });

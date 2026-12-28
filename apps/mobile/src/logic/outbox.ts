@@ -1,5 +1,6 @@
 import { ApiClientError } from '@htx/api-client';
 import { vi, type ErrorCode } from '@htx/shared';
+import { isNetworkError } from './network';
 import { RequestTimeoutError } from './timeout';
 
 /**
@@ -56,7 +57,7 @@ export const isPermanentError = (err: unknown): err is ApiClientError =>
   (err.code === NO_STORAGE || isPermanentStatus(err.status));
 
 /**
- * Loại lỗi khi gửi: mất mạng thật (fetch ném TypeError), máy chủ đang xử lý lần gửi trước (busy), kho ảnh của máy chủ
+ * Loại lỗi khi gửi: mất mạng thật (isNetworkError), máy chủ đang xử lý lần gửi trước (busy), kho ảnh của máy chủ
  * hỏng (storage), API trả mã HTTP, hoặc lỗi khác không rõ.
  */
 export type OutboxFailure =
@@ -72,7 +73,7 @@ export function classifyFailure(err: unknown): OutboxFailure {
   if (err instanceof ApiClientError && err.code === NO_STORAGE) return { kind: 'storage' };
   if (err instanceof ApiClientError) return { kind: 'http', status: err.status };
   if (err instanceof RequestTimeoutError) return { kind: 'timeout' };
-  if (err instanceof TypeError) return { kind: 'offline' };
+  if (isNetworkError(err)) return { kind: 'offline' };
   return { kind: 'unknown' };
 }
 

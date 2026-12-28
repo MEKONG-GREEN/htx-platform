@@ -24,8 +24,12 @@ import {
   harvestPlansRead,
   harvestRead,
   homeRead,
+  issuesRead,
   machineTypesRead,
   materialsRead,
+  receiptsRead,
+  stockRead,
+  suppliersRead,
   weighBatchRead,
   type Read,
 } from './reads';
@@ -33,8 +37,8 @@ import {
 const plan = (id: string, over: Partial<PlanSummary> = {}) =>
   ({ id, kind: 'crop', cropGroup: 'rice', status: 'running', ...over }) as PlanSummary;
 
-const home = (levels: { diary?: string; sales?: string }) => ({
-  modules: (['diary', 'sales'] as const).map((module) => ({
+const home = (levels: { diary?: string; sales?: string; inventory?: string }) => ({
+  modules: (['diary', 'sales', 'inventory'] as const).map((module) => ({
     module,
     enabled: true,
     level: levels[module] ?? 'none',
@@ -60,7 +64,7 @@ function server(data: Record<string, unknown>, fail: Record<string, unknown> = {
 const k = (read: { key: readonly unknown[] }) => JSON.stringify(read.key);
 
 const full = {
-  [k(homeRead())]: home({ diary: 'edit', sales: 'edit' }),
+  [k(homeRead())]: home({ diary: 'edit', sales: 'edit', inventory: 'edit' }),
   [k(diarySeasonsRead(null))]: { items: [{ season: { seasonId: 'v1' } }] },
   [k(diaryPlansRead('v1'))]: [
     plan('p1'),
@@ -94,6 +98,10 @@ describe('runPrefetch', () => {
           collectionOptionsRead(),
           collectionsRead('', null),
           weighBatchRead('b1'),
+          stockRead(),
+          suppliersRead(),
+          receiptsRead('', null),
+          issuesRead('', null),
         ].map(k),
       ),
     );
@@ -111,6 +119,23 @@ describe('runPrefetch', () => {
     await runPrefetch({ get: s.get, keepGoing: () => true });
     expect(s.keys.some((x) => x.includes('diary') || x.includes('harvest'))).toBe(false);
     expect(s.keys).toContain(k(collectionsRead('', null)));
+  });
+
+  it('chỉ có quyền kho: tải tồn kho, danh mục vật tư, phiếu, nhà cung cấp', async () => {
+    const s = server({ ...full, [k(homeRead())]: home({ inventory: 'edit' }) });
+    await expect(runPrefetch({ get: s.get, keepGoing: () => true })).resolves.toBe('done');
+    expect(new Set(s.keys)).toEqual(
+      new Set(
+        [
+          homeRead(),
+          materialsRead(),
+          stockRead(),
+          suppliersRead(),
+          receiptsRead('', null),
+          issuesRead('', null),
+        ].map(k),
+      ),
+    );
   });
 
   it('mất mạng giữa chừng: dừng, báo chưa xong', async () => {

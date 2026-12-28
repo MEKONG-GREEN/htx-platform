@@ -1,16 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  catalogListMaterials,
   inventoryConsumption,
-  inventoryOverview,
   inventoryPlanOptions,
   inventoryStaffDebt,
   inventoryStaffOptions,
-  inventorySuppliers,
   issueGet,
-  issueList,
   receiptGet,
-  receiptList,
   stocktakeGet,
   type CancelInput,
   type DebtKind,
@@ -30,8 +25,9 @@ import {
 import { vi } from '@htx/shared';
 import { failedItems, flush, submit, type WriteInput } from '@/lib/outbox';
 import { receiptOwner, uploadPending } from '@/lib/photos';
-import { cached } from '@/lib/readCache';
+import { offlineQuery } from '@/lib/readCache';
 import { photoIdOf } from '@/logic/outboxRefs';
+import { issuesRead, materialsRead, receiptsRead, stockRead, suppliersRead } from '@/logic/reads';
 import { htx } from './useProduction';
 
 /**
@@ -39,27 +35,16 @@ import { htx } from './useProduction';
  * vì máy chủ kiểm tồn trong transaction (G5-17), vẫn đi qua outbox với Idempotency-Key (id phiếu tạo trên máy).
  */
 
-export const useStock = () =>
-  useQuery({
-    queryKey: ['inventory', 'overview'],
-    queryFn: () => cached(['inventory', 'overview'], async () => (await inventoryOverview()).data),
-  });
+export const useStock = () => useQuery(offlineQuery(stockRead()));
 
 /** Vật tư đang hiện trong danh mục (chọn ở dòng phiếu). */
 export const useStockMaterials = () =>
   useQuery({
-    queryKey: ['inventory', 'materials'],
-    queryFn: () =>
-      cached(['inventory', 'materials'], async () =>
-        (await catalogListMaterials()).data.items.filter((m) => !m.hidden),
-      ),
+    ...offlineQuery(materialsRead()),
+    select: (items) => items.filter((m) => !m.hidden),
   });
 
-export const useSuppliers = () =>
-  useQuery({
-    queryKey: ['inventory', 'suppliers'],
-    queryFn: async () => (await inventorySuppliers()).data.items,
-  });
+export const useSuppliers = () => useQuery(offlineQuery(suppliersRead()));
 
 export const useStaffOptions = () =>
   useQuery({
@@ -82,21 +67,7 @@ export const useConsumption = (planId: string | null) =>
   });
 
 export const useReceipts = (q: string, source: ReceiptTab | null) =>
-  useQuery({
-    queryKey: ['inventory', 'receipts', q, source],
-    queryFn: () =>
-      cached(
-        ['inventory', 'receipts', q, source],
-        async () =>
-          (
-            await receiptList({
-              pageSize: 100,
-              ...(q.trim() ? { q: q.trim() } : {}),
-              ...(source ? { source } : {}),
-            })
-          ).data,
-      ),
-  });
+  useQuery(offlineQuery(receiptsRead(q, source)));
 
 export const useReceipt = (id: string | undefined) =>
   useQuery({
@@ -106,21 +77,7 @@ export const useReceipt = (id: string | undefined) =>
   });
 
 export const useIssues = (q: string, purpose: IssuePurpose | null) =>
-  useQuery({
-    queryKey: ['inventory', 'issues', q, purpose],
-    queryFn: () =>
-      cached(
-        ['inventory', 'issues', q, purpose],
-        async () =>
-          (
-            await issueList({
-              pageSize: 100,
-              ...(q.trim() ? { q: q.trim() } : {}),
-              ...(purpose ? { purpose } : {}),
-            })
-          ).data,
-      ),
-  });
+  useQuery(offlineQuery(issuesRead(q, purpose)));
 
 export const useIssue = (id: string | undefined) =>
   useQuery({

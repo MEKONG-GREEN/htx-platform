@@ -189,6 +189,21 @@ describe('thao tác và ảnh ghi trong một giao dịch', () => {
   });
 });
 
+describe('mất mạng lâu', () => {
+  it('thử lại nhiều lần vẫn nằm trong hàng chờ, có mạng là tự gửi', async () => {
+    const app = await startApp();
+    // fetch của Expo báo mất mạng bằng Error thường, không phải TypeError.
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('fetch failed: ConnectException')));
+    await expect(app.submit(confirmOp())).resolves.toEqual({ status: 'queued', reason: 'offline' });
+    for (let i = 0; i < 25; i++) await app.flush();
+    await expect(app.failedItems()).resolves.toEqual([]);
+
+    serve();
+    await expect(app.flush()).resolves.toEqual({ sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+  });
+});
+
 describe('đổi tài khoản trên cùng máy', () => {
   it('người sau không thấy, không gửi thao tác và ảnh của người trước', async () => {
     reply = () => 'offline';

@@ -19,8 +19,12 @@ import {
   harvestRead,
   hasMachineTypes,
   homeRead,
+  issuesRead,
   machineTypesRead,
   materialsRead,
+  receiptsRead,
+  stockRead,
+  suppliersRead,
   weighBatchRead,
   type Read,
 } from './reads';
@@ -106,7 +110,7 @@ async function inPool<T>(items: readonly T[], run: (item: T) => Promise<unknown>
 
 /**
  * Tải sẵn dữ liệu để vào được trang chủ và các form nhập khi mất mạng, kể cả màn chưa từng mở: trang chủ, danh mục, nhật
- * ký, sản lượng, thu gom, lô cân Nháp. Chỉ tải module người dùng có quyền. Một mục lỗi thì bỏ qua, tải tiếp mục khác.
+ * ký, sản lượng, thu gom, lô cân Nháp, kho vật tư (tồn, danh sách phiếu, form phiếu nhập). Chỉ tải module người dùng có quyền. Một mục lỗi thì bỏ qua, tải tiếp mục khác.
  */
 export async function runPrefetch(deps: PrefetchDeps): Promise<PrefetchResult> {
   let failures = 0;
@@ -132,8 +136,13 @@ export async function runPrefetch(deps: PrefetchDeps): Promise<PrefetchResult> {
   try {
     const home = await get(homeRead());
     if (!home) return 'partial';
-    if (canOpen(home, 'diary')) await prefetchDiary(get);
+    const diary = canOpen(home, 'diary');
+    const inventory = canOpen(home, 'inventory');
+    // Danh mục vật tư dùng ở cả nhật ký và phiếu kho: tải một lần.
+    if (diary || inventory) await get(materialsRead());
+    if (diary) await prefetchDiary(get);
     if (canOpen(home, 'sales')) await prefetchSales(get);
+    if (inventory) await prefetchInventory(get);
     return partial ? 'partial' : 'done';
   } catch (err) {
     if (err instanceof PrefetchStopped) return err.result;
@@ -153,10 +162,11 @@ function failureKind(err: unknown): 'stop' | 'busy' | 'fail' | 'skip' {
 
 type Get = <T>(read: Read<T>) => Promise<T | undefined>;
 
-const canOpen = (home: HomeInfo, module: 'diary' | 'sales') => moduleAccess(home, module) === 'ok';
+const canOpen = (home: HomeInfo, module: 'diary' | 'sales' | 'inventory') =>
+  moduleAccess(home, module) === 'ok';
 
 async function prefetchDiary(get: Get): Promise<void> {
-  await inPool([cropGroupsRead(), materialsRead()] as Read<unknown>[], get);
+  await get(cropGroupsRead());
   const seasons = (await get(diarySeasonsRead(null)))?.items ?? [];
   const bySeason: PlanSummary[][] = [];
   await inPool(seasons, async (s) => {
@@ -173,4 +183,9 @@ async function prefetchSales(get: Get): Promise<void> {
   await inPool([contractsRead('', null), collectionOptionsRead()] as Read<unknown>[], get);
   const list = await get(collectionsRead('', null));
   await inPool(draftBatchIds(list?.items ?? []), (id) => get(weighBatchRead(id)));
+}
+
+async function prefetchInventory(get: Get): Promise<void> {
+  const reads = [stockRead(), suppliersRead(), receiptsRead('', null), issuesRead('', null)];
+  await inPool(reads as Read<unknown>[], get);
 }

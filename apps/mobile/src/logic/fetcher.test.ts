@@ -9,6 +9,28 @@ function stubFetch(body: string, init: ResponseInit) {
   );
 }
 
+describe('htxFetch: mất mạng giữa lúc nhận phản hồi', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['application/json', 'application/vnd.ms-excel'])(
+    'thân %s đứt giữa chừng: TypeError như lỗi mạng khác, giữ lỗi gốc',
+    async (type) => {
+      configureApiClient({ baseUrl: 'http://api.test' });
+      // Trên Android, thân đứt giữa chừng là Error thường của hệ thống.
+      const cause = new Error('java.net.SocketException: Software caused connection abort');
+      const body = new ReadableStream({ start: (c) => c.error(cause) });
+      vi.stubGlobal('fetch', () =>
+        Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': type } })),
+      );
+      const err: unknown = await htxFetch('/v1/x').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(TypeError);
+      expect((err as TypeError).cause).toBe(cause);
+    },
+  );
+});
+
 describe('htxFetch: thân response không phải JSON', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
