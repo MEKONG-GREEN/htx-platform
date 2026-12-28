@@ -43,7 +43,7 @@ export async function createLink(_prev: FormState, form: FormData): Promise<Form
   redirect(href(LIST, { tab: 'active', done: 'created', did: id }));
 }
 
-/** WebDuyetLienKet: Duyệt (bớt loại dữ liệu, đặt thời hạn) hoặc Từ chối có lý do (FN-27 B3, BR-04). */
+/** WebDuyetLienKet: duyệt các loại cho xem, đặt thời hạn; không cho loại nào thì từ chối có lý do (FN-27 B3, BR-04). */
 export async function decideLink(_prev: FormState, form: FormData): Promise<FormState> {
   const id = field(form, 'id') ?? '';
   const decision: LinkDecision = field(form, 'decision') === 'reject' ? 'reject' : 'approve';

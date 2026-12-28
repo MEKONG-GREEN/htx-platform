@@ -8,6 +8,7 @@ export * from './adminData.js';
 export * from './session.js';
 export * from './clientIp.js';
 export * from './password.js';
+export * from './link.js';
 export * from './i18n/vi.js';
 export * from './schemas/auth.js';
 export * from './schemas/staff.js';

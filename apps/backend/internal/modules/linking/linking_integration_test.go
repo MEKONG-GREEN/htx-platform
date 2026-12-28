@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -444,6 +445,48 @@ func TestRequestConsentApprove(t *testing.T) {
 	e.ok(get("/v1/links", e.mB, htxB), http.StatusOK, &list)
 	if list.Counts.Active != 1 || list.Items[0].Outgoing || list.Items[0].Actions.View {
 		t.Fatalf("HTX có dữ liệu thấy liên kết = %+v", list)
+	}
+}
+
+// Xin 4 loại, một bên chỉ cho 2: hai loại được cho vẫn đi tiếp và xem được, hai loại kia bị chặn.
+func TestPartialApproval(t *testing.T) {
+	four := types(api.LinkDataTypePlanCalendar, api.LinkDataTypeDiary, api.LinkDataTypeYield, api.LinkDataTypeMaterialPrice)
+	two := types(api.LinkDataTypePlanCalendar, api.LinkDataTypeYield)
+	for name, tc := range map[string]struct{ owner, admin []api.LinkDataType }{
+		"HTX có dữ liệu chỉ cho 2": {owner: two, admin: two},
+		"Admin chỉ cho 2":          {owner: four, admin: two},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := setup(t)
+			l := e.request(e.mA, htxA, htxB, 3, four...)
+			var agreed api.Link
+			e.ok(write(http.MethodPost, "/v1/links/"+l.Id.String()+"/decision", e.mB, htxB,
+				api.LinkDecisionInput{Decision: api.LinkDecisionApprove, DataTypes: &tc.owner}), http.StatusOK, &agreed)
+			if agreed.Status != api.LinkStatusPendingAdmin || !slices.Equal(agreed.DataTypes, tc.owner) || !slices.Equal(agreed.RequestedTypes, four) {
+				t.Fatalf("HTX kia duyệt = %+v", agreed)
+			}
+			var approved api.Link
+			e.ok(admin(http.MethodPost, "/v1/admin/links/"+l.Id.String()+"/decision", e.admin,
+				api.LinkDecisionInput{Decision: api.LinkDecisionApprove, DataTypes: &tc.admin}), http.StatusOK, &approved)
+			if approved.Status != api.LinkStatusActive || !slices.Equal(approved.DataTypes, two) || !slices.Equal(approved.RequestedTypes, four) {
+				t.Fatalf("Admin duyệt = %+v", approved)
+			}
+			for _, u := range []uuid.UUID{managerA, managerB} {
+				var body string
+				if err := e.pool.QueryRow(context.Background(), `
+SELECT body FROM notification WHERE user_id = $1 AND type = $2 ORDER BY created_at DESC LIMIT 1`,
+					u, string(api.NotificationTypeLinkResult)).Scan(&body); err != nil || !strings.HasSuffix(body, ". Không cho xem: Nhật ký sản xuất, Giá vật tư") {
+					t.Fatalf("thông báo kết quả = %q, %v", body, err)
+				}
+			}
+			for _, typ := range four {
+				if slices.Contains(two, typ) {
+					e.ok(get(viewPath(l.Id, typ), e.mA, htxA), http.StatusOK, nil)
+					continue
+				}
+				e.fail(get(viewPath(l.Id, typ), e.mA, htxA), http.StatusForbidden, shared.CodeForbidden)
+			}
+		})
 	}
 }
 
