@@ -55,6 +55,19 @@ const PhotoContentType = "image/jpeg"
 // MaxPhotoBytes là cỡ ảnh tối đa: app thu ảnh về cạnh dài 1600 px trước khi tải (thường dưới 1 MiB).
 const MaxPhotoBytes = 5 << 20
 
+// discardSuffix là đuôi khóa cho ảnh gửi lại sau khi đã lên kho; không nơi nào đọc tệp này.
+const discardSuffix = ".discard"
+
+// UploadKey trả khóa để ký link tải ảnh lên. Ảnh đã lên kho là minh chứng (nhật ký, cân mẫu, trang truy xuất) nên không
+// cấp link ghi vào tệp đang dùng nữa. App mất phản hồi của lần báo "đã tải xong" sẽ xin link lại: vẫn cho tải, vào khóa bỏ
+// đi, để hàng chờ trên máy chạy hết thay vì kẹt vì lỗi.
+func UploadKey(key string, uploaded bool) string {
+	if uploaded {
+		return key + discardSuffix
+	}
+	return key
+}
+
 // PresignPut trả link PUT ảnh lên key, hết hạn sau ttl. Header Content-Type được ký vào link: gửi kiểu khác thì kho từ
 // chối. Link PUT không giới hạn được cỡ tệp; Exists kiểm cỡ và kiểu khi app báo đã tải xong.
 func (s *S3) PresignPut(ctx context.Context, key string, ttl time.Duration) (string, error) {

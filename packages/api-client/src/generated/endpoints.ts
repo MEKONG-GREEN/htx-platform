@@ -8853,7 +8853,7 @@ export const getTaskPhotoUploadUrlUrl = (id: string,) => {
 }
 
 /**
- * Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.
+ * Quyền: người dùng của HTX đã bật module Công việc; chỉ người đã khai báo ảnh, người khác nhận FORBIDDEN. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.
  */
 export const taskPhotoUploadUrl = async (id: string,
     reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskPhotoUploadUrlResponse> => {
@@ -8888,7 +8888,7 @@ export const getTaskPhotoUploadedUrl = (id: string,) => {
 }
 
 /**
- * Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Báo ảnh đã lên kho (server kiểm tệp).
+ * Quyền: người dùng của HTX đã bật module Công việc; chỉ người đã khai báo ảnh, người khác nhận FORBIDDEN. Báo ảnh đã lên kho (server kiểm tệp).
  */
 export const taskPhotoUploaded = async (id: string,
     reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskPhotoUploadedResponse> => {

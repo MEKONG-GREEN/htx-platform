@@ -14,6 +14,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/catalog"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/storage"
 )
 
 // FN-15 Nhật ký sản xuất.
@@ -566,7 +567,7 @@ func (s *service) PhotoUploadURL(ctx context.Context, htxID, id uuid.UUID) (api.
 	if s.store == nil {
 		return api.PhotoUpload{}, apperr.New(shared.CodePhotoStorageUnavailable)
 	}
-	u, err := s.store.PresignPut(ctx, r.key, urlTTL)
+	u, err := s.store.PresignPut(ctx, storage.UploadKey(r.key, r.Uploaded), urlTTL)
 	if err != nil {
 		return api.PhotoUpload{}, apperr.New(shared.CodePhotoStorageUnavailable).Wrap(err)
 	}

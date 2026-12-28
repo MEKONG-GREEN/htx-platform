@@ -453,6 +453,12 @@ func TestReceipt(t *testing.T) {
 	if !ph.Uploaded || ph.Url == nil {
 		t.Errorf("ảnh hóa đơn: %+v", ph)
 	}
+	// Xin link lại sau khi đã lên kho: không ghi đè tệp đang dùng.
+	stored := up.UploadUrl
+	e.ok(write(http.MethodPost, "/v1/inventory/receipt-photos/"+photo.String()+"/upload-url", e.mA, htxA, nil), http.StatusOK, &up)
+	if up.UploadUrl == stored || !up.Photo.Uploaded {
+		t.Errorf("link ghi đè ảnh đã lên kho: %+v", up)
+	}
 	for i := 0; i < 4; i++ {
 		e.ok(write(http.MethodPost, "/v1/inventory/receipts/"+r.Id.String()+"/photos", e.mA, htxA, api.PhotoInput{Id: uuid.Must(uuid.NewV7())}), http.StatusCreated, nil)
 	}

@@ -5001,7 +5001,7 @@ paths:
     post:
       operationId: Task_photoUploadUrl
       tags: [task]
-      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; chỉ người đã khai báo ảnh, người khác nhận FORBIDDEN. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.'
       security:
         - bearer: []
       parameters:
@@ -5024,7 +5024,7 @@ paths:
     post:
       operationId: Task_photoUploaded
       tags: [task]
-      description: 'Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Báo ảnh đã lên kho (server kiểm tệp).'
+      description: 'Quyền: người dùng của HTX đã bật module Công việc; chỉ người đã khai báo ảnh, người khác nhận FORBIDDEN. Báo ảnh đã lên kho (server kiểm tệp).'
       security:
         - bearer: []
       parameters:
