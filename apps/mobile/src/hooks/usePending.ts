@@ -1,5 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CollectionStatus, DiaryStepDetail, DiaryStepList } from '@htx/api-client';
+import type {
+  CollectionStatus,
+  DiaryStepDetail,
+  DiaryStepList,
+  IssuePurpose,
+  ReceiptTab,
+} from '@htx/api-client';
+import { vi } from '@htx/shared';
 import { localOps, waitingOpCount } from '@/lib/outbox';
 import { waitingPhotoCount } from '@/lib/photos';
 import { cached, offlineQuery } from '@/lib/readCache';
@@ -30,9 +37,19 @@ import {
   hasMachineTypes,
   machineTypesRead,
   materialsRead,
+  planOptionsRead,
+  staffOptionsRead,
+  suppliersRead,
   weighBatchRead,
   type MachineScope,
 } from '@/logic/reads';
+import { ISSUE_PATH, RECEIPT_PATH } from '@/logic/failedOps';
+import {
+  waitingIssues,
+  waitingReceipts,
+  type WaitingIssue,
+  type WaitingReceipt,
+} from '@/logic/waitingSlips';
 
 /**
  * Dữ liệu đọc kèm phần đang nằm trên máy (src/logic/pending.ts), cho bốn chức năng dùng được khi mất mạng. Khóa bắt đầu
@@ -162,4 +179,32 @@ export function useWeighBatch(id: string | undefined) {
     enabled: !!id && ready,
     select: (b) => overlayWeigh(b, ops),
   });
+}
+
+const NONE: readonly never[] = [];
+const hasSlip = (ops: readonly PendingOp[], path: string) =>
+  ops.some((op) => op.method === 'POST' && op.path === path);
+
+/** Phiếu nhập lập trên máy mà máy chủ chưa có. */
+export function useWaitingReceipts(q: string, tab: ReceiptTab | null): WaitingReceipt[] {
+  const { ops } = useLocalOps();
+  const enabled = hasSlip(ops, RECEIPT_PATH);
+  const materials = useQuery({ ...offlineQuery(materialsRead()), enabled }).data ?? NONE;
+  const suppliers = useQuery({ ...offlineQuery(suppliersRead()), enabled }).data ?? NONE;
+  return waitingReceipts(ops, { materials, suppliers }, { q, tab });
+}
+
+/** Phiếu xuất lập trên máy mà máy chủ chưa có. */
+export function useWaitingIssues(q: string, purpose: IssuePurpose | null): WaitingIssue[] {
+  const { ops } = useLocalOps();
+  const enabled = hasSlip(ops, ISSUE_PATH);
+  const materials = useQuery({ ...offlineQuery(materialsRead()), enabled }).data ?? NONE;
+  const plans = useQuery({ ...offlineQuery(planOptionsRead(false)), enabled }).data ?? NONE;
+  const staff = useQuery({ ...offlineQuery(staffOptionsRead()), enabled }).data ?? NONE;
+  const names = {
+    materials,
+    plans: plans.map((p) => ({ ...p, name: vi.plan.planRow(p.cropName, p.varietyName) })),
+    staff: staff.map((p) => ({ id: p.id, name: p.fullName })),
+  };
+  return waitingIssues(ops, names, { q, purpose });
 }

@@ -179,7 +179,7 @@ interface ReviewedStep {
   stepId: string;
 }
 
-/** Mục "Cần xem lại" mà lần ghi này sửa lại. */
+/** Mục "Cần xem lại" hay mục bị từ chối mà lần ghi này sửa lại. */
 interface Replacing {
   replaces?: string | undefined;
 }
@@ -311,10 +311,12 @@ export const useAddPhotoMeta = () =>
   );
 
 export const useCreateHarvest = () =>
-  useWrite<HarvestInput, HarvestOverview>(
+  useWrite<{ body: HarvestInput } & Replacing, HarvestOverview>(
     'POST',
     () => '/v1/harvests',
-    (b) => b,
+    (i) => i.body,
+    undefined,
+    replacesOf,
   );
 
 export const useUpdateHarvest = () =>

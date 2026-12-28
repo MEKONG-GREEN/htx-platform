@@ -41,7 +41,7 @@ export default function CanMau() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useWeighBatch(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   return <Weigh batch={q.data} />;
 }
 

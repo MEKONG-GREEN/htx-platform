@@ -48,7 +48,7 @@ export default function TaoVuKeHoach() {
   const home = useHome();
   const close = useClosePlan();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const { season: se, landTotalHa, plans } = q.data;
   const edit = canWrite(home.data?.modules, 'plan');
   const manager = isManager(home.data);

@@ -54,7 +54,7 @@ export default function ThongKeVu() {
   const [seasonId, setSeasonId] = useState<string | null>(params.seasonId ?? null);
   const q = useStatsReport({ seasonId });
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
   const seedMax = maxOf(r.seeds.map((x) => x.quantity));
   return (

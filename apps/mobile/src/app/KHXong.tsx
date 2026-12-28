@@ -12,7 +12,7 @@ export default function KHXong() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = usePlan(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const { plan: p, landFree: f } = q.data;
   return (
     <DoneView

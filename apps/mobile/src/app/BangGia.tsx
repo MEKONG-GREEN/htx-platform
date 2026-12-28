@@ -31,7 +31,7 @@ const CHART_PAD = 8;
 export default function BangGia() {
   const q = usePrices();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const board = q.data;
   const [main, ...rest] = board.items;
   return (

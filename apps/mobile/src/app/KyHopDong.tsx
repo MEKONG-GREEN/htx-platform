@@ -43,7 +43,7 @@ export default function KyHopDong() {
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const c = q.data;
   const manager = isManager(home.data);
   const sellerSigned = !!c.sellerSignedAt;

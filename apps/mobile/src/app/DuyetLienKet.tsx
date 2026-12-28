@@ -27,7 +27,7 @@ export default function DuyetLienKet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useLink(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <Decide link={q.data} />;
 }
 

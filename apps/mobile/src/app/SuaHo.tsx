@@ -8,6 +8,6 @@ export default function SuaHo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useStaff(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <StaffForm key={q.data.id} profile={q.data} />;
 }

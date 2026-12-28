@@ -44,6 +44,10 @@ export function loadErrorText(err: unknown): string {
   return err instanceof NoOfflineCopyError ? err.message : vi.form.loadFailed;
 }
 
+/** Như trên, cho màn mà câu báo của máy chủ có ích (thời tiết); lỗi mạng thì không đưa câu lỗi kỹ thuật ra màn hình. */
+export const readErrorText = (err: unknown): string =>
+  err instanceof ApiClientError && !isOffline(err) ? err.message : loadErrorText(err);
+
 /** Không thử lại khi đã biết là mất mạng mà không có bản lưu; lỗi khác thử lại một lần. */
 export function shouldRetryRead(failureCount: number, err: unknown): boolean {
   return !(err instanceof NoOfflineCopyError) && failureCount < 1;

@@ -16,7 +16,7 @@ export default function SanLuongXong() {
   }>();
   const q = useHarvest(planId);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const { plan: p, totalQuantity, finished, headOut } = q.data;
   const livestock = isLivestock(p);
   const name = vi.plan.planRow(p.cropName, p.varietyName);

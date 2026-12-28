@@ -9,14 +9,7 @@ import { Icon } from '@/components/icons';
 import { Badge, Progress, Wizard } from '@/components/production';
 import { ReviewMine } from '@/components/Review';
 import { WaitingBadge } from '@/components/Waiting';
-import {
-  DateModal,
-  defaultWork,
-  WorkEditor,
-  workBody,
-  workErrors,
-  type WorkValue,
-} from '@/components/WorkEditor';
+import { DateModal, WorkEditor } from '@/components/WorkEditor';
 import {
   AppBar,
   ErrorBanner,
@@ -28,10 +21,12 @@ import {
   cardShadow,
   fonts,
 } from '@/components/ui';
+import { useRedo } from '@/hooks/useFailed';
 import { useHome } from '@/hooks/usePlatform';
 import { useConfirm, useSteps } from '@/hooks/useProduction';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
+import { redoChange } from '@/logic/failedOps';
 import { planAmount } from '@/logic/livestock';
 import {
   canWrite,
@@ -45,6 +40,15 @@ import {
 } from '@/logic/production';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
 import type { ConfirmOutcome } from '@/logic/confirmEach';
+import {
+  defaultWork,
+  doneOnError,
+  workBody,
+  workErrors,
+  workOf,
+  type WorkValue,
+} from '@/logic/work';
+import type { OutboxItem } from '@/lib/outbox';
 
 /** Lỗi theo bước: id bước → lỗi từng ô ('' là lỗi chung của bước). */
 type StepErrors = Record<string, Record<string, string>>;
@@ -73,26 +77,39 @@ function rejectedErrors(failed: ConfirmOutcome['failed']): StepErrors {
  * "Xác nhận đã làm" (FN-15 B3–B5, AC-01..03). Bước bắt buộc ảnh chưa có ảnh thì chặn (NKVuLoi).
  */
 export default function NKVu() {
+  const { redo } = useLocalSearchParams<{ redo?: string }>();
+  const { op, ready } = useRedo(redo);
+  return ready ? <ConfirmSteps redo={op} /> : <Loading />;
+}
+
+/** `redo`: lần xác nhận bị máy chủ từ chối, mở lại với nội dung đã nhập. */
+function ConfirmSteps({ redo }: { redo: OutboxItem | undefined }) {
   // `step`, `review`: mở từ màn "Cần xem lại", bước đã bị người khác bỏ xác nhận.
   const {
     planId,
     step: reviewStep,
     review,
   } = useLocalSearchParams<{ planId: string; step?: string; review?: string }>();
+  const before = redoChange(redo, 'stepDone');
+  const replaced = review ?? redo?.id;
   const q = useSteps(planId);
   const home = useHome();
   const confirm = useConfirm();
   const today = todayVn();
   const [selected, setSelected] = useState<string[]>(reviewStep ? [reviewStep] : []);
-  const [work, setWork] = useState<Record<string, WorkValue>>({});
+  const [work, setWork] = useState<Record<string, WorkValue>>(
+    before ? { [before.stepId]: workOf(before.work) } : {},
+  );
   const [open, setOpen] = useState<string | null>(null);
-  const [doneOn, setDoneOn] = useState(today);
+  const [doneOn, setDoneOn] = useState(before?.doneOn ?? today);
   const [pickDate, setPickDate] = useState(false);
   const [errors, setErrors] = useState<StepErrors>({});
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(
+    redo?.lastError ? vi.failedOps.reason(redo.lastError) : null,
+  );
   const [queued, setQueued] = useState<QueuedReason | null>(null);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const { plan, steps } = q.data;
   const edit = canWrite(home.data?.modules, 'diary') && plan.status !== 'closed';
   const chosen = steps
@@ -116,10 +133,15 @@ export default function NKVu() {
       setBanner(miss);
       return;
     }
-    // Dòng vật tư, máy chưa chọn loại: báo lỗi theo bước, không gửi đi.
+    const badDate = doneOnError(doneOn, today);
+    if (badDate) {
+      setBanner(badDate);
+      return;
+    }
+    // Nội dung chưa đủ hoặc sai: báo lỗi theo bước ngay cả khi mất mạng, không gửi đi.
     const bad: StepErrors = Object.fromEntries(
       chosen
-        .map((x) => [x.id, workErrors(valueOf(x))] as const)
+        .map((x) => [x.id, workErrors(valueOf(x), plan)] as const)
         .filter(([, e]) => errorCount(e) > 0),
     );
     if (Object.keys(bad).length > 0) {
@@ -134,7 +156,7 @@ export default function NKVu() {
       {
         doneOn,
         items: chosen.map((x) => ({ stepId: x.id, ...workBody(valueOf(x)) })),
-        review: review && reviewStep ? { id: review, stepId: reviewStep } : undefined,
+        review: replaced && reviewStep ? { id: replaced, stepId: reviewStep } : undefined,
       },
       {
         onError: (e) => setBanner(loginErrorText(e)),

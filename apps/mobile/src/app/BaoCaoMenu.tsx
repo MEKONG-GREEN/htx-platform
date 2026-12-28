@@ -72,17 +72,15 @@ export default function BaoCaoMenu() {
       setBusy(false);
     }
   };
+  // Chưa tải được thì không nói là HTX chưa có vụ.
+  const missing = seasons.isPending ? vi.common.loading : vi.report.seasonNotLoaded;
+  const noCurrent = seasons.data ? vi.report.noSeason : missing;
+  const seasonText = current ? seasonLabel(current) : noCurrent;
   const rows = menuRows(tab, query);
   return (
     <Screen
       bar={
-        <AppBar
-          title={vi.report.title}
-          sub={vi.report.sub(
-            home.data?.htxName ?? '',
-            current ? seasonLabel(current) : vi.report.noSeason,
-          )}
-        />
+        <AppBar title={vi.report.title} sub={vi.report.sub(home.data?.htxName ?? '', seasonText)} />
       }
       footer={
         <Button title={vi.report.exportAll} onPress={() => void exportAll()} loading={busy} />

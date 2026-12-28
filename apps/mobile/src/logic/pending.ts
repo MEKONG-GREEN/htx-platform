@@ -313,7 +313,15 @@ export function overlayHarvest(
         .reduce<MaybeWaiting<HarvestBatch>>(applyToBatch, b),
     );
   const items = created.length > 0 ? [...created, ...kept].sort(newestFirst) : kept;
-  const counted = [...created.filter((b) => b.waiting?.state !== 'failed'), ...kept];
+  // Đợt đang chờ xóa còn hiện trên danh sách nhưng không tính vào tổng: lệnh xóa gửi trước, nên ghi lại đợt đúng được ngay.
+  const removing = new Set(
+    changes.flatMap(({ op, change: c }) =>
+      c.kind === 'harvestDelete' && op.status === 'pending' ? [c.id] : [],
+    ),
+  );
+  const counted = [...created.filter((b) => b.waiting?.state !== 'failed'), ...kept].filter(
+    (b) => !removing.has(b.id),
+  );
   const heads = (list: readonly HarvestBatch[]) => list.reduce((n, b) => n + (b.headCount ?? 0), 0);
   const headChange = heads(counted) - heads(o.items);
   return {

@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,6 +18,7 @@ import { vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from './Button';
 import { Icon } from './icons';
+import { useScreenRefresh } from '@/hooks/useScreenRefresh';
 import { loadErrorText } from '@/logic/offlineRead';
 
 const IOS = Platform.OS === 'ios';
@@ -78,7 +80,7 @@ export function AppBar({
 /**
  * Khung màn: thanh trên, nội dung cuộn, chân cố định. Khi bàn phím mở, ô đang nhập được cuộn lên cho khỏi bị che:
  * iOS để ScrollView tự thêm khoảng đệm bằng chiều cao bàn phím và cuộn tới ô đang nhập; Android co chiều cao màn.
- * Vuốt xuống trên nội dung để ẩn bàn phím.
+ * Vuốt xuống trên nội dung để ẩn bàn phím; kéo xuống ở đầu trang để tải lại dữ liệu của màn.
  */
 export function Screen({
   bar,
@@ -94,6 +96,7 @@ export function Screen({
   /** Tạm khóa cuộn (ví dụ lúc đang ký trong SignaturePad) để cử chỉ dọc không bị trang cuộn cướp. */
   scrollEnabled?: boolean;
 }) {
+  const { refreshing, refresh } = useScreenRefresh();
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {bar}
@@ -105,6 +108,15 @@ export function Screen({
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             automaticallyAdjustKeyboardInsets={IOS}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={refresh}
+                enabled={scrollEnabled}
+                colors={[color.primary]}
+                tintColor={color.primary}
+              />
+            }
           >
             {children}
           </ScrollView>

@@ -37,7 +37,7 @@ export default function ChonQuyTrinh() {
   const [sent, setSent] = useState(false);
   const send = useSendFeedback();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const p = q.data;
   const total = p.stages.reduce((n, x) => n + x.steps.length, 0);
   const before = p.stages.slice(0, stage).reduce((n, x) => n + x.steps.length, 0);

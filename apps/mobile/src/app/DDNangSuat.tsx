@@ -42,7 +42,7 @@ export default function DDNangSuat() {
   const [varietyId, setVarietyId] = useState<string>(ALL);
   const q = useYieldReport({ seasonId, varietyId: varietyId === ALL ? null : varietyId });
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
   const unit = (u: (typeof r.items)[number]['unit']) => vi.catalog.yieldUnit[u].toLowerCase();
   const lines = r.items.map((i) => ({

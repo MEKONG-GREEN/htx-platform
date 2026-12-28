@@ -363,9 +363,9 @@ function Grid({
           onPress={() => openModule(t.module)}
           style={[styles.tile, { width }]}
         >
-          {t.viewOnly ? <Text style={styles.viewOnly}>{vi.home.viewOnly}</Text> : null}
           <Icon name={MODULE_ICON[t.module]} size={26} />
           <Text style={styles.tileText}>{label(t.module)}</Text>
+          {t.viewOnly ? <Text style={styles.viewOnly}>{vi.home.viewOnly}</Text> : null}
         </Pressable>
       ))}
       <Pressable
@@ -373,9 +373,9 @@ function Grid({
         onPress={() => router.push('/HoSoHTX')}
         style={[styles.tile, { width }]}
       >
-        {profileViewOnly ? <Text style={styles.viewOnly}>{vi.home.viewOnly}</Text> : null}
         <Icon name="building" size={26} />
         <Text style={styles.tileText}>{vi.home.profileTile}</Text>
+        {profileViewOnly ? <Text style={styles.viewOnly}>{vi.home.viewOnly}</Text> : null}
       </Pressable>
     </View>
   );
@@ -511,9 +511,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   viewOnly: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
     fontSize: fontSize.small,
     color: color.textMuted,
     backgroundColor: color.neutralSoft,

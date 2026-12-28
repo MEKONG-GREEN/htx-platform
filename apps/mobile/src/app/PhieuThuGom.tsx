@@ -51,7 +51,7 @@ export default function PhieuThuGom() {
   const [confirming, setConfirming] = useState<number | null>(null);
   const [batching, setBatching] = useState(false);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const t = q.data;
   // Phiếu máy chủ chưa có: chỉ xem tới khi gửi xong.
   const write = canWrite(home.data?.modules, 'sales') && !t.waiting?.locked;

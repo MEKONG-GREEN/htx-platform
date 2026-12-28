@@ -8,6 +8,6 @@ export default function SuaDonBan() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useContract(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <ContractForm contract={q.data} />;
 }

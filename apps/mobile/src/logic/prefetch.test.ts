@@ -27,7 +27,9 @@ import {
   issuesRead,
   machineTypesRead,
   materialsRead,
+  planOptionsRead,
   receiptsRead,
+  staffOptionsRead,
   stockRead,
   suppliersRead,
   weighBatchRead,
@@ -102,6 +104,8 @@ describe('runPrefetch', () => {
           suppliersRead(),
           receiptsRead('', null),
           issuesRead('', null),
+          planOptionsRead(false),
+          staffOptionsRead(),
         ].map(k),
       ),
     );
@@ -133,6 +137,8 @@ describe('runPrefetch', () => {
           suppliersRead(),
           receiptsRead('', null),
           issuesRead('', null),
+          planOptionsRead(false),
+          staffOptionsRead(),
         ].map(k),
       ),
     );

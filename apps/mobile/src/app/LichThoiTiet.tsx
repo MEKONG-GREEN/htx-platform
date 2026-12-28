@@ -7,6 +7,7 @@ import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Icon, type IconName } from '@/components/icons';
 import { AppBar, Empty, fonts, GhostButton, LoadError, Loading, Screen } from '@/components/ui';
 import { useHome, useWeatherMonth } from '@/hooks/usePlatform';
+import { readErrorText } from '@/logic/offlineRead';
 import { degText, pctText, WEATHER_ICON } from '@/logic/weather';
 import { lunarMonthsOf, monthGrid, shiftMonth } from '@/logic/calendar';
 import { isoDay, vnDate } from '@/logic/home';
@@ -129,7 +130,7 @@ export default function LichThoiTiet() {
         ) : noLocation ? (
           <Empty text={vi.weather.noLocation} />
         ) : w.isError ? (
-          <LoadError text={w.error.message} onRetry={() => void w.refetch()} />
+          <LoadError text={readErrorText(w.error)} onRetry={() => void w.refetch()} />
         ) : (
           <ScrollView horizontal contentContainerStyle={{ gap: space[2] }}>
             {w.data.forecast.map((f) => {

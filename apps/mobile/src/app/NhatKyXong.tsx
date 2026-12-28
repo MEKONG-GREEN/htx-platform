@@ -13,7 +13,7 @@ export default function NhatKyXong() {
   }>();
   const q = usePlan(planId);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const p = q.data.plan;
   const next = q.data.nextStep;
   const name = vi.plan.planRow(p.cropName, p.varietyName);

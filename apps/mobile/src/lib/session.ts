@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { authLogout, authRefresh } from '@htx/api-client';
 import type { LoginResponse } from '@htx/shared';
 import { shouldClearSessionOnRefreshError, validHtx } from '@/logic/auth';
+import { withTimeout } from '@/logic/timeout';
 
 const KEY = 'htx.session';
 const DEVICE_KEY = 'htx.device';
@@ -111,16 +112,27 @@ export async function clearSession(): Promise<void> {
   await SecureStore.deleteItemAsync(KEY);
 }
 
-/** Đăng xuất: thu hồi refresh token trên API (lỗi mạng vẫn đăng xuất trên máy), rồi xóa phiên. */
+/** Chờ máy chủ thu hồi phiên tối đa chừng này rồi thôi. */
+const REVOKE_TIMEOUT_MS = 10_000;
+
+const revoke = (session: Session): Promise<unknown> =>
+  withTimeout(
+    (signal) =>
+      authLogout(
+        { refreshToken: session.refreshToken },
+        { headers: { Authorization: `Bearer ${session.accessToken}` }, signal },
+      ),
+    REVOKE_TIMEOUT_MS,
+  );
+
+/**
+ * Đăng xuất: xóa phiên trên máy ngay, rồi báo máy chủ thu hồi refresh token ở phía sau. Không chờ máy chủ: máy chủ
+ * không trả lời thì người dùng vẫn ra được, không bị văng ra bất ngờ lúc đang làm việc khác.
+ */
 export async function signOut(): Promise<void> {
   const session = await loadSession();
-  if (session) {
-    await authLogout(
-      { refreshToken: session.refreshToken },
-      { headers: { Authorization: `Bearer ${session.accessToken}` } },
-    ).catch(() => undefined);
-  }
   await clearSession();
+  if (session) void revoke(session).catch(() => undefined);
 }
 
 /** Ghi vai trò đã chọn (HTX làm việc) trên máy. */

@@ -13,6 +13,8 @@ import {
   harvestOverview,
   harvestPlans,
   inventoryOverview,
+  inventoryPlanOptions,
+  inventoryStaffOptions,
   inventorySuppliers,
   issueList,
   meHome,
@@ -212,6 +214,20 @@ export const stockRead = () => ({
 export const suppliersRead = () => ({
   key: ['inventory', 'suppliers'],
   load: async (signal: AbortSignal) => (await inventorySuppliers(undefined, { signal })).data.items,
+});
+
+/** Kế hoạch và các bước để chọn ở phiếu xuất. */
+export const planOptionsRead = (includeClosed: boolean) => ({
+  key: ['inventory', 'plan-options', includeClosed],
+  load: async (signal: AbortSignal) =>
+    (await inventoryPlanOptions(includeClosed ? { includeClosed } : undefined, { signal })).data
+      .items,
+});
+
+/** Người nhận, người mua ở phiếu xuất. */
+export const staffOptionsRead = () => ({
+  key: ['inventory', 'staff-options'],
+  load: async (signal: AbortSignal) => (await inventoryStaffOptions({ signal })).data.items,
 });
 
 export const receiptsRead = (q: string, source: ReceiptTab | null) => ({

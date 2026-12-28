@@ -50,7 +50,7 @@ export default function ChiTietViec() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useTask(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <Detail task={q.data} />;
 }
 

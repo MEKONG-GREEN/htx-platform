@@ -155,6 +155,7 @@ function useWrite<In, Out>(
   path: (input: In) => string,
   body: (input: In) => unknown,
   photo?: (input: In) => LocalPhoto | undefined,
+  replaces?: (input: In) => string | undefined,
 ) {
   const qc = useQueryClient();
   return useMutation({
@@ -165,6 +166,7 @@ function useWrite<In, Out>(
         path: path(input),
         body: body(input),
         photo: photo?.(input),
+        replaces: replaces?.(input),
       }),
     onSuccess: async () => {
       await Promise.all(ALL.map((k) => qc.invalidateQueries({ queryKey: k })));
@@ -244,10 +246,12 @@ export const useCreateQr = () =>
   );
 
 export const useCreateCollection = () =>
-  useWrite<CollectionInput, CollectionTicket>(
+  useWrite<{ body: CollectionInput; replaces?: string | undefined }, CollectionTicket>(
     'POST',
     () => '/v1/sales/collections',
-    (b) => b,
+    (i) => i.body,
+    undefined,
+    (i) => i.replaces,
   );
 
 export const useConfirmStep = () =>

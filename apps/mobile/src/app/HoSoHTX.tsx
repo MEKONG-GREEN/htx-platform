@@ -23,7 +23,7 @@ export default function HoSoHTX() {
   const profile = useProfile();
   const history = useLandHistory();
   if (profile.isPending) return <Loading />;
-  if (profile.isError) return <LoadError onRetry={() => void profile.refetch()} />;
+  if (profile.isLoadingError) return <LoadError onRetry={() => void profile.refetch()} />;
   const p = profile.data;
 
   return (

@@ -8,6 +8,7 @@ import { PhotoHero, type ShadeStop } from '@/components/PhotoHero';
 import { Badge } from '@/components/production';
 import { AppBar, Empty, fonts, LoadError, Loading, Screen } from '@/components/ui';
 import { useWeatherDay } from '@/hooks/usePlatform';
+import { readErrorText } from '@/logic/offlineRead';
 import { dayTitle } from '@/logic/home';
 import { degText, hasNightRain, mmText, NO_VALUE, pctText, windText } from '@/logic/weather';
 import HERO from '../../assets/images/hero-home.jpg';
@@ -36,7 +37,7 @@ export default function ChiTietNgay() {
         day.error instanceof ApiClientError && day.error.code === 'HQ_LOCATION_REQUIRED' ? (
           <Empty text={vi.weather.noLocation} />
         ) : (
-          <LoadError text={day.error.message} onRetry={() => void day.refetch()} />
+          <LoadError text={readErrorText(day.error)} onRetry={() => void day.refetch()} />
         )
       ) : d ? (
         <>

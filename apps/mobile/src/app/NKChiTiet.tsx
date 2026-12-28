@@ -44,7 +44,7 @@ export default function NKChiTiet() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const { plan, step: st, photos } = q.data;
   const write = canWrite(home.data?.modules, 'diary');
   const adjust = canAdjust(plan, write, isManager(home.data));
@@ -175,10 +175,10 @@ export default function NKChiTiet() {
               {busy ? (
                 <ActivityIndicator color={color.primary} />
               ) : (
-                <>
+                <View style={sx.addInner}>
                   <Icon name="camera" size={22} strokeWidth={2} color={color.primary} />
                   <Text style={sx.addText}>{vi.diary.takeMore}</Text>
-                </>
+                </View>
               )}
             </Pressable>
           ) : null}
@@ -276,8 +276,13 @@ const sx = StyleSheet.create({
     backgroundColor: color.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[1],
   },
+  addInner: { alignItems: 'center', justifyContent: 'center', gap: space[1] },
   addPressed: { backgroundColor: color.primarySoft },
-  addText: { fontSize: fontSize.caption, color: color.primary, fontFamily: fonts.bold },
+  addText: {
+    fontSize: fontSize.caption,
+    color: color.primary,
+    fontFamily: fonts.bold,
+    textAlign: 'center',
+  },
 });

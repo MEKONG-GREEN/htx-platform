@@ -35,6 +35,33 @@ async function switchWhileRefreshing(answer: Response) {
   return { refreshed: await refreshing, user: session.getUserId() };
 }
 
+describe('đăng xuất', () => {
+  beforeEach(() => {
+    store.clear();
+    vi.resetModules();
+  });
+
+  it('máy chủ không trả lời thì vẫn đăng xuất ngay, có gửi yêu cầu thu hồi đúng phiên', async () => {
+    const fetch = vi.fn(
+      (_url: string, _init?: RequestInit) => new Promise<Response>(() => undefined),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const client = await import('@htx/api-client');
+    client.configureApiClient({ baseUrl: 'http://api.test' });
+    const session = await import('./session');
+    await session.saveSession(login('A'));
+
+    await session.signOut();
+
+    expect(await session.loadSession()).toBeNull();
+    expect(store.has('htx.session')).toBe(false);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const init = fetch.mock.calls[0]?.[1];
+    expect(init?.body).toContain('rt-A');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer at-A');
+  });
+});
+
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,

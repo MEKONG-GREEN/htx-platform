@@ -57,7 +57,7 @@ export default function KeHoachNam() {
   const profile = useProfile();
   const edit = canWrite(home.data?.modules, 'plan');
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const d = q.data;
   const total = parseArea(d.landTotalHa) ?? 0n;
   return (

@@ -21,7 +21,7 @@ export default function ChiTietPhieuXuat() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const x = q.data;
   const write = canWrite(home.data?.modules, 'inventory');
   const info: [string, string][] = [

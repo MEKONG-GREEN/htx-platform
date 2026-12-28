@@ -42,7 +42,7 @@ export default function DSLienKet() {
         onChange={setTab}
       />
       {list.isPending ? <Loading /> : null}
-      {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
+      {list.isError ? <LoadError error={list.error} onRetry={() => void list.refetch()} /> : null}
       {list.data && items.length === 0 ? <Empty text={vi.link.empty} /> : null}
       {items.length > 0 ? (
         <ListCard>

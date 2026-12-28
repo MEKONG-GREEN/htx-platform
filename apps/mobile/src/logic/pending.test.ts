@@ -213,7 +213,9 @@ describe('sản lượng đang chờ gửi', () => {
     const v = overlayHarvest(overview, [remove('sent')], ME);
     expect(v.items).toEqual([]);
     expect([Number(v.totalQuantity), Number(v.harvestedHa)]).toEqual([0, 0]);
-    expect(overlayHarvest(overview, [remove('pending')], ME).items).toHaveLength(1);
+    const waiting = overlayHarvest(overview, [remove('pending')], ME);
+    expect(waiting.items).toHaveLength(1);
+    expect(Number(waiting.harvestedHa)).toBe(0);
     expect(overlayHarvest(overview, [remove('failed')], ME).items).toHaveLength(1);
   });
 

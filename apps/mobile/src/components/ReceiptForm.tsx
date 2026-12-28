@@ -45,6 +45,7 @@ import {
 } from '@/hooks/useInventory';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
+import { redoReceipt } from '@/logic/failedOps';
 import {
   checkReceipt,
   expiryText,
@@ -60,7 +61,7 @@ import { dmy, todayVn } from '@/logic/production';
 import { compactMoney, groupMoneyInput } from '@/logic/money';
 import { takePhoto } from '@/lib/photos';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
-import type { SubmitResult } from '@/lib/outbox';
+import type { OutboxItem, SubmitResult } from '@/lib/outbox';
 
 const MAX_PHOTOS = 5;
 /** Giá trị của lựa chọn "Không ghi hạn sử dụng" trong ô HSD. */
@@ -84,7 +85,16 @@ const lineError = (errors: Record<string, string>, i: number) =>
  * vật tư (G5-10) hiện gọn như thiết kế (tên, số lượng × đơn giá · lô · HSD, thành tiền), bấm dòng để sửa; đơn giá bắt
  * buộc với Mua (G5-11); HSD tháng/năm (G5-12); ảnh hóa đơn tối đa 5, không tự điền (G5-13).
  */
-export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
+export function ReceiptForm({
+  receipt,
+  redo,
+}: {
+  receipt?: Receipt;
+  /** Phiếu mới bị máy chủ từ chối, mở lại với nội dung đã nhập; ảnh đã chụp vẫn nằm trong hàng đợi. */
+  redo?: OutboxItem | undefined;
+}) {
+  const before = redoReceipt(redo);
+  const from = receipt ?? before;
   const create = useCreateReceipt();
   const update = useUpdateReceipt();
   const cancel = useCancelReceipt();
@@ -92,13 +102,16 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
   const stock = useStock();
   const materials = useStockMaterials();
   const suppliers = useSuppliers();
-  const [id] = useState(() => receipt?.id ?? Crypto.randomUUID());
-  const [date, setDate] = useState(receipt?.receivedOn ?? todayVn());
+  const [id] = useState(() => from?.id ?? Crypto.randomUUID());
+  const [date, setDate] = useState(from?.receivedOn ?? todayVn());
   const [pickDate, setPickDate] = useState(false);
-  const [source, setSource] = useState<StockSource | null>(receipt?.source ?? 'purchase');
-  const [supplierId, setSupplierId] = useState<string | null>(receipt?.supplierId ?? null);
-  const [supplierName, setSupplierName] = useState(receipt?.supplierName ?? '');
-  const [note, setNote] = useState(receipt?.note ?? '');
+  const [source, setSource] = useState<StockSource | null>(from?.source ?? 'purchase');
+  const [supplierId, setSupplierId] = useState<string | null>(from?.supplierId ?? null);
+  const [typedSupplier, setSupplierName] = useState(from?.supplierName ?? '');
+  // Phiếu mở lại chỉ giữ id nhà cung cấp trong danh bạ: tra tên.
+  const supplierName =
+    typedSupplier || (suppliers.data?.find((p) => p.id === supplierId)?.name ?? '');
+  const [note, setNote] = useState(from?.note ?? '');
   const [reason, setReason] = useState('');
   const [lines, setLines] = useState<ReceiptLineForm[]>(
     receipt
@@ -110,12 +123,21 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
           lot: l.lotNo ?? '',
           expiry: l.expiry ? expiryText(l.expiry) : '',
         }))
-      : [],
+      : (before?.lines ?? []).map((l) => ({
+          key: Crypto.randomUUID(),
+          materialId: l.materialId,
+          qty: l.qty,
+          price: l.unitPrice ? groupMoneyInput(l.unitPrice) : '',
+          lot: l.lotNo ?? '',
+          expiry: l.expiry ? expiryText(l.expiry) : '',
+        })),
   );
   const [editing, setEditing] = useState<string | null>(null);
   const [photos, setPhotos] = useState<InvoicePhoto[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(
+    redo?.lastError ? vi.failedOps.reason(redo.lastError) : null,
+  );
   const [queued, setQueued] = useState<QueuedReason | null>(null);
   // Từ lúc bấm Lưu tới lúc rời màn, gồm cả lúc gửi ảnh: không cho bấm lại.
   const [busy, setBusy] = useState(false);
@@ -206,7 +228,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
         router.replace({ pathname: '/PhieuNhapXong', params: { id } });
       },
     };
-    (receipt ? update : create).mutate({ id, body, photos }, done);
+    (receipt ? update : create).mutate({ id, body, photos, replaces: redo?.id }, done);
   };
 
   const total = sumAmounts(lines.map((l) => ({ qty: l.qty, price: l.price })));

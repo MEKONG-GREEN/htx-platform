@@ -76,7 +76,9 @@ export interface WriteInput {
   body: unknown;
   /** Ghi cùng giao dịch với thao tác, để không bao giờ có thao tác mà mất ảnh hay ngược lại. */
   photo?: LocalPhoto | undefined;
-  /** Mục "Cần xem lại" mà lần ghi này sửa lại: lưu cùng thao tác, nên app bị tắt giữa chừng vẫn khớp. */
+  /**
+   * Mục "Cần xem lại" hay mục bị từ chối mà lần ghi này sửa lại: lưu cùng thao tác, nên app bị tắt giữa chừng vẫn khớp.
+   */
   replaces?: string | undefined;
 }
 
@@ -138,9 +140,18 @@ async function ready(): Promise<OwnRow[]> {
 }
 
 const needsReview = (r: OwnRow) => r.status === 'failed' && savedConflict(r.conflict) !== null;
-/** Mục lỗi thường, gửi lại hay bỏ chung được. */
+/** Mục lỗi thường, gửi lại hay bỏ được. */
 const isFailed = (r: OwnRow) => r.status === 'failed' && !needsReview(r);
-const failedRows = async () => (await mine()).filter(isFailed);
+
+/** Mục đang có thao tác sửa lại nằm trên máy; thao tác đó bị bỏ thì mục hiện lại, không mất. */
+const replacedIds = (all: readonly OwnRow[]) =>
+  new Set(all.filter((r) => !drafts.has(r.id)).map((r) => r.replaces));
+
+/** Mục lỗi thường chưa được sửa lại; `id` thì chỉ mục đó. */
+function failedIn(all: readonly OwnRow[], id?: string): OwnRow[] {
+  const replaced = replacedIds(all);
+  return all.filter((r) => isFailed(r) && !replaced.has(r.id) && (id === undefined || r.id === id));
+}
 
 interface NewOp {
   id: string;
@@ -209,8 +220,10 @@ export async function waitingOpCount(): Promise<number> {
 /** Thao tác trên máy của người và HTX đang làm việc, để hiện cùng dữ liệu đọc (src/logic/pending.ts). */
 export async function localOps(): Promise<PendingOp[]> {
   const htxId = getHtxId();
-  return (await mine())
-    .filter((r) => r.htxId === htxId && !drafts.has(r.id))
+  const all = await mine();
+  const replaced = replacedIds(all);
+  return all
+    .filter((r) => r.htxId === htxId && !drafts.has(r.id) && !replaced.has(r.id))
     .map((r) => ({
       id: r.id,
       method: r.method,
@@ -290,7 +303,8 @@ function closeReview(d: SQLiteDatabase, id: string | null | undefined): void {
     id,
   );
   if (!row) return;
-  const rest = withoutStep(row, savedConflict(row.conflict)?.entityId ?? '');
+  const conflictStep = savedConflict(row.conflict)?.entityId;
+  const rest = conflictStep ? withoutStep(row, conflictStep) : null;
   if (rest)
     d.runSync(
       "UPDATE outbox SET id = ?, body = ?, status = 'pending', attempts = 0, last_error = NULL, stuck_since = NULL, conflict = NULL, replaces = NULL WHERE id = ?",
@@ -396,7 +410,7 @@ async function flushOnce(): Promise<{ sent: number; failed: number }> {
 
 /** Mục không gửi được (4xx, 5xx quá số lần thử) của người đang đăng nhập, cũ trước. */
 export async function failedItems(): Promise<OutboxItem[]> {
-  return (await failedRows()).map((r) => ({
+  return failedIn(await mine()).map((r) => ({
     id: r.id,
     htxId: r.htx_id,
     method: r.method as OutboxItem['method'],
@@ -409,9 +423,16 @@ export async function failedItems(): Promise<OutboxItem[]> {
   }));
 }
 
-/** Đưa các mục lỗi của người đang đăng nhập về hàng chờ để gửi lại (cùng Idempotency-Key). */
-export async function retryFailed(): Promise<void> {
-  const rows = await failedRows();
+/** Số mục "Cần xem lại" ở mọi HTX của người đang đăng nhập (reviewItems chỉ lấy HTX đang làm việc). */
+export async function reviewCount(): Promise<number> {
+  const all = await mine();
+  const replaced = replacedIds(all);
+  return all.filter((r) => needsReview(r) && !replaced.has(r.id)).length;
+}
+
+/** Đưa các mục lỗi (hoặc riêng mục `only`) về hàng chờ để gửi lại (cùng Idempotency-Key). */
+export async function retryFailed(only?: string): Promise<void> {
+  const rows = failedIn(await mine(), only);
   const d = await localDb();
   for (const { id } of rows) {
     await d.runAsync(
@@ -448,7 +469,7 @@ function removeOp(d: SQLiteDatabase, r: OwnRow): string[] {
 export async function reviewItems(): Promise<ReviewItem[]> {
   const htxId = getHtxId();
   const all = await mine();
-  const replaced = new Set(all.filter((r) => !drafts.has(r.id)).map((r) => r.replaces));
+  const replaced = replacedIds(all);
   return all.flatMap((r) => {
     const shown = r.status === 'failed' && r.htxId === htxId && !replaced.has(r.id);
     const conflict = shown ? savedConflict(r.conflict) : null;
@@ -485,15 +506,23 @@ export function discardReview(id: string): Promise<string[]> {
   });
 }
 
+/** Các mục bị từ chối mà `r` đã sửa lại (nối tiếp nhau): bỏ `r` thì bỏ luôn, không hiện lại bản nhập cũ hơn. */
+function failedBefore(all: readonly OwnRow[], r: OwnRow): OwnRow[] {
+  const prev = all.find((x) => x.id === r.replaces);
+  return prev && isFailed(prev) ? [prev, ...failedBefore(all, prev)] : [];
+}
+
 /**
- * Bỏ các mục lỗi của người đang đăng nhập cùng ảnh của chúng; trả đường dẫn các tệp ảnh cần xóa. Mục đang chờ chúng
- * không được tự gửi đi (kết thúc thu hoạch mà thiếu đợt vừa bỏ), cũng không bị bỏ theo mà người dùng không biết: chuyển
- * thành mục lỗi để người dùng tự chọn gửi hay bỏ.
+ * Bỏ các mục lỗi (hoặc riêng mục `only`) của người đang đăng nhập cùng ảnh của chúng, và các bản nhập trước mà chúng đã
+ * thay; mục "Cần xem lại" thì hiện lại, không bỏ theo. Trả đường dẫn các tệp ảnh cần xóa. Mục đang chờ chúng không được
+ * tự gửi đi (kết thúc thu hoạch mà thiếu đợt vừa bỏ), cũng không bị bỏ theo mà người dùng không biết: chuyển thành mục
+ * lỗi để người dùng tự chọn gửi hay bỏ.
  */
-export async function discardFailed(): Promise<string[]> {
+export async function discardFailed(only?: string): Promise<string[]> {
   const all = await mine();
-  const rows = all.filter(isFailed);
-  const waiting = heldIds(all);
+  const rows = failedIn(all, only).flatMap((r) => [r, ...failedBefore(all, r)]);
+  const stillHeld = heldIds(all.filter((r) => !rows.includes(r)));
+  const waiting = [...heldIds(all)].filter((id) => !stillHeld.has(id));
   const d = await localDb();
   let uris: string[] = [];
   d.withTransactionSync(() => {

@@ -11,7 +11,7 @@ export default function KiemKeXong() {
   const q = useStocktake(id);
   const stock = useStock();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const st = q.data;
   return (
     <DoneView

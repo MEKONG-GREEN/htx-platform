@@ -1,10 +1,5 @@
 import { Modal, StyleSheet, Text, View } from 'react-native';
-import type {
-  MachineSource,
-  MachineUseInput,
-  MaterialUse,
-  SuggestedMaterial,
-} from '@htx/api-client';
+import type { MachineSource, MachineUseInput } from '@htx/api-client';
 import { isMaterialGroupAllowed, vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { SelectField } from './SelectField';
@@ -13,34 +8,8 @@ import { Chips, RangeCalendar } from './production';
 import { AppBar, Card, GhostButton, LinkButton, Screen, fonts } from './ui';
 import { useMachineTypes, useMaterials } from '@/hooks/useProduction';
 import { useRowKeys } from '@/hooks/useRowKeys';
-import { suggestedQty } from '@/logic/production';
 import type { MachineScope } from '@/logic/reads';
-
-/** Nội dung một việc đã làm (FN-15 B4 a–c, So với quy trình, ghi chú): dùng ở xác nhận (NKVu) và SuaNhatKy. */
-export interface WorkValue {
-  areaHa: string;
-  materials: MaterialUse[];
-  machines: MachineUseInput[];
-  deviation: boolean;
-  note: string;
-}
-
-/** Giá trị mặc định: diện tích kế hoạch, vật tư gợi ý theo định mức, loại máy gợi ý của bước. */
-export function defaultWork(
-  area: string,
-  suggested: readonly SuggestedMaterial[],
-  machineTypeId: string | null | undefined,
-): WorkValue {
-  return {
-    areaHa: area,
-    materials: suggested.map((m) => ({ materialId: m.materialId, qty: suggestedQty(m, area) })),
-    machines: machineTypeId
-      ? [{ machineTypeId, machineCount: 1, source: 'own', workload: '' }]
-      : [],
-    deviation: false,
-    note: '',
-  };
-}
+import type { WorkValue } from '@/logic/work';
 
 export function WorkEditor({
   value,
@@ -228,37 +197,6 @@ export function MachinesEditor({
       />
     </View>
   );
-}
-
-/**
- * Dòng vật tư, máy đã thêm mà chưa chọn loại: báo lỗi ngay ô chọn (khóa theo dòng như lỗi máy chủ), không lặng lẽ bỏ
- * dòng khi gửi. Rỗng là hợp lệ.
- */
-export function workErrors(v: WorkValue): Record<string, string> {
-  const out: Record<string, string> = {};
-  v.materials.forEach((m, i) => {
-    if (!m.materialId) out[`materials[${i}].materialId`] = vi.diary.pickMaterial;
-  });
-  v.machines.forEach((m, i) => {
-    if (!m.machineTypeId) out[`machines[${i}].machineTypeId`] = vi.diary.pickMachine;
-  });
-  return out;
-}
-
-/** Chuẩn hóa nội dung trước khi gửi (dấu phẩy thập phân → dấu chấm, bỏ dòng trống). */
-export function workBody(v: WorkValue) {
-  const n = (s: string) => s.trim().replace(',', '.');
-  return {
-    areaHa: n(v.areaHa),
-    deviation: v.deviation,
-    note: v.note.trim() ? v.note.trim() : undefined,
-    materials: v.materials
-      .filter((m) => m.materialId)
-      .map((m) => ({ materialId: m.materialId, qty: n(m.qty) })),
-    machines: v.machines
-      .filter((m) => m.machineTypeId)
-      .map((m) => ({ ...m, workload: n(m.workload) })),
-  };
 }
 
 /** Chọn một ngày (Ngày làm, Ngày thu hoạch). */

@@ -39,7 +39,7 @@ export default function DDNhatKy() {
     .filter((b) => b.staff.staffId)
     .map((b) => ({ value: b.staff.staffId ?? '', label: staffLabel(b.staff) }));
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
   const sum = diarySummary(r);
   const sub = `${vi.report.diary.sub(home.data?.htxName ?? '')} · ${seasonLabel(r.season)}`;

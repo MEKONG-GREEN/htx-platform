@@ -40,7 +40,7 @@ export default function DuyetLo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useWeighBatch(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <Review batch={q.data} />;
 }
 

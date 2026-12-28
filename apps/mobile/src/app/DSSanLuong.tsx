@@ -31,7 +31,7 @@ export default function DSSanLuong() {
 function PlanList() {
   const q = useHarvestPlans();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <Screen bar={<AppBar title={vi.harvest.title} />}>
       {q.data.length === 0 ? <Empty text={vi.harvest.empty} /> : null}
@@ -74,7 +74,7 @@ function PlanHarvest({ planId }: { planId: string }) {
   const home = useHome();
   const finish = useFinishHarvest();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   const { plan: p, items, finished, finishing, harvestedHa, totalQuantity, headOut } = q.data;
   const name = vi.plan.planRow(p.cropName, p.varietyName);
   const qty = qtyText(totalQuantity, p.yieldUnit);

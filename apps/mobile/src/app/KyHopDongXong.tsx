@@ -12,7 +12,7 @@ export default function KyHopDongXong() {
   const home = useHome();
   const q = useContract(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const c = q.data;
   const both = c.status === 'signed';
   const rows: [string, string][] = [

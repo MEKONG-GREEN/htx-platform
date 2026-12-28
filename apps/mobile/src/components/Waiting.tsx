@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { Badge } from '@/components/production';
@@ -6,11 +7,18 @@ import { fonts } from '@/components/ui';
 import { useWaitingCount } from '@/hooks/usePending';
 import type { Waiting } from '@/logic/pending';
 
-/** Nhãn của bản ghi đang nằm trên máy: "Chờ gửi" hoặc "Chưa gửi được"; máy chủ đã nhận thì không hiện gì. */
+/** Nhãn của bản ghi đang nằm trên máy: "Chờ gửi" hoặc "Chưa gửi được"; máy chủ đã nhận thì không hiện gì. Bấm nhãn lỗi để xem lý do, sửa. */
 export function WaitingBadge({ waiting }: { waiting: Waiting | undefined }) {
   if (!waiting || waiting.state === 'sent') return null;
   return waiting.state === 'failed' ? (
-    <Badge text={vi.offline.rejected} tone="danger" />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${vi.offline.rejected}. ${vi.failedOps.review}`}
+      hitSlop={space[3]}
+      onPress={() => router.push('/ChuaGuiDuoc')}
+    >
+      <Badge text={`${vi.offline.rejected} ›`} tone="danger" />
+    </Pressable>
   ) : (
     <Badge text={vi.offline.waiting} tone="info" />
   );

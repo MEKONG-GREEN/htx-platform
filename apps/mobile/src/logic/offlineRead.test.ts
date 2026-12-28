@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@htx/api-client';
+import { vi as text } from '@htx/shared';
 import {
   isUnreachable,
   loadErrorText,
   NoOfflineCopyError,
   READ_TIMEOUT_MS,
+  readErrorText,
   readFromNetwork,
   readWithFallback,
   SessionChangedError,
@@ -164,6 +166,10 @@ describe('phân loại lỗi đọc', () => {
     const none = new NoOfflineCopyError();
     expect(loadErrorText(none)).toBe(none.message);
     expect(loadErrorText(new Error('x'))).not.toBe(none.message);
+    // Thời tiết: câu của máy chủ thì hiện, lỗi kỹ thuật khi mất mạng thì không.
+    expect(readErrorText(new TypeError('Network request failed'))).toBe(text.form.loadFailed);
+    const busy = new ApiClientError(503, 'WEATHER_UNAVAILABLE', 'Đang bận');
+    expect(readErrorText(busy)).toBe('Đang bận');
     expect(shouldRetryRead(0, none)).toBe(false);
     expect(shouldRetryRead(0, new Error('x'))).toBe(true);
     expect(shouldRetryRead(1, new Error('x'))).toBe(false);

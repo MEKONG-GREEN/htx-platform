@@ -9,7 +9,7 @@ import { reviewTitle, serverByText } from '@/logic/review';
 export default function CanXemLai() {
   const q = useReviewItems();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <Screen bar={<AppBar title={vi.review.title} />}>
       {q.data.length === 0 ? (

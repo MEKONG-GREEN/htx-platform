@@ -38,7 +38,7 @@ export default function TieuThuKeHoach() {
   // Kế hoạch vật nuôi không có định mức theo ha: không vẽ vạch, không ghi số định mức.
   const normed = hasNorm(c.data?.plan);
   if (plans.isPending) return <Loading />;
-  if (plans.isError) return <LoadError onRetry={() => void plans.refetch()} />;
+  if (plans.isLoadingError) return <LoadError onRetry={() => void plans.refetch()} />;
   return (
     <Screen
       bar={<AppBar title={vi.consumption.title} sub={vi.consumption.sub} />}

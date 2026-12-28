@@ -1,9 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   inventoryConsumption,
-  inventoryPlanOptions,
   inventoryStaffDebt,
-  inventoryStaffOptions,
   issueGet,
   receiptGet,
   stocktakeGet,
@@ -27,7 +25,15 @@ import { failedItems, flush, submit, type WriteInput } from '@/lib/outbox';
 import { receiptOwner, uploadPending } from '@/lib/photos';
 import { offlineQuery } from '@/lib/readCache';
 import { photoIdOf } from '@/logic/outboxRefs';
-import { issuesRead, materialsRead, receiptsRead, stockRead, suppliersRead } from '@/logic/reads';
+import {
+  issuesRead,
+  materialsRead,
+  planOptionsRead,
+  receiptsRead,
+  staffOptionsRead,
+  stockRead,
+  suppliersRead,
+} from '@/logic/reads';
 import { htx } from './useProduction';
 
 /**
@@ -46,18 +52,10 @@ export const useStockMaterials = () =>
 
 export const useSuppliers = () => useQuery(offlineQuery(suppliersRead()));
 
-export const useStaffOptions = () =>
-  useQuery({
-    queryKey: ['inventory', 'staff-options'],
-    queryFn: async () => (await inventoryStaffOptions()).data.items,
-  });
+export const useStaffOptions = () => useQuery(offlineQuery(staffOptionsRead()));
 
 export const usePlanOptions = (includeClosed = false) =>
-  useQuery({
-    queryKey: ['inventory', 'plan-options', includeClosed],
-    queryFn: async () =>
-      (await inventoryPlanOptions(includeClosed ? { includeClosed } : undefined)).data.items,
-  });
+  useQuery(offlineQuery(planOptionsRead(includeClosed)));
 
 export const useConsumption = (planId: string | null) =>
   useQuery({
@@ -107,12 +105,13 @@ function useWrite<In, Out>(
   path: (input: In) => string,
   body: (input: In) => unknown,
   followUps?: (input: In) => readonly WriteInput[],
+  replaces?: (input: In) => string | undefined,
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: In) =>
       submit<Out>(
-        { htxId: htx(), method, path: path(input), body: body(input) },
+        { htxId: htx(), method, path: path(input), body: body(input), replaces: replaces?.(input) },
         { followUps: followUps?.(input) ?? [] },
       ),
     onSuccess: async () => {
@@ -141,6 +140,8 @@ interface ReceiptWrite {
   id: string;
   body: ReceiptInput;
   photos: readonly InvoicePhoto[];
+  /** Phiếu bị từ chối mà lần lưu này sửa lại. */
+  replaces?: string | undefined;
 }
 
 /** Ảnh hóa đơn lưu cùng lúc với phiếu: tắt app khi phiếu đang gửi cũng không mất ảnh. */
@@ -159,6 +160,7 @@ export const useCreateReceipt = () =>
     () => '/v1/inventory/receipts',
     (i) => i.body,
     invoicePhotos,
+    (i) => i.replaces,
   );
 
 export const useUpdateReceipt = () =>
@@ -200,10 +202,12 @@ export const useCancelReceipt = () =>
   );
 
 export const useCreateIssue = () =>
-  useWrite<IssueInput, Issue>(
+  useWrite<{ body: IssueInput; replaces?: string | undefined }, Issue>(
     'POST',
     () => '/v1/inventory/issues',
-    (b) => b,
+    (i) => i.body,
+    undefined,
+    (i) => i.replaces,
   );
 
 export const useCancelIssue = () =>

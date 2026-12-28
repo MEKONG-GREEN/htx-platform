@@ -12,7 +12,7 @@ export default function DonBanXong() {
   const home = useHome();
   const q = useContract(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const c = q.data;
   const rows: [string, string][] = [
     [vi.contract.doneProduct, `${c.productName} · ${qty(c.qty)} ${c.unit}`],

@@ -32,7 +32,7 @@ export default function DDThuGom() {
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const q = useStrawReport({ seasonId });
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
   const pct = pctOf(r.actualTon, r.expectedTon);
   const staffMax = maxOf(r.byStaff.flatMap((b) => [b.expectedTon, b.actualTon]));

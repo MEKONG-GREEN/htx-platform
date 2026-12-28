@@ -466,6 +466,7 @@ describe('giữ mục phụ thuộc', () => {
     const app = await startApp();
     const id = await app.enqueue(editOp());
     await app.flush();
+    await expect(app.reviewCount()).resolves.toBe(1);
     await expect(app.submit(editOp(id))).rejects.toThrow();
     await expect(app.reviewItems()).resolves.toMatchObject([{ id }]);
 
@@ -486,6 +487,50 @@ describe('giữ mục phụ thuộc', () => {
     await app.flush();
     await expect(app.reviewItems()).resolves.toMatchObject([{ id: again }]);
     await app.discardReview(again);
+    expect(count('outbox')).toBe(0);
+  });
+
+  it('gửi lại, bỏ riêng một mục lỗi: mục khác còn nguyên', async () => {
+    reply = () => 409;
+    const app = await startApp();
+    const a = await app.enqueue(ticketOp(T1));
+    const b = await app.enqueue(ticketOp(T2));
+    await app.flush();
+    await app.discardFailed(a);
+    await expect(app.failedItems()).resolves.toMatchObject([{ id: b }]);
+
+    const c = await app.enqueue(ticketOp(T1));
+    await app.flush();
+    reply = () => 'ok';
+    await app.retryFailed(c);
+    await expect(app.flush()).resolves.toEqual({ sent: 1, failed: 0 });
+    await expect(app.failedItems()).resolves.toMatchObject([{ id: b }]);
+  });
+
+  it('sửa mục bị từ chối: chỉ hiện bản sửa, gửi được thì hết cả hai', async () => {
+    reply = () => 409;
+    const app = await startApp();
+    const id = await app.enqueue(ticketOp(T1));
+    await app.flush();
+    reply = () => 'offline';
+    const again = await app.enqueue({ ...ticketOp(T1), replaces: id });
+    await expect(app.failedItems()).resolves.toEqual([]);
+    await expect(app.localOps()).resolves.toMatchObject([{ id: again }]);
+    reply = () => 'ok';
+    await app.flush();
+    await expect(app.failedItems()).resolves.toEqual([]);
+    await expect(app.localOps()).resolves.toMatchObject([{ id: again, status: 'sent' }]);
+  });
+
+  it('bản sửa cũng bị từ chối rồi bỏ: bỏ cả bản cũ, không hiện lại', async () => {
+    reply = () => 409;
+    const app = await startApp();
+    const id = await app.enqueue(ticketOp(T1));
+    await app.flush();
+    const again = await app.enqueue({ ...ticketOp(T1), replaces: id });
+    await app.flush();
+    await expect(app.failedItems()).resolves.toMatchObject([{ id: again }]);
+    await app.discardFailed(again);
     expect(count('outbox')).toBe(0);
   });
 

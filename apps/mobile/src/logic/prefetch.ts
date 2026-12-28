@@ -22,7 +22,9 @@ import {
   issuesRead,
   machineTypesRead,
   materialsRead,
+  planOptionsRead,
   receiptsRead,
+  staffOptionsRead,
   stockRead,
   suppliersRead,
   weighBatchRead,
@@ -110,7 +112,7 @@ async function inPool<T>(items: readonly T[], run: (item: T) => Promise<unknown>
 
 /**
  * Tải sẵn dữ liệu để vào được trang chủ và các form nhập khi mất mạng, kể cả màn chưa từng mở: trang chủ, danh mục, nhật
- * ký, sản lượng, thu gom, lô cân Nháp, kho vật tư (tồn, danh sách phiếu, form phiếu nhập). Chỉ tải module người dùng có quyền. Một mục lỗi thì bỏ qua, tải tiếp mục khác.
+ * ký, sản lượng, thu gom, lô cân Nháp, kho vật tư (tồn, danh sách phiếu, form phiếu nhập và xuất). Chỉ tải module người dùng có quyền. Một mục lỗi thì bỏ qua, tải tiếp mục khác.
  */
 export async function runPrefetch(deps: PrefetchDeps): Promise<PrefetchResult> {
   let failures = 0;
@@ -186,6 +188,13 @@ async function prefetchSales(get: Get): Promise<void> {
 }
 
 async function prefetchInventory(get: Get): Promise<void> {
-  const reads = [stockRead(), suppliersRead(), receiptsRead('', null), issuesRead('', null)];
+  const reads = [
+    stockRead(),
+    suppliersRead(),
+    receiptsRead('', null),
+    issuesRead('', null),
+    planOptionsRead(false),
+    staffOptionsRead(),
+  ];
   await inPool(reads as Read<unknown>[], get);
 }
