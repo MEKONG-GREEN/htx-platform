@@ -1,5 +1,6 @@
 import type {
   CollectionInput,
+  CollectionList,
   DiaryStepList,
   DiaryWorkInput,
   HarvestInput,
@@ -38,8 +39,6 @@ export type Change =
 
 const COLLECTION_PATH = '/v1/sales/collections';
 const TICKET_STEP = /^\/v1\/sales\/collections\/([^/]+)\/steps\/(\d+)$/;
-
-type ChangeKind = Change['kind'];
 
 /** Đường dẫn có một id ở giữa. */
 const BY_ID: readonly {
@@ -115,12 +114,12 @@ export function changesOf(op: Pick<QueuedOp, 'method' | 'path' | 'body'>): Chang
   return [];
 }
 
-/** Bỏ xác nhận, xóa, kết thúc: gửi xong thì thôi, không có nội dung nào cần hiện tiếp. */
-const NOT_KEPT: ReadonlySet<ChangeKind> = new Set(['stepUndo', 'harvestDelete', 'harvestFinish']);
-
-/** Thao tác gửi xong vẫn phải hiện cho tới khi tải được bản mới, kẻo mất mạng ngay sau đó thì bản ghi biến mất. */
+/**
+ * Thao tác gửi xong vẫn phải áp lên bản lưu cho tới khi tải được bản mới, kẻo mất mạng ngay sau đó thì bản ghi vừa nhập
+ * biến mất, bản ghi vừa xóa hiện lại.
+ */
 export const keptAfterSend = (op: Pick<QueuedOp, 'method' | 'path' | 'body'>): boolean =>
-  changesOf(op).some((c) => !NOT_KEPT.has(c.kind));
+  changesOf(op).length > 0;
 
 /**
  * Bản đọc `data` (khóa `key`) vừa tải từ máy chủ đã gồm kết quả của thao tác chưa: có rồi thì bỏ bản giữ trên máy. Lần
@@ -140,10 +139,12 @@ function coversChange(key: readonly unknown[], data: unknown, c: Change): boolea
     case 'stepDone':
     case 'stepEdit':
     case 'stepPhoto':
+    case 'stepUndo':
       if (area !== 'diary') return false;
       if (name === 'step') return id === c.stepId;
       return name === 'steps' && (data as DiaryStepList).steps.some((s) => s.id === c.stepId);
     case 'harvestNew':
+    case 'harvestFinish':
       return area === 'harvest' && name === 'plan' && id === c.planId;
     case 'harvestEdit':
       return (
@@ -154,13 +155,15 @@ function coversChange(key: readonly unknown[], data: unknown, c: Change): boolea
     case 'ticketNew':
     case 'ticketStep':
       if (area !== 'sales') return false;
+      if (name === 'collection') return id === c.id;
       // Danh sách đầy đủ (không tìm kiếm, không chọn tab).
-      return name === 'collection'
-        ? id === c.id
-        : name === 'collections' && id === '' && tab === null;
+      if (name !== 'collections' || id !== '' || tab !== null) return false;
+      // Danh sách chỉ có các phiếu mới nhất: phiếu cũ hơn thì chờ đọc bản chi tiết.
+      return c.kind === 'ticketNew' || (data as CollectionList).items.some((t) => t.id === c.id);
     case 'sample':
       return area === 'sales' && name === 'weigh' && id === c.batchId;
-    default:
+    // Đợt đã xóa không bao giờ có lại, và đường dẫn không cho biết kế hoạch nào: giữ tới hạn OUTBOX_KEEP_SENT_MS.
+    case 'harvestDelete':
       return false;
   }
 }

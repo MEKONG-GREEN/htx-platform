@@ -20,6 +20,9 @@ vi.mock('expo-sqlite', () => ({
         Promise.resolve(d.prepare(sql).get(...p) ?? null),
       getAllAsync: (sql: string, ...p: SQLInputValue[]) =>
         Promise.resolve(d.prepare(sql).all(...p)),
+      runSync: (sql: string, ...p: SQLInputValue[]) => d.prepare(sql).run(...p),
+      getAllSync: (sql: string, ...p: SQLInputValue[]) => d.prepare(sql).all(...p),
+      withTransactionSync: (task: () => void) => task(),
     });
   },
 }));
@@ -191,5 +194,22 @@ describe('mở lại app khi mất mạng sau khi đứng ở trang chủ chờ 
     offline();
     app = await startApp();
     await expect(app.open(app.reads.homeRead())).resolves.toMatchObject({ htxName: 'HTX A' });
+  });
+
+  it('máy không lưu được bản mới: giữ thao tác đã gửi để còn hiện khi mất mạng', async () => {
+    online();
+    const app = await startApp();
+    await app.open(app.reads.homeRead());
+    const d = device.db as DatabaseSync;
+    d.exec(`INSERT INTO outbox (id, user_id, htx_id, method, path, body, status, sent_at, created_at)
+      VALUES ('k1', 'u1', 'h1', 'POST', '/v1/harvests', '{"id":"x1","planId":"p1"}', 'sent',
+        '2026-12-01T00:00:00.000Z', '2026-12-01')`);
+    const left = () => d.prepare('SELECT id FROM outbox').all().length;
+    d.exec("CREATE TRIGGER t BEFORE INSERT ON read_cache BEGIN SELECT RAISE(ABORT, 'full'); END");
+    await expect(app.open(app.reads.harvestRead('p1'))).resolves.toMatchObject({ items: [] });
+    expect(left()).toBe(1);
+    d.exec('DROP TRIGGER t');
+    await app.open(app.reads.harvestRead('p1'));
+    expect(left()).toBe(0);
   });
 });

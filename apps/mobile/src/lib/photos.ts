@@ -18,11 +18,14 @@ import {
 } from '@htx/api-client';
 import {
   drainPhotoQueue,
+  NotMyPhotoError,
   PHOTO_UPLOAD_TIMEOUT_MS,
+  TASK_OWNER as TASK,
   withTimeout,
   type QueuedPhoto,
 } from '@/logic/photoQueue';
 import { OUTBOX_SEND_TIMEOUT_MS, ownedBy } from '@/logic/outbox';
+import { SessionChangedError } from '@/logic/offlineRead';
 import { localDb } from './db';
 import { emitQueueChange } from './queueEvents';
 import { loadSession, sessionGeneration } from './session';
@@ -40,7 +43,6 @@ import { loadSession, sessionGeneration } from './session';
 const RECEIPT = 'receipt:';
 const SAMPLE = 'sample:';
 const BATCH = 'batch:';
-const TASK = 'task:';
 
 /** Chủ của ảnh hóa đơn trong hàng đợi. */
 export const receiptOwner = (receiptId: string) => `${RECEIPT}${receiptId}`;
@@ -156,6 +158,13 @@ interface PhotoRow {
   op_error: string | null;
 }
 
+/**
+ * Ảnh không rõ ai chụp mà máy chủ báo không phải của người này ("<người>:<ảnh>"): ẩn với họ trong lần mở app này, giữ
+ * trên máy cho đúng người chụp.
+ */
+const notMine = new Set<string>();
+const claimKey = (userId: string, photoId: string) => `${userId}:${photoId}`;
+
 /** Ảnh trên máy của người đang đăng nhập kèm trạng thái thao tác khai báo ảnh, cũ trước. */
 async function myPhotos(): Promise<PhotoRow[]> {
   const s = await loadSession();
@@ -169,7 +178,11 @@ async function myPhotos(): Promise<PhotoRow[]> {
      ORDER BY p.rowid`,
   );
   return rows
-    .filter((r) => ownedBy({ userId: r.user_id, htxId: r.htx_id }, who))
+    .filter(
+      (r) =>
+        ownedBy({ userId: r.user_id, htxId: r.htx_id }, who) &&
+        !notMine.has(claimKey(who.userId, r.id)),
+    )
     .map((r) => ({ ...r, uri: currentUri(r.uri) }));
 }
 
@@ -231,6 +244,7 @@ export function uploadPending(): Promise<number> {
 
 async function uploadOnce(): Promise<number> {
   const generation = sessionGeneration();
+  const me = (await loadSession())?.user.id;
   const d = await localDb();
   // Khai báo ảnh chưa tới máy chủ thì chưa tải tệp: máy chủ chưa biết ảnh này.
   const rows = (await myPhotos()).filter(
@@ -242,20 +256,38 @@ async function uploadOnce(): Promise<number> {
     owner: r.step_id,
     uri: r.uri,
   }));
+  const unclaimed = new Set(rows.filter((r) => r.user_id === null).map((r) => r.id));
+  const refuse = (it: QueuedPhoto, err: unknown): never => {
+    const others =
+      me !== undefined &&
+      sameSession() &&
+      unclaimed.has(it.id) &&
+      it.owner.startsWith(TASK) &&
+      err instanceof ApiClientError &&
+      err.status === 403;
+    if (!others) throw err;
+    notMine.add(claimKey(me, it.id));
+    throw new NotMyPhotoError();
+  };
   const headers = (it: QueuedPhoto) => ({ 'X-Htx-Id': it.htxId });
+  const sameSession = () => generation === sessionGeneration();
   const done = await drainPhotoQueue(items, {
     // Đăng xuất giữa chừng: không tải ảnh của người cũ bằng token của người mới.
-    keepGoing: () => generation === sessionGeneration(),
+    keepGoing: sameSession,
     exists: (it) => new File(it.uri).exists,
-    // Cuộn đã được cân lại: máy chủ thay lần cân cũ cùng ảnh của nó.
+    // Cuộn đã được cân lại: máy chủ thay lần cân cũ cùng ảnh của nó. Đã đổi phiên thì 404 có thể chỉ vì người đang đăng
+    // nhập không thấy lô đó.
     isGone: (it, err) =>
-      it.owner.startsWith(SAMPLE) && err instanceof ApiClientError && err.status === 404,
+      sameSession() &&
+      it.owner.startsWith(SAMPLE) &&
+      err instanceof ApiClientError &&
+      err.status === 404,
     // Xin link và báo đã lên cũng có hạn chờ: một lần gọi treo không được chặn cả hàng đợi ảnh đến khi mở lại app.
     uploadUrl: (it) =>
       withTimeout(
         (signal) => apisFor(it.owner).url(it.id, { headers: headers(it), signal }),
         OUTBOX_SEND_TIMEOUT_MS,
-      ),
+      ).catch((err: unknown) => refuse(it, err)),
     put: async (it, url) => {
       const res = await withTimeout(
         (signal) =>
@@ -272,6 +304,8 @@ async function uploadOnce(): Promise<number> {
       return res.status;
     },
     markUploaded: async (it) => {
+      // Tải tệp có thể lâu: đã đổi phiên thì để người chụp báo ở lần sau.
+      if (!sameSession()) throw new SessionChangedError();
       await withTimeout(
         (signal) => apisFor(it.owner).done(it.id, { headers: headers(it), signal }),
         OUTBOX_SEND_TIMEOUT_MS,

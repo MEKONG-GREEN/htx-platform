@@ -34,13 +34,14 @@ import {
   fonts,
 } from './ui';
 import {
-  useAddReceiptPhoto,
   useCancelReceipt,
   useCreateReceipt,
+  useSendInvoicePhotos,
   useStock,
   useStockMaterials,
   useSuppliers,
   useUpdateReceipt,
+  type InvoicePhoto,
 } from '@/hooks/useInventory';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
@@ -57,7 +58,7 @@ import {
 } from '@/logic/inventory';
 import { dmy, todayVn } from '@/logic/production';
 import { compactMoney, groupMoneyInput } from '@/logic/money';
-import { receiptOwner, takePhoto, uploadPending } from '@/lib/photos';
+import { takePhoto } from '@/lib/photos';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
 import type { SubmitResult } from '@/lib/outbox';
 
@@ -87,7 +88,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
   const create = useCreateReceipt();
   const update = useUpdateReceipt();
   const cancel = useCancelReceipt();
-  const addPhoto = useAddReceiptPhoto();
+  const sendInvoicePhotos = useSendInvoicePhotos();
   const stock = useStock();
   const materials = useStockMaterials();
   const suppliers = useSuppliers();
@@ -112,7 +113,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       : [],
   );
   const [editing, setEditing] = useState<string | null>(null);
-  const [photos, setPhotos] = useState<{ id: string; uri: string; takenAt?: string }[]>([]);
+  const [photos, setPhotos] = useState<InvoicePhoto[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [queued, setQueued] = useState<QueuedReason | null>(null);
@@ -164,29 +165,10 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       ]);
   };
 
-  /**
-   * Khai báo ảnh qua outbox, tệp xếp cùng lúc vào hàng đợi tải lên. Ảnh nào bị từ chối thì báo sau khi đã thử hết các
-   * ảnh, phiếu đã lưu rồi nên không giữ người dùng ở form.
-   */
-  const sendPhotos = async (offline: boolean) => {
-    let saveOnly = offline;
-    const rejected: unknown[] = [];
-    for (const p of photos) {
-      try {
-        const r = await addPhoto.mutateAsync({
-          receiptId: id,
-          body: { id: p.id, ...(p.takenAt ? { takenAt: p.takenAt } : {}) },
-          photo: { id: p.id, owner: receiptOwner(id), uri: p.uri },
-          saveOnly,
-        });
-        if (r.status === 'queued') saveOnly = true;
-      } catch (e) {
-        rejected.push(e);
-      }
-    }
-    if (photos.length > 0) void uploadPending().catch(() => undefined);
-    if (rejected.length > 0)
-      Alert.alert(vi.receipt.photosRejected(rejected.length), loginErrorText(rejected[0]));
+  /** Ảnh nào bị từ chối thì báo; phiếu đã lưu rồi nên không giữ người dùng ở form. */
+  const sendPhotos = async () => {
+    const rejected = await sendInvoicePhotos(photos);
+    if (rejected.length > 0) Alert.alert(vi.receipt.photosRejected(rejected.length), rejected[0]);
   };
 
   const save = () => {
@@ -215,18 +197,16 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       },
       onSuccess: async (r: SubmitResult<unknown>) => {
         if (r.status === 'queued') {
+          // Ảnh đã nằm trong hàng đợi ngay sau phiếu.
           setQueued(r.reason);
-          // Phiếu nằm trong hàng đợi thì ảnh xếp ngay sau nó, không bỏ ảnh.
-          await sendPhotos(true);
           setBusy(false);
           return;
         }
-        await sendPhotos(false);
+        await sendPhotos();
         router.replace({ pathname: '/PhieuNhapXong', params: { id } });
       },
     };
-    if (receipt) update.mutate({ id, body }, done);
-    else create.mutate(body, done);
+    (receipt ? update : create).mutate({ id, body, photos }, done);
   };
 
   const total = sumAmounts(lines.map((l) => ({ qty: l.qty, price: l.price })));

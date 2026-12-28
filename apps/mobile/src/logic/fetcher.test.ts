@@ -46,3 +46,42 @@ describe('htxFetch: thân response không phải JSON', () => {
     expect((err as ApiClientError).status).toBe(200);
   });
 });
+
+describe('htxFetch: làm mới phiên khi gặp 401', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    configureApiClient({ baseUrl: '' });
+  });
+
+  async function post(switched: boolean) {
+    let session = 1;
+    let token = 'A';
+    const tokens: (string | null)[] = [];
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => {
+      tokens.push(new Headers(init.headers).get('Authorization'));
+      return Promise.resolve(new Response('{}', { status: tokens.length === 1 ? 401 : 200 }));
+    });
+    configureApiClient({
+      baseUrl: 'http://api.test',
+      getAccessToken: () => token,
+      sessionId: () => session,
+      refreshSession: () => {
+        token = switched ? 'B' : 'A2';
+        if (switched) session++;
+        return Promise.resolve(true);
+      },
+    });
+    const result: unknown = await htxFetch('/v1/x', { method: 'POST' }).catch((e: unknown) => e);
+    return { tokens, result };
+  }
+
+  it('cùng người dùng: gửi lại bằng token mới', async () => {
+    expect((await post(false)).tokens).toEqual(['Bearer A', 'Bearer A2']);
+  });
+
+  it('đã đổi tài khoản: không gửi lại request của người trước bằng token của người sau', async () => {
+    const { tokens, result } = await post(true);
+    expect(tokens).toEqual(['Bearer A']);
+    expect(result).toMatchObject({ status: 401 });
+  });
+});

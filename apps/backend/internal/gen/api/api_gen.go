@@ -6530,8 +6530,11 @@ type WeighBatch struct {
 	SuggestedRolls []int              `json:"suggestedRolls"`
 	Tickets        []WeighBatchTicket `json:"tickets"`
 	TotalRolls     int                `json:"totalRolls"`
-	WeighedByName  string             `json:"weighedByName"`
-	WeighedOn      openapi_types.Date `json:"weighedOn"`
+
+	// UpdatedAt Lần đổi trạng thái gần nhất của lô
+	UpdatedAt     time.Time          `json:"updatedAt"`
+	WeighedByName string             `json:"weighedByName"`
+	WeighedOn     openapi_types.Date `json:"weighedOn"`
 }
 
 // WeighBatchInput defines model for WeighBatchInput.
@@ -6591,10 +6594,12 @@ type WeighSample struct {
 
 // WeighSampleInput defines model for WeighSampleInput.
 type WeighSampleInput struct {
-	Id     openapi_types.UUID `json:"id"`
-	Photo  *PhotoInput        `json:"photo,omitempty"`
-	RollNo int                `json:"rollNo"`
-	Tight  bool               `json:"tight"`
+	// BaseUpdatedAt updatedAt của lô mà app đang hiện khi cân. Lô bị trả lại sau mốc này thì đó là lần cân cũ gửi muộn, không nhận. App bản cũ không gửi thì so giờ chụp ảnh.
+	BaseUpdatedAt *time.Time         `json:"baseUpdatedAt,omitempty"`
+	Id            openapi_types.UUID `json:"id"`
+	Photo         *PhotoInput        `json:"photo,omitempty"`
+	RollNo        int                `json:"rollNo"`
+	Tight         bool               `json:"tight"`
 
 	// WeightKg Khối lượng cân thực tế, lẻ 0,1 kg (dấu chấm)
 	WeightKg string `json:"weightKg"`

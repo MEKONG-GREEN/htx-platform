@@ -120,6 +120,19 @@ function withWork(
   };
 }
 
+/** Bước sau khi máy chủ đã bỏ xác nhận: về chưa làm, xóa nội dung đã nhập; ảnh giữ nguyên như máy chủ. */
+function withoutWork(s: DiaryStep): DiaryStep {
+  const {
+    doneOn: _on,
+    areaHa: _area,
+    note: _note,
+    confirmedByName: _by,
+    confirmedAt: _at,
+    ...rest
+  } = s;
+  return { ...rest, status: 'pending', materials: [], machines: [], deviation: false };
+}
+
 interface StepContext {
   me: string;
   names: WorkNames;
@@ -149,7 +162,9 @@ function applyToStep(
       if (s.status !== 'confirmed') return s;
       return marked(rejected ? s : withWork(s, c.body, c.body.doneOn, ctx.names), false);
     case 'stepUndo':
-      return s.status === 'confirmed' ? marked(s, !rejected) : s;
+      if (s.status !== 'confirmed') return s;
+      if (op.status === 'sent') return { ...withoutWork(s), waiting: mark(op, false) };
+      return marked(s, !rejected);
     case 'stepPhoto':
       return rejected || !ctx.countPhotos ? s : { ...s, photoCount: s.photoCount + 1 };
     default:
@@ -176,10 +191,9 @@ export function overlaySteps(
 ): StepListView {
   const changes = expand(ops);
   const steps = list.steps.map((s) => overlayStep(s, changes, { me, names, countPhotos: true }));
-  const added = steps.filter(
-    (s, i) => s.status === 'confirmed' && list.steps[i]?.status === 'pending',
-  ).length;
-  return { ...list, plan: { ...list.plan, doneCount: list.plan.doneCount + added }, steps };
+  const done = (all: readonly DiaryStep[]) => all.filter((s) => s.status === 'confirmed').length;
+  const doneCount = list.plan.doneCount + done(steps) - done(list.steps);
+  return { ...list, plan: { ...list.plan, doneCount }, steps };
 }
 
 export function overlayStepDetail(
@@ -273,20 +287,31 @@ export function overlayHarvest(
   me: string,
 ): HarvestView {
   const changes = expand(ops);
-  const finishing = changes.some(
-    ({ op, change: c }) =>
-      c.kind === 'harvestFinish' && c.planId === o.plan.id && op.status === 'pending',
+  const finish = (status: OpStatus) =>
+    changes.some(
+      ({ op, change: c }) =>
+        c.kind === 'harvestFinish' && c.planId === o.plan.id && op.status === status,
+    );
+  const deleted = new Set(
+    changes.flatMap(({ op, change: c }) =>
+      c.kind === 'harvestDelete' && op.status === 'sent' ? [c.id] : [],
+    ),
   );
   const created = changes.flatMap(({ op, change: c }) =>
-    c.kind === 'harvestNew' && c.planId === o.plan.id && !o.items.some((b) => b.id === c.id)
+    c.kind === 'harvestNew' &&
+    c.planId === o.plan.id &&
+    !deleted.has(c.id) &&
+    !o.items.some((b) => b.id === c.id)
       ? [newBatch(c, op, o, me)]
       : [],
   );
-  const kept = o.items.map((b) =>
-    changes
-      .filter(({ change: c }) => 'id' in c && c.id === b.id)
-      .reduce<MaybeWaiting<HarvestBatch>>(applyToBatch, b),
-  );
+  const kept = o.items
+    .filter((b) => !deleted.has(b.id))
+    .map((b) =>
+      changes
+        .filter(({ change: c }) => 'id' in c && c.id === b.id)
+        .reduce<MaybeWaiting<HarvestBatch>>(applyToBatch, b),
+    );
   const items = created.length > 0 ? [...created, ...kept].sort(newestFirst) : kept;
   const counted = [...created.filter((b) => b.waiting?.state !== 'failed'), ...kept];
   const heads = (list: readonly HarvestBatch[]) => list.reduce((n, b) => n + (b.headCount ?? 0), 0);
@@ -294,7 +319,8 @@ export function overlayHarvest(
   return {
     ...o,
     items,
-    finishing,
+    finished: o.finished || finish('sent'),
+    finishing: finish('pending'),
     harvestedHa: addTotal(o.harvestedHa, o.items, counted, (b) => b.areaHa),
     totalQuantity: addTotal(o.totalQuantity, o.items, counted, (b) => b.quantity),
     ...(headChange !== 0 ? { headOut: (o.headOut ?? 0) + headChange } : {}),

@@ -1,6 +1,8 @@
 import * as SQLite from 'expo-sqlite';
 import { photoIdOf } from '@/logic/outboxRefs';
+import { TASK_OWNER } from '@/logic/photoQueue';
 import { READ_CACHE_KEY_PREFIX } from '@/logic/readCache';
+import { loadSession } from './session';
 
 /**
  * SQLite trên máy, một kết nối dùng chung cho hàng đợi ghi, hàng đợi ảnh và bản đọc lưu, để thao tác ghi và ảnh của nó
@@ -86,11 +88,35 @@ async function linkOldPhotos(d: SQLite.SQLiteDatabase): Promise<void> {
   }
 }
 
+/**
+ * Ảnh của bản app trước chưa ghi ai chụp, nên người khác cùng HTX đăng nhập trên máy này sẽ thấy và tải lên bằng tài
+ * khoản của họ. Gắn cho người tạo thao tác khai báo ảnh; thao tác đã gửi xong và bị xóa thì gắn cho người đang đăng nhập
+ * lúc mở app sau khi cập nhật. Riêng ảnh công việc thì để trống: máy chủ biết ai khai báo ảnh và từ chối người khác, gắn
+ * nhầm thì ảnh kẹt mãi, còn để trống thì đúng người đăng nhập là tải được (uploadOnce trong photos.ts).
+ */
+async function claimOldPhotos(d: SQLite.SQLiteDatabase): Promise<void> {
+  await d.runAsync(
+    'UPDATE photo_queue SET user_id = (SELECT user_id FROM outbox WHERE id = op_id) WHERE user_id IS NULL',
+  );
+  const left = await d.getAllAsync<{ id: string; htx_id: string }>(
+    'SELECT id, htx_id FROM photo_queue WHERE user_id IS NULL AND substr(step_id, 1, ?) <> ?',
+    TASK_OWNER.length,
+    TASK_OWNER,
+  );
+  if (left.length === 0) return;
+  const session = await loadSession();
+  if (!session) return;
+  const mine = left.filter((p) => session.memberships.some((m) => m.htxId === p.htx_id));
+  for (const { id } of mine)
+    await d.runAsync('UPDATE photo_queue SET user_id = ? WHERE id = ?', session.user.id, id);
+}
+
 async function open(): Promise<SQLite.SQLiteDatabase> {
   const d = await SQLite.openDatabaseAsync('htx.db');
   await d.execAsync(TABLES);
   await addColumns(d);
   await linkOldPhotos(d);
+  await claimOldPhotos(d);
   // Bản lưu của phiên bản dạng dữ liệu cũ (app trước khi cập nhật): bỏ, xem READ_CACHE_VERSION.
   await d.runAsync(
     'DELETE FROM read_cache WHERE substr(key, 1, ?) <> ?',

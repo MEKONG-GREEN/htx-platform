@@ -212,6 +212,81 @@ describe('đổi tài khoản trên cùng máy', () => {
   });
 });
 
+describe('đổi tài khoản trong lúc đang tải ảnh', () => {
+  const sampleOf = (owner: string) => ({
+    ...photoOp('s1', 'a1'),
+    path: '/v1/sales/weigh-batches/b1/samples',
+    body: { id: 'a1', rollNo: 5, photo: { id: 'a1' } },
+    photo: { id: 'a1', owner, uri: URI },
+  });
+
+  it('404 trả về cho người sau không làm mất ảnh của người trước', async () => {
+    const app = await startApp();
+    await app.submit(sampleOf(app.sampleOwner('b1')));
+    reply = () => {
+      Object.assign(device(), { user: 'u2', generation: 1 });
+      return 404;
+    };
+    await app.uploadPending();
+    expect([count('photo_queue'), box.files.has(URI)]).toEqual([1, true]);
+  });
+
+  it('không báo "đã tải lên" bằng phiên của người sau', async () => {
+    const app = await startApp();
+    await app.submit(photoOp());
+    sent = [];
+    reply = () => {
+      Object.assign(device(), { user: 'u2', generation: 1 });
+      return 'ok';
+    };
+    await expect(app.uploadPending()).resolves.toBe(0);
+    expect(sent).toHaveLength(1);
+    expect(count('photo_queue')).toBe(1);
+  });
+});
+
+describe('phiếu nhập kèm ảnh hóa đơn', () => {
+  const receipt = {
+    htxId: 'h1',
+    method: 'POST' as const,
+    path: '/v1/inventory/receipts',
+    body: { id: T1 },
+  };
+  const invoice = (id: string) => ({
+    ...photoOp('s1', id),
+    path: `/v1/inventory/receipts/${T1}/photos`,
+    photo: { id, owner: `receipt:${T1}`, uri: `file:///app/nhat-ky-anh/${id}.jpg` },
+  });
+  const followUps = [invoice('a1'), invoice('a2')];
+
+  it('ảnh nằm trên máy ngay khi bấm Lưu: tắt app lúc phiếu đang gửi vẫn còn đủ', async () => {
+    const release = hold();
+    const app = await startApp();
+    const saving = app.submit(receipt, { followUps });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect([count('outbox'), count('photo_queue')]).toEqual([3, 2]);
+
+    const reopened = await startApp();
+    release();
+    await reopened.flush();
+    expect(sent.slice(-2).map((s) => s.path)).toEqual(followUps.map((f) => f.path));
+    await saving;
+  });
+
+  it('phiếu gửi xong: ảnh gửi ở lượt flush kế', async () => {
+    const app = await startApp();
+    await expect(app.submit(receipt, { followUps })).resolves.toMatchObject({ status: 'sent' });
+    await expect(app.flush()).resolves.toEqual({ sent: 2, failed: 0 });
+  });
+
+  it('phiếu bị từ chối ngay trên form: bỏ cả ảnh trong hàng đợi, giữ tệp để lưu lại', async () => {
+    reply = () => 409;
+    const app = await startApp();
+    await expect(app.submit(receipt, { followUps })).rejects.toMatchObject({ status: 409 });
+    expect([count('outbox'), count('photo_queue'), box.files.has(URI)]).toEqual([0, 0, true]);
+  });
+});
+
 describe('gửi lại không tạo trùng', () => {
   it('mất mạng sau khi máy chủ đã lưu: gửi lại cùng Idempotency-Key', async () => {
     reply = () => 'lost';
@@ -616,5 +691,43 @@ describe('nâng cấp từ bản app trước', () => {
     await expect(app.queuedFor('s1')).resolves.toHaveLength(1);
     await expect(app.flush()).resolves.toEqual({ sent: 1, failed: 0 });
     await expect(app.uploadPending()).resolves.toBe(1);
+  });
+
+  it('ảnh cũ chưa ghi của ai: gắn cho người tạo thao tác, hoặc người đang đăng nhập khi thao tác đã gửi xong', async () => {
+    reply = () => 'offline';
+    const app = await startApp();
+    await app.submit(photoOp('s1', 'a1'));
+    await app.submit(photoOp('s2', 'a2'));
+    device().db.exec(
+      "DELETE FROM outbox WHERE body LIKE '%a2%'; UPDATE photo_queue SET op_id = NULL, user_id = NULL",
+    );
+    const upgraded = await startApp();
+    await expect(upgraded.waitingPhotoCount()).resolves.toBe(2);
+
+    Object.assign(device(), { user: 'u2', generation: 1 });
+    await expect(upgraded.waitingPhotoCount()).resolves.toBe(0);
+    reply = () => 'ok';
+    await expect(upgraded.uploadPending()).resolves.toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('ảnh công việc cũ không rõ ai chụp: người khác bị từ chối thì ẩn với họ, đúng người đăng nhập tải lên được', async () => {
+    reply = () => 'offline';
+    const app = await startApp();
+    const op = photoOp();
+    await app.submit({ ...op, photo: { ...op.photo, owner: 'task:t1' } });
+    device().db.exec('DELETE FROM outbox; UPDATE photo_queue SET op_id = NULL, user_id = NULL');
+
+    Object.assign(device(), { user: 'u2', generation: 1 });
+    reply = () => (device().user === 'u1' ? 'ok' : 403);
+    const upgraded = await startApp();
+    await expect(upgraded.uploadPending()).resolves.toBe(0);
+    await expect(upgraded.waitingPhotoCount()).resolves.toBe(0);
+    expect([count('photo_queue'), box.files.has(URI)]).toEqual([1, true]);
+
+    Object.assign(device(), { user: 'u1', generation: 2 });
+    await expect(upgraded.queuedFor('task:t1')).resolves.toMatchObject([{ lastError: null }]);
+    await expect(upgraded.uploadPending()).resolves.toBe(1);
+    expect(count('photo_queue')).toBe(0);
   });
 });

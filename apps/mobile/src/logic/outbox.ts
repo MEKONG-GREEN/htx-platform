@@ -25,14 +25,17 @@ export const OUTBOX_MAX_SERVER_TRIES = 5;
 export const OUTBOX_MAX_UNKNOWN_TRIES = 20;
 
 /**
- * Mục hỏng liên tục (401, lỗi không rõ; không kể mất mạng) quá khoảng này thì chuyển sang 'failed': hàng đợi gửi theo
+ * Mục hỏng liên tục (401, 408, 429, lỗi không rõ; không kể mất mạng) quá khoảng này thì chuyển sang 'failed': hàng đợi gửi theo
  * thứ tự nên mục đứng đầu hỏng sẽ giữ mọi thao tác sau mãi, người dùng không biết.
  */
 export const OUTBOX_STUCK_AFTER_MS = 24 * 60 * 60 * 1000;
 
-/** Lỗi 4xx (trừ 401) là dữ liệu sai hoặc không có quyền: gửi lại cũng hỏng, không giữ trong hàng đợi. */
+/** Lỗi 4xx gửi lại sau là được: hết phiên, máy chủ hết hạn chờ, quá nhiều yêu cầu. */
+const RETRYABLE_STATUS: readonly number[] = [401, 408, 429];
+
+/** Lỗi 4xx còn lại là dữ liệu sai hoặc không có quyền: gửi lại cũng hỏng, không giữ trong hàng đợi. */
 export const isPermanentStatus = (status: number) =>
-  status >= 400 && status < 500 && status !== 401;
+  status >= 400 && status < 500 && !RETRYABLE_STATUS.includes(status);
 
 /** Mã lỗi 409 khi máy chủ còn đang xử lý lần gửi trước cùng Idempotency-Key: gửi lại sau là được, không phải lỗi hẳn. */
 const IN_PROGRESS: ErrorCode = 'REQUEST_IN_PROGRESS';

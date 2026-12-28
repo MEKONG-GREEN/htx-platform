@@ -78,13 +78,16 @@ export function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
     const session = await loadSession();
     if (!session) return false;
+    const startedAt = generation;
     try {
       const { data } = await authRefresh({ refreshToken: session.refreshToken });
+      // Đã đăng xuất trong lúc chờ: không ghi phiên cũ đè lên phiên của người vừa đăng nhập.
+      if (startedAt !== generation) return false;
       await saveSession(data);
       return true;
     } catch (err) {
       // Mất mạng, 5xx, 429, trang lỗi của proxy: giữ phiên, thử lại sau. Chỉ đăng xuất khi API từ chối refresh token.
-      if (!shouldClearSessionOnRefreshError(err)) return false;
+      if (startedAt !== generation || !shouldClearSessionOnRefreshError(err)) return false;
       await clearSession();
       onExpired?.();
       return false;

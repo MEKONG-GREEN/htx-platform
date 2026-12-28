@@ -17,6 +17,12 @@ export interface QueuedPhoto {
   uri: string;
 }
 
+/** Đầu chuỗi owner của ảnh kết quả việc được giao; máy chủ chỉ nhận tệp từ đúng người đã khai báo ảnh. */
+export const TASK_OWNER = 'task:';
+
+/** Ảnh không rõ ai chụp mà máy chủ báo không phải của người đang đăng nhập: chờ đúng người, không phải lỗi để báo. */
+export class NotMyPhotoError extends Error {}
+
 /** Các thao tác thật (tệp, SQLite, API) mà hàng đợi cần. */
 export interface PhotoQueueDeps {
   /** Phiên đăng nhập còn là phiên lúc bắt đầu; không thì dừng. */

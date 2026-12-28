@@ -11134,6 +11134,12 @@ components:
           type: boolean
         photo:
           $ref: '#/components/schemas/PhotoInput'
+        baseUpdatedAt:
+          type: string
+          format: date-time
+          description: >-
+            updatedAt của lô mà app đang hiện khi cân. Lô bị trả lại sau mốc này thì đó là lần cân cũ gửi muộn, không
+            nhận. App bản cũ không gửi thì so giờ chụp ảnh.
     WeighPhoto:
       type: object
       required: [id, uploaded]
@@ -11210,12 +11216,17 @@ components:
           photos,
           weighedOn,
           weighedByName,
+          updatedAt,
         ]
       additionalProperties: false
       properties:
         id:
           type: string
           format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+          description: Lần đổi trạng thái gần nhất của lô
         code:
           type: string
         status:

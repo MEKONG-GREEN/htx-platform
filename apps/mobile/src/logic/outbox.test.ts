@@ -66,6 +66,9 @@ describe('hàng đợi ghi: lỗi khi gửi', () => {
     expect(isPermanentStatus(422)).toBe(true);
     expect(isPermanentStatus(401)).toBe(false);
     expect(isPermanentStatus(500)).toBe(false);
+    // Máy chủ hết hạn chờ, quá nhiều yêu cầu: gửi lại sau là được.
+    expect(isPermanentStatus(408)).toBe(false);
+    expect(isPermanentStatus(429)).toBe(false);
   });
 
   it('mất mạng thật thì luôn giữ lại, dù đã thử nhiều lần và đã lâu', () => {

@@ -19,18 +19,19 @@ import {
   type IssuePurpose,
   type MinStockInput,
   type PaymentInput,
-  type PhotoInput,
   type Receipt,
   type ReceiptInput,
-  type ReceiptPhoto,
   type ReceiptTab,
   type StockItem,
   type Stocktake,
   type StocktakeCreate,
   type StocktakeInput,
 } from '@htx/api-client';
-import { submit, type LocalPhoto } from '@/lib/outbox';
+import { vi } from '@htx/shared';
+import { failedItems, flush, submit, type WriteInput } from '@/lib/outbox';
+import { receiptOwner, uploadPending } from '@/lib/photos';
 import { cached } from '@/lib/readCache';
+import { photoIdOf } from '@/logic/outboxRefs';
 import { htx } from './useProduction';
 
 /**
@@ -148,21 +149,14 @@ function useWrite<In, Out>(
   method: Method,
   path: (input: In) => string,
   body: (input: In) => unknown,
-  photo?: (input: In) => LocalPhoto | undefined,
-  saveOnly?: (input: In) => boolean,
+  followUps?: (input: In) => readonly WriteInput[],
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: In) =>
       submit<Out>(
-        {
-          htxId: htx(),
-          method,
-          path: path(input),
-          body: body(input),
-          photo: photo?.(input),
-        },
-        { saveOnly: saveOnly?.(input) ?? false },
+        { htxId: htx(), method, path: path(input), body: body(input) },
+        { followUps: followUps?.(input) ?? [] },
       ),
     onSuccess: async () => {
       await Promise.all(
@@ -179,38 +173,73 @@ export const useSetMinimum = () =>
     (i) => i.body,
   );
 
+/** Ảnh hóa đơn vừa chụp, chưa khai báo với máy chủ. */
+export interface InvoicePhoto {
+  id: string;
+  uri: string;
+  takenAt?: string;
+}
+
+interface ReceiptWrite {
+  id: string;
+  body: ReceiptInput;
+  photos: readonly InvoicePhoto[];
+}
+
+/** Ảnh hóa đơn lưu cùng lúc với phiếu: tắt app khi phiếu đang gửi cũng không mất ảnh. */
+const invoicePhotos = ({ id, photos }: ReceiptWrite): WriteInput[] =>
+  photos.map((p) => ({
+    htxId: htx(),
+    method: 'POST',
+    path: `/v1/inventory/receipts/${id}/photos`,
+    body: { id: p.id, ...(p.takenAt ? { takenAt: p.takenAt } : {}) },
+    photo: { id: p.id, owner: receiptOwner(id), uri: p.uri },
+  }));
+
 export const useCreateReceipt = () =>
-  useWrite<ReceiptInput, Receipt>(
+  useWrite<ReceiptWrite, Receipt>(
     'POST',
     () => '/v1/inventory/receipts',
-    (b) => b,
+    (i) => i.body,
+    invoicePhotos,
   );
 
 export const useUpdateReceipt = () =>
-  useWrite<{ id: string; body: ReceiptInput }, Receipt>(
+  useWrite<ReceiptWrite, Receipt>(
     'PUT',
     (i) => `/v1/inventory/receipts/${i.id}`,
     (i) => i.body,
+    invoicePhotos,
   );
+
+/**
+ * Phiếu vừa gửi xong: gửi luôn các ảnh đi theo. Trả lý do của từng ảnh bị từ chối; ảnh chưa gửi được vì mạng thì nằm
+ * trong hàng đợi, useOutboxSync gửi sau.
+ */
+export function useSendInvoicePhotos() {
+  const qc = useQueryClient();
+  return async (photos: readonly InvoicePhoto[]): Promise<string[]> => {
+    if (photos.length === 0) return [];
+    try {
+      await flush();
+      void uploadPending().catch(() => undefined);
+      await qc.invalidateQueries({ queryKey: ['inventory'] });
+      const ids = new Set(photos.map((p) => p.id));
+      return (await failedItems())
+        .filter((x) => ids.has(photoIdOf(x) ?? ''))
+        .map((x) => x.lastError ?? vi.error.INTERNAL_ERROR);
+    } catch {
+      // Lỗi SQLite: phiếu đã lưu, ảnh vẫn nằm trong hàng đợi, lần đồng bộ sau gửi tiếp.
+      return [];
+    }
+  };
+}
 
 export const useCancelReceipt = () =>
   useWrite<{ id: string; body: CancelInput }, Receipt>(
     'POST',
     (i) => `/v1/inventory/receipts/${i.id}/cancel`,
     (i) => i.body,
-  );
-
-/** `saveOnly`: phiếu vừa không gửi được, chỉ lưu ảnh trên máy, không chờ mạng từng ảnh. */
-export const useAddReceiptPhoto = () =>
-  useWrite<
-    { receiptId: string; body: PhotoInput; photo: LocalPhoto; saveOnly: boolean },
-    ReceiptPhoto
-  >(
-    'POST',
-    (i) => `/v1/inventory/receipts/${i.receiptId}/photos`,
-    (i) => i.body,
-    (i) => i.photo,
-    (i) => i.saveOnly,
   );
 
 export const useCreateIssue = () =>

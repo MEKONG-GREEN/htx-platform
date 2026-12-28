@@ -257,3 +257,36 @@ func TestWeighBeforeReturnIsRejected(t *testing.T) {
 		t.Errorf("cân lại sau khi trả lại: %+v", got)
 	}
 }
+
+// Đồng hồ điện thoại chạy lệch: phân biệt lần cân cũ và cân lại bằng mốc của lô mà app đang hiện, không bằng giờ chụp.
+func TestReweighIgnoresPhoneClock(t *testing.T) {
+	e := setup(t)
+	e.harvest("55")
+	tk := e.createTicket(600)
+	e.gathered(tk.Id)
+	b := e.newBatch(tk.Id)
+	for _, roll := range []int{10, 20, 30} {
+		e.ok(weigh(e.sA, htxA, b.Id, roll, "20"), http.StatusCreated, nil)
+	}
+	seenBefore := e.batch(b.Id).UpdatedAt
+	returned := now.Add(2 * time.Hour)
+	*e.clock = returned
+	e.returnBatch(b.Id)
+	*e.clock = now.Add(3 * time.Hour)
+	seenAfter := e.batch(b.Id).UpdatedAt
+
+	send := func(kg string, base, taken time.Time) req {
+		id := uuid.Must(uuid.NewV7())
+		return write(http.MethodPost, "/v1/sales/weigh-batches/"+b.Id.String()+"/samples", e.sA, htxA, api.WeighSampleInput{
+			Id: id, RollNo: 10, WeightKg: kg, Tight: true, BaseUpdatedAt: &base, Photo: &api.PhotoInput{Id: id, TakenAt: &taken}})
+	}
+	// Điện thoại chạy nhanh: lần cân cũ có giờ chụp sau lúc trả lại, vẫn không nhận.
+	if e.invalid(send("14", seenBefore, returned.Add(time.Hour)))["rollNo"] == "" {
+		t.Error("nhận lần cân cũ của điện thoại chạy nhanh")
+	}
+	// Điện thoại chạy chậm: cân lại thật có giờ chụp trước lúc trả lại, vẫn nhận.
+	e.ok(send("19", seenAfter, returned.Add(-time.Hour)), http.StatusCreated, nil)
+	if got := e.batch(b.Id); weightOf(got, 10) != "19" {
+		t.Errorf("cân lại: %+v", got)
+	}
+}

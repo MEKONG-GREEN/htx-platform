@@ -14,10 +14,22 @@ import { useOutboxSync } from '@/hooks/useOutboxSync';
 import { usePrefetchLoop } from '@/hooks/usePrefetch';
 import { API_URL } from '@/lib/config';
 import { setScreenData } from '@/lib/readCache';
-import { getAccessToken, getHtxId, refreshSession, setSessionExpiredHandler } from '@/lib/session';
+import {
+  getAccessToken,
+  getHtxId,
+  refreshSession,
+  sessionGeneration,
+  setSessionExpiredHandler,
+} from '@/lib/session';
 import { shouldRetryRead } from '@/logic/offlineRead';
 
-configureApiClient({ baseUrl: API_URL, getAccessToken, getHtxId, refreshSession });
+configureApiClient({
+  baseUrl: API_URL,
+  getAccessToken,
+  getHtxId,
+  refreshSession,
+  sessionId: sessionGeneration,
+});
 
 // Quay lại app thì làm mới dữ liệu đang xem (G7-09: việc mới giao, thông báo).
 focusManager.setEventListener((onFocus) => {

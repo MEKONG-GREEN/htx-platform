@@ -112,6 +112,26 @@ describe('nhật ký đang chờ gửi', () => {
     expect(overlayStepDetail(d, [photo('s1')], ME, NO_NAMES).step.photoCount).toBe(0);
   });
 
+  const undo = (status?: OpStatus) =>
+    op('POST', '/v1/diary/steps/s1/unconfirm', { baseUpdatedAt: 'T' }, status);
+  const done = step('s1', { status: 'confirmed', doneOn: '2026-12-01', areaHa: '1' });
+
+  it('bỏ xác nhận đã gửi: bản lưu cũ không làm bước hiện lại là đã làm, nhập lại được', () => {
+    const list = { ...stepList(done), plan: { id: 'p1', doneCount: 1 } } as DiaryStepList;
+    const v = overlaySteps(list, [undo('sent')], ME, NO_NAMES);
+    expect(v.steps[0]).toMatchObject({ status: 'pending', waiting: { locked: false } });
+    expect(v.steps[0]).not.toHaveProperty('doneOn');
+    expect(v.plan.doneCount).toBe(0);
+    const again = overlaySteps(list, [undo('sent'), confirm('s1')], ME, NO_NAMES);
+    expect(again.steps[0]).toMatchObject({ status: 'confirmed', doneOn: '2026-12-20' });
+    expect(again.plan.doneCount).toBe(1);
+  });
+
+  it('bỏ xác nhận đang chờ gửi: bước vẫn là đã làm, khóa tới khi gửi xong', () => {
+    const v = overlaySteps(stepList(done), [undo()], ME, NO_NAMES);
+    expect(v.steps[0]).toMatchObject({ status: 'confirmed', waiting: { locked: true } });
+  });
+
   it('tên vật tư lấy từ danh mục đã lưu', () => {
     const edit = op('PUT', '/v1/diary/steps/s1', {
       ...work,
@@ -186,6 +206,23 @@ describe('sản lượng đang chờ gửi', () => {
     const finish = op('POST', '/v1/harvests/plans/p1/finish', {});
     expect(overlayHarvest(overview, [finish], ME).finishing).toBe(true);
     expect(overlayHarvest(overview, [], ME).finishing).toBe(false);
+  });
+
+  it('đợt đã xóa trên máy chủ không hiện lại từ bản lưu cũ và không tính vào tổng', () => {
+    const remove = (status: OpStatus) => op('POST', '/v1/harvests/h1/delete', {}, status);
+    const v = overlayHarvest(overview, [remove('sent')], ME);
+    expect(v.items).toEqual([]);
+    expect([Number(v.totalQuantity), Number(v.harvestedHa)]).toEqual([0, 0]);
+    expect(overlayHarvest(overview, [remove('pending')], ME).items).toHaveLength(1);
+    expect(overlayHarvest(overview, [remove('failed')], ME).items).toHaveLength(1);
+  });
+
+  it('kết thúc thu hoạch đã gửi: bản lưu cũ vẫn hiện là đã xong', () => {
+    const finish = op('POST', '/v1/harvests/plans/p1/finish', {}, 'sent');
+    expect(overlayHarvest(overview, [finish], ME)).toMatchObject({
+      finished: true,
+      finishing: false,
+    });
   });
 });
 
@@ -329,9 +366,25 @@ describe('giữ mục phụ thuộc và bỏ mục đã gửi', () => {
     expect(covers(['sales', 'collections', 'hoa', null], {}, t)).toBe(false);
   });
 
-  it('chỉ giữ mục còn nội dung để hiện; ảnh cân mẫu tìm được theo id', () => {
+  it('bước của phiếu ngoài trang đầu danh sách: danh sách không có phiếu đó thì chưa bỏ', () => {
+    const s = op('POST', '/v1/sales/collections/t9/steps/2', { doneOn: '2026-12-20' }, 'sent');
+    const key = ['sales', 'collections', '', null];
+    expect(covers(key, { items: [{ id: 't1' }] }, s)).toBe(false);
+    expect(covers(key, { items: [{ id: 't9' }] }, s)).toBe(true);
+    expect(covers(['sales', 'collection', 't9'], {}, s)).toBe(true);
+  });
+
+  it('bỏ xác nhận, kết thúc thu hoạch: bản đọc mới của đúng bản ghi thì bỏ mục', () => {
+    const undo = op('POST', '/v1/diary/steps/s1/unconfirm', {}, 'sent');
+    expect(covers(['diary', 'step', 's1'], {}, undo)).toBe(true);
+    const finish = op('POST', '/v1/harvests/plans/p1/finish', {}, 'sent');
+    expect(covers(['harvest', 'plan', 'p1'], { items: [] }, finish)).toBe(true);
+    expect(covers(['harvest', 'plan', 'p2'], { items: [] }, finish)).toBe(false);
+  });
+
+  it('giữ mọi mục làm đổi dữ liệu đang hiện, kể cả xóa; ảnh cân mẫu tìm được theo id', () => {
     expect(keptAfterSend(confirm('s1'))).toBe(true);
-    expect(keptAfterSend(op('POST', '/v1/harvests/h1/delete', {}))).toBe(false);
+    expect(keptAfterSend(op('POST', '/v1/harvests/h1/delete', {}))).toBe(true);
     expect(keptAfterSend(op('PUT', '/v1/staff/n1', {}))).toBe(false);
     expect(photoIdOf(op('POST', '/v1/x/samples', { id: 'x', photo: { id: 'x' } }))).toBe('x');
   });

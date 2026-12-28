@@ -46,8 +46,8 @@ function begin<T>(key: readonly unknown[]) {
     save: async (data: T) => {
       if ((saved.get(k) ?? 0) > order) return;
       saved.set(k, order);
-      await save(k, data);
-      if (isCurrent()) await settleSent(key, data, startedAt);
+      // Chưa lưu được bản mới thì giữ thao tác đã gửi: mất mạng lại là bản lưu cũ vẫn cần nó.
+      if ((await save(k, data)) && isCurrent()) await settleSent(key, data, startedAt);
     },
     /** Đưa lên màn hình, trừ khi đã có bản mới hơn hoặc đã đổi phiên. */
     show: (data: T) => {
@@ -132,9 +132,9 @@ async function stored<T>(
 
 /**
  * Lưu bản đọc được để dùng khi mất mạng. Lưu lỗi (SQLite bận, đầy bộ nhớ) không làm hỏng lần đọc: dữ liệu mới vẫn
- * trả về, lần đọc sau lưu lại.
+ * trả về, lần đọc sau lưu lại. Trả true khi đã lưu.
  */
-async function save(key: string, data: unknown): Promise<void> {
+async function save(key: string, data: unknown): Promise<boolean> {
   try {
     const d = await localDb();
     await d.runAsync(
@@ -143,8 +143,10 @@ async function save(key: string, data: unknown): Promise<void> {
       JSON.stringify(data),
       new Date().toISOString(),
     );
+    return true;
   } catch {
     // Bỏ qua: bản lưu chỉ là dự phòng khi mất mạng.
+    return false;
   }
 }
 

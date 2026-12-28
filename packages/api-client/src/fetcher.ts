@@ -13,6 +13,11 @@ export interface ApiClientConfig {
    */
   refreshSession?: () => Promise<boolean>;
   /**
+   * Phiên đăng nhập hiện tại (giá trị bất kỳ, đổi khi đăng xuất). Đổi trong lúc chờ thì không gửi lại request sau 401,
+   * để không gửi việc của người trước bằng token của người sau.
+   */
+  sessionId?: () => unknown;
+  /**
    * IP người dùng gửi kèm qua X-Forwarded-For (web gọi API từ máy chủ Next.js). Trả undefined thì không gửi.
    * Giá trị phải đã kiểm là IP hợp lệ (clientIpFromHeaders của @htx/shared).
    */
@@ -55,13 +60,16 @@ async function send(url: string, options: RequestInit): Promise<Response> {
 }
 
 export async function htxFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const session = config.sessionId?.();
   let res = await send(url, options);
   if (
     res.status === 401 &&
     config.refreshSession &&
     !url.startsWith('/v1/auth/') &&
     !new Headers(options.headers).has('Authorization') &&
-    (await config.refreshSession())
+    session === config.sessionId?.() &&
+    (await config.refreshSession()) &&
+    session === config.sessionId?.()
   ) {
     res = await send(url, options);
   }

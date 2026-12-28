@@ -33,6 +33,7 @@ import {
 } from '@/hooks/useSales';
 import { NeedsNetworkError } from '@/lib/outbox';
 import { fieldErrors, firstError } from '@/logic/area';
+import { isOffline } from '@/logic/offlineRead';
 import type { TicketView } from '@/logic/pending';
 import { loginErrorText } from '@/logic/auth';
 import { canWrite, dm, dmy, isManager, seasonName, todayVn } from '@/logic/production';
@@ -59,7 +60,14 @@ export default function PhieuThuGom() {
     write && t.status === 'waiting_weigh' && step4 && (!t.batchId || t.batchStatus === 'failed');
   const pct = ticketProgress(t);
   return (
-    <Screen bar={<AppBar title={vi.collection.detailTitle} sub={t.code || vi.offline.waiting} />}>
+    <Screen
+      bar={
+        <AppBar
+          title={vi.collection.detailTitle}
+          sub={t.code || (t.waiting?.state === 'sent' ? vi.offline.sent : vi.offline.waiting)}
+        />
+      }
+    >
       <Card style={st.head}>
         <View style={st.headRow}>
           <Text style={st.headName}>{t.staffName}</Text>
@@ -354,7 +362,15 @@ function BatchModal({ ticket, onClose }: { ticket: CollectionTicket; onClose: ()
         <Strip text={vi.collection.batchTickets} />
         {errors.ticketIds ? <ErrorBanner text={errors.ticketIds} /> : null}
         {candidates.isPending ? <Loading /> : null}
-        {candidates.isError ? <Strip text={vi.offline.batchNeedsNetwork} /> : null}
+        {candidates.isError ? (
+          <Strip
+            text={
+              isOffline(candidates.error)
+                ? vi.offline.batchNeedsNetwork
+                : loginErrorText(candidates.error)
+            }
+          />
+        ) : null}
         {candidates.isSuccess && items.length === 0 ? (
           <Empty text={vi.collection.batchNoTickets} />
         ) : null}

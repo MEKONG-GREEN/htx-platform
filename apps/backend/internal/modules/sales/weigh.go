@@ -203,14 +203,14 @@ func (s *service) loadBatch(ctx context.Context, q querier, htxID, id uuid.UUID,
 		suggest  []int32
 		sqlQuery = `
 SELECT id, code, collection_point, total_rolls, min_samples, min_kg::text, max_kg::text, suggested_rolls, status, weighed_on, weighed_by,
-       review_note, reviewed_by, reviewed_at
+       review_note, reviewed_by, reviewed_at, updated_at
 FROM weigh_batch WHERE htx_id = $1 AND id = $2`
 	)
 	if lock {
 		sqlQuery += ` FOR UPDATE`
 	}
 	err := q.QueryRow(ctx, sqlQuery, htxID, id).Scan(&b.Id, &b.Code, &b.CollectionPoint, &b.TotalRolls, &b.MinSamples, &b.MinKg, &b.MaxKg,
-		&suggest, &status, &weighed, &b.weighedBy, &b.ReviewNote, &b.reviewedBy, &b.ReviewedAt)
+		&suggest, &status, &weighed, &b.weighedBy, &b.ReviewNote, &b.reviewedBy, &b.ReviewedAt, &b.UpdatedAt)
 	if err != nil {
 		return b, notFound(err, "phiếu cân")
 	}

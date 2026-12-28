@@ -932,6 +932,7 @@ export const vi = {
     listMissing: 'Chưa có danh mục trên máy. Mở app khi có mạng để tải.',
     oldPhotos: 'Ảnh đã tải lên chỉ xem được khi có mạng',
     waiting: 'Chờ gửi',
+    sent: 'Đã gửi, đang chờ tải lại',
     rejected: 'Chưa gửi được',
     waitingOps: (n: number) => `${n} thao tác`,
     waitingPhotos: (n: number) => `${n} ảnh`,

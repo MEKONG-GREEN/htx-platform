@@ -142,41 +142,55 @@ const needsReview = (r: OwnRow) => r.status === 'failed' && savedConflict(r.conf
 const isFailed = (r: OwnRow) => r.status === 'failed' && !needsReview(r);
 const failedRows = async () => (await mine()).filter(isFailed);
 
-/** Lưu thao tác và ảnh của nó. Giao dịch đồng bộ: không câu lệnh nào khác của app chen vào giữa. */
-async function store(id: string, input: WriteInput): Promise<void> {
-  const who = await owner();
+interface NewOp {
+  id: string;
+  input: WriteInput;
+}
+
+function insertOp(
+  d: SQLiteDatabase,
+  { id, input }: NewOp,
+  userId: string | null,
+  now: string,
+): void {
+  d.runSync(
+    'INSERT INTO outbox (id, user_id, htx_id, method, path, body, created_at, replaces) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    id,
+    userId,
+    input.htxId,
+    input.method,
+    input.path,
+    JSON.stringify(input.body),
+    now,
+    input.replaces ?? null,
+  );
+  const { photo } = input;
+  if (!photo) return;
+  d.runSync(
+    'INSERT OR REPLACE INTO photo_queue (id, user_id, htx_id, step_id, uri, op_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    photo.id,
+    userId,
+    input.htxId,
+    photo.owner,
+    photo.uri,
+    id,
+    now,
+  );
+}
+
+/** Lưu các thao tác và ảnh của chúng. Giao dịch đồng bộ: không câu lệnh nào khác của app chen vào giữa. */
+async function store(ops: readonly NewOp[]): Promise<void> {
+  const userId = (await owner())?.userId ?? null;
   const d = await localDb();
   const now = new Date().toISOString();
-  const { photo } = input;
   d.withTransactionSync(() => {
-    d.runSync(
-      'INSERT INTO outbox (id, user_id, htx_id, method, path, body, created_at, replaces) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      id,
-      who?.userId ?? null,
-      input.htxId,
-      input.method,
-      input.path,
-      JSON.stringify(input.body),
-      now,
-      input.replaces ?? null,
-    );
-    if (!photo) return;
-    d.runSync(
-      'INSERT OR REPLACE INTO photo_queue (id, user_id, htx_id, step_id, uri, op_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      photo.id,
-      who?.userId ?? null,
-      input.htxId,
-      photo.owner,
-      photo.uri,
-      id,
-      now,
-    );
+    for (const op of ops) insertOp(d, op, userId, now);
   });
 }
 
 export async function enqueue(input: WriteInput): Promise<string> {
   const id = Crypto.randomUUID();
-  await store(id, input);
+  await store([{ id, input }]);
   emitQueueChange();
   return id;
 }
@@ -515,10 +529,12 @@ async function waitReason(id: string, alreadyTried: boolean): Promise<QueuedReas
 }
 
 /** Người dùng còn đang ở form để sửa rồi gửi thành mục mới: bỏ mục cùng dòng ảnh, giữ tệp ảnh cho lần gửi lại. */
-function forget(d: SQLiteDatabase, id: string): void {
+function forget(d: SQLiteDatabase, ids: readonly string[]): void {
   d.withTransactionSync(() => {
-    d.runSync('DELETE FROM photo_queue WHERE op_id = ?', id);
-    d.runSync('DELETE FROM outbox WHERE id = ?', id);
+    for (const id of ids) {
+      d.runSync('DELETE FROM photo_queue WHERE op_id = ?', id);
+      d.runSync('DELETE FROM outbox WHERE id = ?', id);
+    }
   });
 }
 
@@ -533,20 +549,27 @@ function forget(d: SQLiteDatabase, id: string): void {
  *  - Mất mạng, quá OUTBOX_SEND_TIMEOUT_MS không trả lời, 5xx khác: giữ trong hàng đợi (flush() gửi lại cùng
  *    Idempotency-Key), trả 'queued' kèm lý do (do mạng hay do máy chủ) để màn báo đúng.
  * `saveOnly`: chỉ lưu, không thử gửi (mục trước trong cùng lần bấm vừa cho thấy đang mất mạng).
+ * `followUps`: các mục đi theo (ảnh hóa đơn của phiếu nhập), lưu cùng giao dịch nên app bị tắt lúc đang gửi cũng không
+ * mất; gửi sau ở lượt flush(). Mục chính bị từ chối ngay trên form thì bỏ cả chúng, giữ tệp ảnh cho lần lưu lại.
  */
 export async function submit<T>(
   input: WriteInput,
-  { saveOnly = false }: { saveOnly?: boolean } = {},
+  {
+    saveOnly = false,
+    followUps = [],
+  }: { saveOnly?: boolean; followUps?: readonly WriteInput[] } = {},
 ): Promise<SubmitResult<T>> {
   const id = Crypto.randomUUID();
+  const after = followUps.map((x) => ({ id: Crypto.randomUUID(), input: x }));
+  const ids = [id, ...after.map((x) => x.id)];
   const generation = sessionGeneration();
-  drafts.add(id);
+  for (const x of ids) drafts.add(x);
   const settle = () => {
-    drafts.delete(id);
+    for (const x of ids) drafts.delete(x);
     emitQueueChange();
   };
   try {
-    await store(id, input);
+    await store([{ id, input }, ...after]);
   } catch (err) {
     settle();
     throw err;
@@ -562,7 +585,7 @@ export async function submit<T>(
       if (wait) return { status: 'queued', reason: wait };
       // Đăng xuất trong lúc gửi các mục trước: để mục lại cho đúng người của nó.
       if (generation !== sessionGeneration()) return { status: 'queued', reason: 'offline' };
-      return await sendNew<T>(id, input);
+      return await sendNew<T>(ids, id, input);
     } finally {
       // Trong lượt của mình, để mục kế trong hàng thấy mục này còn chờ hay đã gửi.
       settle();
@@ -570,7 +593,12 @@ export async function submit<T>(
   });
 }
 
-async function sendNew<T>(id: string, input: WriteInput): Promise<SubmitResult<T>> {
+/** Gửi mục `id`; bị từ chối hẳn thì bỏ mọi mục `ids` của lần lưu này. */
+async function sendNew<T>(
+  ids: readonly string[],
+  id: string,
+  input: WriteInput,
+): Promise<SubmitResult<T>> {
   const d = await localDb();
   const op = { ...input, id, body: JSON.stringify(input.body) };
   let data: T;
@@ -578,7 +606,7 @@ async function sendNew<T>(id: string, input: WriteInput): Promise<SubmitResult<T
     data = (await send<{ data: T }>(op)).data;
   } catch (err) {
     if (isPermanentError(err)) {
-      forget(d, id);
+      forget(d, ids);
       throw err;
     }
     const failure = classifyFailure(err);

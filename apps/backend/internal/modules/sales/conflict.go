@@ -80,18 +80,31 @@ WHERE s.htx_id = $1 AND s.batch_id = $2 AND s.roll_no = $3`, htxID, batchID, rol
 	})
 }
 
-// checkReweigh kiểm cuộn gửi tới lô Nháp có được ghi không (rollTaken). Lô đã bị trả lại mà ảnh cuộn chụp trước lúc trả
-// lại thì đó là lần cân cũ gửi muộn vì mất mạng, không phải cân lại: không nhận. App bản cũ không gửi giờ chụp thì không
-// phân biệt được, coi như cân lại.
+// weighedBeforeReturn báo cuộn gửi tới được cân khi máy chưa biết lô bị trả lại (gửi muộn vì mất mạng). So bằng mốc
+// updatedAt của lô mà app đang hiện, cùng đồng hồ máy chủ. App bản cũ không gửi mốc đó thì so giờ chụp ảnh, có thể sai khi
+// điện thoại chạy lệch giờ; không có cả hai thì không phân biệt được, coi như cân lại.
+func weighedBeforeReturn(returnedAt *time.Time, in api.WeighSampleInput) bool {
+	switch {
+	case returnedAt == nil:
+		return false
+	case in.BaseUpdatedAt != nil:
+		return in.BaseUpdatedAt.Before(*returnedAt)
+	default:
+		return in.Photo.TakenAt != nil && in.Photo.TakenAt.Before(*returnedAt)
+	}
+}
+
+// checkReweigh kiểm cuộn gửi tới lô Nháp có được ghi không (rollTaken). Lần cân cũ của lô đã bị trả lại
+// (weighedBeforeReturn) thì không phải cân lại: không nhận.
 func (s *service) checkReweigh(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, b batchRow, actor uuid.UUID, in api.WeighSampleInput) error {
-	late := b.ReviewedAt != nil && in.Photo.TakenAt != nil && in.Photo.TakenAt.Before(*b.ReviewedAt)
+	late := weighedBeforeReturn(b.ReviewedAt, in)
 	if !late {
 		return s.rollTaken(ctx, tx, htxID, b.Id, actor, in.RollNo, b.ReviewedAt)
 	}
 	if err := s.rollTaken(ctx, tx, htxID, b.Id, actor, in.RollNo, nil); err != nil {
 		return err
 	}
-	return httpx.InvalidField("rollNo", fmt.Sprintf("Cuộn số %d cân trước lúc lô bị trả lại. Vui lòng cân lại.", in.RollNo))
+	return httpx.InvalidField("rollNo", fmt.Sprintf("Cuộn số %d cân khi máy chưa biết lô bị trả lại. Vui lòng mở lại lô rồi cân lại.", in.RollNo))
 }
 
 // closedToSamples là lỗi khi lô không còn Nháp: cuộn đó người khác đã cân thì báo ai cân, lô vừa đủ cuộn thì báo đủ,

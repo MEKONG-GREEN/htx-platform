@@ -103,6 +103,7 @@ function Weigh({ batch: b }: { batch: WeighView }) {
           weightKg: normalizeQty(weight),
           tight: tight === 'yes',
           photo: { ...photo.input, id: sampleId },
+          baseUpdatedAt: b.updatedAt,
         },
         photo: { id: sampleId, owner: sampleOwner(b.id), uri: photo.uri },
       },
