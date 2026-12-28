@@ -4206,6 +4206,9 @@ type MaterialGroup string
 
 // MaterialInput defines model for MaterialInput.
 type MaterialInput struct {
+	// ClearKgPerUnit Khi sửa: xóa số kg quy đổi đang lưu. Không gửi kgPerUnit và cũng không bật cờ này thì giữ số cũ, trừ khi đổi đơn vị tính hoặc nhóm (số cũ không còn đúng).
+	ClearKgPerUnit *bool `json:"clearKgPerUnit,omitempty"`
+
 	// Group Nhóm vật tư (FN-03 mô tả). feed (Thức ăn), vet_medicine (Vắc-xin/Thuốc) chỉ dùng cho vật nuôi; vật nuôi chỉ dùng feed, vet_medicine, fuel
 	Group MaterialGroup `json:"group"`
 

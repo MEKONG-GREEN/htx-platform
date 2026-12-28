@@ -21,13 +21,16 @@ function kgField(form: FormData, name: string): string | undefined {
 
 export async function saveMaterial(_prev: FormState, form: FormData): Promise<FormState> {
   const id = field(form, 'id');
+  const kgPerUnit = kgField(form, 'kgPerUnit');
   const input = {
     name: field(form, 'name') ?? '',
     group: (field(form, 'group') ?? '') as MaterialGroup,
     unit: field(form, 'unit') ?? '',
     referencePrice: moneyField(form, 'referencePrice'),
     minStock: decimalField(form, 'minStock'),
-    kgPerUnit: kgField(form, 'kgPerUnit'),
+    kgPerUnit,
+    // Để trống ô là xóa số cũ; form không có ô này thì API giữ số cũ.
+    clearKgPerUnit: id && form.has('kgPerUnit') && !kgPerUnit ? true : undefined,
   };
   return mutate(
     (o) => (id ? adminCatalogUpdateMaterial(id, input, o) : adminCatalogCreateMaterial(input, o)),

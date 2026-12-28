@@ -6079,6 +6079,11 @@ components:
           $ref: '#/components/schemas/Quantity'
         kgPerUnit:
           $ref: '#/components/schemas/Quantity'
+        clearKgPerUnit:
+          type: boolean
+          description: >-
+            Khi sửa: xóa số kg quy đổi đang lưu. Không gửi kgPerUnit và cũng không bật cờ này thì giữ số cũ, trừ khi đổi
+            đơn vị tính hoặc nhóm (số cũ không còn đúng).
     Material:
       type: object
       required: [id, name, group, unit, hidden, updatedAt]

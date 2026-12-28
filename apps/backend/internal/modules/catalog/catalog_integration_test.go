@@ -568,11 +568,24 @@ func TestMaterialsAndMachineTypes(t *testing.T) {
 	if got := e.invalid(http.MethodPut, path, bag); got["kgPerUnit"] == "" {
 		t.Errorf("đơn vị kg khai 20: %v", got)
 	}
+	// Không gửi ô này (trang Admin mở từ bản cũ): giữ số đang lưu. Chỉ xóa khi yêu cầu xóa, hoặc khi đổi đơn vị tính.
 	bag.Unit, bag.KgPerUnit = "Bao 20kg", nil
-	var cleared api.Material
+	var kept, cleared, changed api.Material
+	e.ok(http.MethodPut, path, http.StatusOK, bag, &kept)
+	if kept.KgPerUnit == nil || *kept.KgPerUnit != "25.5" {
+		t.Errorf("mất số kg khi không gửi: %+v", kept)
+	}
+	bag.ClearKgPerUnit = ptr(true)
 	e.ok(http.MethodPut, path, http.StatusOK, bag, &cleared)
 	if cleared.KgPerUnit != nil {
 		t.Errorf("xóa số kg mỗi đơn vị: %+v", cleared)
+	}
+	bag.ClearKgPerUnit, bag.KgPerUnit = nil, ptr(api.Quantity("20"))
+	e.ok(http.MethodPut, path, http.StatusOK, bag, nil)
+	bag.Unit, bag.KgPerUnit = "Bao 50kg", nil
+	e.ok(http.MethodPut, path, http.StatusOK, bag, &changed)
+	if changed.KgPerUnit != nil {
+		t.Errorf("đổi đơn vị tính mà giữ số kg cũ: %+v", changed)
 	}
 
 	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/machine-types", api.MachineTypeInput{Domain: api.MachineDomainCrop,

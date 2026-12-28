@@ -42,6 +42,7 @@ type materialValues struct {
 	price      *int64
 	minStock   *string
 	kgPerUnit  *string
+	clearKg    bool
 }
 
 // checkMaterial kiểm vật tư (FN-03 B2, ngoại lệ): thiếu đơn vị, giá âm hoặc không phải số thì chặn. Không có
@@ -49,7 +50,7 @@ type materialValues struct {
 func checkMaterial(in api.MaterialInput) (materialValues, error) {
 	var fe fieldErrors
 	v := materialValues{name: cleanName(in.Name), unit: cleanName(in.Unit), group: in.Group, minStock: in.MinStock,
-		kgPerUnit: in.KgPerUnit}
+		kgPerUnit: in.KgPerUnit, clearKg: in.ClearKgPerUnit != nil && *in.ClearKgPerUnit}
 	if v.name == "" {
 		fe.add("name", "Nhập tên vật tư")
 	}
@@ -319,6 +320,10 @@ VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8, $9, $8, $9)`,
 				return err
 			}
 			before = &b
+			// Trang Admin mở từ trước khi có ô này không gửi số kg: giữ số đang lưu, không xóa mà người dùng không biết.
+			if v.kgPerUnit == nil && !v.clearKg && b.Unit == v.unit && b.Group == v.group {
+				v.kgPerUnit = b.KgPerUnit
+			}
 			if materialGroupLosesDomain(b.Group, v.group) {
 				if err := rejectIfUsed(ctx, tx, materialInUseSQL, mid, "group", materialInUseMessage); err != nil {
 					return err
