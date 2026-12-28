@@ -267,6 +267,40 @@ func (r *repository) changePassword(ctx context.Context, userID uuid.UUID, passw
 	})
 }
 
+// changeTempPassword như changePassword cho người không nhập lại mật khẩu tạm: khóa dòng user rồi kiểm phiên còn hiệu lực,
+// để không đè lên mật khẩu Admin vừa đặt lại. Trả false khi phiên đã bị thu hồi.
+func (r *repository) changeTempPassword(ctx context.Context, userID, sessionID uuid.UUID, passwordHash string, now time.Time) (bool, error) {
+	changed := false
+	err := r.inTx(ctx, func(tx pgx.Tx) error {
+		u, err := userForLogin(ctx, tx, userID)
+		if err != nil || u == nil || !u.Active || !u.MustChangePassword {
+			return err
+		}
+		live, err := sessionLive(ctx, tx, userID, sessionID, now)
+		if err != nil || !live {
+			return err
+		}
+		changed = true
+		return setPasswordTx(ctx, tx, userID, passwordHash, "password.change", now)
+	})
+	return changed && err == nil, err
+}
+
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// sessionLive: phiên thuộc người dùng, chưa bị thu hồi (đăng xuất, đặt lại mật khẩu, làm mới) và chưa hết hạn.
+func sessionLive(ctx context.Context, q querier, userID, sessionID uuid.UUID, now time.Time) (bool, error) {
+	var live bool
+	if err := q.QueryRow(ctx, `
+SELECT EXISTS (SELECT 1 FROM refresh_session WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > $3)`,
+		sessionID, userID, now).Scan(&live); err != nil {
+		return false, fmt.Errorf("auth: kiểm phiên: %w", err)
+	}
+	return live, nil
+}
+
 type passwordReset struct {
 	ID           uuid.UUID
 	UserID       uuid.UUID

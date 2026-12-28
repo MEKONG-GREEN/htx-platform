@@ -788,6 +788,67 @@ func TestTemporaryPasswordSkipOnlyAfterFreshLogin(t *testing.T) {
 		api.ChangePasswordRequest{NewPassword: "MatKhauMoi10", DeviceId: ptr("may-moi")}), http.StatusOK, "")
 }
 
+// Admin đặt lại mật khẩu để chặn người đang giữ tài khoản: access token cấp trước đó còn hạn nhưng không được đặt mật khẩu
+// mới khi không biết mật khẩu tạm, kể cả sau khi chủ tài khoản vừa đăng nhập bằng mật khẩu tạm.
+func TestOldTokenCannotReplaceTemporaryPassword(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	// Như account.resetPasswords: mật khẩu tạm mới, bật cờ đổi mật khẩu, thu hồi mọi phiên.
+	reset := func(temp string) {
+		t.Helper()
+		hash, err := auth.HashPassword(temp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.pool.Exec(ctx, `UPDATE "user" SET password_hash = $2, must_change_password = true WHERE id = $1`, staffA.id, hash); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.pool.Exec(ctx, `UPDATE refresh_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, staffA.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	denied := func(name, token string) {
+		t.Helper()
+		r := e.do(http.MethodPost, "/v1/auth/password/change", token, nil, api.ChangePasswordRequest{NewPassword: "KeXauDat99"})
+		if r.code != http.StatusBadRequest || r.errCode(t) != shared.CodeValidationFailed {
+			t.Fatalf("%s: muốn 400, có %d %s", name, r.code, r.body)
+		}
+	}
+	old := e.login(staffA.phone, password)
+	reset("MatKhauTam1")
+	denied("token trước khi đặt lại", old.AccessToken)
+
+	firstTemp := e.login(staffA.phone, "MatKhauTam1")
+	denied("token cũ sau khi chủ tài khoản đăng nhập", old.AccessToken)
+	reset("MatKhauTam2")
+	denied("token của mật khẩu tạm lần trước", firstTemp.AccessToken)
+
+	// Chủ tài khoản đăng nhập bằng mật khẩu tạm mới: đổi được, không phải nhập lại.
+	owner := e.login(staffA.phone, "MatKhauTam2")
+	denied("token của mật khẩu tạm lần trước, chủ đã đăng nhập", firstTemp.AccessToken)
+	// Làm mới phiên khi chưa đổi mật khẩu: token mới vẫn đổi được.
+	r := e.do(http.MethodPost, "/v1/auth/refresh", "", nil, api.RefreshRequest{RefreshToken: owner.RefreshToken})
+	e.expect(r, http.StatusOK, "")
+	var renewed api.LoginResponse
+	r.json(t, &renewed)
+	e.expect(e.do(http.MethodPost, "/v1/auth/password/change", renewed.AccessToken, nil,
+		api.ChangePasswordRequest{NewPassword: "MatKhauMoi9"}), http.StatusOK, "")
+}
+
+// Bật lại OTP kèm bắt đổi mật khẩu không thu hồi phiên: token đang dùng (cấp trước khi bật) vẫn phải nhập mật
+// khẩu hiện tại.
+func TestRequiredChangeKeepsCurrentPasswordForRunningSession(t *testing.T) {
+	e := setup(t)
+	login := e.login(staffA.phone, password)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE "user" SET must_change_password = true WHERE id = $1`, staffA.id); err != nil {
+		t.Fatal(err)
+	}
+	e.expect(e.do(http.MethodPost, "/v1/auth/password/change", login.AccessToken, nil,
+		api.ChangePasswordRequest{NewPassword: "MatKhauMoi9"}), http.StatusBadRequest, shared.CodeValidationFailed)
+	e.expect(e.do(http.MethodPost, "/v1/auth/password/change", login.AccessToken, nil,
+		api.ChangePasswordRequest{CurrentPassword: ptr(password), NewPassword: "MatKhauMoi9"}), http.StatusOK, "")
+}
+
 func expectRateLimited(t *testing.T, r resp, retry string) {
 	t.Helper()
 	if r.code != http.StatusTooManyRequests || r.errCode(t) != shared.CodeRateLimited {

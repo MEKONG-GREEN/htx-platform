@@ -65,7 +65,7 @@ func newTokens(t *testing.T, now time.Time) *auth.Tokens {
 
 func TestAccessTokenRoundTripAndExpiry(t *testing.T) {
 	now := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
-	p := auth.Principal{UserID: uuid.Must(uuid.NewV7()), IsPlatformAdmin: true, MustChangePassword: true}
+	p := auth.Principal{UserID: uuid.Must(uuid.NewV7()), IsPlatformAdmin: true, MustChangePassword: true, SessionID: uuid.Must(uuid.NewV7())}
 	tok, err := newTokens(t, now).SignAccess(p)
 	if err != nil {
 		t.Fatal(err)
