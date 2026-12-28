@@ -47,6 +47,32 @@ func TestLoadAPIDefaultsForDevelopment(t *testing.T) {
 	}
 }
 
+// Máy demo chạy image production nhưng phi thương mại: WEATHER_ALLOW_NONCOMMERCIAL=true cho phép Open-Meteo miễn phí,
+// không cho phép số liệu giả.
+func TestLoadAPIAllowsNonCommercialWeather(t *testing.T) {
+	c, err := config.LoadAPI(env(prodEnv(map[string]string{
+		"API_TRUSTED_PROXIES": "10.0.0.0/8", "WEATHER_PROVIDER": "openmeteo", "WEATHER_ALLOW_NONCOMMERCIAL": "true",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.WeatherProvider != config.WeatherOpenMeteo {
+		t.Errorf("WeatherProvider = %q", c.WeatherProvider)
+	}
+
+	for name, m := range map[string]map[string]string{
+		"cờ false":            {"WEATHER_PROVIDER": "openmeteo", "WEATHER_ALLOW_NONCOMMERCIAL": "false"},
+		"cờ không mở mock":    {"WEATHER_PROVIDER": "mock", "WEATHER_ALLOW_NONCOMMERCIAL": "true"},
+		"giá trị cờ lạ":       {"WEATHER_PROVIDER": "openmeteo", "WEATHER_ALLOW_NONCOMMERCIAL": "yes"},
+		"cờ lạ khi tắt nguồn": {"WEATHER_ALLOW_NONCOMMERCIAL": "1"},
+	} {
+		m["API_TRUSTED_PROXIES"] = "10.0.0.0/8"
+		if _, err := config.LoadAPI(env(prodEnv(m))); err == nil || !strings.Contains(err.Error(), "WEATHER_") {
+			t.Errorf("%s: phải báo lỗi WEATHER_, có %v", name, err)
+		}
+	}
+}
+
 func TestLoadAPIReadsTrustedProxies(t *testing.T) {
 	c, err := config.LoadAPI(env(map[string]string{
 		"API_DATABASE_URL": devDB, "API_JWT_SECRET": jwtSecret,

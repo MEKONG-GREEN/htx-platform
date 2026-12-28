@@ -29,6 +29,7 @@ var _ Provider = MockProvider{}
 func (MockProvider) Source() api.WeatherSource { return api.WeatherSourceMock }
 
 var mockSummaries = [...]string{"Nắng", "Nắng nhẹ", "Nhiều mây", "Mưa rào", "Mưa dông"}
+var mockConditions = [...]api.WeatherCondition{api.WeatherConditionClear, api.WeatherConditionClear, api.WeatherConditionCloudy, api.WeatherConditionRain, api.WeatherConditionStorm}
 var mockWinds = [...]string{"B", "ĐB", "Đ", "ĐN", "N", "TN", "T", "TB"}
 
 // seed trả số giả ngẫu nhiên cố định cho (vị trí, ngày, phần).
@@ -61,19 +62,26 @@ func dateOf(t time.Time) types.Date {
 	return types.Date{Time: time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)}
 }
 
-// Month sinh mưa thực đo từ ngày 1 đến hôm qua (nếu thuộc tháng) và 7 ngày dự báo từ hôm nay.
-func (MockProvider) Month(_ context.Context, loc Location, year int, month time.Month, today time.Time) (MonthData, error) {
-	out := MonthData{Observed: []api.WeatherObservedDay{}, Forecast: []api.WeatherForecastDay{}, Source: api.WeatherSourceMock}
-	for d := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC); d.Month() == month && d.Before(today); d = d.AddDate(0, 0, 1) {
+// Observed sinh mưa từ ngày 1 đến hôm qua (nếu thuộc tháng).
+func (p MockProvider) Observed(_ context.Context, loc Location, year int, month time.Month, today time.Time) (ObservedData, error) {
+	out := ObservedData{Observed: []api.WeatherObservedDay{}, Source: p.Source()}
+	first, last := pastRange(year, month, today)
+	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
 		rain, _ := mockRain(loc, d)
 		out.Observed = append(out.Observed, api.WeatherObservedDay{Date: dateOf(d), RainMm: tenthsStr(rain)})
 	}
+	return out, nil
+}
+
+// Forecast sinh 7 ngày dự báo từ hôm nay.
+func (p MockProvider) Forecast(_ context.Context, loc Location, today time.Time) (ForecastData, error) {
+	out := ForecastData{Forecast: []api.WeatherForecastDay{}, Source: p.Source()}
 	for i := range ForecastDays {
 		d := today.AddDate(0, 0, i)
 		day := mockDay(loc, d)
 		_, s := mockRain(loc, d)
 		out.Forecast = append(out.Forecast, api.WeatherForecastDay{
-			Date: dateOf(d), Summary: mockSummaries[s], TempMaxC: day.TempMaxC, TempMinC: day.TempMinC,
+			Date: dateOf(d), Condition: mockConditions[s], Summary: mockSummaries[s], TempMaxC: day.TempMaxC, TempMinC: day.TempMinC,
 			RainChancePct: maxChance(day.Parts),
 		})
 	}
@@ -101,7 +109,7 @@ func mockDay(loc Location, d time.Time) DayData {
 	// Chia mưa: sáng 20%, chiều 50%, tối 30% (làm tròn 0,1 mm, phần dư dồn buổi tối).
 	share := []uint64{rain * 2 / 10, rain * 5 / 10, 0}
 	share[2] = rain - share[0] - share[1]
-	out := DayData{Kind: api.WeatherDayKindForecast, Summary: mockSummaries[s], TempMaxC: maxC, TempMinC: minC, RainMm: tenthsStr(rain), Source: api.WeatherSourceMock}
+	out := DayData{Kind: api.WeatherDayKindForecast, Summary: mockSummaries[s], TempMaxC: &maxC, TempMinC: &minC, RainMm: new(tenthsStr(rain)), RainNightMm: new("0"), Source: api.WeatherSourceMock}
 	for i, p := range parts {
 		pr := seed(loc, d, uint64(2+i))
 		temp := []int{minC + 3, maxC, minC + 2}[i]
@@ -110,17 +118,27 @@ func mockDay(loc Location, d time.Time) DayData {
 			chance = 30 + int(pr%60)
 		}
 		out.Parts = append(out.Parts, api.WeatherPart{
-			Part: p, Summary: mockSummaries[s], TempC: temp, RainMm: tenthsStr(share[i]), RainChancePct: chance,
-			WindKmh: 5 + int((pr>>8)%20), WindDir: mockWinds[(pr>>16)%uint64(len(mockWinds))], HumidityPct: 65 + int((pr>>24)%30),
+			Part: p, Summary: mockSummary(s, p), TempC: &temp, RainMm: new(tenthsStr(share[i])), RainChancePct: &chance,
+			WindKmh: new(5 + int((pr>>8)%20)), WindDir: &mockWinds[(pr>>16)%uint64(len(mockWinds))], HumidityPct: new(65 + int((pr>>24)%30)),
 		})
 	}
 	return out
 }
 
-func maxChance(parts []api.WeatherPart) int {
-	m := 0
+// mockSummary là chữ của một buổi; buổi tối không gọi là nắng.
+func mockSummary(s int, p api.DayPart) string {
+	if p == api.DayPartEvening && mockConditions[s] == api.WeatherConditionClear {
+		return "Trời quang"
+	}
+	return mockSummaries[s]
+}
+
+func maxChance(parts []api.WeatherPart) *int {
+	var m *int
 	for _, p := range parts {
-		m = max(m, p.RainChancePct)
+		if p.RainChancePct != nil && (m == nil || *p.RainChancePct > *m) {
+			m = p.RainChancePct
+		}
 	}
 	return m
 }

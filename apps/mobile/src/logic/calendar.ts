@@ -14,7 +14,7 @@ export interface DayCell {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * Lưới lịch tháng LichThoiTiet: tuần bắt đầu Thứ Hai, ô ngoài tháng là null; mỗi ô có ngày âm và mưa thực đo
+ * Lưới lịch tháng LichThoiTiet: tuần bắt đầu Thứ Hai, ô ngoài tháng là null; mỗi ô có ngày âm và mưa ngày đã qua
  * (FN-29 B1, AC-01).
  */
 export function monthGrid(

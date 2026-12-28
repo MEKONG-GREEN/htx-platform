@@ -8,14 +8,24 @@
 import type { DayPart } from './dayPart';
 import type { Quantity } from './quantity';
 
+/**
+ * Một buổi; chỉ số nguồn không có thì là null (app hiện "–"), không phải 0
+ */
 export interface WeatherPart {
   part: DayPart;
   summary: string;
-  tempC: number;
-  rainMm: Quantity;
-  rainChancePct: number;
-  windKmh: number;
-  /** Hướng gió viết tắt tiếng Việt (Đ, ĐB, B…) */
-  windDir: string;
-  humidityPct: number;
+  /** @nullable */
+  tempC: number | null;
+  rainMm: Quantity | null;
+  /** @nullable */
+  rainChancePct: number | null;
+  /** @nullable */
+  windKmh: number | null;
+  /**
+     * Hướng gió viết tắt tiếng Việt (Đ, ĐB, B…)
+     * @nullable
+     */
+  windDir: string | null;
+  /** @nullable */
+  humidityPct: number | null;
 }

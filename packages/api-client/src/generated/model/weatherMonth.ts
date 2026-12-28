@@ -15,7 +15,7 @@ export interface WeatherMonth {
   month: number;
   /** Tên HTX có trụ sở dùng để lấy thời tiết */
   locationName: string;
-  /** Lượng mưa thực đo các ngày đã qua của tháng */
+  /** Lượng mưa các ngày đã qua của tháng (Open-Meteo là số ước tính từ mô hình, không phải trạm đo) */
   observed: WeatherObservedDay[];
   /** Dự báo 7 ngày tới */
   forecast: WeatherForecastDay[];
