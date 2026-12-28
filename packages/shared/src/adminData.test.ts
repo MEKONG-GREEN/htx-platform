@@ -44,6 +44,29 @@ describe('adminData', () => {
       'HTX A · Lê B tạo kế hoạch',
     );
     expect(activityText({ action: 'season.create' })).toBe('Admin tạo mùa vụ');
+    expect(activityText({ action: 'link.admin_approve', htxName: 'HTX A', userName: 'Lê B' })).toBe(
+      'HTX A · Lê B duyệt liên kết dữ liệu',
+    );
+    expect(activityText({ action: 'password.change', userName: 'Lê B' })).toBe('Lê B đổi mật khẩu');
+  });
+
+  // Các mã audit_log backend đang ghi (trừ access.*, API đã bỏ).
+  it.each(
+    `byproduct.create byproduct.hide byproduct.params byproduct.show byproduct.update byproduct_price.create collection.create collection.step contract.buyer_sign contract.cancel contract.cancel_request contract.complete contract.create contract.payment contract.resend contract.sign contract.update crop.create crop.delete crop.update crop_group.create crop_group.delete crop_group.update diary.confirm diary.photo diary.unconfirm diary.update harvest.create harvest.delete harvest.finish harvest.update htx.activate htx.create htx.deactivate htx.profile_save htx.terms_accept htx.update issue.cancel issue.create issue.payment link.admin_approve link.admin_create link.admin_merge link.admin_reject link.grant link.owner_approve link.owner_reject link.request link.revoke livestock.create livestock.delete livestock.update livestock_breed.create livestock_breed.delete livestock_breed.update machine_type.create machine_type.update material.create material.hide material.show material.update password.change password.reset plan.close plan.create plan.remove plan.season plan.update process.close process.content process.create process.delete process.discard_draft process.publish qr.create receipt.cancel receipt.create receipt.photo receipt.update review.request season.close season.create season.update service.cancel service.create service.payment service.update setting.otp_enabled staff.create staff.status staff.update stock.minimum stocktake.create stocktake.draft stocktake.save team.create team.update user.create user.lock user.reset_password user.unlock user.update variety.create variety.update weigh.create weigh.photo weigh.return weigh.review weigh.sample`.split(
+      ' ',
+    ),
+  )('writes %s in Vietnamese without the raw code', (action) => {
+    const text = activityText({ action, userName: '#' });
+    expect(text).not.toBe(activityText({ action: 'unknown.unknown', userName: '#' }));
+    const words = text.split(' ');
+    for (const code of action.split('.')) expect(words).not.toContain(code);
+  });
+
+  it('hides unknown codes behind a general sentence', () => {
+    expect(activityText({ action: 'new_thing.do_it', userName: 'Lê B' })).toBe(
+      'Lê B cập nhật dữ liệu',
+    );
+    expect(activityText({ action: 'plan.do_it', userName: 'Lê B' })).toBe('Lê B cập nhật kế hoạch');
   });
 
   it('shows activity time in Vietnam time', () => {

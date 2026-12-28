@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { vi } from '@htx/shared';
-import { loginAsAdmin } from './fixtures';
+import { ensureMaterial, loginAsAdmin } from './fixtures';
 
 const LIST = '/admin/catalog/materials';
 const t = vi.catalog.material;
@@ -10,11 +10,15 @@ const input = (page: Page, name: string) => page.locator(`#material input[name="
 const pickGroup = (page: Page, group: keyof typeof vi.catalog.materialGroup) =>
   page.locator('#material').getByText(vi.catalog.materialGroup[group], { exact: true }).click();
 
-/** Form vật tư (FN-03) khi đổi Nhóm. Test chỉ gõ vào form, không lưu nên không đổi danh mục. */
+/**
+ * Form vật tư (FN-03) khi đổi Nhóm. Test chỉ gõ vào form, không lưu nên không đổi danh mục; danh mục trống thì thêm
+ * một vật tư để có dòng sửa.
+ */
 test.describe.serial('Web Admin: đổi nhóm trên form vật tư', () => {
   let page: Page;
 
-  test.beforeAll(async ({ browser }) => {
+  test.beforeAll(async ({ browser, request }) => {
+    await ensureMaterial(request);
     page = await browser.newPage();
     await loginAsAdmin(page);
   });
