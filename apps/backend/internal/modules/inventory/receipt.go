@@ -414,7 +414,7 @@ func (s *service) Receipts(ctx context.Context, htxID uuid.UUID, f ListFilter, t
 		t = &v
 	}
 	const where = `
-WHERE r.htx_id = $1 AND ($2 = '' OR r.code ILIKE $2 OR r.supplier_name ILIKE $2)
+WHERE r.htx_id = $1 AND ($2 = '' OR search_fold(r.code) LIKE search_fold($2) OR search_fold(r.supplier_name) LIKE search_fold($2))
   AND ($3::text IS NULL OR ($3 = 'purchase' AND r.source = 'purchase') OR ($3 = 'supplied' AND r.source IN ('supplied', 'support')))`
 	args := []any{htxID, httpx.LikePattern(f.Q), t}
 	if err := s.repo.pool.QueryRow(ctx, `SELECT count(*) FROM stock_receipt r`+where, args...).Scan(&out.Total); err != nil {
@@ -423,7 +423,7 @@ WHERE r.htx_id = $1 AND ($2 = '' OR r.code ILIKE $2 OR r.supplier_name ILIKE $2)
 	// Số trên chip tab: theo ô tìm kiếm, không theo tab đang chọn.
 	if err := s.repo.pool.QueryRow(ctx, `
 SELECT count(*), count(*) FILTER (WHERE r.source = 'purchase'), count(*) FILTER (WHERE r.source IN ('supplied', 'support'))
-FROM stock_receipt r WHERE r.htx_id = $1 AND ($2 = '' OR r.code ILIKE $2 OR r.supplier_name ILIKE $2)`,
+FROM stock_receipt r WHERE r.htx_id = $1 AND ($2 = '' OR search_fold(r.code) LIKE search_fold($2) OR search_fold(r.supplier_name) LIKE search_fold($2))`,
 		htxID, httpx.LikePattern(f.Q)).Scan(&out.Counts.All, &out.Counts.Purchase, &out.Counts.Supplied); err != nil {
 		return out, fmt.Errorf("inventory: đếm phiếu nhập theo tab: %w", err)
 	}

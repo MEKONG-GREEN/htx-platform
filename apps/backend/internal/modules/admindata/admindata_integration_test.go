@@ -581,6 +581,18 @@ func TestTablesTabsAndFilters(t *testing.T) {
 	if tabCount(t, services, "unpaid") != 1 || tabCount(t, services, "paid") != 1 {
 		t.Fatalf("dịch vụ: %+v", services.Tabs)
 	}
+	// Phiếu thuê máy không chọn loại máy: vẫn có tên dịch vụ. Tìm không dấu ra kết quả có dấu.
+	for _, r := range services.Rows {
+		if r.Cells["service"] != "Thuê máy cày" {
+			t.Fatalf("tên dịch vụ: %+v", r.Cells)
+		}
+	}
+	if got := e.countsMatch("services", "q=thue+may+cay"); got.Total != services.Total {
+		t.Fatalf("tìm không dấu: %d, muốn %d", got.Total, services.Total)
+	}
+	if got := e.countsMatch("services", "q=may+bom"); got.Total != 0 {
+		t.Fatalf("tìm không dấu sai loại: %d", got.Total)
+	}
 	tasks := e.countsMatch("tasks", "")
 	if tabCount(t, tasks, "overdue") != 1 || tabCount(t, tasks, "submitted") != 1 || tabCount(t, tasks, "in_progress") != 0 {
 		t.Fatalf("công việc: %+v", tasks.Tabs)
@@ -776,6 +788,21 @@ func TestDashboardCompletenessFeedback(t *testing.T) {
 	for _, a := range db.Activities {
 		if strings.HasPrefix(a.Action, "access.") {
 			t.Fatalf("hoạt động gồm nhật ký truy cập: %+v", a)
+		}
+	}
+	// HTX A xin dữ liệu của HTX B: nhật ký ghi ở B, hoạt động hiện tên A (bên đi xin) ở cả bảng chung, chi tiết A và B.
+	e.exec(`INSERT INTO audit_log (htx_id, user_id, action, entity, entity_id, after, created_at)
+	        VALUES ($1, $2, 'link.request', 'htx_link', $3, jsonb_build_object('viewerHtxId', $4::text), now() + interval '1 hour')`,
+		htxB, managerA, uuid.Must(uuid.NewV7()), htxA.String())
+	e.admin("/v1/admin/dashboard", &db)
+	if first := db.Activities[0]; first.Action != "link.request" || first.HtxId == nil || *first.HtxId != htxA {
+		t.Fatalf("yêu cầu liên kết ghi sai HTX: %+v", first)
+	}
+	for _, id := range []uuid.UUID{htxA, htxB} {
+		var one api.HtxOverview
+		e.admin("/v1/admin/htx/"+id.String()+"/overview", &one)
+		if len(one.Activities) == 0 || one.Activities[0].Action != "link.request" || *one.Activities[0].HtxId != htxA {
+			t.Fatalf("hoạt động của HTX %s: %+v", id, one.Activities)
 		}
 	}
 	var ov api.HtxOverview

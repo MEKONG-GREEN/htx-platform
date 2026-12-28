@@ -847,8 +847,8 @@ func (r *repository) listProcesses(ctx context.Context, f ProcessFilter, pg, siz
 		domain = &d
 	}
 	const from = processFrom + `
-WHERE ($1 = '' OR p.code ILIKE $1 OR p.name ILIKE $1 OR c.name ILIKE $1 OR v.name ILIKE $1 OR l.name ILIKE $1
-       OR b.name ILIKE $1)
+WHERE ($1 = '' OR search_fold(p.code) LIKE search_fold($1) OR search_fold(p.name) LIKE search_fold($1) OR search_fold(c.name) LIKE search_fold($1) OR search_fold(v.name) LIKE search_fold($1) OR search_fold(l.name) LIKE search_fold($1)
+       OR search_fold(b.name) LIKE search_fold($1))
   AND ($2::uuid IS NULL OR p.crop_id = $2)
   AND ($3::uuid IS NULL OR p.livestock_id = $3)
   AND ($4::text IS NULL OR (p.livestock_id IS NULL) = ($4 = 'crop'))`

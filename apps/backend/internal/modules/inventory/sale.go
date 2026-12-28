@@ -128,7 +128,7 @@ func CancelSaleInTx(ctx context.Context, tx pgx.Tx, htxID, actor, issueID uuid.U
 func Partners(ctx context.Context, db Querier, htxID uuid.UUID, kind api.PartnerKind, q string) ([]api.Partner, error) {
 	rows, err := db.Query(ctx, `
 SELECT id, code, kind, name, phone, email, address FROM partner
-WHERE htx_id = $1 AND kind = $2 AND ($3 = '' OR name ILIKE $3 OR code ILIKE $3) ORDER BY name LIMIT 100`, htxID, string(kind), q)
+WHERE htx_id = $1 AND kind = $2 AND ($3 = '' OR search_fold(name) LIKE search_fold($3) OR search_fold(code) LIKE search_fold($3)) ORDER BY name LIMIT 100`, htxID, string(kind), q)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: đọc danh bạ đối tác: %w", err)
 	}

@@ -1080,8 +1080,10 @@ func TestCollection(t *testing.T) {
 		t.Error("cuộn 14,6 kg được tính Đạt chuẩn")
 	}
 	// Thiếu số cuộn kiểm tối thiểu: chưa duyệt được (lô còn Nháp).
-	e.fail(write(http.MethodPost, "/v1/sales/weigh-batches/"+batch.Id.String()+"/review", e.mA, htxA,
-		api.WeighReviewInput{Result: api.WeighReviewInputResultPassed, Note: ptr("ok")}), http.StatusConflict, shared.CodeConflict)
+	if got := e.invalid(write(http.MethodPost, "/v1/sales/weigh-batches/"+batch.Id.String()+"/review", e.mA, htxA,
+		api.WeighReviewInput{Result: api.WeighReviewInputResultPassed, Note: ptr("ok")}))["result"]; got != "Chưa đủ số cuộn kiểm tối thiểu (1/3 cuộn)" {
+		t.Errorf("duyệt lô thiếu cuộn kiểm: %q", got)
+	}
 	e.sample(batch.Id, 30, "19.8", true)
 	batch = e.sample(batch.Id, 45, "21", true)
 	if batch.Status != api.WeighBatchStatusWaitingReview || batch.PassedCount != 2 || batch.AvgKg == nil || *batch.AvgKg != "18.467" {

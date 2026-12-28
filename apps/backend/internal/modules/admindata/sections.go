@@ -452,10 +452,15 @@ ORDER BY h.name, p.starts_on, p.id, pm.name`, []any{q.HtxID, q.seasonID(), q.Gro
 		})
 }
 
+// serviceKindNames là tên loại dịch vụ như trên app (vi.service.kind trong packages/shared/src/i18n/vi.ts, sửa thì sửa cả hai); phiếu thuê máy không chọn loại máy thì không có tên nào khác để hiện.
+var serviceKindNames = map[string]string{
+	"material": "Bán vật tư", "plow": "Thuê máy cày", "pump": "Thuê máy bơm", "harvest": "Gặt lúa", "custom": "Loại tự tạo",
+}
+
 func loadServices(ctx context.Context, s *service, q query) ([]row, error) {
 	return collect(ctx, s, "phiếu dịch vụ", `
 SELECT t.id, t.htx_id, h.name, h.registration_no, t.code,
-       COALESCE(t.custom_name, t.material_name, t.machine_type_name, ''), t.recipient_name, t.work_on, t.amount, t.payment,
+       COALESCE(t.custom_name, t.material_name, t.machine_type_name, ''), t.kind, t.recipient_name, t.work_on, t.amount, t.payment,
        (SELECT COALESCE(sum(p.amount), 0) FROM service_payment p WHERE p.htx_id = t.htx_id AND p.service_id = t.id),
        t.cancelled_at IS NOT NULL
 FROM service_ticket t JOIN htx h ON h.id = t.htx_id
@@ -464,13 +469,13 @@ WHERE ($1::uuid IS NULL OR t.htx_id = $1) AND `+inSeason("t.htx_id", "t.work_on"
 ORDER BY t.work_on DESC, t.code DESC`, []any{q.HtxID, q.seasonID(), q.From, q.To},
 		func(rs pgx.Rows) (row, error) {
 			var (
-				r                                   row
-				name, code, svc, recipient, payment string
-				on                                  time.Time
-				amount, paid                        int64
-				cancelled                           bool
+				r                                         row
+				name, code, svc, kind, recipient, payment string
+				on                                        time.Time
+				amount, paid                              int64
+				cancelled                                 bool
 			)
-			if err := rs.Scan(&r.id, &r.htxID, &name, &r.htxReg, &code, &svc, &recipient, &on, &amount, &payment, &paid,
+			if err := rs.Scan(&r.id, &r.htxID, &name, &r.htxReg, &code, &svc, &kind, &recipient, &on, &amount, &payment, &paid,
 				&cancelled); err != nil {
 				return r, err
 			}
@@ -482,6 +487,9 @@ ORDER BY t.work_on DESC, t.code DESC`, []any{q.HtxID, q.seasonID(), q.From, q.To
 				pay = "paid"
 			}
 			r.tags = []string{pay}
+			if svc == "" {
+				svc = serviceKindNames[kind]
+			}
 			r.cells = map[string]string{"code": code, "service": svc, "recipient": recipient, "work_on": ymd(&on),
 				"amount": itoa(amount), "payment": pay}
 			withHtx(&r, name)

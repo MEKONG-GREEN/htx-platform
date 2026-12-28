@@ -257,7 +257,7 @@ func (r *repository) listBreeds(ctx context.Context, f LivestockBreedFilter, pg,
 	out := api.LivestockBreedList{Items: []api.LivestockBreed{}, Page: pg, PageSize: size}
 	const where = `
 WHERE (NOT $1 OR (NOT b.hidden AND NOT l.hidden))
-  AND ($2 = '' OR b.name ILIKE $2 OR l.name ILIKE $2)
+  AND ($2 = '' OR search_fold(b.name) LIKE search_fold($2) OR search_fold(l.name) LIKE search_fold($2))
   AND ($3::uuid IS NULL OR b.livestock_id = $3)`
 	args := []any{f.VisibleOnly, likePattern(f.Q), f.LivestockID}
 	if err := r.pool.QueryRow(ctx, `

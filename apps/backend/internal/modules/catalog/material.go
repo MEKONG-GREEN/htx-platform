@@ -293,6 +293,30 @@ func getMaterial(ctx context.Context, q pgx.Tx, id uuid.UUID) (api.Material, err
 	return m, nil
 }
 
+// rejectDuplicateMaterial chặn vật tư trùng tên, nhóm và đơn vị tính với vật tư khác, kể cả vật tư đang ẩn; không phân
+// biệt hoa thường và kiểu gõ dấu (dựng sẵn hay tổ hợp). Dữ liệu cũ có thể đã trùng nên không đặt ràng buộc duy nhất trong DB: khóa theo tên để hai lượt lưu
+// cùng lúc không lọt; dòng trùng cũ vẫn sửa được giá, mức nhắc vì chỉ kiểm khi đổi một trong ba ô.
+func rejectDuplicateMaterial(ctx context.Context, tx pgx.Tx, id uuid.UUID, v materialValues) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('catalog.material'), hashtext(lower(normalize($1::text, NFC))))`, v.name); err != nil {
+		return fmt.Errorf("catalog: khóa tên vật tư: %w", err)
+	}
+	var hidden bool
+	err := tx.QueryRow(ctx, `
+SELECT hidden FROM material
+WHERE lower(normalize(name, NFC)) = lower(normalize($1::text, NFC)) AND material_group = $2
+  AND lower(normalize(unit, NFC)) = lower(normalize($3::text, NFC)) AND id <> $4
+ORDER BY hidden LIMIT 1`, v.name, string(v.group), v.unit, id).Scan(&hidden)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("catalog: kiểm vật tư trùng: %w", err)
+	case hidden:
+		return invalidField("name", fmt.Sprintf("Vật tư %s (%s) đã có và đang ẩn, hãy hiện lại vật tư đó", v.name, v.unit))
+	}
+	return invalidField("name", fmt.Sprintf("Vật tư %s (%s) đã có trong nhóm này", v.name, v.unit))
+}
+
 func (r *repository) saveMaterial(ctx context.Context, actor uuid.UUID, id *uuid.UUID, v materialValues, now time.Time) (api.Material, error) {
 	var out api.Material
 	err := r.inTx(ctx, func(tx pgx.Tx) error {
@@ -304,6 +328,9 @@ func (r *repository) saveMaterial(ctx context.Context, actor uuid.UUID, id *uuid
 				return fmt.Errorf("catalog: tạo id: %w", err)
 			}
 			mid = newID
+			if err := rejectDuplicateMaterial(ctx, tx, mid, v); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `
 INSERT INTO material (id, name, material_group, unit, reference_price, min_stock, kg_per_unit, created_by, created_at, updated_by, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8, $9, $8, $9)`,
@@ -320,6 +347,11 @@ VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8, $9, $8, $9)`,
 				return err
 			}
 			before = &b
+			if b.Name != v.name || b.Group != v.group || b.Unit != v.unit {
+				if err := rejectDuplicateMaterial(ctx, tx, mid, v); err != nil {
+					return err
+				}
+			}
 			// Trang Admin mở từ trước khi có ô này không gửi số kg: giữ số đang lưu, không xóa mà người dùng không biết.
 			if v.kgPerUnit == nil && !v.clearKg && b.Unit == v.unit && b.Group == v.group {
 				v.kgPerUnit = b.KgPerUnit
@@ -390,7 +422,7 @@ func (r *repository) listMaterials(ctx context.Context, f MaterialFilter, pg, si
 		group = &g
 	}
 	const where = `
-WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR name ILIKE $2) AND ($3::text IS NULL OR material_group = $3)`
+WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR search_fold(name) LIKE search_fold($2)) AND ($3::text IS NULL OR material_group = $3)`
 	args := []any{f.VisibleOnly, likePattern(f.Q), group}
 	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM material`+where, args...).Scan(&out.Total); err != nil {
 		return out, fmt.Errorf("catalog: đếm vật tư: %w", err)
@@ -514,7 +546,7 @@ func (r *repository) listMachineTypes(ctx context.Context, f MachineTypeFilter, 
 	}
 	// $3, $4 lọc lĩnh vực, nhóm cây; phần đếm theo lĩnh vực chỉ dùng $1, $2 (tab lọc lĩnh vực của Admin).
 	const base = `
-WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR name ILIKE $2)`
+WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR search_fold(name) LIKE search_fold($2))`
 	const where = base + `
   AND ($3::text IS NULL OR domain = $3)
   AND ($4::text IS NULL OR (domain = 'crop' AND (all_crops OR $4 = ANY (crop_groups))))`

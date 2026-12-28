@@ -22,7 +22,7 @@ func (s *service) AdminList(ctx context.Context, f Filter) (api.AdminLinkList, e
 	page, size := httpx.Paging(f.Page, f.PageSize)
 	out := api.AdminLinkList{Items: []api.Link{}, Page: page, PageSize: size}
 	like := httpx.LikePattern(f.Q)
-	const scope = `l.status <> 'merged' AND ($3 = '' OR vh.name ILIKE $3 OR oh.name ILIKE $3)`
+	const scope = `l.status <> 'merged' AND ($3 = '' OR search_fold(vh.name) LIKE search_fold($3) OR search_fold(oh.name) LIKE search_fold($3))`
 	conds := map[api.AdminLinkTab]string{
 		api.AdminLinkTabPendingAdmin: `l.eff = 'pending_admin'`,
 		api.AdminLinkTabPendingOwner: `l.eff = 'pending_owner'`,

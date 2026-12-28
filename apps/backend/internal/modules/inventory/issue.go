@@ -470,7 +470,7 @@ func (s *service) Issues(ctx context.Context, htxID uuid.UUID, f ListFilter, pur
 		p = &v
 	}
 	const where = `
-WHERE i.htx_id = $1 AND ($2 = '' OR i.code ILIKE $2 OR i.plan_name ILIKE $2 OR i.staff_name ILIKE $2)
+WHERE i.htx_id = $1 AND ($2 = '' OR search_fold(i.code) LIKE search_fold($2) OR search_fold(i.plan_name) LIKE search_fold($2) OR search_fold(i.staff_name) LIKE search_fold($2))
   AND ($3::text IS NULL OR i.purpose = $3)`
 	args := []any{htxID, httpx.LikePattern(f.Q), p}
 	if err := s.repo.pool.QueryRow(ctx, `SELECT count(*) FROM stock_issue i`+where, args...).Scan(&out.Total); err != nil {
@@ -480,7 +480,7 @@ WHERE i.htx_id = $1 AND ($2 = '' OR i.code ILIKE $2 OR i.plan_name ILIKE $2 OR i
 	if err := s.repo.pool.QueryRow(ctx, `
 SELECT count(*), count(*) FILTER (WHERE i.purpose = 'plan'), count(*) FILTER (WHERE i.purpose = 'sale'),
        count(*) FILTER (WHERE i.purpose = 'other')
-FROM stock_issue i WHERE i.htx_id = $1 AND ($2 = '' OR i.code ILIKE $2 OR i.plan_name ILIKE $2 OR i.staff_name ILIKE $2)`,
+FROM stock_issue i WHERE i.htx_id = $1 AND ($2 = '' OR search_fold(i.code) LIKE search_fold($2) OR search_fold(i.plan_name) LIKE search_fold($2) OR search_fold(i.staff_name) LIKE search_fold($2))`,
 		htxID, httpx.LikePattern(f.Q)).Scan(&out.Counts.All, &out.Counts.Plan, &out.Counts.Sale, &out.Counts.Other); err != nil {
 		return out, fmt.Errorf("inventory: đếm phiếu xuất theo tab: %w", err)
 	}

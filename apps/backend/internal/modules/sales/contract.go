@@ -548,7 +548,7 @@ func (s *service) Contracts(ctx context.Context, htxID uuid.UUID, f ListFilter, 
 	page, size := httpx.Paging(f.Page, f.PageSize)
 	out := api.ContractList{Items: []api.Contract{}, Page: page, PageSize: size}
 	like := httpx.LikePattern(f.Q)
-	const where = ` WHERE c.htx_id = $1 AND c.status <> 'cancelled' AND ($2 = '' OR c.code ILIKE $2 OR c.buyer_name ILIKE $2)`
+	const where = ` WHERE c.htx_id = $1 AND c.status <> 'cancelled' AND ($2 = '' OR search_fold(c.code) LIKE search_fold($2) OR search_fold(c.buyer_name) LIKE search_fold($2))`
 	if err := s.repo.pool.QueryRow(ctx, `
 SELECT count(*), count(*) FILTER (WHERE c.status = 'pending'), count(*) FILTER (WHERE c.status = 'signed'),
        count(*) FILTER (WHERE c.status = 'completed')
@@ -582,7 +582,7 @@ ORDER BY c.created_at DESC, c.id LIMIT $4 OFFSET $5`, htxID, like, status, size,
 
 func (s *service) ContractsForQr(ctx context.Context, htxID uuid.UUID, q *string) ([]api.Contract, error) {
 	rows, err := s.repo.pool.Query(ctx, contractCols+`
-WHERE c.htx_id = $1 AND c.status <> 'cancelled' AND ($2 = '' OR c.code ILIKE $2 OR c.buyer_name ILIKE $2)
+WHERE c.htx_id = $1 AND c.status <> 'cancelled' AND ($2 = '' OR search_fold(c.code) LIKE search_fold($2) OR search_fold(c.buyer_name) LIKE search_fold($2))
 ORDER BY c.created_at DESC, c.id LIMIT 200`, htxID, httpx.LikePattern(q))
 	if err != nil {
 		return nil, fmt.Errorf("sales: đọc hợp đồng: %w", err)

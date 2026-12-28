@@ -14,6 +14,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/shared"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
+	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/textfold"
 )
 
 // Filter là bộ lọc chung của các mục (FN-31 B2). SeasonID nil: mục theo vụ dùng mùa đang chạy.
@@ -151,7 +152,7 @@ func (s *service) rows(ctx context.Context, v view, q query) ([]row, error) {
 	}
 	needle := ""
 	if q.Q != nil {
-		needle = strings.ToLower(strings.TrimSpace(*q.Q))
+		needle = textfold.Fold(strings.TrimSpace(*q.Q))
 	}
 	out := all[:0]
 	for _, r := range all {
@@ -168,7 +169,7 @@ func (s *service) rows(ctx context.Context, v view, q query) ([]row, error) {
 
 func matches(r row, cols []col, needle string) bool {
 	for _, c := range cols {
-		if c.kind == kText && strings.Contains(strings.ToLower(r.cells[c.key]), needle) {
+		if c.kind == kText && strings.Contains(textfold.Fold(r.cells[c.key]), needle) {
 			return true
 		}
 	}

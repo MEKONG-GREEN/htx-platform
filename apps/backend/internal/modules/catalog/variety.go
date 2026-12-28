@@ -286,7 +286,7 @@ func (r *repository) listVarieties(ctx context.Context, f VarietyFilter, pg, siz
 	// counts chỉ theo $1, $2 (tab nhóm cây vẫn đếm đủ); total theo cả nhóm ($3) và cây ($4).
 	const where = `
 WHERE (NOT $1 OR (NOT v.hidden AND NOT c.hidden))
-  AND ($2 = '' OR v.name ILIKE $2 OR c.name ILIKE $2)`
+  AND ($2 = '' OR search_fold(v.name) LIKE search_fold($2) OR search_fold(c.name) LIKE search_fold($2))`
 	const narrow = `($3::text IS NULL OR c.crop_group = $3) AND ($4::uuid IS NULL OR v.crop_id = $4)`
 	args := []any{f.VisibleOnly, like, group, f.CropID}
 	if err := r.pool.QueryRow(ctx, `
