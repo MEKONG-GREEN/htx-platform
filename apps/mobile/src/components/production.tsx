@@ -64,7 +64,8 @@ export function Chips<T extends string>({
   value,
   onChange,
 }: {
-  options: readonly { value: T; label: string }[];
+  /** a11yLabel: câu đọc cho trình đọc màn hình khi nhãn chip chưa đủ nghĩa. */
+  options: readonly { value: T; label: string; a11yLabel?: string }[];
   value: T | null;
   onChange: (v: T) => void;
 }) {
@@ -74,6 +75,7 @@ export function Chips<T extends string>({
         <Pressable
           key={o.value}
           accessibilityRole="radio"
+          accessibilityLabel={o.a11yLabel ?? o.label}
           accessibilityState={{ selected: o.value === value }}
           onPress={() => onChange(o.value)}
           style={[s.chip, o.value === value && s.chipOn]}

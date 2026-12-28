@@ -2773,12 +2773,22 @@ export const vi = {
     decideTitle: 'Duyệt yêu cầu liên kết',
     detailTitle: 'Liên kết HTX',
     decideStrip: (htx: string, d: string) =>
-      `${htx} gửi ${d} · bạn chọn dữ liệu cho xem rồi bấm đồng ý`,
+      `${htx} gửi ${d} · chọn Cho xem hoặc Không cho từng loại dữ liệu`,
     sharedWith: (htx: string) => `${htx} xem dữ liệu của HTX bạn`,
     askedBy: 'Người gửi',
     rejectNote: (htx: string) => `${htx} sẽ nhận thông báo từ chối.`,
     reject: 'Từ chối',
     approve: 'Đồng ý chia sẻ',
+    // Duyệt từng loại dữ liệu; dùng chung app và web Admin.
+    allow: 'Cho xem',
+    refuse: 'Không cho',
+    refused: 'Không cho xem',
+    rejectAll: 'Từ chối cả yêu cầu',
+    decideButton: (allowed: number, refused: number) => {
+      if (allowed === 0) return 'Từ chối cả yêu cầu';
+      if (refused > 0) return `Đồng ý ${allowed} loại, từ chối ${refused} loại`;
+      return allowed === 1 ? 'Đồng ý chia sẻ' : `Đồng ý cả ${allowed} loại`;
+    },
     until: (d: string) => `Đến ${d}`,
     rejectReason: (r: string) => `Lý do từ chối: ${r}`,
     viewSub: (d: string) => `Liên kết đến ${d} · chỉ xem`,
