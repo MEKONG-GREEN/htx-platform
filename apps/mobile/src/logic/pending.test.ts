@@ -343,12 +343,19 @@ describe('cân mẫu đang chờ gửi', () => {
 });
 
 describe('giữ mục phụ thuộc và bỏ mục đã gửi', () => {
-  it('ảnh bắt buộc bị từ chối thì giữ xác nhận bước đó; có ảnh khác thì không giữ', () => {
-    const failed = photo('s1', 'failed');
+  // Lỗi đã sửa: ảnh bị từ chối giữ xác nhận bước mãi, kể cả khi bước không bắt buộc ảnh hay máy chủ đã có ảnh khác của
+  // bước (mục đã gửi bị xóa khỏi hàng đợi). Nay để máy chủ quyết; thiếu ảnh bắt buộc thì máy chủ báo lỗi tại bước.
+  it('ảnh bị từ chối không giữ xác nhận bước; ảnh còn bị giữ thì xác nhận chờ ảnh', () => {
+    expect(heldIds([photo('s1', 'failed'), confirm('s1')]).size).toBe(0);
+
+    expect(heldIds([photo('s1', 'failed'), photo('s1'), confirm('s1')]).size).toBe(0);
+
+    // Ảnh bị giữ vì ảnh trước cùng id bị từ chối (gửi lại bản khác): xác nhận bước chờ ảnh.
+    const first = op('POST', '/v1/diary/steps/s0/photos', { id: 'a7' }, 'failed');
+    const pic = op('POST', '/v1/diary/steps/s1/photos', { id: 'b7', replaces: 'a7' });
     const c = confirm('s1');
-    expect([...heldIds([failed, c])]).toEqual([c.id]);
-    expect(heldIds([failed, photo('s1'), c]).size).toBe(0);
-    expect(heldIds([failed, confirm('s2')]).size).toBe(0);
+    expect([...heldIds([first, pic, c])]).toEqual([pic.id, c.id]);
+    expect([...heldIds([first, pic, confirm('s2')])]).toEqual([pic.id]);
   });
 
   it('đợt thu bị từ chối thì giữ kết thúc thu hoạch của kế hoạch đó', () => {

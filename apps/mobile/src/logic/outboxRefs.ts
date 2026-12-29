@@ -73,18 +73,21 @@ function linksOf(op: QueuedOp): Links {
 const mentions = (op: QueuedOp, id: string) => op.path.includes(id) || op.body.includes(id);
 
 /** `earlier` chưa gửi được thì `later` có phải chờ không. */
-function blocks(earlier: Links, later: Links, hasOtherPhoto: (stepId: string) => boolean): boolean {
+function blocks(earlier: Links, later: Links): boolean {
   const made = earlier.creates;
   if (made && later.creates !== made && mentions(later.op, made)) return true;
+  // Ảnh còn chờ gửi (đang bị giữ) thì xác nhận bước chờ ảnh. Ảnh đã bị từ chối thì không giữ: máy không biết bước có
+  // bắt buộc ảnh không, máy chủ đã có ảnh khác của bước chưa (mục đã gửi bị xóa khỏi hàng đợi), nên để máy chủ quyết.
+  // Thiếu ảnh bắt buộc thì máy chủ trả lỗi tại bước, người dùng thấy ngay.
   const step = earlier.photoOfStep;
-  if (step && later.confirms.includes(step) && !hasOtherPhoto(step)) return true;
+  if (step && earlier.op.status === 'pending' && later.confirms.includes(step)) return true;
   if (earlier.harvestOfPlan && earlier.harvestOfPlan === later.finishesPlan) return true;
   return earlier.stepOfTicket !== null && earlier.stepOfTicket === later.stepOfTicket;
 }
 
 /**
- * Mục đang chờ nhưng phải giữ lại, vì một mục trước của cùng bản ghi chưa gửi được: bản ghi cha chưa tạo được, ảnh bắt
- * buộc chưa khai báo được, đợt thu của kế hoạch sắp kết thúc, bước trước của cùng phiếu thu gom. Mục của bản ghi khác
+ * Mục đang chờ nhưng phải giữ lại, vì một mục trước của cùng bản ghi chưa gửi được: bản ghi cha chưa tạo được, ảnh của
+ * bước còn bị giữ, đợt thu của kế hoạch sắp kết thúc, bước trước của cùng phiếu thu gom. Mục của bản ghi khác
  * vẫn gửi. Sửa hỏng một bản ghi đã có thì không giữ lần sửa sau, vì lần sau mang đủ nội dung. Mục lỗi vì người khác đã
  * ghi trước cũng không giữ mục sau: máy chủ đã có bản ghi đó rồi. `ops` theo thứ tự tạo.
  */
@@ -92,11 +95,9 @@ export function heldIds(ops: readonly QueuedOp[]): Set<string> {
   const links = ops.map(linksOf);
   const held = new Set<string>();
   const stuck: Links[] = [];
-  const hasOtherPhoto = (stepId: string) =>
-    links.some((l) => l.photoOfStep === stepId && l.op.status !== 'failed');
   for (const l of links) {
     if (l.op.status === 'sent') continue;
-    const waits = l.op.status === 'pending' && stuck.some((b) => blocks(b, l, hasOtherPhoto));
+    const waits = l.op.status === 'pending' && stuck.some((b) => blocks(b, l));
     if (waits) held.add(l.op.id);
     if (waits || (l.op.status === 'failed' && !l.op.conflict)) stuck.push(l);
   }
