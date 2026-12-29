@@ -2,6 +2,7 @@ export * from './modules.js';
 export * from './errors.js';
 export * from './catalog.js';
 export * from './format.js';
+export * from './decimalInput.js';
 export * from './process.js';
 export * from './lunar.js';
 export * from './adminData.js';

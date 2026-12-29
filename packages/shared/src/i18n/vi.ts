@@ -917,6 +917,7 @@ export const vi = {
   },
   form: {
     errorTitle: 'Chưa lưu được',
+    ambiguousNumber: 'Chưa rõ số này: viết 12500 (không dấu chấm) hoặc 12,5 (số lẻ dùng dấu phẩy)',
     errorCount: (n: number) => `Còn ${n} chỗ cần sửa, đã tô đỏ bên dưới.`,
     errorCountSave: (n: number) => `Còn ${n} chỗ cần sửa, đã tô đỏ bên dưới. Sửa xong bấm lưu lại.`,
     errorListHead: (n: number) => `Còn ${n} chỗ cần sửa, sửa xong bấm lưu lại:`,

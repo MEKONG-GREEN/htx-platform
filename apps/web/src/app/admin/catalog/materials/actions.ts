@@ -9,19 +9,23 @@ import {
   adminCatalogUpdateMaterial,
 } from '@htx/api-client';
 import type { FarmingStage, MachineDomain, MaterialGroup, WorkUnit } from '@htx/shared';
-import { type FormState, backTo, decimalField, field, moneyField, mutate } from '@/lib/admin';
+import {
+  type FormState,
+  backTo,
+  decimalErrors,
+  decimalField,
+  field,
+  moneyField,
+  mutate,
+} from '@/lib/admin';
 
 const LIST = '/admin/catalog/materials';
 
-/** Số kg nhập "1.000" là một nghìn (dấu chấm hàng nghìn), không phải 1; số lẻ dùng dấu phẩy. */
-function kgField(form: FormData, name: string): string | undefined {
-  const v = decimalField(form, name);
-  return v && /^[1-9]\d{0,2}(\.\d{3})+$/.test(field(form, name) ?? '') ? v.replace(/\./g, '') : v;
-}
-
 export async function saveMaterial(_prev: FormState, form: FormData): Promise<FormState> {
+  const errors = decimalErrors(form, ['kgPerUnit', 'minStock']);
+  if (errors) return { errors };
   const id = field(form, 'id');
-  const kgPerUnit = kgField(form, 'kgPerUnit');
+  const kgPerUnit = decimalField(form, 'kgPerUnit');
   const input = {
     name: field(form, 'name') ?? '',
     group: (field(form, 'group') ?? '') as MaterialGroup,

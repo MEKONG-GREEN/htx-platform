@@ -11,6 +11,7 @@ import type { DeliveryPoint } from '@htx/shared';
 import {
   type FormState,
   backTo,
+  decimalErrors,
   decimalField,
   field,
   intField,
@@ -44,6 +45,13 @@ export async function setByproductHidden(form: FormData): Promise<void> {
 
 /** Lưu thông số kiểm mẫu mới; thông số cũ giữ làm lịch sử (FN-04). */
 export async function saveParams(_prev: FormState, form: FormData): Promise<FormState> {
+  const errors = decimalErrors(form, [
+    'unitWeightMinKg',
+    'unitWeightMaxKg',
+    'avgKgPerUnit',
+    'equivalencePct',
+  ]);
+  if (errors) return { errors };
   const id = field(form, 'id') ?? '';
   const input = {
     unitWeightMinKg: decimalField(form, 'unitWeightMinKg') ?? '',
