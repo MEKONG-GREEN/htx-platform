@@ -278,9 +278,22 @@ const send = <T>(op: Sending): Promise<T> =>
     OUTBOX_SEND_TIMEOUT_MS,
   );
 
-/** Máy chủ đã nhận: giữ lại để hiện tiếp, hoặc xóa; mục "Cần xem lại" mà nó sửa lại thì xong. */
+/**
+ * Máy chủ đã nhận: giữ lại để hiện tiếp, hoặc xóa; mục "Cần xem lại" mà nó sửa lại thì xong. Bản sửa (PUT, gửi đủ nội
+ * dung) đã nhận thì các bản sửa trước của cùng bản ghi, cùng người, đang lỗi bị bỏ: "Gửi lại" chúng sẽ đè bản mới hơn
+ * trên máy chủ. Mục "Cần xem lại" (người khác ghi trước) không bỏ ở đây, người dùng tự chọn.
+ */
 function markSent(d: SQLiteDatabase, op: Sending): void {
   d.withTransactionSync(() => {
+    if (op.method === 'PUT')
+      d.runSync(
+        `DELETE FROM outbox WHERE status = 'failed' AND conflict IS NULL AND method = 'PUT' AND path = ? AND htx_id = ?
+           AND rowid < (SELECT rowid FROM outbox WHERE id = ?) AND user_id IS (SELECT user_id FROM outbox WHERE id = ?)`,
+        op.path,
+        op.htxId,
+        op.id,
+        op.id,
+      );
     if (keptAfterSend(op))
       d.runSync(
         "UPDATE outbox SET status = 'sent', sent_at = ?, last_error = NULL WHERE id = ?",

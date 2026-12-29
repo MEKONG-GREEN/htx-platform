@@ -507,6 +507,32 @@ describe('giữ mục phụ thuộc', () => {
     await expect(app.failedItems()).resolves.toMatchObject([{ id: b }]);
   });
 
+  // Lỗi đã sửa: bản sửa cũ bị từ chối vẫn nằm trong "Gửi lại" sau khi bản sửa mới hơn của cùng bản ghi đã gửi được;
+  // gửi lại thì bản cũ đè bản mới trên máy chủ.
+  it('bản sửa mới hơn đã gửi được: bản sửa cũ đang lỗi của cùng bản ghi bị bỏ, không gửi lại đè lên', async () => {
+    const edit = (id: string, note: string) => ({
+      htxId: 'h1',
+      method: 'PUT' as const,
+      path: `/v1/tasks/${id}`,
+      body: { id, note },
+    });
+    reply = () => 422;
+    const app = await startApp();
+    await app.enqueue(edit(T1, 'bản cũ'));
+    const other = await app.enqueue(edit(T2, 'việc khác'));
+    await app.flush();
+    expect(await app.failedItems()).toHaveLength(2);
+
+    reply = () => 'ok';
+    await app.enqueue(edit(T1, 'bản mới'));
+    await app.flush();
+    await expect(app.failedItems()).resolves.toMatchObject([{ id: other }]);
+    sent = [];
+    await app.retryFailed();
+    await app.flush();
+    expect(sent.map((x) => x.path)).toEqual([`/v1/tasks/${T2}`]);
+  });
+
   it('sửa mục bị từ chối: chỉ hiện bản sửa, gửi được thì hết cả hai', async () => {
     reply = () => 409;
     const app = await startApp();
