@@ -29,6 +29,11 @@ describe('hàng đợi ghi: phân loại lỗi khi gửi', () => {
   it('TypeError của fetch là mất mạng; ApiClientError là lỗi HTTP; lỗi khác là không rõ', () => {
     expect(classifyFailure(new TypeError('Network request failed'))).toEqual(offline);
     expect(classifyFailure(new RequestTimeoutError())).toEqual({ kind: 'timeout' });
+    // Lỗi đã sửa: 408 tính như lỗi máy chủ, ở chỗ sóng yếu quá 24 giờ thì mục chuyển 'failed', còn hết thời gian chờ
+    // trên máy thì không bao giờ. Nay 408 cùng loại với hết thời gian chờ.
+    expect(classifyFailure(new ApiClientError(408, 'INTERNAL_ERROR', 'Request Timeout'))).toEqual({
+      kind: 'timeout',
+    });
     expect(classifyFailure(new ApiClientError(502, 'INTERNAL_ERROR', 'Bad Gateway'))).toEqual(
       http(502),
     );

@@ -26,7 +26,7 @@ export const OUTBOX_MAX_SERVER_TRIES = 5;
 export const OUTBOX_MAX_UNKNOWN_TRIES = 20;
 
 /**
- * Mục hỏng liên tục (401, 408, 429, lỗi không rõ; không kể mất mạng) quá khoảng này thì chuyển sang 'failed': hàng đợi gửi theo
+ * Mục hỏng liên tục (401, 429, lỗi không rõ; không kể mất mạng, hết thời gian chờ) quá khoảng này thì chuyển sang 'failed': hàng đợi gửi theo
  * thứ tự nên mục đứng đầu hỏng sẽ giữ mọi thao tác sau mãi, người dùng không biết.
  */
 export const OUTBOX_STUCK_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -71,6 +71,9 @@ export type OutboxFailure =
 export function classifyFailure(err: unknown): OutboxFailure {
   if (err instanceof ApiClientError && err.code === IN_PROGRESS) return { kind: 'busy' };
   if (err instanceof ApiClientError && err.code === NO_STORAGE) return { kind: 'storage' };
+  // 408: proxy hoặc máy chủ không nhận hết yêu cầu kịp (sóng yếu, gửi chậm). Cùng loại với hết thời gian chờ trên máy:
+  // không tính lần gửi, không chuyển 'failed' sau OUTBOX_STUCK_AFTER_MS khi người dùng ở chỗ sóng yếu lâu.
+  if (err instanceof ApiClientError && err.status === 408) return { kind: 'timeout' };
   if (err instanceof ApiClientError) return { kind: 'http', status: err.status };
   if (err instanceof RequestTimeoutError) return { kind: 'timeout' };
   if (isNetworkError(err)) return { kind: 'offline' };
