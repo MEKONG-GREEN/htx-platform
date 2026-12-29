@@ -18,7 +18,6 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/doccode"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/storage"
 )
 
 // FN-23 B4, B5: phiếu cân & lô CT-PCK (các phiếu thu gom cùng điểm tập kết, G6-15), cuộn mẫu, duyệt lô.
@@ -499,7 +498,7 @@ func (s *service) PhotoUploadURL(ctx context.Context, htxID uuid.UUID, kind Phot
 	if s.store == nil {
 		return api.WeighPhotoUpload{}, apperr.New(shared.CodePhotoStorageUnavailable)
 	}
-	u, err := s.store.PresignPut(ctx, storage.UploadKey(key, p.Uploaded), urlTTL)
+	u, err := s.store.PresignPut(ctx, key, urlTTL)
 	if err != nil {
 		return api.WeighPhotoUpload{}, apperr.New(shared.CodePhotoStorageUnavailable).Wrap(err)
 	}

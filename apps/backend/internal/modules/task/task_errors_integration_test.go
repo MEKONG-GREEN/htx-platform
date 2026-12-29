@@ -335,11 +335,12 @@ func TestPhotoErrors(t *testing.T) {
 		t.Fatalf("ảnh = %+v", ph)
 	}
 
-	// Ảnh đã lên kho: link tải lại (app mất phản hồi, gửi lại) không trỏ vào tệp đang dùng.
+	// Ảnh đã lên kho: xin link tải lại (app mất phản hồi, gửi lại) vẫn được, ảnh giữ trạng thái đã lên kho. Link chỉ
+	// ghi vào khóa tạm nên không thay được ảnh đang dùng (storage.PresignPut).
 	var up api.TaskPhotoUpload
 	e.ok(write(http.MethodPost, photoPath(first, "upload-url"), e.wA, htxA, nil), http.StatusOK, &up)
-	if strings.HasSuffix(up.UploadUrl, first.String()+".jpg") || !up.Photo.Uploaded {
-		t.Fatalf("link ghi đè ảnh đã lên kho: %+v", up)
+	if !up.Photo.Uploaded {
+		t.Fatalf("xin link lại sau khi đã lên kho: %+v", up)
 	}
 
 	e.act(e.wA, taskPath(tk.Id, "submit"), api.TaskResultInput{})

@@ -305,10 +305,11 @@ func TestWeighPhotos(t *testing.T) {
 			if !p.Uploaded {
 				t.Errorf("gọi lại: %+v", p)
 			}
-			// Xin link lại sau khi đã lên kho: không ghi đè tệp đang dùng.
+			// Xin link lại sau khi đã lên kho (app mất phản hồi, gửi lại): vẫn cấp, ảnh giữ trạng thái đã lên kho. Link
+			// chỉ ghi vào khóa tạm nên không thay được ảnh đang dùng (storage.PresignPut).
 			e.ok(write(http.MethodPost, base+"/upload-url", e.sA, htxA, nil), http.StatusOK, &up)
-			if up.UploadUrl == "https://kho.test/put/"+key || !up.Photo.Uploaded {
-				t.Errorf("link ghi đè ảnh đã lên kho: %+v", up)
+			if !up.Photo.Uploaded {
+				t.Errorf("xin link lại sau khi đã lên kho: %+v", up)
 			}
 			// HTX B không lấy link, không đánh dấu được ảnh của HTX A.
 			e.fail(write(http.MethodPost, base+"/upload-url", e.mB, htxB, nil), http.StatusNotFound, shared.CodeNotFound)

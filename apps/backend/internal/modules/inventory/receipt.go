@@ -16,7 +16,6 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/doccode"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/storage"
 )
 
 // Phiếu nhập kho (FN-18).
@@ -589,7 +588,7 @@ func (s *service) ReceiptPhotoUploadURL(ctx context.Context, htxID, id uuid.UUID
 	if s.store == nil {
 		return api.ReceiptPhotoUpload{}, apperr.New(shared.CodePhotoStorageUnavailable)
 	}
-	u, err := s.store.PresignPut(ctx, storage.UploadKey(p.key, p.Uploaded), urlTTL)
+	u, err := s.store.PresignPut(ctx, p.key, urlTTL)
 	if err != nil {
 		return api.ReceiptPhotoUpload{}, apperr.New(shared.CodePhotoStorageUnavailable).Wrap(err)
 	}

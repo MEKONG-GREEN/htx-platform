@@ -17,7 +17,6 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/modules/notification"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/apperr"
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/httpx"
-	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/platform/storage"
 )
 
 // Actor là người thao tác: Manager là Quản lý HTX; Level là quyền thực tế trên module Công việc.
@@ -773,7 +772,7 @@ func (s *service) PhotoUploadURL(ctx context.Context, htxID uuid.UUID, actor Act
 	if s.store == nil {
 		return api.TaskPhotoUpload{}, apperr.New(shared.CodePhotoStorageUnavailable)
 	}
-	u, err := s.store.PresignPut(ctx, storage.UploadKey(key, ph.Uploaded), urlTTL)
+	u, err := s.store.PresignPut(ctx, key, urlTTL)
 	if err != nil {
 		return api.TaskPhotoUpload{}, apperr.New(shared.CodePhotoStorageUnavailable).Wrap(err)
 	}

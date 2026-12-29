@@ -55,23 +55,22 @@ const PhotoContentType = "image/jpeg"
 // MaxPhotoBytes là cỡ ảnh tối đa: app thu ảnh về cạnh dài 1600 px trước khi tải (thường dưới 1 MiB).
 const MaxPhotoBytes = 5 << 20
 
-// discardSuffix là đuôi khóa cho ảnh gửi lại sau khi đã lên kho; không nơi nào đọc tệp này.
-const discardSuffix = ".discard"
+// uploadPrefix là tiền tố khóa tạm: link tải lên chỉ ghi vào khóa tạm, không bao giờ vào khóa của ảnh đang dùng.
+const uploadPrefix = "upload/"
 
-// UploadKey trả khóa để ký link tải ảnh lên. Ảnh đã lên kho là minh chứng (nhật ký, cân mẫu, trang truy xuất) nên không
-// cấp link ghi vào tệp đang dùng nữa. App mất phản hồi của lần báo "đã tải xong" sẽ xin link lại: vẫn cho tải, vào khóa bỏ
-// đi, để hàng chờ trên máy chạy hết thay vì kẹt vì lỗi.
-func UploadKey(key string, uploaded bool) string {
-	if uploaded {
-		return key + discardSuffix
-	}
-	return key
+// uploadKey là khóa tạm mà link tải ảnh của key ghi vào. Mỗi ảnh có đúng một khóa tạm (xin link nhiều lần vẫn ghi đè
+// cùng một tệp), Exists chuyển tệp sang key rồi xóa khóa tạm.
+func uploadKey(key string) string {
+	return uploadPrefix + key
 }
 
-// PresignPut trả link PUT ảnh lên key, hết hạn sau ttl. Header Content-Type được ký vào link: gửi kiểu khác thì kho từ
-// chối. Link PUT không giới hạn được cỡ tệp; Exists kiểm cỡ và kiểu khi app báo đã tải xong.
+// PresignPut trả link PUT ảnh của key, hết hạn sau ttl. Link ghi vào khóa tạm (uploadKey), không ghi vào key: ảnh đã
+// lên kho là minh chứng (nhật ký, cân mẫu, trang truy xuất), link ký trước đó còn hạn cũng không thay được ảnh. App mất
+// phản hồi của lần báo "đã tải xong" xin link lại vẫn tải được, hàng chờ trên máy chạy hết thay vì kẹt. Header
+// Content-Type được ký vào link: gửi kiểu khác thì kho từ chối. Link PUT không giới hạn được cỡ tệp; Exists kiểm cỡ và
+// kiểu khi app báo đã tải xong.
 func (s *S3) PresignPut(ctx context.Context, key string, ttl time.Duration) (string, error) {
-	u, err := s.public.PresignHeader(ctx, http.MethodPut, s.bucket, key, ttl, nil,
+	u, err := s.public.PresignHeader(ctx, http.MethodPut, s.bucket, uploadKey(key), ttl, nil,
 		http.Header{"Content-Type": []string{PhotoContentType}})
 	if err != nil {
 		return "", fmt.Errorf("storage: ký link tải lên: %w", err)
@@ -88,24 +87,50 @@ func (s *S3) PresignGet(ctx context.Context, key string, ttl time.Duration) (str
 	return u.String(), nil
 }
 
-// Exists cho biết ảnh đã tải lên kho và hợp lệ. Tệp quá MaxPhotoBytes hoặc không phải PhotoContentType (người có link
-// tải tệp khác lên) bị xóa và coi như chưa tải: không lưu tệp tùy ý của người khác vào kho ảnh.
+// Exists cho biết ảnh của key đã lên kho và hợp lệ. Tệp app vừa tải vào khóa tạm được kiểm rồi chép sang key (đúng bản
+// đã kiểm, so ETag) và xóa khóa tạm. Không có tệp tạm thì xem chính key: ảnh tải bằng link cấp trước khi có khóa tạm,
+// hoặc đã chuyển ở lần gọi trước. Tệp quá MaxPhotoBytes hoặc không phải PhotoContentType (người có link tải tệp khác
+// lên) bị xóa và coi như chưa tải: không lưu tệp tùy ý của người khác vào kho ảnh. Chỉ gọi cho ảnh chưa đánh dấu đã lên
+// kho (gọi sau đó sẽ chép tệp tạm mới đè lên ảnh), không gọi trong transaction CSDL.
 func (s *S3) Exists(ctx context.Context, key string) (bool, error) {
+	tmp := uploadKey(key)
+	etag, ok, err := s.validObject(ctx, tmp)
+	if err != nil || !ok {
+		if err != nil {
+			return false, err
+		}
+		_, ok, err = s.validObject(ctx, key)
+		return ok, err
+	}
+	if _, err := s.internal.CopyObject(ctx,
+		minio.CopyDestOptions{Bucket: s.bucket, Object: key},
+		minio.CopySrcOptions{Bucket: s.bucket, Object: tmp, MatchETag: etag}); err != nil {
+		return false, fmt.Errorf("storage: chuyển ảnh từ khóa tạm: %w", err)
+	}
+	// Xóa lỗi thì báo lỗi: app báo lại, tệp tạm được chép lại (cùng nội dung) rồi xóa.
+	if err := s.Remove(ctx, tmp); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// validObject trả ETag khi tệp có trên kho và là ảnh hợp lệ; tệp không hợp lệ bị xóa.
+func (s *S3) validObject(ctx context.Context, key string) (etag string, ok bool, err error) {
 	info, err := s.internal.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
 	if err != nil {
 		var resp minio.ErrorResponse
 		if errors.As(err, &resp) && (resp.Code == minio.NoSuchKey || resp.StatusCode == 404) {
-			return false, nil
+			return "", false, nil
 		}
-		return false, fmt.Errorf("storage: kiểm tệp: %w", err)
+		return "", false, fmt.Errorf("storage: kiểm tệp: %w", err)
 	}
 	if validPhoto(info.Size, info.ContentType) {
-		return true, nil
+		return info.ETag, true, nil
 	}
 	if err := s.Remove(ctx, key); err != nil {
-		return false, err
+		return "", false, err
 	}
-	return false, nil
+	return "", false, nil
 }
 
 // validPhoto: tệp tải lên là ảnh JPEG không quá MaxPhotoBytes.
