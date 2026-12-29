@@ -3,6 +3,7 @@
 package production_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -266,4 +267,21 @@ func TestDiaryStepConfirmedByOther(t *testing.T) {
 	// HTX khác không dò được bước qua lỗi xung đột.
 	e.fail(write(http.MethodPost, "/v1/diary/confirmations", e.mB, htxB,
 		api.ConfirmSteps{DoneOn: d("2026-12-01"), Items: []api.DiaryWorkInput{work(steps[0].Id, "60")}}), http.StatusNotFound, shared.CodeNotFound)
+}
+
+// Lỗi đã sửa: xác nhận lại bước người khác đã xác nhận trên kế hoạch đã đóng trả EDITED_BY_OTHER trước khi kiểm kế
+// hoạch đã đóng (trong transaction thì kiểm đóng trước), nên app mở màn xem lại xung đột cho một kế hoạch không sửa
+// được nữa. Nay báo PLAN_CLOSED như mọi lần ghi vào kế hoạch đã đóng.
+func TestConfirmOnClosedPlanReportsClosedFirst(t *testing.T) {
+	e := setup(t)
+	plan := e.createPlan(e.riceInput(api.PlanMemberInput{StaffId: m1, AreaHa: ptr("60")}))
+	steps := e.steps(plan.Plan.Id)
+	e.ok(write(http.MethodPost, "/v1/diary/confirmations", e.mA, htxA,
+		api.ConfirmSteps{DoneOn: d("2026-12-01"), Items: []api.DiaryWorkInput{work(steps[0].Id, "60")}}), http.StatusOK, nil)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE plan SET status = 'closed', closed_at = $2, closed_by = $3 WHERE id = $1`,
+		plan.Plan.Id, now, managerA); err != nil {
+		t.Fatal(err)
+	}
+	*e.clock = now.Add(time.Hour)
+	e.fail(e.confirm("2026-12-02", work(steps[0].Id, "50")), http.StatusConflict, shared.CodePlanClosed)
 }
