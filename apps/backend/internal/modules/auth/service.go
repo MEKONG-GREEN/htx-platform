@@ -150,7 +150,7 @@ func (s *service) Login(ctx context.Context, req api.LoginRequest) (api.LoginRes
 	if err := s.repo.recordLogin(ctx, u.ID, now); err != nil {
 		return api.LoginResponse{}, err
 	}
-	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), now)
+	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), &now, now)
 }
 
 // checkPassword kiểm mật khẩu, đếm lần sai và khóa 15 phút sau 5 lần (FN-09). Đúng thì xóa đếm và trả user.
@@ -263,7 +263,9 @@ func deviceOrDefault(id *string) string {
 	return *id
 }
 
-func (s *service) issueTokens(ctx context.Context, u *userRecord, deviceID string, now time.Time) (api.LoginResponse, error) {
+// issueTokens tạo phiên mới và cấp token. passwordLoginAt là mốc đăng nhập bằng mật khẩu của phiên (đăng nhập: now;
+// làm mới: mốc của phiên cũ; nil: phiên không do đăng nhập bằng mật khẩu tạo ra).
+func (s *service) issueTokens(ctx context.Context, u *userRecord, deviceID string, passwordLoginAt *time.Time, now time.Time) (api.LoginResponse, error) {
 	refresh, err := s.tokens.NewRefresh()
 	if err != nil {
 		return api.LoginResponse{}, err
@@ -274,6 +276,7 @@ func (s *service) issueTokens(ctx context.Context, u *userRecord, deviceID strin
 	}
 	if err := s.repo.createSession(ctx, sessionRecord{
 		ID: sid, UserID: u.ID, DeviceID: deviceID, TokenHash: refresh.Hash, ExpiresAt: refresh.ExpiresAt,
+		PasswordLoginAt: passwordLoginAt,
 	}); err != nil {
 		return api.LoginResponse{}, err
 	}
@@ -306,7 +309,7 @@ func (s *service) Refresh(ctx context.Context, refreshToken string) (api.LoginRe
 		return api.LoginResponse{}, validation(api.FieldError{Path: "refreshToken", Message: "Thiếu refresh token"})
 	}
 	now := s.now()
-	userID, deviceID, ok, reused, err := s.repo.rotateSession(ctx, platformauth.HashRefresh(refreshToken), now, RefreshReuseGrace)
+	userID, deviceID, passwordLoginAt, ok, reused, err := s.repo.rotateSession(ctx, platformauth.HashRefresh(refreshToken), now, RefreshReuseGrace)
 	if err != nil {
 		return api.LoginResponse{}, err
 	}
@@ -326,7 +329,7 @@ func (s *service) Refresh(ctx context.Context, refreshToken string) (api.LoginRe
 	if u == nil || !u.Active {
 		return api.LoginResponse{}, apperr.New(shared.CodeUnauthenticated)
 	}
-	return s.issueTokens(ctx, u, deviceID, now)
+	return s.issueTokens(ctx, u, deviceID, passwordLoginAt, now)
 }
 
 func (s *service) Logout(ctx context.Context, userID uuid.UUID, refreshToken string) error {
@@ -487,25 +490,22 @@ func (s *service) ChangePassword(ctx context.Context, caller platformauth.Princi
 		return api.LoginResponse{}, err
 	}
 	u.MustChangePassword = false
-	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), now)
+	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), nil, now)
 }
 
 // tempSession: người gọi vừa đăng nhập bằng mật khẩu tạm đang có hiệu lực nên không phải nhập lại. Token phải do phiên
-// của mật khẩu tạm cấp và phiên đó chưa bị thu hồi: token cấp trước khi Admin đặt lại mật khẩu không đủ.
+// đăng nhập bằng mật khẩu trong TempPasswordWindow cấp (kể cả qua các lần làm mới), phiên đó chưa bị thu hồi: token cấp
+// trước khi Admin đặt lại mật khẩu không đủ, và phiên cũ làm mới token sau khi Admin bắt đổi mật khẩu cũng không đủ dù
+// tài khoản vừa có lần đăng nhập khác.
 func (s *service) tempSession(ctx context.Context, u *userRecord, caller platformauth.Principal, now time.Time) (bool, error) {
-	if !u.MustChangePassword || !caller.MustChangePassword || !freshLogin(u.LastLoginAt, now) {
+	if !u.MustChangePassword || !caller.MustChangePassword {
 		return false, nil
 	}
-	return sessionLive(ctx, s.repo.pool, u.ID, caller.SessionID, now)
+	return tempSessionLive(ctx, s.repo.pool, u.ID, caller.SessionID, now)
 }
 
 func missingCurrent() api.FieldError {
 	return api.FieldError{Path: "currentPassword", Message: "Chưa nhập mật khẩu hiện tại"}
-}
-
-// freshLogin: đăng nhập bằng mật khẩu gần nhất còn trong TempPasswordWindow.
-func freshLogin(lastLogin *time.Time, now time.Time) bool {
-	return lastLogin != nil && !lastLogin.After(now) && now.Sub(*lastLogin) <= TempPasswordWindow
 }
 
 func sameAsCurrent() api.FieldError {
