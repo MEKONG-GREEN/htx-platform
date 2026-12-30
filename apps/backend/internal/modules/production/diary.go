@@ -226,8 +226,14 @@ func (s *service) Confirm(ctx context.Context, htxID uuid.UUID, actor Actor, in 
 	if err != nil {
 		return api.ConfirmResult{}, err
 	}
+	// Kế hoạch đã đóng trước, như trong transaction: bước người khác đã xác nhận cũng không sửa được nữa.
 	if p.Status == api.PlanStatusClosed {
 		return api.ConfirmResult{}, apperr.New(shared.CodePlanClosed)
+	}
+	for _, st := range steps {
+		if err := s.confirmedByOther(ctx, s.repo.pool, htxID, actor.ID, st); err != nil {
+			return api.ConfirmResult{}, err
+		}
 	}
 	works := make([]work, len(in.Items))
 	seen := map[uuid.UUID]bool{}
@@ -265,6 +271,9 @@ func (s *service) Confirm(ctx context.Context, htxID uuid.UUID, actor Actor, in 
 		for i, st := range steps {
 			cur, err := s.repo.step(ctx, tx, htxID, st.Id, true)
 			if err != nil {
+				return err
+			}
+			if err := s.confirmedByOther(ctx, tx, htxID, actor.ID, cur); err != nil {
 				return err
 			}
 			if cur.Status != api.DiaryStepStatusPending {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { READ_CACHE_KEY_PREFIX, READ_CACHE_VERSION, readCacheKey } from './readCache';
+import {
+  READ_CACHE_KEY_PREFIX,
+  READ_CACHE_VERSION,
+  readCacheKey,
+  readCachePrefix,
+} from './readCache';
 
 describe('bản đọc lưu trên máy: phiên bản dạng dữ liệu', () => {
   it('khóa gồm phiên bản, người, HTX, khóa truy vấn', () => {
@@ -20,5 +25,14 @@ describe('bản đọc lưu trên máy: phiên bản dạng dữ liệu', () => 
     expect(readCacheKey(undefined, null, ['x'])).toBe(
       JSON.stringify([READ_CACHE_VERSION, null, null, 'x']),
     );
+  });
+
+  it('đầu khóa khớp chính nó và khóa con, không khớp khóa khác tên hay người, HTX khác', () => {
+    const prefix = readCachePrefix('u1', 'h1', ['diary', 'steps']);
+    expect(readCacheKey('u1', 'h1', ['diary', 'steps', 'p1']).startsWith(prefix)).toBe(true);
+    expect(readCacheKey('u1', 'h1', ['diary', 'steps']).startsWith(prefix)).toBe(true);
+    expect(readCacheKey('u1', 'h1', ['diary', 'step', 's1']).startsWith(prefix)).toBe(false);
+    expect(readCacheKey('u2', 'h1', ['diary', 'steps', 'p1']).startsWith(prefix)).toBe(false);
+    expect(readCacheKey('u1', 'h2', ['diary', 'steps', 'p1']).startsWith(prefix)).toBe(false);
   });
 });

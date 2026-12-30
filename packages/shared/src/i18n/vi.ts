@@ -927,7 +927,31 @@ export const vi = {
     queued: 'Đã lưu trên máy, sẽ gửi khi có mạng',
     photoNotUploaded: (reason: string) => `${reason}. Ảnh vẫn còn trên máy, app sẽ tự tải lại.`,
     queuedServer: 'Máy chủ đang lỗi. Đã lưu trên máy, app sẽ tự gửi lại',
+    queuedHeld:
+      'Đã lưu trên máy. Đang chờ một thao tác trước chưa gửi được, mở trang chủ để gửi lại hoặc bỏ',
     loadFailed: 'Không tải được dữ liệu',
+  },
+  // Làm việc khi mất mạng: đọc bản lưu trên máy, tải trước dữ liệu.
+  offline: {
+    noCopy: 'Cần mở app khi có mạng ít nhất một lần',
+    preparing: 'Đang tải dữ liệu để dùng khi mất mạng…',
+    ready: (at: string) => `Đã có dữ liệu để dùng khi mất mạng (${at})`,
+    currentYear: 'Về năm hiện tại',
+    listMissing: 'Chưa có danh mục trên máy. Mở app khi có mạng để tải.',
+    oldPhotos: 'Ảnh đã tải lên chỉ xem được khi có mạng',
+    waiting: 'Chờ gửi',
+    sent: 'Đã gửi, đang chờ tải lại',
+    rejected: 'Chưa gửi được',
+    waitingOps: (n: number) => `${n} thao tác`,
+    waitingPhotos: (n: number) => `${n} ảnh`,
+    waitingAll: (parts: string) => `${parts} đang chờ gửi`,
+    waitingHint: 'App tự gửi khi có mạng, giữ app mở để gửi nhanh hơn.',
+    signOutTitle: 'Còn dữ liệu chưa gửi',
+    signOutBody: (n: number) =>
+      `${n} mục chưa lên máy chủ. Đăng xuất thì các mục này vẫn nằm trên máy và chỉ gửi tiếp khi bạn đăng nhập lại trên máy này.`,
+    finishWaiting: 'Kết thúc thu hoạch đang chờ gửi',
+    batchNeedsNetwork:
+      'Lập phiếu cân cần có mạng, vì máy chủ cấp mã lô và chọn cuộn mẫu. Thử lại khi có mạng.',
   },
   main: {
     eyebrow: 'NỀN TẢNG NÔNG NGHIỆP SỐ HTX',
@@ -1081,6 +1105,89 @@ export const vi = {
       `${who} đã sửa bản ghi này lúc ${at}. Đã giữ bản trên máy chủ, thay đổi của bạn chưa được lưu. Vui lòng xem lại rồi sửa nếu cần.`,
     deleted: (who: string, at: string) =>
       `${who} đã xóa bản ghi này lúc ${at}. Thay đổi của bạn chưa được lưu.`,
+    confirmedStep: (who: string, no: number, at: string) =>
+      `${who} đã xác nhận bước ${no} lúc ${at}. Đã giữ bản trên máy chủ, phần bạn nhập chưa được lưu. Vui lòng xem lại.`,
+    weighedRoll: (who: string, no: number, at: string) =>
+      `${who} đã cân cuộn số ${no} lúc ${at}. Đã giữ bản trên máy chủ, lần cân của bạn chưa được lưu. Vui lòng xem lại.`,
+  },
+  // Màn "Cần xem lại": người khác đã ghi trước trên máy chủ, người dùng chọn từng mục.
+  review: {
+    title: 'Cần xem lại',
+    banner: (n: number) => `${n} mục cần xem lại`,
+    bannerHint: 'Người khác đã ghi trước trên máy chủ. Bấm để so sánh và chọn từng mục.',
+    empty: 'Không còn mục nào cần xem lại',
+    resolved: 'Mục này đã được xử lý',
+    enteredAt: (at: string) => `Bạn nhập lúc ${at}`,
+    serverAt: (who: string, at: string) => `${who} ghi lúc ${at}`,
+    deletedAt: (who: string, at: string) => `${who} đã xóa lúc ${at}`,
+    kind: {
+      stepDone: 'Nhật ký: xác nhận bước',
+      stepDoneNo: (no: number) => `Nhật ký: xác nhận bước ${no}`,
+      stepEdit: 'Nhật ký: sửa việc đã xác nhận',
+      stepUndo: 'Nhật ký: bỏ xác nhận việc',
+      harvestEdit: (d: string) => `Sản lượng: sửa đợt ngày ${d}`,
+      harvestDelete: 'Sản lượng: xóa đợt thu',
+      ticketStep: (step: string) => `Thu gom rơm: ${step}`,
+      sample: (no: number) => `Cân mẫu: cuộn số ${no}`,
+      other: 'Thao tác khác',
+    },
+    mine: 'Bản trên máy',
+    server: 'Bản máy chủ',
+    myAction: (action: string) => `Bạn đã chọn: ${action}`,
+    undo: 'Bỏ xác nhận việc này',
+    remove: 'Xóa đợt này',
+    differs: 'Khác',
+    none: '—',
+    same: 'Hai bản giống nhau.',
+    serverPending: 'Bước này hiện chưa được xác nhận trên máy chủ.',
+    serverGone: 'Bản ghi này không còn trên máy chủ.',
+    needsNetwork: 'Cần có mạng để tải bản máy chủ mới nhất.',
+    unknownPlan:
+      'Không tìm thấy đợt này trong dữ liệu trên máy, có thể đợt đã bị xóa. Bạn có thể dùng bản máy chủ.',
+    reload: 'Tải lại',
+    useServer: 'Dùng bản máy chủ',
+    useServerTitle: 'Dùng bản máy chủ?',
+    useServerBody:
+      'Bản bạn nhập và ảnh đang chờ của mục này sẽ bị xóa khỏi máy, không khôi phục được.',
+    notSeen: 'Chưa tải được bản máy chủ, bạn chưa xem được nội dung bản đó.',
+    machineCount: (n: number) => `${n} máy`,
+    rowLabel: (label: string, mine: string, server: string, differs: boolean) =>
+      `${label}${differs ? ', khác nhau' : ''}. Bản trên máy: ${mine}. Bản máy chủ: ${server}`,
+    edit: 'Sửa lại từ bản máy chủ',
+    noEdit: 'Mục này không sửa được sau khi người khác đã ghi. Mở để xem, hoặc dùng bản máy chủ.',
+    noRight: 'Bạn không có quyền sửa bản ghi này.',
+    openTicket: 'Mở phiếu',
+    openBatch: 'Mở lô cân',
+    formTitle: 'Bạn đã nhập trước đó',
+    formHint: 'Biểu mẫu bên dưới lấy từ máy chủ. Đối chiếu rồi sửa chỗ cần thiết.',
+    unknownMachine: 'Máy',
+    unknownMaterial: 'Vật tư',
+  },
+  // Màn "Chưa gửi được": từng thao tác máy chủ từ chối.
+  failedOps: {
+    title: 'Chưa gửi được',
+    hint: 'Máy chủ không nhận các mục dưới đây. Xem lý do rồi sửa, gửi lại hoặc bỏ từng mục.',
+    empty: 'Không còn mục nào chưa gửi được',
+    reason: (msg: string) => `Lý do: ${msg}`,
+    review: 'Xem và sửa',
+    edit: 'Sửa',
+    open: 'Mở xem',
+    discardTitle: 'Bỏ mục này?',
+    kind: {
+      harvestNew: (d: string) => `Sản lượng: đợt ngày ${d}`,
+      ticketNew: (d: string) => `Thu gom rơm: phiếu hẹn ngày ${d}`,
+      photo: 'Ảnh đính kèm',
+      receipt: 'Phiếu nhập kho',
+      issue: 'Phiếu xuất kho',
+      inventory: 'Kho vật tư',
+      task: 'Giao việc',
+      link: 'Liên kết HTX',
+      service: 'Phiếu dịch vụ',
+      contract: 'Hợp đồng',
+      weigh: 'Cân mẫu',
+      staff: 'Thành viên HTX',
+      plan: 'Kế hoạch sản xuất',
+    },
   },
   outbox: {
     failed: (n: number) => `${n} thao tác chưa lưu được lên máy chủ`,
@@ -1090,7 +1197,8 @@ export const vi = {
     discard: 'Bỏ',
     discardTitle: 'Bỏ các thao tác chưa lưu?',
     discardBody:
-      'Dữ liệu của các thao tác này sẽ mất, không khôi phục được. Bạn có thể nhập lại sau.',
+      'Dữ liệu và ảnh của các thao tác này sẽ mất, không khôi phục được. Thao tác đang chờ chúng sẽ được giữ lại để bạn chọn gửi hoặc bỏ.',
+    parentDiscarded: 'Thao tác trước của mục này đã bị bỏ. Kiểm tra rồi chọn gửi lại hoặc bỏ.',
   },
   home: {
     // Artboard TrangChuDaiDien: "Thứ Ba, 01/12 (23/10 ÂL)".
@@ -1361,6 +1469,17 @@ export const vi = {
   diary: {
     pickMachine: 'Chọn loại máy, hoặc xóa dòng máy này',
     pickMaterial: 'Chọn vật tư, hoặc xóa dòng vật tư này',
+    // Cùng câu với máy chủ (production.checkWork), để mất mạng cũng báo ngay trên form.
+    err: {
+      area: 'Nhập diện tích đã làm lớn hơn 0',
+      areaOver: (ha: string) => `Diện tích đã làm không vượt diện tích kế hoạch (${ha} ha)`,
+      note: 'Nhập ghi chú thay đổi',
+      qty: 'Nhập số lượng lớn hơn 0',
+      materialTwice: 'Vật tư bị trùng',
+      machineCount: 'Nhập số máy lớn hơn 0',
+      workload: 'Nhập khối lượng công việc',
+      future: 'Ngày làm không được sau hôm nay',
+    },
     title: 'Nhật ký sản xuất',
     wizard: ['1. Thời gian, vụ', '2. Cây, giống', '3. Xác nhận việc'],
     step1Sub: 'Bước 1/3 · Chọn thời gian và vụ',
@@ -1505,6 +1624,13 @@ export const vi = {
     nextFinish: 'Bấm "Kết thúc thu hoạch" khi thu hết để đóng bước Thu hoạch',
     back: 'Về sản lượng thu hoạch',
     another: 'Ghi ngày khác',
+    err: {
+      areaOver: (ha: string) =>
+        `Tổng diện tích thu vượt diện tích kế hoạch (còn ${ha} ha chưa thu)`,
+      quantity: 'Sản lượng phải là số lớn hơn 0',
+      moisture: 'Độ ẩm từ 0 đến 100%',
+      future: 'Ngày thu hoạch không được sau hôm nay',
+    },
     outRow: (heads: string, qty: string, machines: string) =>
       [heads, qty, machines || null].filter(Boolean).join(' · '),
     // Xuất chuồng: sản lượng của kế hoạch vật nuôi (Diệu chốt 10/12), nhập ngày, số con, khối lượng.
@@ -1534,7 +1660,10 @@ export const vi = {
       nextAuto: (n: string) => `Xuất đủ ${n} thì bước Xuất chuồng tự hoàn thành`,
       back: 'Về xuất chuồng',
       another: 'Ghi đợt khác',
-      err: { heads: 'Nhập số con lớn hơn 0' },
+      err: {
+        heads: 'Nhập số con lớn hơn 0',
+        over: (n: string) => `Tổng số con xuất chuồng vượt số con của kế hoạch (còn ${n} con)`,
+      },
     },
   },
   // FN-13 Thành viên HTX (artboard HoXaVienTrong, HoXaVien, ThemHo, ThemHoLoi, ThemHoXong, SuaHo, ChiTietHo): nông hộ
@@ -1713,6 +1842,7 @@ export const vi = {
     photo: 'Chụp ảnh hóa đơn',
     photos: (n: number) => `${n}/5`,
     photoMax: 'Mỗi phiếu tối đa 5 ảnh',
+    photosRejected: (n: number) => `Phiếu đã lưu, còn ${n} ảnh không lưu được`,
     photoPending: 'Ảnh đang chờ gửi',
     date: 'Ngày nhập',
     source: 'Nguồn vật tư',
@@ -2399,6 +2529,11 @@ export const vi = {
     saveDraft: 'Lưu tạm',
     saveNext: 'Lưu, cân tiếp',
     sentReview: 'Đã đủ cuộn kiểm, lô chuyển sang chờ duyệt',
+    enoughWaiting: 'Đã cân đủ cuộn kiểm. Lô chuyển sang chờ duyệt khi gửi xong.',
+    returned: 'Lô được trả lại để sửa. Nhập số cuộn cần cân lại.',
+    returnedNote: (note: string) => `Lô được trả lại để sửa: ${note}. Nhập số cuộn cần cân lại.`,
+    savedNext: (no: number) =>
+      `Đã lưu cuộn #${String(no).padStart(3, '0')} trên máy, cân tiếp cuộn sau`,
     photoMissing: 'Chụp ảnh cuộn trước khi lưu',
     photoDenied: 'Chưa có quyền dùng máy ảnh. Mở Cài đặt để cho phép.',
     rollInvalid: 'Nhập số cuộn',
@@ -2813,6 +2948,7 @@ export const vi = {
     pdfFailed: 'Chưa tạo được tệp PDF. Thử lại sau.',
     empty: 'Chưa có dữ liệu',
     noSeason: 'Chưa có vụ nào có kế hoạch',
+    seasonNotLoaded: 'Chưa tải được mùa vụ',
     unassigned: 'Chưa phân công',
     allStaff: 'Thành viên HTX: Tất cả',
     allVariety: 'Giống: Tất cả',

@@ -9,7 +9,7 @@ export default function ThuGomXong() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useCollection(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const t = q.data;
   return (
     <DoneView

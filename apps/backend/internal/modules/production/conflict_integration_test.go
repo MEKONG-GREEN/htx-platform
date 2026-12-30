@@ -3,6 +3,7 @@
 package production_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -241,4 +242,46 @@ func TestHarvestOtherEditBeforeOwnLaterEdit(t *testing.T) {
 	if len(ov.Items) != 0 {
 		t.Errorf("xóa gửi lại: còn %d đợt", len(ov.Items))
 	}
+}
+
+// Bước đã được người khác xác nhận: giữ bản máy chủ, báo ai xác nhận, lúc nào; các bước gửi kèm cũng không được ghi.
+func TestDiaryStepConfirmedByOther(t *testing.T) {
+	e := setup(t)
+	plan := e.createPlan(e.riceInput(api.PlanMemberInput{StaffId: m1, AreaHa: ptr("60")}))
+	steps := e.steps(plan.Plan.Id)
+	first := write(http.MethodPost, "/v1/diary/confirmations", e.mA, htxA,
+		api.ConfirmSteps{DoneOn: d("2026-12-01"), Items: []api.DiaryWorkInput{work(steps[0].Id, "60")}})
+	e.ok(first, http.StatusOK, nil)
+
+	*e.clock = now.Add(time.Hour)
+	got := e.editedByOther(e.confirm("2026-12-02", work(steps[1].Id, "50"), work(steps[0].Id, "50")))
+	if got.Entity != api.EditedByOtherEntityDiaryStep || got.EntityId != steps[0].Id || got.StepNo == nil || *got.StepNo != steps[0].Position ||
+		got.UpdatedByName == nil || *got.UpdatedByName != "Quản lý A" || !got.UpdatedAt.Equal(now) || got.Deleted {
+		t.Errorf("chi tiết xung đột: %+v", got)
+	}
+	e.ok(first, http.StatusOK, nil) // cùng Idempotency-Key: kết quả cũ
+	after := e.steps(plan.Plan.Id)
+	if after[0].AreaHa == nil || *after[0].AreaHa != "60" || after[1].Status != api.DiaryStepStatusPending {
+		t.Errorf("bản máy chủ bị đổi: %+v, %+v", after[0], after[1])
+	}
+	// HTX khác không dò được bước qua lỗi xung đột.
+	e.fail(write(http.MethodPost, "/v1/diary/confirmations", e.mB, htxB,
+		api.ConfirmSteps{DoneOn: d("2026-12-01"), Items: []api.DiaryWorkInput{work(steps[0].Id, "60")}}), http.StatusNotFound, shared.CodeNotFound)
+}
+
+// Lỗi đã sửa: xác nhận lại bước người khác đã xác nhận trên kế hoạch đã đóng trả EDITED_BY_OTHER trước khi kiểm kế
+// hoạch đã đóng (trong transaction thì kiểm đóng trước), nên app mở màn xem lại xung đột cho một kế hoạch không sửa
+// được nữa. Nay báo PLAN_CLOSED như mọi lần ghi vào kế hoạch đã đóng.
+func TestConfirmOnClosedPlanReportsClosedFirst(t *testing.T) {
+	e := setup(t)
+	plan := e.createPlan(e.riceInput(api.PlanMemberInput{StaffId: m1, AreaHa: ptr("60")}))
+	steps := e.steps(plan.Plan.Id)
+	e.ok(write(http.MethodPost, "/v1/diary/confirmations", e.mA, htxA,
+		api.ConfirmSteps{DoneOn: d("2026-12-01"), Items: []api.DiaryWorkInput{work(steps[0].Id, "60")}}), http.StatusOK, nil)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE plan SET status = 'closed', closed_at = $2, closed_by = $3 WHERE id = $1`,
+		plan.Plan.Id, now, managerA); err != nil {
+		t.Fatal(err)
+	}
+	*e.clock = now.Add(time.Hour)
+	e.fail(e.confirm("2026-12-02", work(steps[0].Id, "50")), http.StatusConflict, shared.CodePlanClosed)
 }

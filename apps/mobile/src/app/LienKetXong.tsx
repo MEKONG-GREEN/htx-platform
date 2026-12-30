@@ -8,7 +8,7 @@ export default function LienKetXong() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useLink(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const l = q.data;
   const htx = l.owner.name;
   return (

@@ -6,7 +6,7 @@ import {
   type LinkRow,
   type LinkValueKind,
 } from '@htx/api-client';
-import { formatArea, formatNumber, formatVnd, vi } from '@htx/shared';
+import { formatArea, formatNumber, formatVnd, linkShownTypes, vi } from '@htx/shared';
 import { loginErrorText } from './auth';
 import { dm, dmy } from './production';
 import { isoVn } from './task';
@@ -70,7 +70,7 @@ export function linkTitle(l: Link): string {
 
 /** Dòng phụ trên DSLienKet theo chiều và trạng thái. */
 export function linkSub(l: Link): string {
-  const list = l.status === 'active' || l.status === 'merged' ? l.dataTypes : l.requestedTypes;
+  const list = linkShownTypes(l);
   const types = typesText(list, false);
   const sent = dm(isoVn(l.requestedAt));
   if (l.status === 'active' && l.endsOn) {
@@ -111,6 +111,22 @@ export function linkTarget(l: Pick<Link, 'actions'>): '/XemLienKet' | '/DuyetLie
   return l.actions.view ? '/XemLienKet' : '/DuyetLienKet';
 }
 
+/**
+ * Tab đang xem trên XemLienKet: loại người dùng chọn nếu còn được phép, không thì loại đầu tiên được xem. Bản liên kết
+ * lưu trên máy có thể là lúc chưa duyệt xong, còn cả loại sau đó bị từ chối.
+ */
+export function linkViewType(
+  allowed: readonly LinkDataType[],
+  picked: LinkDataType | null,
+): LinkDataType | null {
+  return picked !== null && allowed.includes(picked) ? picked : (allowed[0] ?? null);
+}
+
+const yieldUnits: Readonly<Record<string, string>> = vi.catalog.yieldUnit;
+
+/** Sản lượng trả đơn vị dạng mã ("ton"); đổi sang chữ hiển thị ("tấn"). Mã lạ thì hiện nguyên văn. */
+const yieldUnitText = (unit: string) => yieldUnits[unit]?.toLowerCase() ?? unit;
+
 /** Hiện một ô số liệu theo kiểu giá trị (G7-12); chưa có thì "—". */
 export function formatValue(
   v: string | undefined | null,
@@ -128,7 +144,7 @@ export function formatValue(
     case 'money':
       return unit ? `${formatVnd(BigInt(v))}/${unit}` : formatVnd(BigInt(v));
     case 'quantity':
-      return unit ? `${formatNumber(v)} ${unit}` : formatNumber(v);
+      return unit ? `${formatNumber(v)} ${yieldUnitText(unit)}` : formatNumber(v);
     case 'count':
       return formatNumber(v);
     default:

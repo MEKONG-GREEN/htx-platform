@@ -365,16 +365,22 @@ func (e DiaryStepStatus) Valid() bool {
 
 // Defines values for EditedByOtherEntity.
 const (
-	EditedByOtherEntityDiaryStep    EditedByOtherEntity = "diary_step"
-	EditedByOtherEntityHarvestBatch EditedByOtherEntity = "harvest_batch"
+	EditedByOtherEntityCollectionStep EditedByOtherEntity = "collection_step"
+	EditedByOtherEntityDiaryStep      EditedByOtherEntity = "diary_step"
+	EditedByOtherEntityHarvestBatch   EditedByOtherEntity = "harvest_batch"
+	EditedByOtherEntityWeighSample    EditedByOtherEntity = "weigh_sample"
 )
 
 // Valid indicates whether the value is a known member of the EditedByOtherEntity enum.
 func (e EditedByOtherEntity) Valid() bool {
 	switch e {
+	case EditedByOtherEntityCollectionStep:
+		return true
 	case EditedByOtherEntityDiaryStep:
 		return true
 	case EditedByOtherEntityHarvestBatch:
+		return true
+	case EditedByOtherEntityWeighSample:
 		return true
 	default:
 		return false
@@ -419,6 +425,7 @@ const (
 	ErrorCodeUNAUTHENTICATED         ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeVALIDATIONFAILED        ErrorCode = "VALIDATION_FAILED"
 	ErrorCodeWEATHERUNAVAILABLE      ErrorCode = "WEATHER_UNAVAILABLE"
+	ErrorCodeWEIGHBATCHFULL          ErrorCode = "WEIGH_BATCH_FULL"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -495,6 +502,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeVALIDATIONFAILED:
 		return true
 	case ErrorCodeWEATHERUNAVAILABLE:
+		return true
+	case ErrorCodeWEIGHBATCHFULL:
 		return true
 	default:
 		return false
@@ -3163,14 +3172,20 @@ type DiaryWorkInput struct {
 	StepId    openapi_types.UUID `json:"stepId"`
 }
 
-// EditedByOther details của lỗi EDITED_BY_OTHER: bản ghi đã được người khác sửa (hoặc xóa) trên máy chủ sau lần app tải về. Máy chủ giữ bản của mình; app báo người dùng xem lại.
+// EditedByOther details của lỗi EDITED_BY_OTHER: bản ghi đã được người khác ghi, sửa (hoặc xóa) trên máy chủ sau lần app tải về. Máy chủ giữ bản của mình; app báo người dùng xem lại. collection_step: entityId là id phiếu thu gom, kèm stepNo. weigh_sample: entityId là id cuộn mẫu đang giữ trên máy chủ, kèm rollNo.
 type EditedByOther struct {
 	// Deleted Bản ghi đã bị xóa trên máy chủ
-	Deleted       bool                `json:"deleted"`
-	Entity        EditedByOtherEntity `json:"entity"`
-	EntityId      openapi_types.UUID  `json:"entityId"`
-	UpdatedAt     time.Time           `json:"updatedAt"`
-	UpdatedByName *string             `json:"updatedByName,omitempty"`
+	Deleted  bool                `json:"deleted"`
+	Entity   EditedByOtherEntity `json:"entity"`
+	EntityId openapi_types.UUID  `json:"entityId"`
+
+	// RollNo Số cuộn đã được người khác cân
+	RollNo *int `json:"rollNo,omitempty"`
+
+	// StepNo Số bước (nhật ký, phiếu thu gom) đã được người khác xác nhận; không có khi xung đột là do sửa hay bỏ xác nhận
+	StepNo        *int      `json:"stepNo,omitempty"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+	UpdatedByName *string   `json:"updatedByName,omitempty"`
 }
 
 // EditedByOtherEntity defines model for EditedByOther.Entity.
@@ -6527,8 +6542,11 @@ type WeighBatch struct {
 	SuggestedRolls []int              `json:"suggestedRolls"`
 	Tickets        []WeighBatchTicket `json:"tickets"`
 	TotalRolls     int                `json:"totalRolls"`
-	WeighedByName  string             `json:"weighedByName"`
-	WeighedOn      openapi_types.Date `json:"weighedOn"`
+
+	// UpdatedAt Lần đổi trạng thái gần nhất của lô
+	UpdatedAt     time.Time          `json:"updatedAt"`
+	WeighedByName string             `json:"weighedByName"`
+	WeighedOn     openapi_types.Date `json:"weighedOn"`
 }
 
 // WeighBatchInput defines model for WeighBatchInput.
@@ -6588,10 +6606,12 @@ type WeighSample struct {
 
 // WeighSampleInput defines model for WeighSampleInput.
 type WeighSampleInput struct {
-	Id     openapi_types.UUID `json:"id"`
-	Photo  *PhotoInput        `json:"photo,omitempty"`
-	RollNo int                `json:"rollNo"`
-	Tight  bool               `json:"tight"`
+	// BaseUpdatedAt updatedAt của lô mà app đang hiện khi cân. Lô bị trả lại sau mốc này thì đó là lần cân cũ gửi muộn, không nhận. App bản cũ không gửi thì so giờ chụp ảnh.
+	BaseUpdatedAt *time.Time         `json:"baseUpdatedAt,omitempty"`
+	Id            openapi_types.UUID `json:"id"`
+	Photo         *PhotoInput        `json:"photo,omitempty"`
+	RollNo        int                `json:"rollNo"`
+	Tight         bool               `json:"tight"`
 
 	// WeightKg Khối lượng cân thực tế, lẻ 0,1 kg (dấu chấm)
 	WeightKg string `json:"weightKg"`

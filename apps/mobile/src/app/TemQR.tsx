@@ -31,7 +31,7 @@ export default function TemQR() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const l = q.data;
   const rows: [string, string][] = [
     [vi.qr.product, `${l.productName} · ${qty(l.qty)} ${l.unit}`],

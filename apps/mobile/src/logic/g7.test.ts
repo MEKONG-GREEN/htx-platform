@@ -20,6 +20,7 @@ import {
   linkSub,
   linkTarget,
   linkTitle,
+  linkViewType,
   rowLabel,
   toggleType,
   linkOptionsError,
@@ -182,8 +183,9 @@ describe('FN-26 liên kết HTX', () => {
     );
     expect(linkSub(active)).toBe('Bạn xem lịch vụ, sản lượng · đến 12/2027');
     expect(linkTitle(active)).toBe('HTX Long Thạnh');
-    expect(linkSub({ ...base, status: 'pending_admin' })).toBe(
-      'Bạn xin lịch vụ, giá vật tư · HTX Long Thạnh đã đồng ý',
+    // HTX kia chỉ đồng ý một trong hai loại: danh sách hiện loại được đồng ý.
+    expect(linkSub({ ...base, status: 'pending_admin', dataTypes: ['plan_calendar'] })).toBe(
+      'Bạn xin lịch vụ · HTX Long Thạnh đã đồng ý',
     );
     expect(linkBadge({ status: 'pending_admin', outgoing: true }).text).toBe('Chờ Admin duyệt');
   });
@@ -203,7 +205,12 @@ describe('FN-26 liên kết HTX', () => {
     expect(formatValue('71', 'percent')).toBe('71%');
     expect(formatValue('5/9', 'ratio')).toBe('5/9');
     expect(formatValue(null, 'text')).toBe('—');
-    expect(formatValue('12.5', 'quantity', 'tấn')).toBe('12,5 tấn');
+    expect(formatValue('22', 'quantity', 'ton')).toBe('22 tấn');
+    expect(formatValue('12.5', 'quantity', 'kg')).toBe('12,5 kg');
+    expect(formatValue('300', 'quantity', 'fruit')).toBe('300 trái');
+    expect(formatValue('40', 'quantity', 'bunch')).toBe('40 bó');
+    // Đơn vị ngoài danh mục (máy chủ mới hơn app) hiện nguyên văn, không lỗi màn hình.
+    expect(formatValue('5', 'quantity', 'thùng')).toBe('5 thùng');
     expect(formatValue('350000', 'money', 'bao')).toBe(`${formatVnd(350000n)}/bao`);
     expect(rowLabel({ metric: 'expected_yield', label: 'Lúa' })).toBe('Lúa · dự kiến');
     expect(rowLabel({ metric: 'rice_area', label: null })).toBe('Diện tích lúa');
@@ -232,5 +239,23 @@ describe('linkOptionsError (TaoLienKet: không lấy được danh sách HTX)', 
       text: text.form.offline,
       action: 'retry',
     });
+  });
+});
+
+describe('linkViewType (tab trên XemLienKet)', () => {
+  it('chưa chọn thì mở loại đầu tiên được xem', () => {
+    expect(linkViewType(['diary', 'yield'], null)).toBe('diary');
+  });
+
+  it('giữ loại đang chọn khi còn được phép', () => {
+    expect(linkViewType(['diary', 'yield'], 'yield')).toBe('yield');
+  });
+
+  it('loại đang chọn bị từ chối trong danh sách mới: chuyển sang loại được xem', () => {
+    expect(linkViewType(['yield'], 'plan_calendar')).toBe('yield');
+  });
+
+  it('không còn loại nào thì không xem gì', () => {
+    expect(linkViewType([], 'yield')).toBeNull();
   });
 });

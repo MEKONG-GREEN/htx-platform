@@ -13,6 +13,8 @@ import type { WeighSample } from './weighSample';
 
 export interface WeighBatch {
   id: string;
+  /** Lần đổi trạng thái gần nhất của lô */
+  updatedAt: string;
   code: string;
   status: WeighBatchStatus;
   collectionPoint: string;

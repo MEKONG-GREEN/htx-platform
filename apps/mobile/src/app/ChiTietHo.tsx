@@ -46,7 +46,7 @@ export default function ChiTietHo() {
   const [paying, setPaying] = useState<DebtItem | null>(null);
   const [debtOpen, setDebtOpen] = useState(false);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const p = q.data;
   const write = canWrite(home.data?.modules, 'staff');
   const area = [p.cropAreaHa ? formatArea(p.cropAreaHa) : null, p.hamlet]

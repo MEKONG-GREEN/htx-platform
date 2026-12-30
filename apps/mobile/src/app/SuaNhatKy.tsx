@@ -7,13 +7,8 @@ import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
 import { Icon } from '@/components/icons';
-import {
-  DateModal,
-  WorkEditor,
-  workBody,
-  workErrors,
-  type WorkValue,
-} from '@/components/WorkEditor';
+import { ReviewMine } from '@/components/Review';
+import { DateModal, WorkEditor } from '@/components/WorkEditor';
 import {
   AppBar,
   Card,
@@ -25,23 +20,33 @@ import {
   cardShadow,
   fonts,
 } from '@/components/ui';
+import { useEditBase } from '@/hooks/useEditBase';
+import { useRedo } from '@/hooks/useFailed';
 import { useHome } from '@/hooks/usePlatform';
 import { useStep, useUnconfirm, useUpdateStep } from '@/hooks/useProduction';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
-import { canAdjust, canWrite, dmy, isManager } from '@/logic/production';
+import { redoChange } from '@/logic/failedOps';
+import { canAdjust, canWrite, dmy, isManager, todayVn } from '@/logic/production';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
+import { doneOnError, workBody, workErrors, workOf, type WorkValue } from '@/logic/work';
+import type { OutboxItem } from '@/lib/outbox';
 
 /**
  * Sửa việc đã xác nhận (FN-15 luồng phụ): sửa nội dung, Ngày làm, hoặc Bỏ xác nhận. Kế hoạch đã chốt thì chỉ Quản lý
  * HTX sửa, kèm Lý do điều chỉnh (G4-08).
  */
 export default function SuaNhatKy() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, review, redo } = useLocalSearchParams<{
+    id: string;
+    review?: string;
+    redo?: string;
+  }>();
   const q = useStep(id);
-  if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
-  return <EditStep key={q.data.step.id} d={q.data} />;
+  const failed = useRedo(redo);
+  if (q.isPending || !failed.ready) return <Loading />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
+  return <EditStep key={q.data.step.id} d={q.data} reviewId={review} redo={failed.op} />;
 }
 
 /** Nội dung đang có của việc, làm giá trị ban đầu của form. */
@@ -61,21 +66,36 @@ function initial(d: DiaryStepDetail): WorkValue {
   };
 }
 
-function EditStep({ d }: { d: DiaryStepDetail }) {
+function EditStep({
+  d,
+  reviewId,
+  redo,
+}: {
+  d: DiaryStepDetail;
+  reviewId: string | undefined;
+  /** Lần sửa bị máy chủ từ chối, mở lại với nội dung đã nhập. */
+  redo: OutboxItem | undefined;
+}) {
+  const before = redoChange(redo, 'stepEdit')?.body;
+  const replaces = reviewId ?? redo?.id;
   const home = useHome();
   const update = useUpdateStep();
   const unconfirm = useUnconfirm();
-  const [value, setValue] = useState<WorkValue>(() => initial(d));
-  const [doneOn, setDoneOn] = useState(d.step.doneOn ?? '');
+  const [value, setValue] = useState<WorkValue>(() => (before ? workOf(before) : initial(d)));
+  const [doneOn, setDoneOn] = useState(before?.doneOn ?? d.step.doneOn ?? '');
   const [pick, setPick] = useState(false);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(before?.reason ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(
+    redo?.lastError ? vi.failedOps.reason(redo.lastError) : null,
+  );
   const [queued, setQueued] = useState<QueuedReason | null>(null);
   const { plan, step: st } = d;
+  const edit = useEditBase(st.updatedAt, before?.baseUpdatedAt);
   const closed = plan.status === 'closed';
   const allowed = canAdjust(plan, canWrite(home.data?.modules, 'diary'), isManager(home.data));
   const onError = (e: unknown) => {
+    edit.onError(e);
     const f = fieldErrors(e);
     setErrors(f);
     setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
@@ -90,7 +110,8 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
   };
   const save = () => {
     if (needReason()) return;
-    const bad = workErrors(value);
+    const badDate = doneOnError(doneOn, todayVn());
+    const bad = { ...workErrors(value, plan), ...(badDate ? { doneOn: badDate } : {}) };
     if (errorCount(bad) > 0) {
       setErrors(bad);
       setBanner(errorListText(bad));
@@ -99,8 +120,9 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
     update.mutate(
       {
         id: st.id,
+        replaces,
         body: {
-          baseUpdatedAt: st.updatedAt,
+          baseUpdatedAt: edit.base,
           doneOn,
           ...workBody(value),
           ...(closed ? { reason: reason.trim() } : {}),
@@ -126,10 +148,14 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
           unconfirm.mutate(
             {
               id: st.id,
-              baseUpdatedAt: st.updatedAt,
+              baseUpdatedAt: edit.base,
+              replaces,
               ...(closed ? { reason: reason.trim() } : {}),
             },
-            { onError, onSuccess: () => router.back() },
+            {
+              onError,
+              onSuccess: () => router.back(),
+            },
           ),
       },
     ]);
@@ -166,6 +192,7 @@ function EditStep({ d }: { d: DiaryStepDetail }) {
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={queuedText(queued)} /> : null}
+      <ReviewMine reviewId={reviewId} />
       <Card>
         {closed ? (
           <TextField

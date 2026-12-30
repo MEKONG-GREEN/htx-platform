@@ -1,16 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import type { Link, LinkDataType, LinkDecision, LinkMonths } from '@htx/api-client';
-import { ENUMS, vi } from '@htx/shared';
+import type { Link, LinkDataType, LinkMonths } from '@htx/api-client';
+import { linkRefusedTypes, linkShownTypes, planLinkDecision, vi } from '@htx/shared';
 import { Button } from '@/components/Button';
-import { DangerZone, FieldError, FieldLabel, GreyStrip } from '@/components/listParts';
-import { Badge, Chips, MultiChips } from '@/components/production';
+import { LinkTypeChoices } from '@/components/LinkTypeChoices';
+import { FieldError, FieldLabel, GreyStrip } from '@/components/listParts';
+import { Badge, Chips } from '@/components/production';
 import { AppBar, Card, ErrorBanner, KV, LoadError, Loading, Screen, Strip } from '@/components/ui';
 import { useDecideLink, useLink } from '@/hooks/useLink';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
-import { linkBadge, otherHtx, toggleType, typesText } from '@/logic/link';
+import { linkBadge, otherHtx, typesText } from '@/logic/link';
 import { dm, dmy } from '@/logic/production';
 import { isoVn } from '@/logic/task';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
@@ -18,14 +19,15 @@ import { queuedText, type QueuedReason } from '@/logic/outbox';
 const MONTHS: LinkMonths[] = [3, 6, 12];
 
 /**
- * Duyệt yêu cầu liên kết (DuyetLienKet, FN-26 B4): Quản lý HTX được xin xem chỉ bớt loại dữ liệu (G7-14), giữ hoặc đổi
- * thời hạn (G7-13), "Đồng ý chia sẻ" hoặc "Từ chối". Liên kết không chờ mình duyệt thì màn chỉ xem chi tiết.
+ * Duyệt yêu cầu liên kết (DuyetLienKet, FN-26 B4): Quản lý HTX được xin xem chọn Cho xem hoặc Không cho từng loại
+ * (G7-14), giữ hoặc đổi thời hạn (G7-13). Một nút gửi: còn loại cho xem thì các loại đó đi tiếp lên Admin, không cho
+ * loại nào mới từ chối cả yêu cầu. Liên kết không chờ mình duyệt thì màn chỉ xem chi tiết.
  */
 export default function DuyetLienKet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useLink(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <Decide link={q.data} />;
 }
 
@@ -39,21 +41,19 @@ function Decide({ link: l }: { link: Link }) {
   const open = l.actions.decide;
   const other = otherHtx(l);
   const badge = linkBadge(l);
-  const shown = l.status === 'active' || l.status === 'merged' ? l.dataTypes : l.requestedTypes;
+  const refused = linkRefusedTypes(l);
+  const plan = planLinkDecision(l.requestedTypes, types);
 
-  const send = (decision: LinkDecision) => {
-    if (decision === 'approve' && types.length === 0) {
-      const e = { dataTypes: vi.link.err.dataTypes };
-      setErrors(e);
-      setBanner(vi.form.errorCountSave(errorCount(e)));
-      return;
-    }
+  const send = () => {
     setErrors({});
     setBanner(null);
     decide.mutate(
       {
         id: l.id,
-        body: decision === 'approve' ? { decision, dataTypes: types, months } : { decision },
+        body:
+          plan.decision === 'approve'
+            ? { decision: 'approve', dataTypes: plan.allowed, months }
+            : { decision: 'reject' },
       },
       {
         onError: (err) => {
@@ -69,10 +69,20 @@ function Decide({ link: l }: { link: Link }) {
     );
   };
 
+  /** Từ chối cả yêu cầu không làm lại được nên hỏi lại một lần (G7-34). */
+  const submit = () => {
+    if (plan.decision === 'approve') return send();
+    Alert.alert(vi.link.rejectAll, vi.link.rejectNote(l.viewer.name), [
+      { text: vi.link.cancel, style: 'cancel' },
+      { text: vi.link.rejectAll, style: 'destructive', onPress: send },
+    ]);
+  };
+
   const rows: [string, string][] = [];
   rows.push([vi.link.htx, vi.link.htxOption(other.name, other.provinceName)]);
   if (!open) {
-    rows.push([vi.link.dataTypes, typesText(shown)]);
+    rows.push([vi.link.dataTypes, typesText(linkShownTypes(l))]);
+    if (refused.length > 0) rows.push([vi.link.refused, typesText(refused)]);
     rows.push([
       vi.link.duration,
       l.endsOn ? vi.link.until(dmy(l.endsOn)) : (vi.link.months[l.months] ?? ''),
@@ -92,8 +102,8 @@ function Decide({ link: l }: { link: Link }) {
       footer={
         open ? (
           <Button
-            title={vi.link.approve}
-            onPress={() => send('approve')}
+            title={vi.link.decideButton(plan.allowed.length, plan.refused.length)}
+            onPress={submit}
             loading={decide.isPending}
             disabled={queued !== null}
           />
@@ -117,14 +127,10 @@ function Decide({ link: l }: { link: Link }) {
           <Card>
             <View style={ds.field}>
               <FieldLabel text={vi.link.dataTypes} required />
-              <MultiChips<LinkDataType>
-                options={l.requestedTypes.map((t) => ({ value: t, label: vi.link.dataType[t] }))}
-                value={types}
-                onToggle={(t) => setTypes(toggleType(ENUMS.linkDataType, types, t))}
-              />
+              <LinkTypeChoices options={l.requestedTypes} allowed={types} onChange={setTypes} />
               <FieldError text={errors.dataTypes} />
             </View>
-            {l.parentId ? null : (
+            {l.parentId || plan.decision === 'reject' ? null : (
               <View style={ds.field}>
                 <FieldLabel text={vi.link.duration} />
                 <Chips<string>
@@ -138,16 +144,6 @@ function Decide({ link: l }: { link: Link }) {
               </View>
             )}
           </Card>
-          <DangerZone
-            note={vi.link.rejectNote(l.viewer.name)}
-            title={vi.link.reject}
-            onPress={() =>
-              Alert.alert(vi.link.reject, vi.link.rejectNote(l.viewer.name), [
-                { text: vi.link.cancel, style: 'cancel' },
-                { text: vi.link.reject, style: 'destructive', onPress: () => send('reject') },
-              ])
-            }
-          />
         </>
       ) : null}
     </Screen>

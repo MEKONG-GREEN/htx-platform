@@ -2,13 +2,16 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { HomeInfo, ModuleKey } from '@htx/api-client';
-import { vi } from '@htx/shared';
+import { formatDateTime, vi } from '@htx/shared';
 import { color, fontSize, radius, size, space } from '@htx/ui-tokens';
 import { Icon, MODULE_ICON, type IconName } from '@/components/icons';
 import { OutboxFailed } from '@/components/OutboxFailed';
+import { ReviewBanner } from '@/components/Review';
+import { OutboxWaiting } from '@/components/Waiting';
 import { PhotoHero, SHADE_HOME } from '@/components/PhotoHero';
 import { fonts, LoadError, Loading } from '@/components/ui';
 import { useHome, useWeatherDay } from '@/hooks/usePlatform';
+import { usePrefetchStatus } from '@/hooks/usePrefetch';
 import { degText, maxRainChance } from '@/logic/weather';
 import { useMyTasks, useTasks } from '@/hooks/useTask';
 import { dayTitle, homeTiles, isoDay, moduleAccess, type Tile } from '@/logic/home';
@@ -23,13 +26,24 @@ import HERO from '../../assets/images/hero-home.jpg';
 export default function TrangChu() {
   const home = useHome();
   if (home.isPending) return <Loading />;
-  if (home.isError) return <LoadError onRetry={() => void home.refetch()} />;
+  // Đổi sang HTX chưa có bản lưu lúc mất mạng: còn đường quay lại HTX cũ.
+  if (home.isError) {
+    return (
+      <LoadError
+        error={home.error}
+        onRetry={() => void home.refetch()}
+        action={{ title: vi.home.switchRole, onPress: openRoles }}
+      />
+    );
+  }
   return home.data.role === 'manager' ? (
     <TrangChuDaiDien home={home.data} />
   ) : (
     <TrangChuGioiHan home={home.data} />
   );
 }
+
+const openRoles = () => router.push({ pathname: '/ChonVaiTro', params: { manual: '1' } });
 
 const openModule = (m: ModuleKey) =>
   router.push({ pathname: '/m/[module]', params: { module: m } });
@@ -93,7 +107,7 @@ function Shell({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={accountLabel}
-                onPress={() => router.push({ pathname: '/ChonVaiTro', params: { manual: '1' } })}
+                onPress={openRoles}
                 style={({ pressed }) => [styles.heroAccount, pressed && styles.pressed]}
               >
                 <Icon name="person" size={26} color={color.textOnPrimary} />
@@ -103,9 +117,12 @@ function Shell({
           </View>
         </PhotoHero>
         <View style={{ padding: space[4], gap: space[3] }}>
+          <ReviewBanner />
           <OutboxFailed />
+          <OutboxWaiting />
           <Banners home={home} />
           {children}
+          <OfflineReady />
         </View>
       </ScrollView>
       <View style={[styles.nav, { paddingBottom: insets.bottom }]}>
@@ -222,6 +239,17 @@ function ToReview({ home }: { home: HomeInfo }) {
   );
 }
 
+/** Đang tải hay đã có đủ dữ liệu để dùng khi mất mạng (tải trước, src/lib/prefetch.ts). */
+function OfflineReady() {
+  const s = usePrefetchStatus();
+  if (s.status === 'idle') return null;
+  return (
+    <Text style={styles.weatherSub}>
+      {s.status === 'running' ? vi.offline.preparing : vi.offline.ready(formatDateTime(s.at))}
+    </Text>
+  );
+}
+
 /** Thời tiết đầu trang (FN-28 B1) → bấm mở LichThoiTiet (FN-29). */
 function Weather() {
   const today = isoDay(new Date());
@@ -335,9 +363,9 @@ function Grid({
           onPress={() => openModule(t.module)}
           style={[styles.tile, { width }]}
         >
-          {t.viewOnly ? <Text style={styles.viewOnly}>{vi.home.viewOnly}</Text> : null}
           <Icon name={MODULE_ICON[t.module]} size={26} />
           <Text style={styles.tileText}>{label(t.module)}</Text>
+          {t.viewOnly ? <Text style={styles.viewOnly}>{vi.home.viewOnly}</Text> : null}
         </Pressable>
       ))}
       <Pressable
@@ -345,9 +373,9 @@ function Grid({
         onPress={() => router.push('/HoSoHTX')}
         style={[styles.tile, { width }]}
       >
-        {profileViewOnly ? <Text style={styles.viewOnly}>{vi.home.viewOnly}</Text> : null}
         <Icon name="building" size={26} />
         <Text style={styles.tileText}>{vi.home.profileTile}</Text>
+        {profileViewOnly ? <Text style={styles.viewOnly}>{vi.home.viewOnly}</Text> : null}
       </Pressable>
     </View>
   );
@@ -483,9 +511,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   viewOnly: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
     fontSize: fontSize.small,
     color: color.textMuted,
     backgroundColor: color.neutralSoft,

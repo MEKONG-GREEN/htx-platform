@@ -48,7 +48,7 @@ export default function KHBuoc1() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const sources = useCopySources(seasonId, copy);
   if (year.isPending) return <Loading />;
-  if (year.isError) return <LoadError onRetry={() => void year.refetch()} />;
+  if (year.isLoadingError) return <LoadError onRetry={() => void year.refetch()} />;
   const seasons = year.data.seasons.filter((x) => !x.seasonClosed);
   const se = seasons.find((x) => x.seasonId === seasonId);
   const choose = (id: string) => {

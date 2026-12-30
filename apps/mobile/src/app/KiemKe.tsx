@@ -44,7 +44,7 @@ export default function KiemKe() {
   const stock = useStock();
   if (id) return <Editor id={id} />;
   if (stock.isPending) return <Loading />;
-  if (stock.isError) return <LoadError onRetry={() => void stock.refetch()} />;
+  if (stock.isLoadingError) return <LoadError onRetry={() => void stock.refetch()} />;
   const draft = stock.data.draftStocktakeId;
   if (draft) return <Redirect href={{ pathname: '/KiemKe', params: { id: draft } }} />;
   return <Opener />;
@@ -83,7 +83,7 @@ function Opener() {
 function Editor({ id }: { id: string }) {
   const q = useStocktake(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   if (q.data.status === 'saved')
     return <Redirect href={{ pathname: '/KiemKeXong', params: { id } }} />;
   return <CountForm key={q.data.id} st={q.data} />;

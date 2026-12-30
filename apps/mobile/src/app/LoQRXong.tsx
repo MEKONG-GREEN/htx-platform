@@ -10,7 +10,7 @@ export default function LoQRXong() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useQrLabel(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const l = q.data;
   return (
     <DoneView

@@ -1,13 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   catalogListCommunes,
-  catalogListCropGroups,
   catalogListCrops,
   catalogListProvinces,
   htxProfileGet,
   htxProfileLandAreaHistory,
   htxProfileTerms,
-  meHome,
   notificationList,
   weatherDay,
   weatherMonth,
@@ -21,11 +19,12 @@ import {
 import { vi } from '@htx/shared';
 import { getHtxId } from '@/lib/session';
 import { submit } from '@/lib/outbox';
+import { offlineQuery } from '@/lib/readCache';
+import { cropGroupsRead, homeRead } from '@/logic/reads';
 
 /** Đọc dữ liệu phần Nền tảng (HTX lấy từ phiên qua header X-Htx-Id). Ghi đi qua outbox (CLAUDE.md). */
 
-export const useHome = () =>
-  useQuery({ queryKey: ['home'], queryFn: async () => (await meHome()).data });
+export const useHome = () => useQuery(offlineQuery(homeRead()));
 
 export const useProfile = () =>
   useQuery({ queryKey: ['htx', 'profile'], queryFn: async () => (await htxProfileGet()).data });
@@ -54,11 +53,7 @@ export const useCrops = () =>
   });
 
 /** Danh mục nhóm cây (Admin thêm được, Q-17): tên nhóm cho chip lọc, dòng cây trồng. */
-export const useCropGroups = () =>
-  useQuery({
-    queryKey: ['catalog', 'crop-groups'],
-    queryFn: async () => (await catalogListCropGroups()).data.items,
-  });
+export const useCropGroups = () => useQuery(offlineQuery(cropGroupsRead()));
 
 export const useLandHistory = () =>
   useQuery({

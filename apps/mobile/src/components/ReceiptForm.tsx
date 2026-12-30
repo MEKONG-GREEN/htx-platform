@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Modal, StyleSheet, Text, View } from 'react-native';
 import type { Receipt, StockSource } from '@htx/api-client';
 import { ENUMS, vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
@@ -34,17 +34,18 @@ import {
   fonts,
 } from './ui';
 import {
-  useAddReceiptPhoto,
   useCancelReceipt,
   useCreateReceipt,
+  useSendInvoicePhotos,
   useStock,
   useStockMaterials,
   useSuppliers,
   useUpdateReceipt,
+  type InvoicePhoto,
 } from '@/hooks/useInventory';
-import { htx } from '@/hooks/useProduction';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
+import { redoReceipt } from '@/logic/failedOps';
 import {
   checkReceipt,
   expiryText,
@@ -58,9 +59,9 @@ import {
 } from '@/logic/inventory';
 import { dmy, todayVn } from '@/logic/production';
 import { compactMoney, groupMoneyInput } from '@/logic/money';
-import { queueUpload, receiptOwner, takePhoto, uploadPending } from '@/lib/photos';
+import { takePhoto } from '@/lib/photos';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
-import type { SubmitResult } from '@/lib/outbox';
+import type { OutboxItem, SubmitResult } from '@/lib/outbox';
 
 const MAX_PHOTOS = 5;
 /** Giá trị của lựa chọn "Không ghi hạn sử dụng" trong ô HSD. */
@@ -84,21 +85,33 @@ const lineError = (errors: Record<string, string>, i: number) =>
  * vật tư (G5-10) hiện gọn như thiết kế (tên, số lượng × đơn giá · lô · HSD, thành tiền), bấm dòng để sửa; đơn giá bắt
  * buộc với Mua (G5-11); HSD tháng/năm (G5-12); ảnh hóa đơn tối đa 5, không tự điền (G5-13).
  */
-export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
+export function ReceiptForm({
+  receipt,
+  redo,
+}: {
+  receipt?: Receipt;
+  /** Phiếu mới bị máy chủ từ chối, mở lại với nội dung đã nhập; ảnh đã chụp vẫn nằm trong hàng đợi. */
+  redo?: OutboxItem | undefined;
+}) {
+  const before = redoReceipt(redo);
+  const from = receipt ?? before;
   const create = useCreateReceipt();
   const update = useUpdateReceipt();
   const cancel = useCancelReceipt();
-  const addPhoto = useAddReceiptPhoto();
+  const sendInvoicePhotos = useSendInvoicePhotos();
   const stock = useStock();
   const materials = useStockMaterials();
   const suppliers = useSuppliers();
-  const [id] = useState(() => receipt?.id ?? Crypto.randomUUID());
-  const [date, setDate] = useState(receipt?.receivedOn ?? todayVn());
+  const [id] = useState(() => from?.id ?? Crypto.randomUUID());
+  const [date, setDate] = useState(from?.receivedOn ?? todayVn());
   const [pickDate, setPickDate] = useState(false);
-  const [source, setSource] = useState<StockSource | null>(receipt?.source ?? 'purchase');
-  const [supplierId, setSupplierId] = useState<string | null>(receipt?.supplierId ?? null);
-  const [supplierName, setSupplierName] = useState(receipt?.supplierName ?? '');
-  const [note, setNote] = useState(receipt?.note ?? '');
+  const [source, setSource] = useState<StockSource | null>(from?.source ?? 'purchase');
+  const [supplierId, setSupplierId] = useState<string | null>(from?.supplierId ?? null);
+  const [typedSupplier, setSupplierName] = useState(from?.supplierName ?? '');
+  // Phiếu mở lại chỉ giữ id nhà cung cấp trong danh bạ: tra tên.
+  const supplierName =
+    typedSupplier || (suppliers.data?.find((p) => p.id === supplierId)?.name ?? '');
+  const [note, setNote] = useState(from?.note ?? '');
   const [reason, setReason] = useState('');
   const [lines, setLines] = useState<ReceiptLineForm[]>(
     receipt
@@ -110,13 +123,24 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
           lot: l.lotNo ?? '',
           expiry: l.expiry ? expiryText(l.expiry) : '',
         }))
-      : [],
+      : (before?.lines ?? []).map((l) => ({
+          key: Crypto.randomUUID(),
+          materialId: l.materialId,
+          qty: l.qty,
+          price: l.unitPrice ? groupMoneyInput(l.unitPrice) : '',
+          lot: l.lotNo ?? '',
+          expiry: l.expiry ? expiryText(l.expiry) : '',
+        })),
   );
   const [editing, setEditing] = useState<string | null>(null);
-  const [photos, setPhotos] = useState<{ id: string; uri: string; takenAt?: string }[]>([]);
+  const [photos, setPhotos] = useState<InvoicePhoto[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(
+    redo?.lastError ? vi.failedOps.reason(redo.lastError) : null,
+  );
   const [queued, setQueued] = useState<QueuedReason | null>(null);
+  // Từ lúc bấm Lưu tới lúc rời màn, gồm cả lúc gửi ảnh: không cho bấm lại.
+  const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
@@ -163,19 +187,14 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       ]);
   };
 
-  /** Khai báo ảnh qua outbox rồi xếp tệp vào hàng đợi tải lên. */
-  const sendPhotos = async (receiptId: string) => {
-    for (const p of photos) {
-      await addPhoto.mutateAsync({
-        receiptId,
-        body: { id: p.id, ...(p.takenAt ? { takenAt: p.takenAt } : {}) },
-      });
-      await queueUpload(htx(), receiptOwner(receiptId), p.id, p.uri);
-    }
-    if (photos.length > 0) void uploadPending();
+  /** Ảnh nào bị từ chối thì báo; phiếu đã lưu rồi nên không giữ người dùng ở form. */
+  const sendPhotos = async () => {
+    const rejected = await sendInvoicePhotos(photos);
+    if (rejected.length > 0) Alert.alert(vi.receipt.photosRejected(rejected.length), rejected[0]);
   };
 
   const save = () => {
+    if (busy) return;
     const e = checkReceipt(source, date, lines, receipt ? reason : null);
     setErrors(e);
     setBanner(errorCount(e) > 0 ? vi.form.errorCountSave(errorCount(e)) : null);
@@ -192,20 +211,24 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(receipt ? { reason: reason.trim() } : { id }),
     };
+    setBusy(true);
     const done = {
-      onError,
-      onSuccess: (r: SubmitResult<unknown>) => {
+      onError: (err: unknown) => {
+        setBusy(false);
+        onError(err);
+      },
+      onSuccess: async (r: SubmitResult<unknown>) => {
         if (r.status === 'queued') {
+          // Ảnh đã nằm trong hàng đợi ngay sau phiếu.
           setQueued(r.reason);
+          setBusy(false);
           return;
         }
-        void sendPhotos(id)
-          .catch(() => undefined)
-          .finally(() => router.replace({ pathname: '/PhieuNhapXong', params: { id } }));
+        await sendPhotos();
+        router.replace({ pathname: '/PhieuNhapXong', params: { id } });
       },
     };
-    if (receipt) update.mutate({ id, body }, done);
-    else create.mutate(body, done);
+    (receipt ? update : create).mutate({ id, body, photos, replaces: redo?.id }, done);
   };
 
   const total = sumAmounts(lines.map((l) => ({ qty: l.qty, price: l.price })));
@@ -213,7 +236,7 @@ export function ReceiptForm({ receipt }: { receipt?: Receipt }) {
     <Button
       title={receipt ? vi.receipt.saveChanges : vi.receipt.save}
       onPress={save}
-      loading={create.isPending || update.isPending}
+      loading={busy}
       disabled={queued !== null}
     />
   );

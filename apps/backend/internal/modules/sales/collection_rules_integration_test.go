@@ -210,7 +210,7 @@ func TestWeighRules(t *testing.T) {
 	e.sample(b.Id, 20, "21", true)
 	e.sample(b.Id, 30, "19", true)
 	// Lô đã Chờ duyệt: không cân thêm.
-	e.fail(write(http.MethodPost, samplePath, e.sA, htxA, sampleIn(40, "20")), http.StatusConflict, shared.CodeConflict)
+	e.fail(write(http.MethodPost, samplePath, e.sA, htxA, sampleIn(40, "20")), http.StatusConflict, shared.CodeWeighBatchFull)
 
 	reviewPath := "/v1/sales/weigh-batches/" + b.Id.String() + "/review"
 	if got := e.invalid(write(http.MethodPost, reviewPath, e.mA, htxA, api.WeighReviewInput{Result: "ok"}))["result"]; got != "Chọn kết quả lô" {
@@ -304,6 +304,12 @@ func TestWeighPhotos(t *testing.T) {
 			e.ok(write(http.MethodPost, base+"/uploaded", e.sA, htxA, nil), http.StatusOK, &p)
 			if !p.Uploaded {
 				t.Errorf("gọi lại: %+v", p)
+			}
+			// Xin link lại sau khi đã lên kho (app mất phản hồi, gửi lại): vẫn cấp, ảnh giữ trạng thái đã lên kho. Link
+			// chỉ ghi vào khóa tạm nên không thay được ảnh đang dùng (storage.PresignPut).
+			e.ok(write(http.MethodPost, base+"/upload-url", e.sA, htxA, nil), http.StatusOK, &up)
+			if !up.Photo.Uploaded {
+				t.Errorf("xin link lại sau khi đã lên kho: %+v", up)
 			}
 			// HTX B không lấy link, không đánh dấu được ảnh của HTX A.
 			e.fail(write(http.MethodPost, base+"/upload-url", e.mB, htxB, nil), http.StatusNotFound, shared.CodeNotFound)

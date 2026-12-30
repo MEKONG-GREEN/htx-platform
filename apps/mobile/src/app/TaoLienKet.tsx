@@ -36,7 +36,7 @@ export default function TaoLienKet() {
   const { parentId } = useLocalSearchParams<{ parentId?: string }>();
   const parent = useLink(parentId);
   if (parentId && parent.isPending) return <Loading />;
-  if (parentId && parent.isError) return <LoadError onRetry={() => void parent.refetch()} />;
+  if (parentId && parent.isLoadingError) return <LoadError onRetry={() => void parent.refetch()} />;
   return <Form parent={parentId ? parent.data : undefined} />;
 }
 

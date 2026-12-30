@@ -40,6 +40,7 @@ const (
 	CodeLinkExpired             ErrorCode = "LINK_EXPIRED"
 	CodeQrExpired               ErrorCode = "QR_EXPIRED"
 	CodeStepLocked              ErrorCode = "STEP_LOCKED"
+	CodeWeighBatchFull          ErrorCode = "WEIGH_BATCH_FULL"
 	CodeTaskStatus              ErrorCode = "TASK_STATUS"
 	CodeLinkStatus              ErrorCode = "LINK_STATUS"
 	CodeRequestInProgress       ErrorCode = "REQUEST_IN_PROGRESS"
@@ -79,6 +80,7 @@ var errorStatus = map[ErrorCode]int{
 	CodeLinkExpired:             410,
 	CodeQrExpired:               410,
 	CodeStepLocked:              409,
+	CodeWeighBatchFull:          409,
 	CodeTaskStatus:              409,
 	CodeLinkStatus:              409,
 	CodeRequestInProgress:       409,
@@ -118,6 +120,7 @@ var errorMessage = map[ErrorCode]string{
 	CodeLinkExpired:             "Link đã hết hạn hoặc không còn hiệu lực. Liên hệ HTX để nhận link mới.",
 	CodeQrExpired:               "Mã đã hết hiệu lực",
 	CodeStepLocked:              "Cần phiếu cân & kiểm mẫu được duyệt Đạt trước khi nhập kho",
+	CodeWeighBatchFull:          "Lô đã đủ cuộn kiểm và chuyển Chờ duyệt nên không nhận thêm cuộn",
 	CodeTaskStatus:              "Trạng thái việc đã thay đổi, vui lòng tải lại",
 	CodeLinkStatus:              "Trạng thái liên kết đã thay đổi, vui lòng tải lại",
 	CodeRequestInProgress:       "Yêu cầu đang được xử lý, thử lại sau",
@@ -126,7 +129,7 @@ var errorMessage = map[ErrorCode]string{
 
 // ErrorCodes trả mọi mã lỗi theo thứ tự khai báo.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeRateLimited, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeEditedByOther, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeIssueFromService, CodeContractNotSigned, CodeContractStatus, CodeLinkExpired, CodeQrExpired, CodeStepLocked, CodeTaskStatus, CodeLinkStatus, CodeRequestInProgress, CodeInternalError}
+	return []ErrorCode{CodeValidationFailed, CodeUnauthenticated, CodeInvalidCredentials, CodeAccountLocked, CodeRateLimited, CodeForbidden, CodeModuleDisabled, CodeNotFound, CodeConflict, CodeEditedByOther, CodeIdempotencyKeyRequired, CodePasswordChangeRequired, CodeOtpInvalid, CodeOtpDisabled, CodeEmailUnavailable, CodeAreaExceedsHtxLand, CodeLastManager, CodeTermsNotAccepted, CodeHqLocationRequired, CodeWeatherUnavailable, CodePlanClosed, CodePhotoStorageUnavailable, CodeStockNegative, CodeStocktakeRequired, CodeStocktakeSaved, CodeDocumentCancelled, CodeIssueFromService, CodeContractNotSigned, CodeContractStatus, CodeLinkExpired, CodeQrExpired, CodeStepLocked, CodeWeighBatchFull, CodeTaskStatus, CodeLinkStatus, CodeRequestInProgress, CodeInternalError}
 }
 
 // Status trả HTTP status của mã lỗi; mã lạ trả 500.

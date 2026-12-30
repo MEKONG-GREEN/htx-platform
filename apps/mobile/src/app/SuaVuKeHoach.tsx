@@ -51,7 +51,7 @@ export default function SuaVuKeHoach() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = usePlan(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <EditPlan key={q.data.plan.id} d={q.data} />;
 }
 

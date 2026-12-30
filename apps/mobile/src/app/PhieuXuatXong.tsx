@@ -11,7 +11,7 @@ export default function PhieuXuatXong() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useIssue(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const x = q.data;
   const first = x.lines[0];
   const low = x.stock.find((s) => s.low);

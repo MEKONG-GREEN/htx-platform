@@ -6,7 +6,9 @@ import { Button } from '@/components/Button';
 import { Badge } from '@/components/production';
 import { FilterChips, ListCard, ListRow, SearchBox } from '@/components/listParts';
 import { AppBar, Empty, LoadError, Loading, Screen } from '@/components/ui';
+import { WaitingBadge } from '@/components/Waiting';
 import { useIssues, useStock } from '@/hooks/useInventory';
+import { useWaitingIssues } from '@/hooks/usePending';
 import { useHome } from '@/hooks/usePlatform';
 import { qty } from '@/logic/inventory';
 import { canWrite, dm } from '@/logic/production';
@@ -31,7 +33,12 @@ export default function DSPhieuXuat() {
   const [tab, setTab] = useState<Tab>('all');
   const list = useIssues(q, tab === 'all' ? null : tab);
   const write = canWrite(home.data?.modules, 'inventory');
-  const items = list.data?.items ?? [];
+  const saved = list.data?.items ?? [];
+  // Phiếu vừa gửi xong mà danh sách đã có thì bỏ bản trên máy.
+  const waiting = useWaitingIssues(q, tab === 'all' ? null : tab).filter(
+    (w) => !saved.some((x) => x.id === w.id),
+  );
+  const items = [...waiting, ...saved.map((x) => ({ ...x, waiting: undefined }))];
   const c = list.data?.counts;
   const tabs: readonly { value: Tab; label: string }[] = [
     { value: 'all', label: vi.common.withCount(vi.issue.tabAll, c?.all ?? 0) },
@@ -50,8 +57,8 @@ export default function DSPhieuXuat() {
       <SearchBox value={q} onChangeText={setQ} placeholder={vi.issue.search} />
       <FilterChips<Tab> options={tabs} value={tab} onChange={setTab} />
       {list.isPending ? <Loading /> : null}
-      {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
-      {list.data?.items.length === 0 ? <Empty text={vi.issue.empty} /> : null}
+      {list.isError ? <LoadError error={list.error} onRetry={() => void list.refetch()} /> : null}
+      {list.data && items.length === 0 ? <Empty text={vi.issue.empty} /> : null}
       {items.length > 0 ? (
         <ListCard>
           {items.map((x, i) => {
@@ -62,7 +69,9 @@ export default function DSPhieuXuat() {
               <ListRow
                 key={x.id}
                 first={i === 0}
-                title={`${x.code} · ${x.target}`}
+                title={[x.code, x.target].filter(Boolean).join(' · ') || vi.issue.title}
+                extra={<WaitingBadge waiting={x.waiting} />}
+                disabled={x.waiting !== undefined}
                 sub={vi.issue.row(
                   dm(x.issuedOn),
                   x.lines.map((l) => `${l.materialName} ${qty(l.qty)} ${l.unit}`).join(', '),

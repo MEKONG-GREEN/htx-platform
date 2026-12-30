@@ -24,7 +24,7 @@ export default function DieuKhoan() {
   const home = useHome();
   const accept = useAcceptTerms();
   if (terms.isPending) return <Loading />;
-  if (terms.isError) return <LoadError onRetry={() => void terms.refetch()} />;
+  if (terms.isLoadingError) return <LoadError onRetry={() => void terms.refetch()} />;
   const t = terms.data;
   const manager = home.data?.role === 'manager';
   const accepted = t.acceptedAt != null && t.acceptedVersion === t.version;

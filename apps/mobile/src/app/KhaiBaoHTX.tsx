@@ -44,7 +44,7 @@ import type { SubmitResult } from '@/lib/outbox';
 export default function KhaiBaoHTX() {
   const profile = useProfile();
   if (profile.isPending) return <Loading />;
-  if (profile.isError) return <LoadError onRetry={() => void profile.refetch()} />;
+  if (profile.isLoadingError) return <LoadError onRetry={() => void profile.refetch()} />;
   return <Form profile={profile.data} />;
 }
 

@@ -30,6 +30,7 @@ import {
 } from '@/hooks/useInventory';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
+import { redoIssue } from '@/logic/failedOps';
 import {
   checkIssue,
   dropDisallowedMaterials,
@@ -45,6 +46,7 @@ import {
 import { groupMoneyInput, unitPrice } from '@/logic/money';
 import { dmy, seasonName, todayVn } from '@/logic/production';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
+import type { OutboxItem } from '@/lib/outbox';
 
 const newLine = (): IssueLineForm => ({
   key: Crypto.randomUUID(),
@@ -58,27 +60,44 @@ const newLine = (): IssueLineForm => ({
  * gợi ý vật tư với số định mức), Bán cho cán bộ HTX (giá bán, Đã thu / Ghi nợ), Khác (lý do, người nhận). Không xuất
  * quá tồn (AC-01); máy chủ kiểm lại trong transaction. Không tự ghi nhật ký (BR-03, G5-07).
  */
-export function IssueForm({ materialId }: { materialId?: string }) {
+export function IssueForm({
+  materialId,
+  redo,
+}: {
+  materialId?: string;
+  /** Phiếu bị máy chủ từ chối, mở lại với nội dung đã nhập. */
+  redo?: OutboxItem | undefined;
+}) {
+  const before = redoIssue(redo);
   const create = useCreateIssue();
   const stock = useStock();
   const materials = useStockMaterials();
   const plans = usePlanOptions();
   const staff = useStaffOptions();
-  const [id] = useState(() => Crypto.randomUUID());
-  const [date, setDate] = useState(todayVn());
+  const [id] = useState(() => before?.id ?? Crypto.randomUUID());
+  const [date, setDate] = useState(before?.issuedOn ?? todayVn());
   const [pickDate, setPickDate] = useState(false);
-  const [purpose, setPurpose] = useState<IssuePurpose | null>('plan');
-  const [planId, setPlanId] = useState<string | null>(null);
-  const [stepId, setStepId] = useState<string | null>(null);
-  const [staffId, setStaffId] = useState<string | null>(null);
-  const [reason, setReason] = useState('');
-  const [payment, setPayment] = useState<PaymentStatus | null>(null);
-  const [note, setNote] = useState('');
-  const [lines, setLines] = useState<IssueLineForm[]>(() => [
-    { ...newLine(), materialId: materialId ?? null },
-  ]);
+  const [purpose, setPurpose] = useState<IssuePurpose | null>(before?.purpose ?? 'plan');
+  const [planId, setPlanId] = useState<string | null>(before?.planId ?? null);
+  const [stepId, setStepId] = useState<string | null>(before?.stepId ?? null);
+  const [staffId, setStaffId] = useState<string | null>(before?.staffId ?? null);
+  const [reason, setReason] = useState(before?.reason ?? '');
+  const [payment, setPayment] = useState<PaymentStatus | null>(before?.payment ?? null);
+  const [note, setNote] = useState(before?.note ?? '');
+  const [lines, setLines] = useState<IssueLineForm[]>(() =>
+    before
+      ? before.lines.map((l) => ({
+          ...newLine(),
+          materialId: l.materialId,
+          qty: l.qty,
+          price: l.unitPrice ? groupMoneyInput(l.unitPrice) : '',
+        }))
+      : [{ ...newLine(), materialId: materialId ?? null }],
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(
+    redo?.lastError ? vi.failedOps.reason(redo.lastError) : null,
+  );
   const [queued, setQueued] = useState<QueuedReason | null>(null);
 
   const items = stock.data?.items ?? [];
@@ -115,17 +134,20 @@ export function IssueForm({ materialId }: { materialId?: string }) {
       ...(reason.trim() ? { reason: reason.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
-    create.mutate(body, {
-      onError: (err) => {
-        const f = fieldErrors(err);
-        setErrors(f);
-        setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(err));
+    create.mutate(
+      { body, replaces: redo?.id },
+      {
+        onError: (err) => {
+          const f = fieldErrors(err);
+          setErrors(f);
+          setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(err));
+        },
+        onSuccess: (r) => {
+          if (r.status === 'queued') setQueued(r.reason);
+          else router.replace({ pathname: '/PhieuXuatXong', params: { id } });
+        },
       },
-      onSuccess: (r) => {
-        if (r.status === 'queued') setQueued(r.reason);
-        else router.replace({ pathname: '/PhieuXuatXong', params: { id } });
-      },
-    });
+    );
   };
 
   const total = sumAmounts(lines.map((l) => ({ qty: l.qty, price: l.price })));
@@ -208,6 +230,7 @@ export function IssueForm({ materialId }: { materialId?: string }) {
               }}
               error={errors.planId ?? errors.stepId}
             />
+            {plans.isError ? <Text style={s.muted}>{vi.offline.listMissing}</Text> : null}
           </>
         ) : null}
         <SelectField
@@ -221,6 +244,7 @@ export function IssueForm({ materialId }: { materialId?: string }) {
           onChange={setStaffId}
           error={errors.staffId}
         />
+        {staff.isError ? <Text style={s.muted}>{vi.offline.listMissing}</Text> : null}
         {purpose === 'other' ? (
           <TextField
             label={vi.issue.reason}

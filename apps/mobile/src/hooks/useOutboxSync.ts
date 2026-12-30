@@ -2,8 +2,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { flush } from '@/lib/outbox';
+import { onQueueChange } from '@/lib/queueEvents';
 import { uploadPending } from '@/lib/photos';
 import { OUTBOX_RETRY_MS } from '@/logic/outbox';
+import { QUEUE_KEY } from './usePending';
 
 /**
  * Tự gửi lại hàng đợi ghi (src/lib/outbox.ts), rồi tải các ảnh đang chờ (src/lib/photos.ts): lúc mở app, khi quay lại
@@ -13,6 +15,11 @@ import { OUTBOX_RETRY_MS } from '@/logic/outbox';
 export function useOutboxSync() {
   const queryClient = useQueryClient();
   useEffect(() => {
+    // Lưu thêm, gửi xong, hay bị từ chối: đọc lại phần "Chờ gửi" trên các màn đang mở và ảnh đang chờ.
+    const unsubscribe = onQueueChange(() => {
+      void queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['photo-queue'] });
+    });
     let active = AppState.currentState === 'active';
     const run = () => {
       flush()
@@ -42,6 +49,7 @@ export function useOutboxSync() {
       if (active) run();
     }, OUTBOX_RETRY_MS);
     return () => {
+      unsubscribe();
       sub.remove();
       clearInterval(timer);
     };

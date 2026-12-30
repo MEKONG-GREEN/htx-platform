@@ -13,6 +13,11 @@ export interface ApiClientConfig {
    */
   refreshSession?: () => Promise<boolean>;
   /**
+   * Phiên đăng nhập hiện tại (giá trị bất kỳ, đổi khi đăng xuất). Đổi trong lúc chờ thì không gửi lại request sau 401,
+   * để không gửi việc của người trước bằng token của người sau.
+   */
+  sessionId?: () => unknown;
+  /**
    * IP người dùng gửi kèm qua X-Forwarded-For (web gọi API từ máy chủ Next.js). Trả undefined thì không gửi.
    * Giá trị phải đã kiểm là IP hợp lệ (clientIpFromHeaders của @htx/shared).
    */
@@ -55,22 +60,29 @@ async function send(url: string, options: RequestInit): Promise<Response> {
 }
 
 export async function htxFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const session = config.sessionId?.();
   let res = await send(url, options);
   if (
     res.status === 401 &&
     config.refreshSession &&
     !url.startsWith('/v1/auth/') &&
     !new Headers(options.headers).has('Authorization') &&
-    (await config.refreshSession())
+    session === config.sessionId?.() &&
+    (await config.refreshSession()) &&
+    session === config.sessionId?.()
   ) {
     res = await send(url, options);
   }
   // Response không phải JSON (file Excel mẫu) trả nguyên Blob.
   const type = res.headers.get('Content-Type') ?? '';
   if (res.ok && type !== '' && !type.includes('json')) {
-    return { data: await res.blob(), status: res.status, headers: res.headers } as T;
+    return {
+      data: await readBody(() => res.blob()),
+      status: res.status,
+      headers: res.headers,
+    } as T;
   }
-  const text = await res.text();
+  const text = await readBody(() => res.text());
   const parsed = parseJson(text);
 
   if (!res.ok) {
@@ -88,6 +100,18 @@ export async function htxFetch<T>(url: string, options: RequestInit = {}): Promi
     throw new ApiClientError(res.status, GENERIC_ERROR_CODE, 'Invalid JSON in API response');
   }
   return { data: parsed.value, status: res.status, headers: res.headers } as T;
+}
+
+/**
+ * Đọc thân response. Mạng đứt giữa chừng thì ném TypeError như fetch chuẩn: fetch của Expo ném lỗi thô của hệ điều hành,
+ * nơi gọi không nhận ra là mất mạng.
+ */
+async function readBody<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (cause) {
+    throw new TypeError('Network request failed', { cause });
+  }
 }
 
 type ParsedBody = { ok: true; value: unknown } | { ok: false };

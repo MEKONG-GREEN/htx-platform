@@ -20,7 +20,7 @@ export default function CoGioiHoa() {
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const q = useMechReport({ seasonId });
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
   const maxUses = Math.max(1, ...r.byMachine.map((m) => m.uses));
   const counts = (items: readonly NamedCount[]) => {

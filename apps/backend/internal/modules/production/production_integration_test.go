@@ -977,6 +977,16 @@ func TestPhotoUpload(t *testing.T) {
 	if !ph.Uploaded || ph.Url == nil || *ph.Url != "https://kho.test/get/"+key {
 		t.Errorf("ảnh đã lên kho: %+v", ph)
 	}
+	// Ảnh đã lên kho: xin link lại (app mất phản hồi, gửi lại) vẫn được, kể cả ảnh ở trang truy xuất của kế hoạch đã
+	// đóng. Link chỉ ghi vào khóa tạm nên không thay được tệp đang dùng (storage.PresignPut).
+	e.ok(req{method: http.MethodPost, path: photo + "/upload-url", token: e.sA, htx: &htxA}, http.StatusOK, &up)
+	if !up.Photo.Uploaded {
+		t.Errorf("xin link lại sau khi đã lên kho: %+v", up)
+	}
+	e.ok(req{method: http.MethodPost, path: photo + "/uploaded", token: e.sA, htx: &htxA}, http.StatusOK, &ph)
+	if ph.Url == nil || *ph.Url != "https://kho.test/get/"+key {
+		t.Errorf("ảnh sau khi gửi lại: %+v", ph)
+	}
 }
 
 // Người của HTX khác không đọc, không ghi được kế hoạch, nhật ký, sản lượng, ảnh (CLAUDE.md).

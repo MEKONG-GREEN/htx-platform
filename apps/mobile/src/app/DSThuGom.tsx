@@ -5,6 +5,7 @@ import { vi } from '@htx/shared';
 import { Button } from '@/components/Button';
 import { FilterChips, ListCard, ListRow, SearchBox } from '@/components/listParts';
 import { AppBar, Empty, LoadError, Loading, Screen } from '@/components/ui';
+import { WaitingBadge } from '@/components/Waiting';
 import { useHome } from '@/hooks/usePlatform';
 import { useCollections } from '@/hooks/useSales';
 import { canWrite, isManager, seasonName } from '@/logic/production';
@@ -69,7 +70,7 @@ export default function DSThuGom() {
         onChange={setTab}
       />
       {list.isPending ? <Loading /> : null}
-      {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
+      {list.isError ? <LoadError error={list.error} onRetry={() => void list.refetch()} /> : null}
       {list.data && items.length === 0 ? <Empty text={vi.collection.empty} /> : null}
       {items.length > 0 ? (
         <ListCard>
@@ -77,8 +78,9 @@ export default function DSThuGom() {
             <ListRow
               key={t.id}
               first={i === 0}
-              title={vi.collection.rowTitle(t.code, t.staffName)}
+              title={t.code ? vi.collection.rowTitle(t.code, t.staffName) : t.staffName}
               sub={collectionRow(t)}
+              extra={<WaitingBadge waiting={t.waiting} />}
               badge={{ text: vi.collection.status[t.status], tone: tone(t) }}
               onPress={() => open(t)}
             />

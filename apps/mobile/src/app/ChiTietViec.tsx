@@ -24,7 +24,6 @@ import {
   fonts,
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
-import { htx } from '@/hooks/useProduction';
 import {
   useAddTaskPhoto,
   useReceiveTask,
@@ -36,7 +35,7 @@ import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dm } from '@/logic/production';
 import { checkResult, taskBadge } from '@/logic/task';
-import { queuedFor, queueUpload, takePhoto, taskOwner, uploadPending } from '@/lib/photos';
+import { queuedFor, takePhoto, taskOwner, uploadPending } from '@/lib/photos';
 import { waitingReason } from '@/logic/photoQueue';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
 import type { SubmitResult } from '@/lib/outbox';
@@ -51,7 +50,7 @@ export default function ChiTietViec() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useTask(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <Detail task={q.data} />;
 }
 
@@ -95,11 +94,12 @@ function Detail({ task: t }: { task: Task }) {
       const shot = await takePhoto(await gps.get());
       if (shot.status === 'denied') setBanner(vi.task.photoDenied);
       if (shot.status !== 'ok') return;
-      await addPhoto.mutateAsync({ id: t.id, body: shot.input });
-      await queueUpload(htx(), owner, shot.input.id, shot.uri);
-      await qc.invalidateQueries({ queryKey: ['photo-queue', owner] });
+      await addPhoto.mutateAsync({
+        id: t.id,
+        body: shot.input,
+        photo: { id: shot.input.id, owner, uri: shot.uri },
+      });
       const uploaded = await uploadPending();
-      await qc.invalidateQueries({ queryKey: ['photo-queue', owner] });
       if (uploaded > 0) await qc.invalidateQueries({ queryKey: ['task', 'one', t.id] });
     } catch (e) {
       setBanner(loginErrorText(e));

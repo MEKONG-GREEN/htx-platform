@@ -33,7 +33,7 @@ export default function SuaTo() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const teams = useTeams();
   if (teams.isPending) return <Loading />;
-  if (teams.isError) return <LoadError onRetry={() => void teams.refetch()} />;
+  if (teams.isLoadingError) return <LoadError onRetry={() => void teams.refetch()} />;
   const team = id ? teams.data.find((t) => t.id === id) : undefined;
   return <TeamForm key={team?.id ?? 'new'} team={team} />;
 }

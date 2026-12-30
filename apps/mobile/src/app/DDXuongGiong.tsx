@@ -20,7 +20,7 @@ export default function DDXuongGiong() {
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const q = useSowingReport({ seasonId });
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
   const sum = sowingSummary(r);
   const label = seasonLabel(r.season);

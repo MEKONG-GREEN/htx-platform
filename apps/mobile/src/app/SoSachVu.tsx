@@ -22,7 +22,7 @@ export default function SoSachVu() {
   const [price, setPrice] = useState<bigint | null>(null);
   const q = useLedgerReport({ seasonId });
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
   const v = ledgerView(r, price);
   const shown = price ?? startPrice(r);

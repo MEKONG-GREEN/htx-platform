@@ -32,7 +32,7 @@ export default function NKCay() {
   const [group, setGroup] = useState<string>(ALL);
   const groupQ = useCropGroups();
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError error={q.error} onRetry={() => void q.refetch()} />;
   // Thứ tự, tên nhóm theo danh mục nhóm cây; chip hiện khi đã tải được danh mục.
   const used = new Set(q.data.map((p) => p.cropGroup));
   const groups = (groupQ.data ?? []).filter((g) => used.has(g.code));

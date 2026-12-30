@@ -2,8 +2,8 @@ import * as Crypto from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import * as SQLite from 'expo-sqlite';
 import {
+  ApiClientError,
   diaryPhotoUploaded,
   diaryPhotoUploadUrl,
   receiptPhotoUploaded,
@@ -18,11 +18,17 @@ import {
 } from '@htx/api-client';
 import {
   drainPhotoQueue,
+  NotMyPhotoError,
   PHOTO_UPLOAD_TIMEOUT_MS,
+  TASK_OWNER as TASK,
   withTimeout,
   type QueuedPhoto,
 } from '@/logic/photoQueue';
-import { OUTBOX_SEND_TIMEOUT_MS } from '@/logic/outbox';
+import { OUTBOX_SEND_TIMEOUT_MS, ownedBy } from '@/logic/outbox';
+import { SessionChangedError } from '@/logic/offlineRead';
+import { localDb } from './db';
+import { emitQueueChange } from './queueEvents';
+import { loadSession, sessionGeneration } from './session';
 
 /**
  * Hàng đợi ảnh nhật ký (FN-15 BR-06, G4-11). Chụp ảnh → nén cạnh dài 1.600 px (~500 KB, quyết định 08/12) → giữ tệp
@@ -37,7 +43,6 @@ import { OUTBOX_SEND_TIMEOUT_MS } from '@/logic/outbox';
 const RECEIPT = 'receipt:';
 const SAMPLE = 'sample:';
 const BATCH = 'batch:';
-const TASK = 'task:';
 
 /** Chủ của ảnh hóa đơn trong hàng đợi. */
 export const receiptOwner = (receiptId: string) => `${RECEIPT}${receiptId}`;
@@ -88,34 +93,18 @@ function apisFor(owner: string): {
   };
 }
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
-
-function db() {
-  dbPromise ??= SQLite.openDatabaseAsync('htx.db').then(async (d) => {
-    await d.execAsync(`
-      CREATE TABLE IF NOT EXISTS photo_queue (
-        id TEXT PRIMARY KEY NOT NULL,
-        htx_id TEXT NOT NULL,
-        step_id TEXT NOT NULL,
-        uri TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-    `);
-    // Bảng tạo từ bản trước chưa có cột lý do chưa tải được.
-    const cols = await d.getAllAsync<{ name: string }>('PRAGMA table_info(photo_queue)');
-    if (!cols.some((c) => c.name === 'last_error')) {
-      await d.execAsync('ALTER TABLE photo_queue ADD COLUMN last_error TEXT');
-    }
-    return d;
-  });
-  return dbPromise;
-}
-
 function folder(): Directory {
   const dir = new Directory(Paths.document, 'nhat-ky-anh');
   dir.create({ idempotent: true, intermediates: true });
   return dir;
 }
+
+/**
+ * Đường dẫn hiện tại của ảnh đã lưu. iOS đổi đường dẫn thư mục app sau khi cập nhật app, nên dựng lại từ tên tệp thay vì
+ * tin đường dẫn đã ghi.
+ */
+const currentUri = (uri: string): string =>
+  new File(folder(), uri.slice(uri.lastIndexOf('/') + 1)).uri;
 
 export type Shot =
   { status: 'ok'; input: PhotoInput; uri: string } | { status: 'denied' | 'canceled' };
@@ -147,33 +136,80 @@ export async function takePhoto(gps: { lat: string; lng: string } | null): Promi
   };
 }
 
-/** Ghi tệp vào hàng đợi tải lên (sau khi khai báo ảnh đã vào outbox). */
-export async function queueUpload(htxId: string, stepId: string, photoId: string, uri: string) {
-  const d = await db();
-  await d.runAsync(
-    'INSERT OR IGNORE INTO photo_queue (id, htx_id, step_id, uri, created_at) VALUES (?, ?, ?, ?, ?)',
-    photoId,
-    htxId,
-    stepId,
-    uri,
-    new Date().toISOString(),
-  );
+/** Xóa tệp ảnh của các thao tác đã bỏ; tệp không còn thì thôi. */
+export function deletePhotoFiles(uris: readonly string[]): void {
+  for (const uri of uris) {
+    try {
+      new File(currentUri(uri)).delete();
+    } catch {
+      // Không xóa được tệp thì chỉ tốn chỗ, không ảnh hưởng dữ liệu.
+    }
+  }
 }
 
-/** Ảnh trên máy chờ tải lên; lastError là lý do lần tải gần nhất hỏng (null: chỉ cần chờ có mạng). */
+interface PhotoRow {
+  id: string;
+  user_id: string | null;
+  htx_id: string;
+  step_id: string;
+  uri: string;
+  last_error: string | null;
+  op_status: string | null;
+  op_error: string | null;
+}
+
+/**
+ * Ảnh không rõ ai chụp mà máy chủ báo không phải của người này ("<người>:<ảnh>"): ẩn với họ trong lần mở app này, giữ
+ * trên máy cho đúng người chụp.
+ */
+const notMine = new Set<string>();
+const claimKey = (userId: string, photoId: string) => `${userId}:${photoId}`;
+
+/** Ảnh trên máy của người đang đăng nhập kèm trạng thái thao tác khai báo ảnh, cũ trước. */
+async function myPhotos(): Promise<PhotoRow[]> {
+  const s = await loadSession();
+  if (!s) return [];
+  const who = { userId: s.user.id, htxIds: s.memberships.map((m) => m.htxId) };
+  const d = await localDb();
+  const rows = await d.getAllAsync<PhotoRow>(
+    `SELECT p.id, p.user_id, p.htx_id, p.step_id, p.uri, p.last_error,
+       o.status AS op_status, o.last_error AS op_error
+     FROM photo_queue p LEFT JOIN outbox o ON o.id = p.op_id
+     ORDER BY p.rowid`,
+  );
+  return rows
+    .filter(
+      (r) =>
+        ownedBy({ userId: r.user_id, htxId: r.htx_id }, who) &&
+        !notMine.has(claimKey(who.userId, r.id)),
+    )
+    .map((r) => ({ ...r, uri: currentUri(r.uri) }));
+}
+
+/** Ảnh trên máy chờ tải lên; lastError là lý do lần gửi gần nhất hỏng (null: chỉ cần chờ có mạng). */
 export interface WaitingPhoto {
   id: string;
   uri: string;
   lastError: string | null;
+  /** Máy chủ đã nhận khai báo ảnh và bản đọc trên máy đã tính ảnh này. */
+  declared: boolean;
 }
 
 /** Ảnh chờ tải lên của một bước (hiện "Chờ tải lên" kèm lý do nếu máy chủ trả lỗi). */
 export async function queuedFor(stepId: string): Promise<WaitingPhoto[]> {
-  const d = await db();
-  return d.getAllAsync<WaitingPhoto>(
-    'SELECT id, uri, last_error AS lastError FROM photo_queue WHERE step_id = ? ORDER BY created_at',
-    stepId,
-  );
+  return (await myPhotos())
+    .filter((r) => r.step_id === stepId)
+    .map((r) => ({
+      id: r.id,
+      uri: r.uri,
+      lastError: r.op_status === 'failed' ? r.op_error : r.last_error,
+      declared: r.op_status === null,
+    }));
+}
+
+/** Số ảnh đang chờ để hiện ở trang chủ; ảnh của thao tác lỗi đã báo ở phần lỗi. */
+export async function waitingPhotoCount(): Promise<number> {
+  return (await myPhotos()).filter((r) => r.op_status !== 'failed').length;
 }
 
 let uploading: Promise<number> | null = null;
@@ -207,9 +243,12 @@ export function uploadPending(): Promise<number> {
 }
 
 async function uploadOnce(): Promise<number> {
-  const d = await db();
-  const rows = await d.getAllAsync<{ id: string; htx_id: string; step_id: string; uri: string }>(
-    'SELECT id, htx_id, step_id, uri FROM photo_queue ORDER BY created_at',
+  const generation = sessionGeneration();
+  const me = (await loadSession())?.user.id;
+  const d = await localDb();
+  // Khai báo ảnh chưa tới máy chủ thì chưa tải tệp: máy chủ chưa biết ảnh này.
+  const rows = (await myPhotos()).filter(
+    (r) => r.op_status !== 'pending' && r.op_status !== 'failed',
   );
   const items: QueuedPhoto[] = rows.map((r) => ({
     id: r.id,
@@ -217,15 +256,38 @@ async function uploadOnce(): Promise<number> {
     owner: r.step_id,
     uri: r.uri,
   }));
+  const unclaimed = new Set(rows.filter((r) => r.user_id === null).map((r) => r.id));
+  const refuse = (it: QueuedPhoto, err: unknown): never => {
+    const others =
+      me !== undefined &&
+      sameSession() &&
+      unclaimed.has(it.id) &&
+      it.owner.startsWith(TASK) &&
+      err instanceof ApiClientError &&
+      err.status === 403;
+    if (!others) throw err;
+    notMine.add(claimKey(me, it.id));
+    throw new NotMyPhotoError();
+  };
   const headers = (it: QueuedPhoto) => ({ 'X-Htx-Id': it.htxId });
-  return drainPhotoQueue(items, {
+  const sameSession = () => generation === sessionGeneration();
+  const done = await drainPhotoQueue(items, {
+    // Đăng xuất giữa chừng: không tải ảnh của người cũ bằng token của người mới.
+    keepGoing: sameSession,
     exists: (it) => new File(it.uri).exists,
+    // Cuộn đã được cân lại: máy chủ thay lần cân cũ cùng ảnh của nó. Đã đổi phiên thì 404 có thể chỉ vì người đang đăng
+    // nhập không thấy lô đó.
+    isGone: (it, err) =>
+      sameSession() &&
+      it.owner.startsWith(SAMPLE) &&
+      err instanceof ApiClientError &&
+      err.status === 404,
     // Xin link và báo đã lên cũng có hạn chờ: một lần gọi treo không được chặn cả hàng đợi ảnh đến khi mở lại app.
     uploadUrl: (it) =>
       withTimeout(
         (signal) => apisFor(it.owner).url(it.id, { headers: headers(it), signal }),
         OUTBOX_SEND_TIMEOUT_MS,
-      ),
+      ).catch((err: unknown) => refuse(it, err)),
     put: async (it, url) => {
       const res = await withTimeout(
         (signal) =>
@@ -242,6 +304,8 @@ async function uploadOnce(): Promise<number> {
       return res.status;
     },
     markUploaded: async (it) => {
+      // Tải tệp có thể lâu: đã đổi phiên thì để người chụp báo ở lần sau.
+      if (!sameSession()) throw new SessionChangedError();
       await withTimeout(
         (signal) => apisFor(it.owner).done(it.id, { headers: headers(it), signal }),
         OUTBOX_SEND_TIMEOUT_MS,
@@ -255,4 +319,6 @@ async function uploadOnce(): Promise<number> {
       await d.runAsync('UPDATE photo_queue SET last_error = ? WHERE id = ?', reason, it.id);
     },
   });
+  if (items.length > 0) emitQueueChange();
+  return done;
 }

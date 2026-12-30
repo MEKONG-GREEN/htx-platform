@@ -12,4 +12,6 @@ export type EditedByOtherEntity = typeof EditedByOtherEntity[keyof typeof Edited
 export const EditedByOtherEntity = {
   diary_step: 'diary_step',
   harvest_batch: 'harvest_batch',
+  collection_step: 'collection_step',
+  weigh_sample: 'weigh_sample',
 } as const;

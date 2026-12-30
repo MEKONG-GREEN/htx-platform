@@ -130,15 +130,15 @@ export function plansByCrop(
   return out;
 }
 
-export interface StageGroup {
+export interface StageGroup<T extends DiaryStep = DiaryStep> {
   index: number;
   name: string;
-  steps: DiaryStep[];
+  steps: T[];
 }
 
 /** Bước nhật ký gom theo giai đoạn, giữ thứ tự bước (NKVu "Giai đoạn 2 · Gieo sạ"). */
-export function groupByStage(steps: readonly DiaryStep[]): StageGroup[] {
-  const out: StageGroup[] = [];
+export function groupByStage<T extends DiaryStep>(steps: readonly T[]): StageGroup<T>[] {
+  const out: StageGroup<T>[] = [];
   for (const s of [...steps].sort((a, b) => a.position - b.position)) {
     const last = out[out.length - 1];
     if (last && last.name === s.stageName) last.steps.push(s);

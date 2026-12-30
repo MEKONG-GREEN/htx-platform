@@ -203,3 +203,24 @@ func (s *service) lockBatch(ctx context.Context, tx pgx.Tx, htxID, id uuid.UUID,
 	}
 	return st, s.checkEdit(ctx, tx, htxID, st, base, actor.ID, api.EditedByOtherEntityHarvestBatch, id)
 }
+
+// confirmedByOther trả EDITED_BY_OTHER khi bước đã được người khác xác nhận: người gửi (thường xác nhận lúc mất mạng)
+// biết ai đã xác nhận, lúc nào. Bước chưa xác nhận hay do chính người gửi xác nhận thì nil. Bước Thu hoạch tự xong khi
+// ghi sản lượng, không phải ai xác nhận.
+func (s *service) confirmedByOther(ctx context.Context, q querier, htxID, actor uuid.UUID, st api.DiaryStep) error {
+	if st.IsHarvest || st.Status != api.DiaryStepStatusConfirmed || st.ConfirmedAt == nil {
+		return nil
+	}
+	var by *uuid.UUID
+	err := q.QueryRow(ctx, `SELECT confirmed_by FROM diary_step WHERE htx_id = $1 AND id = $2`, htxID, st.Id).Scan(&by)
+	if err != nil {
+		return fmt.Errorf("production: đọc người xác nhận bước: %w", err)
+	}
+	if by != nil && *by == actor {
+		return nil
+	}
+	return apperr.New(shared.CodeEditedByOther).WithDetails(api.EditedByOther{
+		Entity: api.EditedByOtherEntityDiaryStep, EntityId: st.Id, UpdatedAt: *st.ConfirmedAt,
+		UpdatedByName: st.ConfirmedByName, StepNo: &st.Position,
+	})
+}

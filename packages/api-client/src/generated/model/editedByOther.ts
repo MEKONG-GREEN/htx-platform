@@ -8,7 +8,7 @@
 import type { EditedByOtherEntity } from './editedByOtherEntity';
 
 /**
- * details của lỗi EDITED_BY_OTHER: bản ghi đã được người khác sửa (hoặc xóa) trên máy chủ sau lần app tải về. Máy chủ giữ bản của mình; app báo người dùng xem lại.
+ * details của lỗi EDITED_BY_OTHER: bản ghi đã được người khác ghi, sửa (hoặc xóa) trên máy chủ sau lần app tải về. Máy chủ giữ bản của mình; app báo người dùng xem lại. collection_step: entityId là id phiếu thu gom, kèm stepNo. weigh_sample: entityId là id cuộn mẫu đang giữ trên máy chủ, kèm rollNo.
  */
 export interface EditedByOther {
   entity: EditedByOtherEntity;
@@ -17,4 +17,8 @@ export interface EditedByOther {
   updatedByName?: string;
   /** Bản ghi đã bị xóa trên máy chủ */
   deleted: boolean;
+  /** Số bước (nhật ký, phiếu thu gom) đã được người khác xác nhận; không có khi xung đột là do sửa hay bỏ xác nhận */
+  stepNo?: number;
+  /** Số cuộn đã được người khác cân */
+  rollNo?: number;
 }

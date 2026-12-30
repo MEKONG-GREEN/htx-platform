@@ -22,9 +22,8 @@ import {
 } from '@/components/ui';
 import { useGps } from '@/hooks/useGps';
 import { useHome } from '@/hooks/usePlatform';
-import { htx } from '@/hooks/useProduction';
 import { useAddBatchPhoto, useReviewBatch, useWeighBatch } from '@/hooks/useSales';
-import { batchOwner, queueUpload, takePhoto, uploadPending } from '@/lib/photos';
+import { batchOwner, takePhoto, uploadPending } from '@/lib/photos';
 import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
 import { dmy, isManager } from '@/logic/production';
@@ -41,7 +40,7 @@ export default function DuyetLo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useWeighBatch(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <Review batch={q.data} />;
 }
 
@@ -88,13 +87,14 @@ function Review({ batch: b }: { batch: WeighBatch }) {
     if (shot.status === 'denied') setBanner(vi.weigh.photoDenied);
     if (shot.status !== 'ok') return;
     addPhoto.mutate(
-      { batchId: b.id, body: shot.input },
+      {
+        batchId: b.id,
+        body: shot.input,
+        photo: { id: shot.input.id, owner: batchOwner(b.id), uri: shot.uri },
+      },
       {
         onError: (e) => setBanner(loginErrorText(e)),
-        onSuccess: () =>
-          void queueUpload(htx(), batchOwner(b.id), shot.input.id, shot.uri)
-            .then(() => uploadPending())
-            .catch(() => undefined),
+        onSuccess: () => void uploadPending().catch(() => undefined),
       },
     );
   };

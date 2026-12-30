@@ -1,16 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  catalogListMaterials,
   inventoryConsumption,
-  inventoryOverview,
-  inventoryPlanOptions,
   inventoryStaffDebt,
-  inventoryStaffOptions,
-  inventorySuppliers,
   issueGet,
-  issueList,
   receiptGet,
-  receiptList,
   stocktakeGet,
   type CancelInput,
   type DebtKind,
@@ -19,18 +12,28 @@ import {
   type IssuePurpose,
   type MinStockInput,
   type PaymentInput,
-  type PhotoInput,
   type Receipt,
   type ReceiptInput,
-  type ReceiptPhoto,
   type ReceiptTab,
   type StockItem,
   type Stocktake,
   type StocktakeCreate,
   type StocktakeInput,
 } from '@htx/api-client';
-import { submit } from '@/lib/outbox';
-import { cached } from '@/lib/readCache';
+import { vi } from '@htx/shared';
+import { failedItems, flush, submit, type WriteInput } from '@/lib/outbox';
+import { receiptOwner, uploadPending } from '@/lib/photos';
+import { offlineQuery } from '@/lib/readCache';
+import { photoIdOf } from '@/logic/outboxRefs';
+import {
+  issuesRead,
+  materialsRead,
+  planOptionsRead,
+  receiptsRead,
+  staffOptionsRead,
+  stockRead,
+  suppliersRead,
+} from '@/logic/reads';
 import { htx } from './useProduction';
 
 /**
@@ -38,40 +41,21 @@ import { htx } from './useProduction';
  * vì máy chủ kiểm tồn trong transaction (G5-17), vẫn đi qua outbox với Idempotency-Key (id phiếu tạo trên máy).
  */
 
-export const useStock = () =>
-  useQuery({
-    queryKey: ['inventory', 'overview'],
-    queryFn: () => cached(['inventory', 'overview'], async () => (await inventoryOverview()).data),
-  });
+export const useStock = () => useQuery(offlineQuery(stockRead()));
 
 /** Vật tư đang hiện trong danh mục (chọn ở dòng phiếu). */
 export const useStockMaterials = () =>
   useQuery({
-    queryKey: ['inventory', 'materials'],
-    queryFn: () =>
-      cached(['inventory', 'materials'], async () =>
-        (await catalogListMaterials()).data.items.filter((m) => !m.hidden),
-      ),
+    ...offlineQuery(materialsRead()),
+    select: (items) => items.filter((m) => !m.hidden),
   });
 
-export const useSuppliers = () =>
-  useQuery({
-    queryKey: ['inventory', 'suppliers'],
-    queryFn: async () => (await inventorySuppliers()).data.items,
-  });
+export const useSuppliers = () => useQuery(offlineQuery(suppliersRead()));
 
-export const useStaffOptions = () =>
-  useQuery({
-    queryKey: ['inventory', 'staff-options'],
-    queryFn: async () => (await inventoryStaffOptions()).data.items,
-  });
+export const useStaffOptions = () => useQuery(offlineQuery(staffOptionsRead()));
 
 export const usePlanOptions = (includeClosed = false) =>
-  useQuery({
-    queryKey: ['inventory', 'plan-options', includeClosed],
-    queryFn: async () =>
-      (await inventoryPlanOptions(includeClosed ? { includeClosed } : undefined)).data.items,
-  });
+  useQuery(offlineQuery(planOptionsRead(includeClosed)));
 
 export const useConsumption = (planId: string | null) =>
   useQuery({
@@ -81,21 +65,7 @@ export const useConsumption = (planId: string | null) =>
   });
 
 export const useReceipts = (q: string, source: ReceiptTab | null) =>
-  useQuery({
-    queryKey: ['inventory', 'receipts', q, source],
-    queryFn: () =>
-      cached(
-        ['inventory', 'receipts', q, source],
-        async () =>
-          (
-            await receiptList({
-              pageSize: 100,
-              ...(q.trim() ? { q: q.trim() } : {}),
-              ...(source ? { source } : {}),
-            })
-          ).data,
-      ),
-  });
+  useQuery(offlineQuery(receiptsRead(q, source)));
 
 export const useReceipt = (id: string | undefined) =>
   useQuery({
@@ -105,21 +75,7 @@ export const useReceipt = (id: string | undefined) =>
   });
 
 export const useIssues = (q: string, purpose: IssuePurpose | null) =>
-  useQuery({
-    queryKey: ['inventory', 'issues', q, purpose],
-    queryFn: () =>
-      cached(
-        ['inventory', 'issues', q, purpose],
-        async () =>
-          (
-            await issueList({
-              pageSize: 100,
-              ...(q.trim() ? { q: q.trim() } : {}),
-              ...(purpose ? { purpose } : {}),
-            })
-          ).data,
-      ),
-  });
+  useQuery(offlineQuery(issuesRead(q, purpose)));
 
 export const useIssue = (id: string | undefined) =>
   useQuery({
@@ -148,11 +104,16 @@ function useWrite<In, Out>(
   method: Method,
   path: (input: In) => string,
   body: (input: In) => unknown,
+  followUps?: (input: In) => readonly WriteInput[],
+  replaces?: (input: In) => string | undefined,
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: In) =>
-      submit<Out>({ htxId: htx(), method, path: path(input), body: body(input) }),
+      submit<Out>(
+        { htxId: htx(), method, path: path(input), body: body(input), replaces: replaces?.(input) },
+        { followUps: followUps?.(input) ?? [] },
+      ),
     onSuccess: async () => {
       await Promise.all(
         [['inventory'], ['staff'], ['home']].map((k) => qc.invalidateQueries({ queryKey: k })),
@@ -168,19 +129,70 @@ export const useSetMinimum = () =>
     (i) => i.body,
   );
 
+/** Ảnh hóa đơn vừa chụp, chưa khai báo với máy chủ. */
+export interface InvoicePhoto {
+  id: string;
+  uri: string;
+  takenAt?: string;
+}
+
+interface ReceiptWrite {
+  id: string;
+  body: ReceiptInput;
+  photos: readonly InvoicePhoto[];
+  /** Phiếu bị từ chối mà lần lưu này sửa lại. */
+  replaces?: string | undefined;
+}
+
+/** Ảnh hóa đơn lưu cùng lúc với phiếu: tắt app khi phiếu đang gửi cũng không mất ảnh. */
+const invoicePhotos = ({ id, photos }: ReceiptWrite): WriteInput[] =>
+  photos.map((p) => ({
+    htxId: htx(),
+    method: 'POST',
+    path: `/v1/inventory/receipts/${id}/photos`,
+    body: { id: p.id, ...(p.takenAt ? { takenAt: p.takenAt } : {}) },
+    photo: { id: p.id, owner: receiptOwner(id), uri: p.uri },
+  }));
+
 export const useCreateReceipt = () =>
-  useWrite<ReceiptInput, Receipt>(
+  useWrite<ReceiptWrite, Receipt>(
     'POST',
     () => '/v1/inventory/receipts',
-    (b) => b,
+    (i) => i.body,
+    invoicePhotos,
+    (i) => i.replaces,
   );
 
 export const useUpdateReceipt = () =>
-  useWrite<{ id: string; body: ReceiptInput }, Receipt>(
+  useWrite<ReceiptWrite, Receipt>(
     'PUT',
     (i) => `/v1/inventory/receipts/${i.id}`,
     (i) => i.body,
+    invoicePhotos,
   );
+
+/**
+ * Phiếu vừa gửi xong: gửi luôn các ảnh đi theo. Trả lý do của từng ảnh bị từ chối; ảnh chưa gửi được vì mạng thì nằm
+ * trong hàng đợi, useOutboxSync gửi sau.
+ */
+export function useSendInvoicePhotos() {
+  const qc = useQueryClient();
+  return async (photos: readonly InvoicePhoto[]): Promise<string[]> => {
+    if (photos.length === 0) return [];
+    try {
+      await flush();
+      void uploadPending().catch(() => undefined);
+      await qc.invalidateQueries({ queryKey: ['inventory'] });
+      const ids = new Set(photos.map((p) => p.id));
+      return (await failedItems())
+        .filter((x) => ids.has(photoIdOf(x) ?? ''))
+        .map((x) => x.lastError ?? vi.error.INTERNAL_ERROR);
+    } catch {
+      // Lỗi SQLite: phiếu đã lưu, ảnh vẫn nằm trong hàng đợi, lần đồng bộ sau gửi tiếp.
+      return [];
+    }
+  };
+}
 
 export const useCancelReceipt = () =>
   useWrite<{ id: string; body: CancelInput }, Receipt>(
@@ -189,18 +201,13 @@ export const useCancelReceipt = () =>
     (i) => i.body,
   );
 
-export const useAddReceiptPhoto = () =>
-  useWrite<{ receiptId: string; body: PhotoInput }, ReceiptPhoto>(
-    'POST',
-    (i) => `/v1/inventory/receipts/${i.receiptId}/photos`,
-    (i) => i.body,
-  );
-
 export const useCreateIssue = () =>
-  useWrite<IssueInput, Issue>(
+  useWrite<{ body: IssueInput; replaces?: string | undefined }, Issue>(
     'POST',
     () => '/v1/inventory/issues',
-    (b) => b,
+    (i) => i.body,
+    undefined,
+    (i) => i.replaces,
   );
 
 export const useCancelIssue = () =>

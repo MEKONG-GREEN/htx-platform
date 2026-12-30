@@ -14,4 +14,6 @@ export interface WeighSampleInput {
   weightKg: string;
   tight: boolean;
   photo?: PhotoInput;
+  /** updatedAt của lô mà app đang hiện khi cân. Lô bị trả lại sau mốc này thì đó là lần cân cũ gửi muộn, không nhận. App bản cũ không gửi thì so giờ chụp ảnh. */
+  baseUpdatedAt?: string;
 }

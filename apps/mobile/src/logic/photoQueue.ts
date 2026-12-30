@@ -17,9 +17,19 @@ export interface QueuedPhoto {
   uri: string;
 }
 
+/** Đầu chuỗi owner của ảnh kết quả việc được giao; máy chủ chỉ nhận tệp từ đúng người đã khai báo ảnh. */
+export const TASK_OWNER = 'task:';
+
+/** Ảnh không rõ ai chụp mà máy chủ báo không phải của người đang đăng nhập: chờ đúng người, không phải lỗi để báo. */
+export class NotMyPhotoError extends Error {}
+
 /** Các thao tác thật (tệp, SQLite, API) mà hàng đợi cần. */
 export interface PhotoQueueDeps {
+  /** Phiên đăng nhập còn là phiên lúc bắt đầu; không thì dừng. */
+  keepGoing: () => boolean;
   exists: (it: QueuedPhoto) => boolean;
+  /** Máy chủ báo không còn ảnh này và sẽ không bao giờ nhận: bỏ, không chờ mãi. */
+  isGone: (it: QueuedPhoto, err: unknown) => boolean;
   uploadUrl: (it: QueuedPhoto) => Promise<string>;
   /** PUT tệp lên link ký sẵn, trả mã HTTP. */
   put: (it: QueuedPhoto, url: string) => Promise<number>;
@@ -39,6 +49,11 @@ export function photoFailureText(err: unknown): string | null {
   return writeErrorText(err) || vi.error.INTERNAL_ERROR;
 }
 
+async function dropPhoto(it: QueuedPhoto, deps: PhotoQueueDeps): Promise<void> {
+  await deps.remove(it);
+  deps.deleteFile(it);
+}
+
 /**
  * Tải lần lượt các ảnh đang chờ. Ảnh nào lỗi (mất mạng, kho không tới được, khai báo ảnh chưa tới máy chủ) thì giữ lại
  * cho lần sau và đi tiếp ảnh kế, để một ảnh hỏng không chặn các ảnh sau. Trả số ảnh đã xong.
@@ -49,6 +64,7 @@ export async function drainPhotoQueue(
 ): Promise<number> {
   let done = 0;
   for (const it of items) {
+    if (!deps.keepGoing()) break;
     try {
       if (deps.exists(it)) {
         const url = await deps.uploadUrl(it);
@@ -67,6 +83,10 @@ export async function drainPhotoQueue(
       await deps.remove(it);
       done++;
     } catch (err) {
+      if (deps.isGone(it, err)) {
+        await dropPhoto(it, deps).catch(() => undefined);
+        continue;
+      }
       // Giữ lại, lần sau thử tiếp. Không ghi được lý do (SQLite lỗi) cũng không chặn ảnh kế.
       await deps.failed(it, photoFailureText(err)).catch(() => undefined);
     }

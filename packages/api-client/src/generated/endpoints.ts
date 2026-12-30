@@ -7430,7 +7430,7 @@ export const getCollectionConfirmStepUrl = (id: string,
 }
 
 /**
- * Quyền: module Kinh doanh, Nhập. Xác nhận bước: ghi ngày, GPS, người làm. Bước 5 tự Xong khi lô Đạt; bước 6 Nhập kho khóa tới khi bước 5 Xong (AC-01, STEP_LOCKED).
+ * Quyền: module Kinh doanh, Nhập. Xác nhận bước: ghi ngày, GPS, người làm. Bước 5 tự Xong khi lô Đạt; bước 6 Nhập kho khóa tới khi bước 5 Xong (AC-01, STEP_LOCKED). Bước đã được người khác xác nhận trả EDITED_BY_OTHER.
  */
 export const collectionConfirmStep = async (id: string,
     no: number,
@@ -7572,7 +7572,7 @@ export const getWeighAddSampleUrl = (id: string,) => {
 }
 
 /**
- * Quyền: module Kinh doanh, Nhập. "Lưu, cân tiếp": cuộn mẫu có ảnh (bắt buộc), kg lẻ 0,1, bó chặt; kết quả theo BR-01 (AC-02). Đủ số cuộn kiểm thì lô chuyển Chờ duyệt.
+ * Quyền: module Kinh doanh, Nhập. "Lưu, cân tiếp": cuộn mẫu có ảnh (bắt buộc), kg lẻ 0,1, bó chặt; kết quả theo BR-01 (AC-02). Đủ số cuộn kiểm thì lô chuyển Chờ duyệt. Cuộn đã được người khác cân trả EDITED_BY_OTHER; lô đã đủ cuộn trả WEIGH_BATCH_FULL.
  */
 export const weighAddSample = async (id: string,
     weighSampleInput: WeighSampleInput, options?: Parameters<typeof htxFetch>[1]): Promise<weighAddSampleResponse> => {
@@ -8853,7 +8853,7 @@ export const getTaskPhotoUploadUrlUrl = (id: string,) => {
 }
 
 /**
- * Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.
+ * Quyền: người dùng của HTX đã bật module Công việc; chỉ người đã khai báo ảnh, người khác nhận FORBIDDEN. Link ký sẵn để PUT ảnh JPEG lên kho ảnh, hết hạn sau 15 phút.
  */
 export const taskPhotoUploadUrl = async (id: string,
     reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskPhotoUploadUrlResponse> => {
@@ -8888,7 +8888,7 @@ export const getTaskPhotoUploadedUrl = (id: string,) => {
 }
 
 /**
- * Quyền: người dùng của HTX đã bật module Công việc; Cán bộ HTX được giao thao tác việc của mình, không cần quyền module. Báo ảnh đã lên kho (server kiểm tệp).
+ * Quyền: người dùng của HTX đã bật module Công việc; chỉ người đã khai báo ảnh, người khác nhận FORBIDDEN. Báo ảnh đã lên kho (server kiểm tệp).
  */
 export const taskPhotoUploaded = async (id: string,
     reasonInput: ReasonInput, options?: Parameters<typeof htxFetch>[1]): Promise<taskPhotoUploadedResponse> => {

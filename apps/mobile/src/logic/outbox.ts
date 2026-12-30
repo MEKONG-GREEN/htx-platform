@@ -1,5 +1,6 @@
 import { ApiClientError } from '@htx/api-client';
 import { vi, type ErrorCode } from '@htx/shared';
+import { isNetworkError } from './network';
 import { RequestTimeoutError } from './timeout';
 
 /**
@@ -25,14 +26,17 @@ export const OUTBOX_MAX_SERVER_TRIES = 5;
 export const OUTBOX_MAX_UNKNOWN_TRIES = 20;
 
 /**
- * Mục hỏng liên tục (401, lỗi không rõ; không kể mất mạng) quá khoảng này thì chuyển sang 'failed': hàng đợi gửi theo
+ * Mục hỏng liên tục (401, 429, lỗi không rõ; không kể mất mạng, hết thời gian chờ) quá khoảng này thì chuyển sang 'failed': hàng đợi gửi theo
  * thứ tự nên mục đứng đầu hỏng sẽ giữ mọi thao tác sau mãi, người dùng không biết.
  */
 export const OUTBOX_STUCK_AFTER_MS = 24 * 60 * 60 * 1000;
 
-/** Lỗi 4xx (trừ 401) là dữ liệu sai hoặc không có quyền: gửi lại cũng hỏng, không giữ trong hàng đợi. */
+/** Lỗi 4xx gửi lại sau là được: hết phiên, máy chủ hết hạn chờ, quá nhiều yêu cầu. */
+const RETRYABLE_STATUS: readonly number[] = [401, 408, 429];
+
+/** Lỗi 4xx còn lại là dữ liệu sai hoặc không có quyền: gửi lại cũng hỏng, không giữ trong hàng đợi. */
 export const isPermanentStatus = (status: number) =>
-  status >= 400 && status < 500 && status !== 401;
+  status >= 400 && status < 500 && !RETRYABLE_STATUS.includes(status);
 
 /** Mã lỗi 409 khi máy chủ còn đang xử lý lần gửi trước cùng Idempotency-Key: gửi lại sau là được, không phải lỗi hẳn. */
 const IN_PROGRESS: ErrorCode = 'REQUEST_IN_PROGRESS';
@@ -53,7 +57,7 @@ export const isPermanentError = (err: unknown): err is ApiClientError =>
   (err.code === NO_STORAGE || isPermanentStatus(err.status));
 
 /**
- * Loại lỗi khi gửi: mất mạng thật (fetch ném TypeError), máy chủ đang xử lý lần gửi trước (busy), kho ảnh của máy chủ
+ * Loại lỗi khi gửi: mất mạng thật (isNetworkError), máy chủ đang xử lý lần gửi trước (busy), kho ảnh của máy chủ
  * hỏng (storage), API trả mã HTTP, hoặc lỗi khác không rõ.
  */
 export type OutboxFailure =
@@ -67,9 +71,12 @@ export type OutboxFailure =
 export function classifyFailure(err: unknown): OutboxFailure {
   if (err instanceof ApiClientError && err.code === IN_PROGRESS) return { kind: 'busy' };
   if (err instanceof ApiClientError && err.code === NO_STORAGE) return { kind: 'storage' };
+  // 408: proxy hoặc máy chủ không nhận hết yêu cầu kịp (sóng yếu, gửi chậm). Cùng loại với hết thời gian chờ trên máy:
+  // không tính lần gửi, không chuyển 'failed' sau OUTBOX_STUCK_AFTER_MS khi người dùng ở chỗ sóng yếu lâu.
+  if (err instanceof ApiClientError && err.status === 408) return { kind: 'timeout' };
   if (err instanceof ApiClientError) return { kind: 'http', status: err.status };
   if (err instanceof RequestTimeoutError) return { kind: 'timeout' };
-  if (err instanceof TypeError) return { kind: 'offline' };
+  if (isNetworkError(err)) return { kind: 'offline' };
   return { kind: 'unknown' };
 }
 
@@ -79,15 +86,21 @@ export function classifyFailure(err: unknown): OutboxFailure {
 export const isNetworkFailure = (failure: OutboxFailure) =>
   failure.kind === 'offline' || failure.kind === 'timeout';
 
-/** Vì sao thao tác còn nằm trên máy: do mạng, hay máy chủ trả lỗi dù mạng bình thường. */
-export type QueuedReason = 'offline' | 'server';
+/**
+ * Vì sao thao tác còn nằm trên máy: do mạng, máy chủ trả lỗi dù mạng bình thường, hay một mục trước của cùng bản ghi
+ * chưa gửi được (src/logic/outboxRefs.ts).
+ */
+export type QueuedReason = 'offline' | 'server' | 'held';
 
 export const queuedReason = (failure: OutboxFailure): QueuedReason =>
   isNetworkFailure(failure) ? 'offline' : 'server';
 
 /** Câu báo thao tác đã xếp hàng chờ, nói đúng nguyên nhân. */
 export const queuedText = (reason: QueuedReason): string =>
-  reason === 'server' ? vi.form.queuedServer : vi.form.queued;
+  ({ offline: vi.form.queued, server: vi.form.queuedServer, held: vi.form.queuedHeld })[reason];
+
+/** Mục đã gửi giữ lại để hiện tối đa bấy lâu nếu không có bản đọc nào thay được nó. */
+export const OUTBOX_KEEP_SENT_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Lần thử được tính vào giới hạn: lỗi do mạng không tính. */
 export const countsAsAttempt = (failure: OutboxFailure) => !isNetworkFailure(failure);
@@ -143,15 +156,6 @@ export function ownedBy(
 ): boolean {
   if (item.userId !== null) return item.userId === owner.userId;
   return owner.htxIds.includes(item.htxId);
-}
-
-/** Mục flush() được gửi: của người đang đăng nhập và không đang được submit() gửi (tránh gửi cùng lúc hai lần). */
-export function sendable<T extends { id: string; userId: string | null; htxId: string }>(
-  rows: readonly T[],
-  owner: OutboxOwner,
-  inFlight: ReadonlySet<string>,
-): T[] {
-  return rows.filter((r) => !inFlight.has(r.id) && ownedBy(r, owner));
 }
 
 /**

@@ -20,7 +20,7 @@ import {
 } from '@/components/ui';
 import { useLink, useLinkView } from '@/hooks/useLink';
 import { useHome } from '@/hooks/usePlatform';
-import { formatValue, rowLabel, typesText } from '@/logic/link';
+import { formatValue, linkViewType, rowLabel, typesText } from '@/logic/link';
 import { dmy, isManager, seasonName } from '@/logic/production';
 import { isoVn } from '@/logic/task';
 
@@ -33,13 +33,16 @@ export default function XemLienKet() {
   const q = useLink(id);
   if (q.isPending) return <Loading />;
   if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
-  return <Compare link={q.data} />;
+  return <Compare link={q.data} refreshing={q.isFetching} />;
 }
 
-function Compare({ link: l }: { link: Link }) {
+function Compare({ link: l, refreshing }: { link: Link; refreshing: boolean }) {
   const home = useHome();
-  const [type, setType] = useState<LinkDataType | null>(l.dataTypes[0] ?? null);
+  const [picked, setPicked] = useState<LinkDataType | null>(null);
+  const type = linkViewType(l.dataTypes, picked);
   const view = useLinkView(l.id, type);
+  // Đang tải lại liên kết thì lỗi có thể do danh sách loại cũ: chờ danh sách mới rồi mới báo.
+  const failed = view.isError && !refreshing;
   const more = l.actions.requestMore && isManager(home.data);
   return (
     <Screen
@@ -56,7 +59,7 @@ function Compare({ link: l }: { link: Link }) {
                   key={t}
                   title={vi.link.dataTypeShort[t]}
                   on={t === type}
-                  onPress={() => setType(t)}
+                  onPress={() => setPicked(t)}
                 />
               ))}
             </TabStrip>
@@ -89,8 +92,8 @@ function Compare({ link: l }: { link: Link }) {
       {l.pendingExtra ? (
         <Strip text={vi.link.pendingMore(typesText(l.pendingExtra.dataTypes))} />
       ) : null}
-      {view.isPending ? <Loading /> : null}
-      {view.isError ? <LoadError onRetry={() => void view.refetch()} /> : null}
+      {view.isPending || (view.isError && refreshing) ? <Loading /> : null}
+      {failed ? <LoadError onRetry={() => void view.refetch()} /> : null}
       {view.data ? <Table data={view.data} owner={l.owner.name} mine={l.viewer.name} /> : null}
       <Text style={xs.note}>{vi.link.viewNote}</Text>
     </Screen>
@@ -108,12 +111,8 @@ function Table({ data, owner, mine }: { data: LinkView; owner: string; mine: str
       <View style={xs.panel}>
         <View style={xs.cmp}>
           <Text style={[xs.h, xs.label]}>{head}</Text>
-          <Text style={[xs.h, xs.col]} numberOfLines={2}>
-            {short(owner)}
-          </Text>
-          <Text style={[xs.h, xs.col]} numberOfLines={2}>
-            {short(mine)}
-          </Text>
+          <Text style={[xs.h, xs.col]}>{short(owner)}</Text>
+          <Text style={[xs.h, xs.col]}>{short(mine)}</Text>
         </View>
         {data.rows.length === 0 ? <Empty text={vi.link.viewEmpty} /> : null}
         {data.rows.map((r, i) => (
@@ -146,6 +145,9 @@ function Table({ data, owner, mine }: { data: LinkView; owner: string; mine: str
   );
 }
 
+/** Đủ chỗ cho ngày dd/MM/yyyy và tên HTX dài xuống dòng theo từ; tên không cắt "…" vì Android cắt mất nét chữ đầu. */
+const COL_WIDTH = 88;
+
 const xs = StyleSheet.create({
   foot: { flexDirection: 'row', gap: space[3] },
   half: { flex: 1 },
@@ -175,7 +177,7 @@ const xs = StyleSheet.create({
   cmp: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: space[2] },
   line: { borderTopWidth: 1, borderTopColor: color.divider },
   label: { flex: 1 },
-  col: { width: 72, textAlign: 'right' },
+  col: { width: COL_WIDTH, textAlign: 'right' },
   h: {
     fontSize: fontSize.small,
     letterSpacing: 0.4,

@@ -10,7 +10,7 @@ export default function GiaoViecXong() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useTask(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const t = q.data;
   return (
     <DoneView

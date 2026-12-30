@@ -13,7 +13,7 @@ export default function SuaPhieuNhap() {
   const home = useHome();
   const q = useReceipt(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const r = q.data;
   if (!r.cancelled && canWrite(home.data?.modules, 'inventory'))
     return <ReceiptForm key={r.id} receipt={r} />;

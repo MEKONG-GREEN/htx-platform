@@ -9,13 +9,16 @@ import { TextField } from './TextField';
 import { DateModal } from './WorkEditor';
 import { CancelSaveFooter, DangerZone, MutedNote, FieldBox, Unit } from './listParts';
 import { AppBar, Card, ErrorBanner, Screen, Strip } from './ui';
+import { ReviewMine } from './Review';
+import { useEditBase } from '@/hooks/useEditBase';
 import { useCreateHarvest, useDeleteHarvest, useUpdateHarvest } from '@/hooks/useProduction';
-import { errorCount, errorListText, fieldErrors, parseArea } from '@/logic/area';
+import { errorCount, errorListText, fieldErrors } from '@/logic/area';
 import { loginErrorText } from '@/logic/auth';
-import { headsLeft, isLivestock, parseHeads } from '@/logic/livestock';
+import { redoChange } from '@/logic/failedOps';
+import { harvestErrors, harvestRemaining } from '@/logic/harvest';
+import { isLivestock, parseHeads } from '@/logic/livestock';
 import {
   dmy,
-  harvestLeft,
   normalizeQty,
   quantityLabel,
   seasonName,
@@ -23,56 +26,71 @@ import {
   todayVn,
 } from '@/logic/production';
 import { queuedText, type QueuedReason } from '@/logic/outbox';
-import type { SubmitResult } from '@/lib/outbox';
+import type { OutboxItem, SubmitResult } from '@/lib/outbox';
 
 /**
  * Form ghi sản lượng ngày (KhaiBaoSanLuong) và sửa (SuaSanLuong), trạng thái lỗi SanLuongLoi (FN-16 B2–B4). Độ ẩm chỉ
  * với lúa, không bắt buộc (G4-09); kế hoạch đã chốt thì Quản lý HTX sửa kèm lý do (G4-08). Kế hoạch vật nuôi là
  * "Xuất chuồng": ngày, số con, khối lượng; không có diện tích, độ ẩm.
  */
-export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: HarvestBatch }) {
+export function HarvestForm({
+  data,
+  batch,
+  reviewId,
+  redo,
+}: {
+  data: HarvestOverview;
+  batch?: HarvestBatch;
+  /** Mục "Cần xem lại" mà lần sửa này thay thế. */
+  reviewId?: string | undefined;
+  /** Lần ghi bị máy chủ từ chối, mở lại với nội dung đã nhập. */
+  redo?: OutboxItem | undefined;
+}) {
   const p = data.plan;
   const today = todayVn();
+  const before = redoChange(redo, batch ? 'harvestEdit' : 'harvestNew')?.body;
+  const from = before ?? batch;
+  const replaces = reviewId ?? redo?.id;
   const create = useCreateHarvest();
   const update = useUpdateHarvest();
   const del = useDeleteHarvest();
-  const [id] = useState(() => batch?.id ?? Crypto.randomUUID());
-  const [date, setDate] = useState(batch?.harvestedOn ?? today);
+  const [id] = useState(() => batch?.id ?? before?.id ?? Crypto.randomUUID());
+  const [date, setDate] = useState(from?.harvestedOn ?? today);
   const [pick, setPick] = useState(false);
-  const [area, setArea] = useState(batch?.areaHa ?? '');
-  const [heads, setHeads] = useState(batch?.headCount ? String(batch.headCount) : '');
-  const [qty, setQty] = useState(batch?.quantity ?? '');
-  const [moisture, setMoisture] = useState(batch?.moisturePct ?? '');
+  const [area, setArea] = useState(from?.areaHa ?? '');
+  const [heads, setHeads] = useState(from?.headCount ? String(from.headCount) : '');
+  const [qty, setQty] = useState(from?.quantity ?? '');
+  const [moisture, setMoisture] = useState(from?.moisturePct ?? '');
   // Màn ghi sản lượng không có mục Máy sử dụng (thiết kế KhaiBaoSanLuong); khi sửa đợt cũ vẫn gửi lại máy đã ghi.
   const machines: MachineUseInput[] =
-    batch?.machines.map((m) => ({
+    from?.machines.map((m) => ({
       machineTypeId: m.machineTypeId,
       machineCount: m.machineCount,
       source: m.source,
       workload: m.workload,
     })) ?? [];
-  const [note, setNote] = useState(batch?.note ?? '');
-  const [reason, setReason] = useState('');
+  const [note, setNote] = useState(from?.note ?? '');
+  const [reason, setReason] = useState(before?.reason ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(
+    redo?.lastError ? vi.failedOps.reason(redo.lastError) : null,
+  );
   const [queued, setQueued] = useState<QueuedReason | null>(null);
+  const edit = useEditBase(batch?.updatedAt ?? '', before?.baseUpdatedAt);
   const closed = p.status === 'closed';
   const livestock = isLivestock(p);
   const single = !livestock && p.harvestMode === 'single';
-  const left = harvestLeft(p.areaHa, data.harvestedHa, batch?.areaHa ?? null);
-  const headLeft = headsLeft(p.headCount ?? 0, data.headOut ?? 0, batch?.headCount ?? null);
+  const left = harvestRemaining(data, batch);
   const t = livestock ? vi.harvest.out : vi.harvest;
   const onError = (e: unknown) => {
+    edit.onError(e);
     const f = fieldErrors(e);
     setErrors(f);
     setBanner(errorCount(f) > 0 ? errorListText(f) : loginErrorText(e));
   };
   const check = () => {
-    const e: Record<string, string> = {};
-    if ((parseArea(qty) ?? 0n) <= 0n) e.quantity = vi.common.required;
-    if (single && (parseArea(area) ?? 0n) <= 0n) e.areaHa = vi.plan.err.area;
-    if (livestock && parseHeads(heads) === null) e.headCount = vi.harvest.out.err.heads;
-    if (closed && !reason.trim()) e.reason = vi.diary.reasonHint;
+    const v = { date, area, heads, quantity: qty, moisture, reason };
+    const e = harvestErrors(v, data, today, batch);
     setErrors(e);
     setBanner(Object.keys(e).length > 0 ? vi.form.errorCountSave(Object.keys(e).length) : null);
     return Object.keys(e).length === 0;
@@ -93,7 +111,9 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
       onError,
       onSuccess: (r: SubmitResult<unknown>) => {
         if (r.status === 'queued') {
-          setQueued(r.reason);
+          // Đợt mới đã hiện "Chờ gửi" trong danh sách; đợt đang sửa thì ở lại màn báo cho người dùng.
+          if (batch) setQueued(r.reason);
+          else router.back();
           return;
         }
         router.replace({
@@ -108,8 +128,8 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
         });
       },
     };
-    if (batch) update.mutate({ id, body: { ...body, baseUpdatedAt: batch.updatedAt } }, done);
-    else create.mutate({ id, planId: p.id, ...body }, done);
+    if (batch) update.mutate({ id, body: { ...body, baseUpdatedAt: edit.base }, replaces }, done);
+    else create.mutate({ body: { id, planId: p.id, ...body }, replaces }, done);
   };
   const askDelete = () => {
     if (!batch) return;
@@ -127,10 +147,14 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
           del.mutate(
             {
               id,
-              baseUpdatedAt: batch.updatedAt,
+              baseUpdatedAt: edit.base,
+              replaces,
               ...(closed ? { reason: reason.trim() } : {}),
             },
-            { onError, onSuccess: () => router.back() },
+            {
+              onError,
+              onSuccess: () => router.back(),
+            },
           ),
       },
     ]);
@@ -170,6 +194,7 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
     >
       {banner ? <ErrorBanner text={banner} /> : null}
       {queued ? <Strip text={queuedText(queued)} /> : null}
+      <ReviewMine reviewId={reviewId} plan={p} machines={batch?.machines ?? []} />
       {batch ? (
         <MutedNote
           text={vi.harvest.editStrip(dmy(batch.createdAt.slice(0, 10)), batch.createdByName)}
@@ -202,7 +227,7 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
             keyboardType="number-pad"
             value={heads}
             onChangeText={(v) => setHeads(v.replace(/\D/g, ''))}
-            hint={vi.harvest.out.headsLeft(formatNumber(String(headLeft)))}
+            hint={vi.harvest.out.headsLeft(formatNumber(String(left.heads)))}
             error={errors.headCount}
             right={<Unit text={vi.plan.headUnit} />}
           />
@@ -213,7 +238,7 @@ export function HarvestForm({ data, batch }: { data: HarvestOverview; batch?: Ha
             keyboardType="decimal-pad"
             value={area}
             onChangeText={setArea}
-            hint={single ? vi.harvest.areaLeft(formatArea(left)) : undefined}
+            hint={single ? vi.harvest.areaLeft(formatArea(left.areaHa)) : undefined}
             error={errors.areaHa}
             right={<Unit text={vi.catalog.workUnit.ha} />}
           />

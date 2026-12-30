@@ -98,7 +98,7 @@ export default function DSSanPham() {
         onChange={setTab}
       />
       {list.isPending ? <Loading /> : null}
-      {list.isError ? <LoadError onRetry={() => void list.refetch()} /> : null}
+      {list.isError ? <LoadError error={list.error} onRetry={() => void list.refetch()} /> : null}
       {list.data && items.length === 0 ? <Empty text={vi.contract.empty} /> : null}
       {items.length > 0 ? (
         <ListCard>

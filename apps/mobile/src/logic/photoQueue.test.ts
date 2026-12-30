@@ -25,7 +25,9 @@ function deps(
   return {
     removed,
     deleted,
+    keepGoing: () => true,
     exists: () => true,
+    isGone: () => false,
     uploadUrl: async (it) => `https://kho.test/put/${it.id}`,
     put: async () => 200,
     markUploaded: async () => undefined,

@@ -743,12 +743,29 @@ func (s *service) photo(ctx context.Context, htxID uuid.UUID, actor Actor, p peo
 	return out, pr.key, err
 }
 
+// ownPhoto như photo nhưng chỉ cho người đã khai báo ảnh: xem được ảnh của người khác không có nghĩa là ghi được. Không
+// kiểm trạng thái việc vì ảnh chụp lúc mất mạng có thể lên kho sau khi đã gửi kết quả (G7-27).
+func (s *service) ownPhoto(ctx context.Context, htxID uuid.UUID, actor Actor, p people, id uuid.UUID) (api.TaskPhoto, string, error) {
+	ph, key, err := s.photo(ctx, htxID, actor, p, id)
+	if err != nil {
+		return ph, key, err
+	}
+	var createdBy uuid.UUID
+	if err := s.repo.pool.QueryRow(ctx, `SELECT created_by FROM task_photo WHERE htx_id = $1 AND id = $2`, htxID, id).Scan(&createdBy); err != nil {
+		return api.TaskPhoto{}, "", fmt.Errorf("task: đọc người khai báo ảnh: %w", err)
+	}
+	if createdBy != actor.ID {
+		return api.TaskPhoto{}, "", apperr.New(shared.CodeForbidden)
+	}
+	return ph, key, nil
+}
+
 func (s *service) PhotoUploadURL(ctx context.Context, htxID uuid.UUID, actor Actor, id uuid.UUID) (api.TaskPhotoUpload, error) {
 	p, err := s.people(ctx, htxID)
 	if err != nil {
 		return api.TaskPhotoUpload{}, err
 	}
-	ph, key, err := s.photo(ctx, htxID, actor, p, id)
+	ph, key, err := s.ownPhoto(ctx, htxID, actor, p, id)
 	if err != nil {
 		return api.TaskPhotoUpload{}, err
 	}
@@ -767,7 +784,7 @@ func (s *service) PhotoUploaded(ctx context.Context, htxID uuid.UUID, actor Acto
 	if err != nil {
 		return api.TaskPhoto{}, err
 	}
-	ph, key, err := s.photo(ctx, htxID, actor, p, id)
+	ph, key, err := s.ownPhoto(ctx, htxID, actor, p, id)
 	if err != nil || ph.Uploaded {
 		return ph, err
 	}

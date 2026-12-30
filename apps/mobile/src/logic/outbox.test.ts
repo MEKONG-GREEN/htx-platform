@@ -15,7 +15,6 @@ import {
   ownedBy,
   queuedReason,
   queuedText,
-  sendable,
   stuckSinceAfter,
 } from './outbox';
 
@@ -30,6 +29,11 @@ describe('hàng đợi ghi: phân loại lỗi khi gửi', () => {
   it('TypeError của fetch là mất mạng; ApiClientError là lỗi HTTP; lỗi khác là không rõ', () => {
     expect(classifyFailure(new TypeError('Network request failed'))).toEqual(offline);
     expect(classifyFailure(new RequestTimeoutError())).toEqual({ kind: 'timeout' });
+    // Lỗi đã sửa: 408 tính như lỗi máy chủ, ở chỗ sóng yếu quá 24 giờ thì mục chuyển 'failed', còn hết thời gian chờ
+    // trên máy thì không bao giờ. Nay 408 cùng loại với hết thời gian chờ.
+    expect(classifyFailure(new ApiClientError(408, 'INTERNAL_ERROR', 'Request Timeout'))).toEqual({
+      kind: 'timeout',
+    });
     expect(classifyFailure(new ApiClientError(502, 'INTERNAL_ERROR', 'Bad Gateway'))).toEqual(
       http(502),
     );
@@ -67,6 +71,9 @@ describe('hàng đợi ghi: lỗi khi gửi', () => {
     expect(isPermanentStatus(422)).toBe(true);
     expect(isPermanentStatus(401)).toBe(false);
     expect(isPermanentStatus(500)).toBe(false);
+    // Máy chủ hết hạn chờ, quá nhiều yêu cầu: gửi lại sau là được.
+    expect(isPermanentStatus(408)).toBe(false);
+    expect(isPermanentStatus(429)).toBe(false);
   });
 
   it('mất mạng thật thì luôn giữ lại, dù đã thử nhiều lần và đã lâu', () => {
@@ -117,15 +124,6 @@ describe('hàng đợi ghi: mục của ai', () => {
   it('mục cũ chưa lưu người tạo chỉ nhận khi cùng HTX với người đang đăng nhập', () => {
     expect(ownedBy({ userId: null, htxId: 'h-1' }, owner)).toBe(true);
     expect(ownedBy({ userId: null, htxId: 'h-2' }, owner)).toBe(false);
-  });
-
-  it('flush() bỏ qua mục của người khác và mục submit() đang gửi', () => {
-    const rows = [
-      { id: '1', userId: 'u-a', htxId: 'h-1' },
-      { id: '2', userId: 'u-b', htxId: 'h-1' },
-      { id: '3', userId: 'u-a', htxId: 'h-1' },
-    ];
-    expect(sendable(rows, owner, new Set(['3'])).map((r) => r.id)).toEqual(['1']);
   });
 });
 

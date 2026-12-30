@@ -12,7 +12,7 @@ export default function DichVuXong() {
   const q = useService(id);
   const list = useServices('', null);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   const t = q.data;
   const season = list.data?.season
     ? seasonName(list.data.season.kind, list.data.season.year)

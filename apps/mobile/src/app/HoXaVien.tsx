@@ -30,7 +30,7 @@ export default function HoXaVien() {
   const list = useStaffList({ q, status: tab === 'all' ? null : tab, hamlet });
   const write = canWrite(home.data?.modules, 'staff');
   if (list.isPending) return <Loading />;
-  if (list.isError) return <LoadError onRetry={() => void list.refetch()} />;
+  if (list.isLoadingError) return <LoadError onRetry={() => void list.refetch()} />;
   const d = list.data;
   if (d.allCount === 0 && !q && !hamlet) return <Redirect href="/HoXaVienTrong" />;
   const tabs: { value: Tab; label: string; n: number }[] = [

@@ -1,6 +1,7 @@
 import { ApiClientError, type Membership } from '@htx/api-client';
 import { refreshRejected, vi } from '@htx/shared';
 import { writeErrorText } from '@/logic/conflict';
+import { isNetworkError } from '@/logic/network';
 
 /** Câu lỗi đăng nhập (FN-09 ngoại lệ, AC-02: sai mật khẩu hiện số lần thử còn lại). */
 export function loginErrorText(err: unknown): string {
@@ -12,7 +13,7 @@ export function loginErrorText(err: unknown): string {
     if (err.code === 'ACCOUNT_LOCKED') return `${vi.error.ACCOUNT_LOCKED}. ${vi.main.locked}`;
     return writeErrorText(err);
   }
-  if (err instanceof TypeError) return vi.form.offline;
+  if (isNetworkError(err)) return vi.form.offline;
   if (err instanceof Error) return err.message;
   return vi.error.INTERNAL_ERROR;
 }

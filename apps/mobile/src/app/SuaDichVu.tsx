@@ -8,6 +8,6 @@ export default function SuaDichVu() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useService(id);
   if (q.isPending) return <Loading />;
-  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (q.isLoadingError) return <LoadError onRetry={() => void q.refetch()} />;
   return <ServiceForm ticket={q.data} />;
 }

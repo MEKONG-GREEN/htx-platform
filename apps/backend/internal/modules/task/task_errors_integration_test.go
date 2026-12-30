@@ -335,6 +335,14 @@ func TestPhotoErrors(t *testing.T) {
 		t.Fatalf("ảnh = %+v", ph)
 	}
 
+	// Ảnh đã lên kho: xin link tải lại (app mất phản hồi, gửi lại) vẫn được, ảnh giữ trạng thái đã lên kho. Link chỉ
+	// ghi vào khóa tạm nên không thay được ảnh đang dùng (storage.PresignPut).
+	var up api.TaskPhotoUpload
+	e.ok(write(http.MethodPost, photoPath(first, "upload-url"), e.wA, htxA, nil), http.StatusOK, &up)
+	if !up.Photo.Uploaded {
+		t.Fatalf("xin link lại sau khi đã lên kho: %+v", up)
+	}
+
 	e.act(e.wA, taskPath(tk.Id, "submit"), api.TaskResultInput{})
 	e.fail(addPhoto(tk.Id, uuid.Must(uuid.NewV7())), http.StatusConflict, shared.CodeTaskStatus)
 }
@@ -501,4 +509,29 @@ func TestRunReminders(t *testing.T) {
 	if stub.calls != 3 || len(errs) != 2 || !errors.Is(errs[0], errFake) {
 		t.Fatalf("chạy %d lần, lỗi %v", stub.calls, errs)
 	}
+}
+
+// Chỉ người khai báo ảnh được tải tệp: quyền Xem hay Nhập module Công việc xem được ảnh của người khác, không ghi được.
+func TestPhotoUploadOnlyByOwner(t *testing.T) {
+	e := setup(t)
+	if _, err := e.pool.Exec(context.Background(), `
+INSERT INTO user_permission (membership_id, module, level)
+SELECT id, 'task', 'view' FROM membership WHERE htx_id = $1 AND user_id = $2`, htxA, mateA); err != nil {
+		t.Fatal(err)
+	}
+	tk := e.create(e.mA, e.input(ptr(workerA), "2026-12-09", api.TaskResultKindPhoto))
+	id := uuid.Must(uuid.NewV7())
+	e.ok(write(http.MethodPost, taskPath(tk.Id, "photos"), e.wA, htxA, api.PhotoInput{Id: id}), http.StatusCreated, nil)
+	var seen api.Task
+	e.ok(get("/v1/tasks/"+tk.Id.String(), e.tA, htxA), http.StatusOK, &seen)
+	if len(seen.Photos) != 1 || seen.Photos[0].Id != id {
+		t.Fatalf("người xem thấy ảnh = %+v", seen.Photos)
+	}
+	for name, token := range map[string]string{"quyền Xem": e.tA, "quyền Nhập": e.sA, "Quản lý": e.mA} {
+		for _, action := range []string{"upload-url", "uploaded"} {
+			t.Log(name, action)
+			e.fail(write(http.MethodPost, "/v1/task-photos/"+id.String()+"/"+action, token, htxA, nil), http.StatusForbidden, shared.CodeForbidden)
+		}
+	}
+	e.ok(write(http.MethodPost, "/v1/task-photos/"+id.String()+"/upload-url", e.wA, htxA, nil), http.StatusOK, nil)
 }

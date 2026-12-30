@@ -1,15 +1,26 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { vi } from '@htx/shared';
 import { color, fontSize, radius, space } from '@htx/ui-tokens';
 import { fonts, LinkButton, LoadError, Loading } from '@/components/ui';
 import { submit } from '@/lib/outbox';
+import { unsentCount } from '@/lib/unsent';
 import { loadSession, setRoleChosen, signOut } from '@/lib/session';
 import { onlyRole, roleCards, type RoleCard } from '@/logic/auth';
+
+/** Còn dữ liệu chưa lên máy chủ thì hỏi trước khi đăng xuất; đọc hàng đợi lỗi thì vẫn cho đăng xuất. */
+async function askSignOut(leave: () => void): Promise<void> {
+  const n = await unsentCount().catch(() => 0);
+  if (n === 0) return leave();
+  Alert.alert(vi.offline.signOutTitle, vi.offline.signOutBody(n), [
+    { text: vi.common.cancel, style: 'cancel' },
+    { text: vi.chooseRole.signOut, style: 'destructive', onPress: leave },
+  ]);
+}
 
 /**
  * Artboard ChonVaiTro (FN-11): thẻ vai trò được gán (ô biểu tượng, tên vai trò, "Lần trước", HTX). Tài khoản chỉ
@@ -28,6 +39,7 @@ export default function ChonVaiTro() {
   const choose = async (c: RoleCard) => {
     if (!c.membership) return;
     const htxId = c.membership.htxId;
+    const before = session.data?.htxId;
     try {
       const saved = await setRoleChosen(htxId);
       if (saved?.htxId !== htxId) throw new Error('role not saved');
@@ -35,12 +47,25 @@ export default function ChonVaiTro() {
       void submit({ htxId, method: 'PUT', path: '/v1/me/last-role', body: { htxId } }).catch(
         () => undefined,
       );
-      await qc.invalidateQueries();
+      // Đổi HTX: bỏ hẳn dữ liệu HTX cũ đang giữ, kẻo mất mạng thì màn hình dùng tên, quyền của HTX cũ. Không chờ tải
+      // lại, để sóng yếu không giữ người dùng ở màn này.
+      if (htxId !== before) {
+        void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' });
+        void qc.invalidateQueries({ queryKey: ['session'] });
+      } else void qc.invalidateQueries();
       router.replace('/TrangChu');
     } catch {
       setFailed(true);
     }
   };
+
+  const leave = () =>
+    void signOut()
+      .then(() => {
+        qc.clear();
+        router.replace('/Main');
+      })
+      .catch(() => setFailed(true));
 
   useEffect(() => {
     if (single && !auto.current) {
@@ -49,7 +74,7 @@ export default function ChonVaiTro() {
     }
   });
 
-  if (session.isError) return <LoadError onRetry={() => void session.refetch()} />;
+  if (session.isLoadingError) return <LoadError onRetry={() => void session.refetch()} />;
   // Không còn phiên (đã đăng xuất, hết hạn): về màn đăng nhập.
   if (session.isSuccess && !session.data) return <Redirect href="/Main" />;
   if (failed) {
@@ -122,15 +147,7 @@ export default function ChonVaiTro() {
         ))}
       </View>
       <View style={styles.foot}>
-        <LinkButton
-          title={vi.chooseRole.signOut}
-          onPress={() =>
-            void signOut().then(() => {
-              qc.clear();
-              router.replace('/Main');
-            })
-          }
-        />
+        <LinkButton title={vi.chooseRole.signOut} onPress={() => void askSignOut(leave)} />
       </View>
     </SafeAreaView>
   );
