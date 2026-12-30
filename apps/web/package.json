@@ -14,14 +14,14 @@
     "@htx/api-client": "workspace:*",
     "@htx/shared": "workspace:*",
     "@htx/ui-tokens": "workspace:*",
-    "next": "16.5.2",
+    "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@htx/config": "workspace:*",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19",
