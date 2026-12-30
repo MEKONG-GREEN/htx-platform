@@ -175,6 +175,13 @@ func (e *env) invalid(method, path string, body any) map[string]string {
 	return e.fail(method, path, e.admin, body, http.StatusBadRequest, shared.CodeValidationFailed)
 }
 
+func (e *env) exec(sql string, args ...any) {
+	e.t.Helper()
+	if _, err := e.pool.Exec(context.Background(), sql, args...); err != nil {
+		e.t.Fatalf("%s: %v", sql, err)
+	}
+}
+
 func (e *env) auditCount(action string) int {
 	e.t.Helper()
 	var n int
@@ -547,6 +554,55 @@ func TestMaterialsAndMachineTypes(t *testing.T) {
 		t.Errorf("giá lẻ: %v", got)
 	}
 
+	// Số kg mỗi đơn vị: lưu, sửa, xóa được; chặn số không dương và đơn vị kg khai khác 1.
+	bag := api.MaterialInput{Name: "Phân NPK", Group: api.MaterialGroupFertilizer, Unit: "Bao 20kg", KgPerUnit: ptr(api.Quantity("20"))}
+	var npk api.Material
+	e.ok(http.MethodPost, "/v1/admin/catalog/materials", http.StatusCreated, bag, &npk)
+	if npk.KgPerUnit == nil || *npk.KgPerUnit != "20" {
+		t.Errorf("số kg mỗi đơn vị: %+v", npk)
+	}
+	// Tìm không dấu, chữ hoa, hay gõ đủ dấu đều ra; ký tự đặc biệt của LIKE vẫn được thoát.
+	for q, want := range map[string]int{"phan": 2, "PHAN+URE": 1, "Ph%C3%A2n+NPK": 1, "ph_n": 0, "%25": 0} {
+		var found api.MaterialList
+		e.ok(http.MethodGet, "/v1/admin/catalog/materials?q="+q, http.StatusOK, nil, &found)
+		if len(found.Items) != want {
+			t.Errorf("tìm vật tư %q: %d, muốn %d", q, len(found.Items), want)
+		}
+	}
+	path := "/v1/admin/catalog/materials/" + npk.Id.String()
+	bag.KgPerUnit = ptr(api.Quantity("25.5"))
+	e.ok(http.MethodPut, path, http.StatusOK, bag, &npk)
+	if npk.KgPerUnit == nil || *npk.KgPerUnit != "25.5" {
+		t.Errorf("sửa số kg mỗi đơn vị: %+v", npk)
+	}
+	bag.KgPerUnit = ptr(api.Quantity("0"))
+	if got := e.invalid(http.MethodPut, path, bag); got["kgPerUnit"] == "" {
+		t.Errorf("số kg bằng 0: %v", got)
+	}
+	bag.Unit, bag.KgPerUnit = "KG", ptr(api.Quantity("20"))
+	if got := e.invalid(http.MethodPut, path, bag); got["kgPerUnit"] == "" {
+		t.Errorf("đơn vị kg khai 20: %v", got)
+	}
+	// Không gửi ô này (trang Admin mở từ bản cũ): giữ số đang lưu. Chỉ xóa khi yêu cầu xóa, hoặc khi đổi đơn vị tính.
+	bag.Unit, bag.KgPerUnit = "Bao 20kg", nil
+	var kept, cleared, changed api.Material
+	e.ok(http.MethodPut, path, http.StatusOK, bag, &kept)
+	if kept.KgPerUnit == nil || *kept.KgPerUnit != "25.5" {
+		t.Errorf("mất số kg khi không gửi: %+v", kept)
+	}
+	bag.ClearKgPerUnit = ptr(true)
+	e.ok(http.MethodPut, path, http.StatusOK, bag, &cleared)
+	if cleared.KgPerUnit != nil {
+		t.Errorf("xóa số kg mỗi đơn vị: %+v", cleared)
+	}
+	bag.ClearKgPerUnit, bag.KgPerUnit = nil, ptr(api.Quantity("20"))
+	e.ok(http.MethodPut, path, http.StatusOK, bag, nil)
+	bag.Unit, bag.KgPerUnit = "Bao 50kg", nil
+	e.ok(http.MethodPut, path, http.StatusOK, bag, &changed)
+	if changed.KgPerUnit != nil {
+		t.Errorf("đổi đơn vị tính mà giữ số kg cũ: %+v", changed)
+	}
+
 	if got := e.invalid(http.MethodPost, "/v1/admin/catalog/machine-types", api.MachineTypeInput{Domain: api.MachineDomainCrop,
 		Name: "Máy gặt", FarmingStage: api.FarmingStageHarvest, WorkUnit: api.WorkUnitHa, CropGroups: []api.CropGroup{},
 	})["cropGroups"]; got != "Chọn ít nhất một nhóm cây hoặc Mọi cây" {
@@ -567,6 +623,63 @@ func TestMaterialsAndMachineTypes(t *testing.T) {
 	}
 	if len(fruitMachines.Items) != 1 || fruitMachines.Items[0].Name != "Drone phun thuốc" {
 		t.Errorf("loại máy cho cây ăn trái: %+v", fruitMachines.Items)
+	}
+}
+
+// Vật tư trùng cả tên, nhóm, đơn vị thì chặn khi thêm và khi sửa; khác một trong ba thì vẫn lưu được.
+func TestMaterialDuplicate(t *testing.T) {
+	e := setup(t)
+	const base = "/v1/admin/catalog/materials"
+	in := func(name string, group api.MaterialGroup, unit string) api.MaterialInput {
+		return api.MaterialInput{Name: name, Group: group, Unit: unit}
+	}
+	var npk, other api.Material
+	e.ok(http.MethodPost, base, http.StatusCreated, in("Phân NPK", api.MaterialGroupFertilizer, "bao"), &npk)
+	dup := "Vật tư phân npk (Bao) đã có trong nhóm này"
+	if got := e.invalid(http.MethodPost, base, in(" phân  npk ", api.MaterialGroupFertilizer, "Bao"))["name"]; got != dup {
+		t.Errorf("thêm trùng: %q", got)
+	}
+	// Dấu gõ kiểu tổ hợp (dán từ máy Mac) nhìn giống hệt: vẫn là trùng.
+	if got := e.invalid(http.MethodPost, base, in("Pha\u0302n NPK", api.MaterialGroupFertilizer, "bao"))["name"]; got == "" {
+		t.Error("trùng tên gõ dấu tổ hợp mà vẫn lưu")
+	}
+	e.ok(http.MethodPost, base, http.StatusCreated, in("Phân NPK", api.MaterialGroupFertilizer, "kg"), &other)
+	e.ok(http.MethodPost, base, http.StatusCreated, in("Phân NPK", api.MaterialGroupPesticide, "bao"), nil)
+	path := base + "/" + other.Id.String()
+	if got := e.invalid(http.MethodPut, path, in("Phân NPK", api.MaterialGroupFertilizer, "bao"))["name"]; got == "" {
+		t.Error("sửa thành trùng mà vẫn lưu")
+	}
+	// Đang ẩn vẫn tính là trùng, câu báo chỉ cách hiện lại.
+	e.exec(`UPDATE material SET hidden = true WHERE id = $1`, npk.Id)
+	if got := e.invalid(http.MethodPost, base, in("Phân NPK", api.MaterialGroupFertilizer, "bao"))["name"]; !strings.Contains(got, "đang ẩn") {
+		t.Errorf("trùng vật tư đang ẩn: %q", got)
+	}
+	// Hai dòng đã trùng từ trước: vẫn sửa được giá mà không phải đổi tên.
+	e.exec(`UPDATE material SET unit = 'bao' WHERE id = $1`, other.Id)
+	old := in("Phân NPK", api.MaterialGroupFertilizer, "bao")
+	old.ReferencePrice = ptr(api.Money("350000"))
+	e.ok(http.MethodPut, path, http.StatusOK, old, nil)
+}
+
+// Hai lượt thêm cùng lúc: chỉ một lượt lưu được.
+func TestMaterialDuplicateRace(t *testing.T) {
+	e := setup(t)
+	const n = 6
+	codes := make(chan int, n)
+	for range n {
+		go func() {
+			codes <- e.do(http.MethodPost, "/v1/admin/catalog/materials", e.admin,
+				api.MaterialInput{Name: "Urê thử", Group: api.MaterialGroupFertilizer, Unit: "bao"}).code
+		}()
+	}
+	created := 0
+	for range n {
+		if <-codes == http.StatusCreated {
+			created++
+		}
+	}
+	if created != 1 {
+		t.Errorf("lưu được %d vật tư trùng, muốn 1", created)
 	}
 }
 

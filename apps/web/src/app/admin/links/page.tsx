@@ -6,7 +6,7 @@ import {
   adminLinkGet,
   adminLinkList,
 } from '@htx/api-client';
-import { formatDate, vi } from '@htx/shared';
+import { formatDate, linkShownTypes, vi } from '@htx/shared';
 import {
   ActionCell,
   Badge,
@@ -40,7 +40,7 @@ function one(v: string | string[] | undefined): string | undefined {
 
 const vnDay = (at: string) => formatDate(at);
 const types = (l: HtxLink) =>
-  (l.status === 'active' || l.status === 'merged' ? l.dataTypes : l.requestedTypes)
+  linkShownTypes(l)
     .map((d) => vi.link.dataType[d])
     .join(', ');
 const duration = (l: HtxLink) =>
@@ -54,11 +54,14 @@ const tone = (l: HtxLink): Tone =>
       ? 'ok'
       : 'neu';
 
-/** Dòng gạch xám đầu drawer: ai gửi, ngày, HTX kia đã đồng ý ngày nào. */
+/** Dòng gạch xám đầu drawer: ai gửi, ngày, HTX kia đồng ý hay từ chối ngày nào. */
 function lastLine(l: HtxLink): string {
   const parts = [t.last(l.requestedByName ?? '', l.viewer.name, vnDay(l.requestedAt).slice(0, 5))];
-  if (l.ownerDecidedAt && !l.byAdmin)
-    parts.push(t.ownerOk(l.owner.name, vnDay(l.ownerDecidedAt).slice(0, 5)));
+  if (l.ownerDecidedAt && !l.byAdmin) {
+    const ownerRejected = l.status === 'rejected' && !l.rejectedByAdmin;
+    const text = ownerRejected ? t.ownerRejected : t.ownerOk;
+    parts.push(text(l.owner.name, vnDay(l.ownerDecidedAt).slice(0, 5)));
+  }
   return parts.join(' · ');
 }
 
@@ -191,7 +194,7 @@ export default async function WebLienKet({ searchParams }: PageProps<'/admin/lin
           sub={t.sub}
           closeHref={self}
         >
-          <ReviewLinkForm link={opened} last={lastLine(opened)} cancelHref={self} />
+          <ReviewLinkForm key={opened.id} link={opened} last={lastLine(opened)} cancelHref={self} />
         </Drawer>
       ) : null}
     </>

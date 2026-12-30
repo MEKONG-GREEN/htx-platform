@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { vi } from '@htx/shared';
 
 /** Địa chỉ API và Mailpit của máy dev; đổi bằng biến môi trường khi chạy nơi khác. */
 const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4000';
@@ -20,10 +21,15 @@ export interface TempAccount {
 }
 
 async function adminToken(request: APIRequestContext): Promise<string> {
+  return apiToken(request, ADMIN_PHONE);
+}
+
+/** Token API của một tài khoản mẫu; các tài khoản mẫu dùng chung mật khẩu. */
+async function apiToken(request: APIRequestContext, phone: string): Promise<string> {
   const res = await request.post(`${API_URL}/v1/auth/login`, {
-    data: { phone: ADMIN_PHONE, password: ADMIN_PASSWORD, deviceId: `e2e-${randomUUID()}` },
+    data: { phone, password: ADMIN_PASSWORD, deviceId: `e2e-${randomUUID()}` },
   });
-  expect(res.ok(), 'Đăng nhập Admin mẫu: cần backend :4000 và dữ liệu seed').toBeTruthy();
+  expect(res.ok(), 'Đăng nhập tài khoản mẫu: cần backend :4000 và dữ liệu seed').toBeTruthy();
   const body = (await res.json()) as { accessToken: string };
   return body.accessToken;
 }
@@ -69,4 +75,65 @@ export async function createTempAccount(request: APIRequestContext): Promise<Tem
   const created = (await res.json()) as { password: string | null; emailSent: boolean };
   const tempPassword = created.password ?? (await tempPasswordFromMail(request, email));
   return { ...account, tempPassword };
+}
+
+/** Đăng nhập trang Admin bằng tài khoản Admin mẫu. */
+export async function loginAsAdmin(page: Page): Promise<void> {
+  await page.goto('/admin/login');
+  await page.getByLabel(vi.auth.phone).fill(ADMIN_PHONE);
+  await page.getByLabel(vi.auth.password, { exact: true }).fill(ADMIN_PASSWORD);
+  await page.getByRole('button', { name: vi.auth.submit }).click();
+  await expect(page).toHaveURL('/admin/overview');
+}
+
+/** Danh mục trống (database vừa seed) thì thêm một vật tư để có dòng mà sửa. */
+export async function ensureMaterial(request: APIRequestContext): Promise<void> {
+  const url = `${API_URL}/v1/admin/catalog/materials`;
+  const headers = { authorization: `Bearer ${await adminToken(request)}` };
+  const list = await request.get(url, { headers });
+  if (((await list.json()) as { total: number }).total > 0) return;
+  const res = await request.post(url, {
+    headers,
+    data: { name: 'Phân thử E2E', group: 'fertilizer', unit: 'Bao', kgPerUnit: '50' },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+}
+
+/** Hai HTX mẫu và Quản lý HTX của mỗi bên (apps/backend/internal/seed). */
+const VIEWER = { htxId: '0b5e1f7a-3c2d-4e8f-9a10-000000000001', phone: '0907555123' };
+const OWNER = { htxId: '0b5e1f7a-3c2d-4e8f-9a10-000000000002', phone: '0939117871' };
+
+/** Yêu cầu liên kết 2 loại dữ liệu giữa hai HTX mẫu, HTX có dữ liệu đã đồng ý nên đang chờ Admin duyệt. Trả id. */
+export async function createPendingLink(request: APIRequestContext): Promise<string> {
+  const as = async (who: typeof VIEWER) => {
+    const token = await apiToken(request, who.phone);
+    const headers = () => ({
+      authorization: `Bearer ${token}`,
+      'x-htx-id': who.htxId,
+      'idempotency-key': randomUUID(),
+    });
+    const post = async (path: string, data: object) => {
+      const res = await request.post(`${API_URL}${path}`, { headers: headers(), data });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    };
+    // HTX phải đồng ý điều khoản trước khi dùng các module.
+    const terms = await request.get(`${API_URL}/v1/htx/terms`, { headers: headers() });
+    const { version, acceptedVersion } = (await terms.json()) as {
+      version: string;
+      acceptedVersion: string | null;
+    };
+    if (acceptedVersion !== version) await post('/v1/htx/terms', { version });
+    return post;
+  };
+  const viewer = await as(VIEWER);
+  const owner = await as(OWNER);
+  const id = randomUUID();
+  await viewer('/v1/links', {
+    id,
+    ownerHtxId: OWNER.htxId,
+    dataTypes: ['diary', 'yield'],
+    months: 3,
+  });
+  await owner(`/v1/links/${id}/decision`, { decision: 'approve' });
+  return id;
 }

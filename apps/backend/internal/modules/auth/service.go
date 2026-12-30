@@ -37,8 +37,9 @@ const (
 	// OTPMaxAttempts: sai quá số lần này thì OTP hết hiệu lực, phải xin mã mới.
 	OTPMaxAttempts = 5
 	ResetTokenTTL  = 10 * time.Minute
-	// TempPasswordWindow: đổi mật khẩu lần đầu không cần nhập lại mật khẩu tạm chỉ khi vừa đăng nhập trong khoảng này;
-	// quá thì phải nhập mật khẩu hiện tại (access token bị lộ không đủ để đặt mật khẩu mới).
+	// TempPasswordWindow: đổi mật khẩu lần đầu không cần nhập lại mật khẩu tạm chỉ khi vừa đăng nhập trong khoảng này
+	// và token thuộc phiên của mật khẩu tạm (tempSession); không thì phải nhập mật khẩu hiện tại (access token bị lộ
+	// không đủ để đặt mật khẩu mới).
 	TempPasswordWindow = 30 * time.Minute
 	// Giới hạn theo tài khoản (SĐT hoặc email chuẩn hóa), cộng thêm giới hạn theo IP của httpserver (H6).
 	LoginPerAccountPerMinute = 5
@@ -61,7 +62,7 @@ type Service interface {
 	Refresh(ctx context.Context, refreshToken string) (api.LoginResponse, error)
 	Logout(ctx context.Context, userID uuid.UUID, refreshToken string) error
 	Memberships(ctx context.Context, userID uuid.UUID) ([]api.Membership, error)
-	ChangePassword(ctx context.Context, userID uuid.UUID, req api.ChangePasswordRequest) (api.LoginResponse, error)
+	ChangePassword(ctx context.Context, caller platformauth.Principal, req api.ChangePasswordRequest) (api.LoginResponse, error)
 	ForgotPassword(ctx context.Context, login string) error
 	VerifyOTP(ctx context.Context, login, otp string) (api.VerifyOtpResponse, error)
 	ResetPassword(ctx context.Context, resetToken, newPassword string) error
@@ -149,7 +150,7 @@ func (s *service) Login(ctx context.Context, req api.LoginRequest) (api.LoginRes
 	if err := s.repo.recordLogin(ctx, u.ID, now); err != nil {
 		return api.LoginResponse{}, err
 	}
-	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), now)
+	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), &now, now)
 }
 
 // checkPassword kiểm mật khẩu, đếm lần sai và khóa 15 phút sau 5 lần (FN-09). Đúng thì xóa đếm và trả user.
@@ -262,7 +263,9 @@ func deviceOrDefault(id *string) string {
 	return *id
 }
 
-func (s *service) issueTokens(ctx context.Context, u *userRecord, deviceID string, now time.Time) (api.LoginResponse, error) {
+// issueTokens tạo phiên mới và cấp token. passwordLoginAt là mốc đăng nhập bằng mật khẩu của phiên (đăng nhập: now;
+// làm mới: mốc của phiên cũ; nil: phiên không do đăng nhập bằng mật khẩu tạo ra).
+func (s *service) issueTokens(ctx context.Context, u *userRecord, deviceID string, passwordLoginAt *time.Time, now time.Time) (api.LoginResponse, error) {
 	refresh, err := s.tokens.NewRefresh()
 	if err != nil {
 		return api.LoginResponse{}, err
@@ -273,11 +276,13 @@ func (s *service) issueTokens(ctx context.Context, u *userRecord, deviceID strin
 	}
 	if err := s.repo.createSession(ctx, sessionRecord{
 		ID: sid, UserID: u.ID, DeviceID: deviceID, TokenHash: refresh.Hash, ExpiresAt: refresh.ExpiresAt,
+		PasswordLoginAt: passwordLoginAt,
 	}); err != nil {
 		return api.LoginResponse{}, err
 	}
 	access, err := s.tokens.SignAccess(platformauth.Principal{
 		UserID: u.ID, IsPlatformAdmin: u.IsPlatformAdmin, MustChangePassword: u.MustChangePassword,
+		SessionID: sid,
 	})
 	if err != nil {
 		return api.LoginResponse{}, err
@@ -304,7 +309,7 @@ func (s *service) Refresh(ctx context.Context, refreshToken string) (api.LoginRe
 		return api.LoginResponse{}, validation(api.FieldError{Path: "refreshToken", Message: "Thiếu refresh token"})
 	}
 	now := s.now()
-	userID, deviceID, ok, reused, err := s.repo.rotateSession(ctx, platformauth.HashRefresh(refreshToken), now, RefreshReuseGrace)
+	userID, deviceID, passwordLoginAt, ok, reused, err := s.repo.rotateSession(ctx, platformauth.HashRefresh(refreshToken), now, RefreshReuseGrace)
 	if err != nil {
 		return api.LoginResponse{}, err
 	}
@@ -324,7 +329,7 @@ func (s *service) Refresh(ctx context.Context, refreshToken string) (api.LoginRe
 	if u == nil || !u.Active {
 		return api.LoginResponse{}, apperr.New(shared.CodeUnauthenticated)
 	}
-	return s.issueTokens(ctx, u, deviceID, now)
+	return s.issueTokens(ctx, u, deviceID, passwordLoginAt, now)
 }
 
 func (s *service) Logout(ctx context.Context, userID uuid.UUID, refreshToken string) error {
@@ -424,26 +429,29 @@ func (s *service) SetLastRole(ctx context.Context, userID, htxID uuid.UUID) (api
 }
 
 // ChangePassword đặt mật khẩu mới khi đã đăng nhập (gồm lần đầu dùng mật khẩu tạm); máy khác phải đăng nhập lại.
-func (s *service) ChangePassword(ctx context.Context, userID uuid.UUID, req api.ChangePasswordRequest) (api.LoginResponse, error) {
+func (s *service) ChangePassword(ctx context.Context, caller platformauth.Principal, req api.ChangePasswordRequest) (api.LoginResponse, error) {
 	current := ""
 	if req.CurrentPassword != nil {
 		current = *req.CurrentPassword
 	}
 	now := s.now()
-	u, err := s.repo.userByID(ctx, userID)
+	u, err := s.repo.userByID(ctx, caller.UserID)
 	if err != nil {
 		return api.LoginResponse{}, err
 	}
 	if u == nil || !u.Active {
 		return api.LoginResponse{}, apperr.New(shared.CodeUnauthenticated)
 	}
-	// Lần đầu dùng mật khẩu tạm: người dùng vừa đăng nhập bằng mật khẩu tạm (trong TempPasswordWindow), không bắt
-	// nhập lại.
-	temp := u.MustChangePassword && current == "" && freshLogin(u.LastLoginAt, now)
+	temp := false
+	if current == "" {
+		if temp, err = s.tempSession(ctx, u, caller, now); err != nil {
+			return api.LoginResponse{}, err
+		}
+	}
 
 	var bad []api.FieldError
 	if current == "" && !temp {
-		bad = append(bad, api.FieldError{Path: "currentPassword", Message: "Chưa nhập mật khẩu hiện tại"})
+		bad = append(bad, missingCurrent())
 	}
 	bad = append(bad, checkNewPassword("newPassword", req.NewPassword)...)
 	if current != "" && req.NewPassword == current {
@@ -469,16 +477,35 @@ func (s *service) ChangePassword(ctx context.Context, userID uuid.UUID, req api.
 	if err != nil {
 		return api.LoginResponse{}, err
 	}
-	if err := s.repo.changePassword(ctx, u.ID, hash, now); err != nil {
+	if temp {
+		// Kiểm lại trong transaction: Admin có thể vừa đặt lại mật khẩu trong lúc băm.
+		changed, err := s.repo.changeTempPassword(ctx, u.ID, caller.SessionID, hash, now)
+		if err != nil {
+			return api.LoginResponse{}, err
+		}
+		if !changed {
+			return api.LoginResponse{}, validation(missingCurrent())
+		}
+	} else if err := s.repo.changePassword(ctx, u.ID, hash, now); err != nil {
 		return api.LoginResponse{}, err
 	}
 	u.MustChangePassword = false
-	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), now)
+	return s.issueTokens(ctx, u, deviceOrDefault(req.DeviceId), nil, now)
 }
 
-// freshLogin: đăng nhập bằng mật khẩu gần nhất còn trong TempPasswordWindow.
-func freshLogin(lastLogin *time.Time, now time.Time) bool {
-	return lastLogin != nil && !lastLogin.After(now) && now.Sub(*lastLogin) <= TempPasswordWindow
+// tempSession: người gọi vừa đăng nhập bằng mật khẩu tạm đang có hiệu lực nên không phải nhập lại. Token phải do phiên
+// đăng nhập bằng mật khẩu trong TempPasswordWindow cấp (kể cả qua các lần làm mới), phiên đó chưa bị thu hồi: token cấp
+// trước khi Admin đặt lại mật khẩu không đủ, và phiên cũ làm mới token sau khi Admin bắt đổi mật khẩu cũng không đủ dù
+// tài khoản vừa có lần đăng nhập khác.
+func (s *service) tempSession(ctx context.Context, u *userRecord, caller platformauth.Principal, now time.Time) (bool, error) {
+	if !u.MustChangePassword || !caller.MustChangePassword {
+		return false, nil
+	}
+	return tempSessionLive(ctx, s.repo.pool, u.ID, caller.SessionID, now)
+}
+
+func missingCurrent() api.FieldError {
+	return api.FieldError{Path: "currentPassword", Message: "Chưa nhập mật khẩu hiện tại"}
 }
 
 func sameAsCurrent() api.FieldError {

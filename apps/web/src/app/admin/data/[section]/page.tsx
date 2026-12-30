@@ -240,7 +240,9 @@ export default async function WebDL({ params, searchParams }: PageProps<'/admin/
                   {c.render(r.cells)}
                   {i === 0 && off.has(r.htxId) ? (
                     <span className="mt-1 block">
-                      <Badge tone="neu">{t.moduleOff(moduleName)}</Badge>
+                      <Badge tone="neu" wrap>
+                        {t.moduleOff(moduleName)}
+                      </Badge>
                     </span>
                   ) : null}
                 </Cell>

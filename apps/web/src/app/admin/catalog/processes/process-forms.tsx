@@ -66,7 +66,7 @@ function SubjectFields({
           bad={!!childError}
         />
       </Field>
-      <p className="col-span-2 -mt-2 text-xs text-text-muted">{childHint}</p>
+      <p className="md:col-span-2 -mt-2 text-xs text-text-muted">{childHint}</p>
     </>
   );
 }

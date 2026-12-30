@@ -84,7 +84,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, htxID, actor, action, entity, id.Strin
 
 const listWhere = `
 WHERE s.htx_id = $1
-  AND ($2 = '' OR s.code ILIKE $2 OR s.full_name ILIKE $2 OR ($3 <> '' AND (s.national_id LIKE $3 OR s.phone LIKE $3)))
+  AND ($2 = '' OR search_fold(s.code) LIKE search_fold($2) OR search_fold(s.full_name) LIKE search_fold($2) OR ($3 <> '' AND (s.national_id LIKE $3 OR s.phone LIKE $3)))
   AND ($4::text IS NULL OR s.hamlet = $4)`
 
 func (r *repository) list(ctx context.Context, htxID uuid.UUID, f Filter, page, size int) (api.StaffProfileList, error) {

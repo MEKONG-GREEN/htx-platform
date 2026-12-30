@@ -89,7 +89,7 @@ func (s *service) List(ctx context.Context, htxID uuid.UUID, a Actor, f Filter) 
 	out := api.LinkList{Items: []api.Link{}}
 	like := httpx.LikePattern(f.Q)
 	const scope = `(l.viewer_htx_id = $3 OR l.owner_htx_id = $3) AND l.status <> 'merged'
-  AND ($4 = '' OR (CASE WHEN l.viewer_htx_id = $3 THEN oh.name ELSE vh.name END) ILIKE $4)`
+  AND ($4 = '' OR search_fold(CASE WHEN l.viewer_htx_id = $3 THEN oh.name ELSE vh.name END) LIKE search_fold($4))`
 	const active = `l.parent_id IS NULL AND l.eff = 'active'`
 	const incoming = `l.owner_htx_id = $3 AND l.eff IN ('pending_owner', 'pending_admin')`
 	const sent = `l.viewer_htx_id = $3 AND l.eff IN ('pending_owner', 'pending_admin', 'rejected', 'expired', 'revoked')`
@@ -122,7 +122,7 @@ func (s *service) Options(ctx context.Context, htxID uuid.UUID, q *string) (api.
 	out := api.LinkHtxOptionList{Items: []api.HtxRef{}}
 	rows, err := s.repo.pool.Query(ctx, `
 SELECT h.id, h.name, p.name FROM htx h LEFT JOIN adm_unit p ON p.code = h.province_code
-WHERE h.id <> $1 AND h.status = 'active' AND ($2 = '' OR h.name ILIKE $2)
+WHERE h.id <> $1 AND h.status = 'active' AND ($2 = '' OR search_fold(h.name) LIKE search_fold($2))
   AND EXISTS (SELECT 1 FROM htx_module m WHERE m.htx_id = h.id AND m.module = 'linking' AND m.enabled)
 ORDER BY lower(h.name), h.id LIMIT 200`, htxID, httpx.LikePattern(q))
 	if err != nil {

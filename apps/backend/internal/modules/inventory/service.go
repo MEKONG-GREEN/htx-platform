@@ -256,7 +256,7 @@ ON CONFLICT (htx_id, material_id) DO UPDATE SET min_qty = EXCLUDED.min_qty, upda
 func (s *service) Suppliers(ctx context.Context, htxID uuid.UUID, q *string) (api.PartnerList, error) {
 	rows, err := s.repo.pool.Query(ctx, `
 SELECT id, code, kind, name, phone, email, address FROM partner
-WHERE htx_id = $1 AND kind = 'supplier' AND ($2 = '' OR name ILIKE $2 OR code ILIKE $2) ORDER BY name LIMIT 100`,
+WHERE htx_id = $1 AND kind = 'supplier' AND ($2 = '' OR search_fold(name) LIKE search_fold($2) OR search_fold(code) LIKE search_fold($2)) ORDER BY name LIMIT 100`,
 		htxID, httpx.LikePattern(q))
 	if err != nil {
 		return api.PartnerList{}, fmt.Errorf("inventory: đọc nhà cung cấp: %w", err)

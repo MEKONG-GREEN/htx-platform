@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,7 +22,7 @@ func (s *service) AdminList(ctx context.Context, f Filter) (api.AdminLinkList, e
 	page, size := httpx.Paging(f.Page, f.PageSize)
 	out := api.AdminLinkList{Items: []api.Link{}, Page: page, PageSize: size}
 	like := httpx.LikePattern(f.Q)
-	const scope = `l.status <> 'merged' AND ($3 = '' OR vh.name ILIKE $3 OR oh.name ILIKE $3)`
+	const scope = `l.status <> 'merged' AND ($3 = '' OR search_fold(vh.name) LIKE search_fold($3) OR search_fold(oh.name) LIKE search_fold($3))`
 	conds := map[api.AdminLinkTab]string{
 		api.AdminLinkTabPendingAdmin: `l.eff = 'pending_admin'`,
 		api.AdminLinkTabPendingOwner: `l.eff = 'pending_owner'`,
@@ -149,7 +150,7 @@ func compare(a, b string) int {
 	return 0
 }
 
-// AdminDecide: WebDuyetLienKet "Lưu quyết định" (FN-27 B2-B3).
+// AdminDecide: nút gửi của WebDuyetLienKet, duyệt các loại cho xem hoặc từ chối cả yêu cầu (FN-27 B2-B3).
 func (s *service) AdminDecide(ctx context.Context, actor, id uuid.UUID, in api.LinkDecisionInput) (api.Link, error) {
 	if !in.Decision.Valid() {
 		return api.Link{}, httpx.InvalidField("decision", "Chọn Duyệt hoặc Từ chối")
@@ -243,6 +244,27 @@ UPDATE htx_link SET status = 'merged', data_types = $2, admin_decided_by = $3, a
 	return audit(ctx, tx, r.owner.Id, actor, "link.admin_merge", p.id, nil, map[string]any{"extraId": r.id, "dataTypes": ordered}, now)
 }
 
+// dataTypeNames là tên loại dữ liệu trong thông báo, như vi.link.dataType của app.
+var dataTypeNames = map[shared.LinkDataType]string{
+	shared.LinkDataTypePlanCalendar:  "Kế hoạch và lịch vụ",
+	shared.LinkDataTypeDiary:         "Nhật ký sản xuất",
+	shared.LinkDataTypeYield:         "Sản lượng",
+	shared.LinkDataTypeMaterialPrice: "Giá vật tư",
+	shared.LinkDataTypeSalePrice:     "Giá bán",
+	shared.LinkDataTypeQrTrace:       "Truy xuất QR",
+}
+
+// refusedNames là tên các loại đã xin mà HTX kia hoặc Admin không cho xem; rỗng khi được đủ.
+func refusedNames(requested, granted []string) string {
+	var names []string
+	for _, t := range shared.LinkDataTypeValues() {
+		if slices.Contains(requested, string(t)) && !slices.Contains(granted, string(t)) {
+			names = append(names, dataTypeNames[t])
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
 // tellResult báo kết quả Admin cho Quản lý hai HTX.
 func (s *service) tellResult(ctx context.Context, actor uuid.UUID, r row) {
 	var vt, ot, body string
@@ -263,6 +285,9 @@ func (s *service) tellResult(ctx context.Context, actor uuid.UUID, r row) {
 		}
 		if r.endsOn != nil {
 			body = "Liên kết đến " + dmy(*r.endsOn)
+		}
+		if refused := refusedNames(r.requested, r.types); refused != "" {
+			body = strings.TrimPrefix(body+". Không cho xem: "+refused, ". ")
 		}
 	}
 	if body == "" {

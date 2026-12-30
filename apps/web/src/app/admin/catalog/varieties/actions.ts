@@ -22,7 +22,15 @@ import {
 } from '@htx/api-client';
 import { redirect } from 'next/navigation';
 import type { CropLifecycle, HarvestMode, SeasonKind, YieldUnit } from '@htx/shared';
-import { type FormState, backTo, decimalField, field, intField, mutate } from '@/lib/admin';
+import {
+  type FormState,
+  backTo,
+  decimalErrors,
+  decimalField,
+  field,
+  intField,
+  mutate,
+} from '@/lib/admin';
 
 function varietyInput(form: FormData) {
   return {
@@ -42,6 +50,8 @@ const LIST = '/admin/catalog/varieties';
 const back = (form: FormData, done: string, name?: string) => backTo(LIST, form, done, name);
 
 export async function saveVariety(_prev: FormState, form: FormData): Promise<FormState> {
+  const errors = decimalErrors(form, ['strawTonPerHa']);
+  if (errors) return { errors };
   const id = field(form, 'id');
   const input = varietyInput(form);
   const next = back(form, id ? 'saved' : 'created', input.name);

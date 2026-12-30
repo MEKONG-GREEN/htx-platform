@@ -10,7 +10,7 @@ export function Kpis({
   items: { title: string; value: string; sub?: string; href?: string }[];
 }) {
   return (
-    <div className="grid grid-cols-4 gap-3.5">
+    <div className="grid grid-cols-4 gap-3.5 max-md:grid-cols-2">
       {items.map((k) => {
         const body = (
           <>

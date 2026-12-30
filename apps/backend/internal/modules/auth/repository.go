@@ -105,12 +105,15 @@ type sessionRecord struct {
 	DeviceID  string
 	TokenHash string
 	ExpiresAt time.Time
+	// PasswordLoginAt là mốc phiên đăng nhập bằng mật khẩu, giữ nguyên khi làm mới token; nil khi phiên không do đăng
+	// nhập bằng mật khẩu tạo ra (vừa đổi mật khẩu) hoặc có từ trước khi lưu mốc này.
+	PasswordLoginAt *time.Time
 }
 
 func (r *repository) createSession(ctx context.Context, s sessionRecord) error {
 	_, err := r.pool.Exec(ctx,
-		`INSERT INTO refresh_session (id, user_id, device_id, token_hash, expires_at) VALUES ($1, $2, $3, $4, $5)`,
-		s.ID, s.UserID, s.DeviceID, s.TokenHash, s.ExpiresAt)
+		`INSERT INTO refresh_session (id, user_id, device_id, token_hash, expires_at, password_login_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+		s.ID, s.UserID, s.DeviceID, s.TokenHash, s.ExpiresAt, s.PasswordLoginAt)
 	if err != nil {
 		return fmt.Errorf("auth: tạo phiên: %w", err)
 	}
@@ -120,28 +123,29 @@ func (r *repository) createSession(ctx context.Context, s sessionRecord) error {
 // rotateSession thu hồi refresh token còn hiệu lực trong một câu lệnh, để hai request cùng token chỉ một cái thắng, và
 // đánh dấu token đã bị thay (rotated_at). Không thu hồi được mà token đã bị thay trước đó quá reuseGrace thì
 // reused = true (nghi lộ token). Token bị thu hồi vì lý do khác (đăng xuất, đổi mật khẩu, Admin khóa) hoặc vừa bị thay
-// trong reuseGrace (hai request làm mới song song của cùng một máy) chỉ bị từ chối.
-func (r *repository) rotateSession(ctx context.Context, tokenHash string, now time.Time, reuseGrace time.Duration) (userID uuid.UUID, deviceID string, ok, reused bool, err error) {
+// trong reuseGrace (hai request làm mới song song của cùng một máy) chỉ bị từ chối. Trả kèm mốc đăng nhập bằng mật khẩu
+// của phiên để phiên mới giữ lại.
+func (r *repository) rotateSession(ctx context.Context, tokenHash string, now time.Time, reuseGrace time.Duration) (userID uuid.UUID, deviceID string, passwordLoginAt *time.Time, ok, reused bool, err error) {
 	err = r.pool.QueryRow(ctx, `
 UPDATE refresh_session SET revoked_at = $2, rotated_at = $2
 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > $2
-RETURNING user_id, device_id`, tokenHash, now).Scan(&userID, &deviceID)
+RETURNING user_id, device_id, password_login_at`, tokenHash, now).Scan(&userID, &deviceID, &passwordLoginAt)
 	if err == nil {
-		return userID, deviceID, true, false, nil
+		return userID, deviceID, passwordLoginAt, true, false, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, "", false, false, fmt.Errorf("auth: xoay phiên: %w", err)
+		return uuid.Nil, "", nil, false, false, fmt.Errorf("auth: xoay phiên: %w", err)
 	}
 	var rotatedAt *time.Time
 	err = r.pool.QueryRow(ctx, `SELECT user_id, device_id, rotated_at FROM refresh_session WHERE token_hash = $1`, tokenHash).
 		Scan(&userID, &deviceID, &rotatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, "", false, false, nil
+		return uuid.Nil, "", nil, false, false, nil
 	}
 	if err != nil {
-		return uuid.Nil, "", false, false, fmt.Errorf("auth: đọc phiên: %w", err)
+		return uuid.Nil, "", nil, false, false, fmt.Errorf("auth: đọc phiên: %w", err)
 	}
-	return userID, deviceID, false, rotatedAt != nil && now.Sub(*rotatedAt) > reuseGrace, nil
+	return userID, deviceID, nil, false, rotatedAt != nil && now.Sub(*rotatedAt) > reuseGrace, nil
 }
 
 func (r *repository) revokeDeviceSessions(ctx context.Context, userID uuid.UUID, deviceID string, now time.Time) error {
@@ -265,6 +269,42 @@ func (r *repository) changePassword(ctx context.Context, userID uuid.UUID, passw
 	return r.inTx(ctx, func(tx pgx.Tx) error {
 		return setPasswordTx(ctx, tx, userID, passwordHash, "password.change", now)
 	})
+}
+
+// changeTempPassword như changePassword cho người không nhập lại mật khẩu tạm: khóa dòng user rồi kiểm phiên còn hiệu lực,
+// để không đè lên mật khẩu Admin vừa đặt lại. Trả false khi phiên đã bị thu hồi.
+func (r *repository) changeTempPassword(ctx context.Context, userID, sessionID uuid.UUID, passwordHash string, now time.Time) (bool, error) {
+	changed := false
+	err := r.inTx(ctx, func(tx pgx.Tx) error {
+		u, err := userForLogin(ctx, tx, userID)
+		if err != nil || u == nil || !u.Active || !u.MustChangePassword {
+			return err
+		}
+		live, err := tempSessionLive(ctx, tx, userID, sessionID, now)
+		if err != nil || !live {
+			return err
+		}
+		changed = true
+		return setPasswordTx(ctx, tx, userID, passwordHash, "password.change", now)
+	})
+	return changed && err == nil, err
+}
+
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// tempSessionLive: phiên thuộc người dùng, chưa bị thu hồi (đăng xuất, đặt lại mật khẩu, làm mới), chưa hết hạn, và
+// chính phiên đó đăng nhập bằng mật khẩu trong TempPasswordWindow (mốc giữ nguyên qua các lần làm mới token).
+func tempSessionLive(ctx context.Context, q querier, userID, sessionID uuid.UUID, now time.Time) (bool, error) {
+	var live bool
+	if err := q.QueryRow(ctx, `
+SELECT EXISTS (SELECT 1 FROM refresh_session WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > $3
+  AND password_login_at IS NOT NULL AND password_login_at <= $3 AND password_login_at >= $4)`,
+		sessionID, userID, now, now.Add(-TempPasswordWindow)).Scan(&live); err != nil {
+		return false, fmt.Errorf("auth: kiểm phiên: %w", err)
+	}
+	return live, nil
 }
 
 type passwordReset struct {

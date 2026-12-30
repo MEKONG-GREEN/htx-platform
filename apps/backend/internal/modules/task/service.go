@@ -116,7 +116,7 @@ func (s *service) List(ctx context.Context, htxID uuid.UUID, f Filter) (api.Task
 	where, args := "", []any{}
 	if f.Q != nil && strings.TrimSpace(*f.Q) != "" {
 		args = append(args, httpx.LikePattern(f.Q))
-		where = fmt.Sprintf(` AND (title ILIKE $%d OR recipient_name ILIKE $%d)`, len(args)+1, len(args)+1)
+		where = fmt.Sprintf(` AND (search_fold(title) LIKE search_fold($%d) OR search_fold(recipient_name) LIKE search_fold($%d))`, len(args)+1, len(args)+1)
 	}
 	rows, err := list(ctx, s.repo.pool, htxID, where+` ORDER BY due_on, created_at`, args...)
 	if err != nil {

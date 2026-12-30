@@ -157,7 +157,7 @@ func (h *Handler) changePassword(c *gin.Context) {
 	if !bind(c, &req) {
 		return
 	}
-	res, err := h.svc.ChangePassword(c.Request.Context(), user.UserID, req)
+	res, err := h.svc.ChangePassword(c.Request.Context(), user, req)
 	if err != nil {
 		_ = c.Error(err)
 		return

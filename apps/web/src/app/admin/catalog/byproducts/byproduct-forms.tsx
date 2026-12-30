@@ -150,7 +150,7 @@ export function ParamsForm({
           />
         </Field>
         {history.length ? (
-          <div className="col-span-2 flex flex-col gap-1.5">
+          <div className="md:col-span-2 flex flex-col gap-1.5">
             <span className="text-[13px] font-bold">{t.paramsHistory}</span>
             <ul className="rounded-md border border-divider">
               {history.map((h) => (

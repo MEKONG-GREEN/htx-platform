@@ -484,7 +484,7 @@ export const getAuthChangePasswordUrl = () => {
 }
 
 /**
- * Đặt mật khẩu mới khi đã đăng nhập, gồm lần đầu dùng mật khẩu tạm (FN-09 B3, FN-10). Mật khẩu ít nhất 8 ký tự, có chữ và số, khác mật khẩu hiện tại. Lần đầu dùng mật khẩu tạm thì không cần gửi mật khẩu hiện tại. Thu hồi mọi phiên của tài khoản (máy khác phải đăng nhập lại) và trả cặp token mới cho máy này. Sai mật khẩu hiện tại tính vào số lần sai như đăng nhập.
+ * Đặt mật khẩu mới khi đã đăng nhập, gồm lần đầu dùng mật khẩu tạm (FN-09 B3, FN-10). Mật khẩu ít nhất 8 ký tự, có chữ và số, khác mật khẩu hiện tại. Lần đầu dùng mật khẩu tạm thì không cần gửi mật khẩu hiện tại nếu vừa đăng nhập bằng mật khẩu tạm đó (30 phút) và phiên còn hiệu lực; không thì trả VALIDATION_FAILED ở currentPassword. Thu hồi mọi phiên của tài khoản (máy khác phải đăng nhập lại) và trả cặp token mới cho máy này. Sai mật khẩu hiện tại tính vào số lần sai như đăng nhập.
  */
 export const authChangePassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof htxFetch>[1]): Promise<authChangePasswordResponse> => {
 
@@ -8352,7 +8352,7 @@ export const getAdminLinkDecideUrl = (id: string,) => {
 }
 
 /**
- * Quyền: Admin nền tảng. WebDuyetLienKet "Lưu quyết định" (FN-27 B2-B3): Duyệt (chỉ bớt loại dữ liệu, BR-04; đặt thời hạn, hiệu lực từ hôm nay) hoặc Từ chối (bắt buộc lý do). Hai HTX nhận thông báo; ghi nhật ký.
+ * Quyền: Admin nền tảng. WebDuyetLienKet, nút gửi quyết định (FN-27 B2-B3): Duyệt (chỉ bớt loại dữ liệu, BR-04; đặt thời hạn, hiệu lực từ hôm nay) hoặc Từ chối (bắt buộc lý do). Hai HTX nhận thông báo; ghi nhật ký.
  */
 export const adminLinkDecide = async (id: string,
     linkDecisionInput: LinkDecisionInput, options?: Parameters<typeof htxFetch>[1]): Promise<adminLinkDecideResponse> => {

@@ -129,7 +129,7 @@ export function SopEditor({
           {error}
         </div>
       ) : null}
-      <div className="grid min-h-0 grid-cols-[1fr_240px] items-start gap-3.5">
+      <div className="grid min-h-0 grid-cols-[1fr_240px] items-start gap-3.5 max-md:grid-cols-1">
         <div className="flex flex-col gap-3.5">
           {p.stages.map((st, si) => (
             <StageCard
@@ -275,11 +275,11 @@ function StageCard({
   const range = formatStageDays(st.dayFrom, st.dayTo);
   return (
     <section className="rounded-lg bg-surface shadow-sm">
-      <div className="sticky top-0 z-10 flex items-center gap-2.5 rounded-t-lg border-b border-divider bg-surface-alt px-4 py-2.5">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2.5 rounded-t-lg border-b border-divider bg-surface-alt px-4 py-2.5">
         <span className="flex size-7 items-center justify-center rounded-md bg-primary text-[11px] font-extrabold text-surface">
           {si + 1}
         </span>
-        <div className="flex flex-1 flex-col leading-tight">
+        <div className="flex flex-1 max-md:min-w-[60%] flex-col leading-tight">
           <b>{st.name}</b>
           <small className="text-xs text-text-muted">
             {t.stageCount(st.steps.length)}
@@ -409,7 +409,7 @@ function StepRow({
         ) : null}
       </div>
       {editable ? (
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-4 gap-1.5 max-md:grid-cols-2">
           <button
             type="button"
             className={iconBtn}

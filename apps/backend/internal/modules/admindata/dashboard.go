@@ -100,12 +100,15 @@ func ratPct(a, b *big.Rat) int {
 	return int(new(big.Int).Quo(r.Num(), r.Denom()).Int64())
 }
 
-// activities là hoạt động gần đây từ audit_log, bỏ nhật ký truy cập của Admin (FN-32 B3).
+// activities là hoạt động gần đây từ audit_log, bỏ nhật ký truy cập của Admin (FN-32 B3). Yêu cầu liên kết ghi nhật ký
+// ở HTX được xin; người làm việc đó thuộc HTX đi xin nên hiện tên HTX đi xin, và cũng nằm trong hoạt động của HTX đó.
 func (s *service) activities(ctx context.Context, htxID *uuid.UUID, limit int) ([]api.AdminActivity, error) {
 	rows, err := s.pool.Query(ctx, `
-SELECT a.created_at, a.action, a.entity, a.htx_id, h.name, u.full_name
-FROM audit_log a LEFT JOIN htx h ON h.id = a.htx_id LEFT JOIN "user" u ON u.id = a.user_id
-WHERE a.action NOT LIKE 'access.%' AND ($1::uuid IS NULL OR a.htx_id = $1)
+SELECT a.created_at, a.action, a.entity, h.id, h.name, u.full_name
+FROM audit_log a
+LEFT JOIN htx h ON h.id = CASE WHEN a.action = 'link.request' THEN COALESCE((a.after->>'viewerHtxId')::uuid, a.htx_id) ELSE a.htx_id END
+LEFT JOIN "user" u ON u.id = a.user_id
+WHERE a.action NOT LIKE 'access.%' AND ($1::uuid IS NULL OR a.htx_id = $1 OR h.id = $1)
 ORDER BY a.created_at DESC, a.id DESC LIMIT $2`, htxID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("admindata: đọc hoạt động: %w", err)

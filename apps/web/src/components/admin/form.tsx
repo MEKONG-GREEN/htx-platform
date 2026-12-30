@@ -71,7 +71,7 @@ export function FormGrid({ children }: { children: ReactNode }) {
   return (
     // relative: ô radio/checkbox ẩn (sr-only, absolute) neo vào vùng cuộn này, nên khi được focus trình duyệt chỉ
     // cuộn trong form, không cuộn khung trang Admin (lỗi drawer bị đẩy lên khi bấm quyền ở dòng dưới).
-    <div className="relative grid flex-1 grid-cols-2 content-start gap-x-4 gap-y-3.5 overflow-y-auto px-6 py-[18px]">
+    <div className="relative grid flex-1 grid-cols-2 content-start max-md:grid-cols-1 gap-x-4 gap-y-3.5 overflow-y-auto px-6 py-[18px]">
       {children}
     </div>
   );
@@ -105,7 +105,7 @@ export function Field({
   // Không có ô nhập đích (nhóm chip, nhiều ô): khung là nhóm có tên theo nhãn, nhãn không dùng thẻ <label>.
   const group = htmlFor ? {} : { role: 'group', 'aria-labelledby': labelId };
   return (
-    <div className={`flex flex-col gap-1.5 ${wide ? 'col-span-2' : ''}`} {...group}>
+    <div className={`flex flex-col gap-1.5 ${wide ? 'md:col-span-2' : ''}`} {...group}>
       {htmlFor ? (
         <label id={labelId} htmlFor={htmlFor} className="text-[13px] font-bold">
           {text}
@@ -135,6 +135,7 @@ export function Input({
   bad,
   type = 'text',
   inputMode,
+  onChange,
 }: {
   name: string;
   id?: string;
@@ -144,6 +145,8 @@ export function Input({
   bad?: boolean;
   type?: string;
   inputMode?: 'decimal' | 'numeric' | 'text';
+  /** Gọi với giá trị vừa gõ, khi ô khác trên form phụ thuộc ô này. */
+  onChange?: (value: string) => void;
 }) {
   return (
     <div className={`adm-inp flex items-center gap-2 ${bad ? 'adm-inp-bad' : ''}`}>
@@ -152,6 +155,7 @@ export function Input({
         name={name}
         type={type}
         inputMode={inputMode}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
         defaultValue={defaultValue}
         placeholder={placeholder}
         aria-invalid={bad || undefined}
@@ -295,7 +299,7 @@ export function Chips({
 /** Vùng thao tác nguy hiểm cuối form (ẩn, đóng, xóa). */
 export function DangerZone({ note, children }: { note: string; children: ReactNode }) {
   return (
-    <div className="col-span-2 mt-1 flex items-center gap-3 rounded-md border border-danger-border bg-danger-soft px-3.5 py-3">
+    <div className="md:col-span-2 mt-1 flex items-center gap-3 rounded-md border border-danger-border bg-danger-soft px-3.5 py-3">
       <span className="flex-1 text-[13px] text-text-muted">{note}</span>
       {children}
     </div>

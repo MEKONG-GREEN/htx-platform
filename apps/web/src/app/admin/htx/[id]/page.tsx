@@ -286,7 +286,7 @@ function HtxOverviewTab({ o }: { o: Awaited<ReturnType<typeof adminDataHtxOvervi
           },
         ]}
       />
-      <div className="grid min-h-0 flex-1 grid-cols-[1.4fr_1fr] gap-3.5">
+      <div className="grid min-h-0 flex-1 grid-cols-[1.4fr_1fr] gap-3.5 max-md:grid-cols-1">
         <Panel title={d.progressTitle(season)}>
           <Bars
             rows={o.progress.map((p) => ({

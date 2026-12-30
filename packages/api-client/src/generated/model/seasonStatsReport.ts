@@ -27,5 +27,7 @@ export interface SeasonStatsReport {
   strawTon: Quantity;
   strawExpectedTon: Quantity;
   seeds: SeedUse[];
+  /** Giống, phân đã ghi trong nhật ký mà chưa tính được vào số kg (chưa khai số kg mỗi đơn vị, hoặc ghi theo đơn vị khác danh mục hiện tại), dạng "tên (đơn vị)" */
+  unconverted: string[];
   byStaff: SeasonStatsStaff[];
 }

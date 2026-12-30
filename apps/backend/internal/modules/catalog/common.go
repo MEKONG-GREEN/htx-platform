@@ -128,7 +128,7 @@ func page(p, size *int) (int, int) {
 	return pg, sz
 }
 
-// likePattern trả mẫu ILIKE cho ô tìm kiếm, thoát ký tự đặc biệt; rỗng là không lọc.
+// likePattern trả mẫu LIKE cho ô tìm kiếm (so qua hàm SQL search_fold), thoát ký tự đặc biệt; rỗng là không lọc.
 func likePattern(q *string) string {
 	if q == nil {
 		return ""

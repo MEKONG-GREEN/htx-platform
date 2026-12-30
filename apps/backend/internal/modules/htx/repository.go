@@ -272,7 +272,7 @@ func (r *repository) list(ctx context.Context, status *api.RecordStatus, like st
 		s := string(*status)
 		st = &s
 	}
-	const where = ` WHERE ($1 = '' OR h.name ILIKE $1 OR h.registration_no ILIKE $1)`
+	const where = ` WHERE ($1 = '' OR search_fold(h.name) LIKE search_fold($1) OR search_fold(h.registration_no) LIKE search_fold($1))`
 	if err := r.pool.QueryRow(ctx, `
 SELECT count(*), count(*) FILTER (WHERE h.status = 'active'), count(*) FILTER (WHERE h.status = 'inactive')
 FROM htx h`+where, like).Scan(&out.Counts.All, &out.Counts.Active, &out.Counts.Inactive); err != nil {

@@ -56,7 +56,7 @@ export function UserMenu({ user }: UserMenuProps) {
         >
           {avatarInitial(name)}
         </span>
-        <span className="flex flex-col leading-tight">
+        <span className="flex flex-col leading-tight max-md:hidden">
           <b className="max-w-[200px] truncate text-sm">{name}</b>
           {role ? <span className="text-xs text-text-muted">{role}</span> : null}
         </span>

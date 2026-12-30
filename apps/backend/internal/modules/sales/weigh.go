@@ -530,6 +530,26 @@ func (s *service) PhotoUploaded(ctx context.Context, htxID uuid.UUID, kind Photo
 	return p, err
 }
 
+func tooFewSamples(done, need int) string {
+	return fmt.Sprintf("Chưa đủ số cuộn kiểm tối thiểu (%d/%d cuộn)", done, need)
+}
+
+// notWaitingReview là lỗi khi duyệt lô chưa ở Chờ duyệt: lô Nháp vì chưa đủ cuộn kiểm thì nói rõ còn thiếu mấy cuộn, thay
+// vì báo xung đột chung chung.
+func (s *service) notWaitingReview(ctx context.Context, tx pgx.Tx, htxID uuid.UUID, b batchRow) error {
+	if b.Status != api.WeighBatchStatusDraft {
+		return apperr.New(shared.CodeConflict)
+	}
+	var done int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM weigh_sample WHERE htx_id = $1 AND batch_id = $2`, htxID, b.Id).Scan(&done); err != nil {
+		return fmt.Errorf("sales: đếm cuộn mẫu: %w", err)
+	}
+	if done >= b.MinSamples {
+		return apperr.New(shared.CodeConflict)
+	}
+	return httpx.InvalidField("result", tooFewSamples(done, b.MinSamples))
+}
+
 // ReviewBatch: DuyetLo, chỉ Quản lý HTX (B5, BR-04). Đạt: bước Cân mẫu tự Xong, mở Nhập kho (AC-01); Không đạt: phiếu
 // Kết thúc – không nhập kho; Trả lại để sửa: lô về Nháp, phiếu về Chờ cân. Duyệt chặn khi thiếu số cuộn kiểm tối thiểu
 // (BR-02) hoặc có cuộn không chuẩn mà thiếu ý kiến (AC-03).
@@ -551,7 +571,7 @@ func (s *service) ReviewBatch(ctx context.Context, htxID uuid.UUID, actor Actor,
 			return err
 		}
 		if b.Status != api.WeighBatchStatusWaitingReview {
-			return apperr.New(shared.CodeConflict)
+			return s.notWaitingReview(ctx, tx, htxID, b)
 		}
 		if in.Result == api.WeighReviewInputResultReturned {
 			if _, err := tx.Exec(ctx, `
@@ -571,7 +591,7 @@ UPDATE weigh_batch SET status = 'draft', review_note = $3, reviewed_by = $4, rev
 		}
 		var fe httpx.FieldErrors
 		if total < b.MinSamples {
-			fe.Add("result", fmt.Sprintf("Chưa đủ số cuộn kiểm tối thiểu (%d/%d cuộn)", total, b.MinSamples))
+			fe.Add("result", tooFewSamples(total, b.MinSamples))
 		}
 		if failed > 0 && note == nil {
 			fe.Add("note", "Nhập ý kiến, lý do khi có cuộn không chuẩn")

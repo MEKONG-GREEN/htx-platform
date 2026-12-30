@@ -19,7 +19,7 @@ export async function AdminFrame({ children }: { children: ReactNode }) {
     forbidden = true;
   }
   return (
-    <div className="relative flex min-h-screen overflow-hidden bg-background text-sm leading-normal">
+    <div className="relative flex min-h-screen overflow-hidden bg-background text-sm leading-normal max-md:flex-col">
       <Sidebar pendingLinks={pendingLinks} />
       <div className="flex min-w-0 flex-1 flex-col">
         {forbidden ? (

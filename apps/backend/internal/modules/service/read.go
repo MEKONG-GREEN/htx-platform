@@ -116,8 +116,8 @@ func (s *service) List(ctx context.Context, htxID uuid.UUID, f ListFilter) (api.
 	}
 	const scope = `
 WHERE t.htx_id = $1 AND ($2::date IS NULL OR t.work_on BETWEEN $2 AND $3)
-  AND ($4 = '' OR t.code ILIKE $4 OR t.recipient_name ILIKE $4 OR t.custom_name ILIKE $4 OR t.material_name ILIKE $4
-       OR t.machine_type_name ILIKE $4)`
+  AND ($4 = '' OR search_fold(t.code) LIKE search_fold($4) OR search_fold(t.recipient_name) LIKE search_fold($4) OR search_fold(t.custom_name) LIKE search_fold($4) OR search_fold(t.material_name) LIKE search_fold($4)
+       OR search_fold(t.machine_type_name) LIKE search_fold($4))`
 	args := []any{htxID, from, to, httpx.LikePattern(f.Q)}
 	var days string
 	var amt int64

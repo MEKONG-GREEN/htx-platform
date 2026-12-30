@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ADMIN_DATA_SECTIONS, vi } from '@htx/shared';
 
 const CATALOG = [
@@ -23,10 +23,29 @@ const DATA = ADMIN_DATA_SECTIONS.map((s) => ({
 /**
  * Thanh bên Admin theo thiết kế (Q-14): Tổng quan (Bảng điều khiển, FN-32), nhóm Tổ chức (Hợp tác xã, Tài khoản,
  * Duyệt liên kết HTX có số chờ duyệt; Cấu hình OTP chốt ở O-10), Dữ liệu theo module (7 mục, G8-06) và Danh mục
- * dùng chung. Các nhóm thu gọn, bấm tên nhóm để mở.
+ * dùng chung. Các nhóm thu gọn, bấm tên nhóm để mở. Màn hẹp (điện thoại): thanh bên thành thanh trên có nút Menu, bấm
+ * mới hiện các mục; chọn mục, bấm ra ngoài hoặc Esc thì đóng.
  */
 export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
   const path = usePathname();
+  const menuId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [openedAt, setOpenedAt] = useState(path);
+  if (path !== openedAt) {
+    setOpenedAt(path);
+    setOpen(false);
+  }
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      toggle.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
   const manage = [
     { href: '/admin/htx', label: vi.admin.navHtx },
     { href: '/admin/accounts', label: vi.admin.navAccounts },
@@ -34,8 +53,11 @@ export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
     { href: '/admin/settings/otp', label: vi.admin.navOtp },
   ];
   return (
-    <aside className="flex w-[248px] flex-none flex-col gap-0.5 bg-sidebar px-3 py-3.5 text-sidebar-text">
-      <div className="flex items-center gap-2 px-1.5 pt-1 pb-2.5 text-surface">
+    <aside
+      // Chỉ nổi lên trên khi menu màn hẹp đang mở; lúc khác nằm dưới ngăn kéo (Drawer).
+      className={`relative flex w-[248px] flex-none flex-col bg-sidebar px-3 py-3.5 text-sidebar-text max-md:w-full max-md:py-1.5 ${open ? 'max-md:z-40' : ''}`}
+    >
+      <div className="flex items-center gap-2 px-1.5 pt-1 pb-2.5 text-surface max-md:pb-1">
         <Image
           src="/images/logo-white.png"
           alt={vi.admin.company}
@@ -50,11 +72,39 @@ export function Sidebar({ pendingLinks = 0 }: { pendingLinks?: number }) {
             {vi.admin.company}
           </small>
         </b>
+        <button
+          ref={toggle}
+          type="button"
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={() => setOpen((v) => !v)}
+          className="ml-auto flex h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-bold text-surface focus-visible:outline-2 focus-visible:outline-primary-border md:hidden"
+        >
+          <span aria-hidden>☰</span>
+          {vi.admin.menu}
+          {!open && pendingLinks ? <Badge n={pendingLinks} /> : null}
+        </button>
       </div>
-      <Section title={vi.adminData.navOverview} items={OVERVIEW} path={path} />
-      <Section title={vi.admin.navManage} items={manage} path={path} />
-      <Section title={vi.adminData.navData} items={DATA} path={path} />
-      <Section title={vi.admin.navCatalog} items={CATALOG} path={path} />
+      {open ? (
+        <div
+          aria-hidden
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 -z-10 bg-scrim/55 md:hidden"
+        />
+      ) : null}
+      <nav
+        id={menuId}
+        aria-label={vi.admin.menu}
+        onClick={(e) => {
+          if (e.target instanceof Element && e.target.closest('a')) setOpen(false);
+        }}
+        className={`flex flex-col gap-0.5 max-md:absolute max-md:inset-x-0 max-md:top-full max-md:max-h-[calc(100vh-64px)] max-md:overflow-y-auto max-md:bg-sidebar max-md:px-3 max-md:pb-3 max-md:shadow-lg ${open ? '' : 'max-md:hidden'}`}
+      >
+        <Section title={vi.adminData.navOverview} items={OVERVIEW} path={path} />
+        <Section title={vi.admin.navManage} items={manage} path={path} />
+        <Section title={vi.adminData.navData} items={DATA} path={path} />
+        <Section title={vi.admin.navCatalog} items={CATALOG} path={path} />
+      </nav>
     </aside>
   );
 }

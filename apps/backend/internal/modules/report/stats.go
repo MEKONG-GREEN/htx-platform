@@ -11,7 +11,7 @@ import (
 	"github.com/MEKONG-GREEN/htx-platform/apps/backend/internal/gen/api"
 )
 
-// SeasonStats là ThongKeVu (FN-30 B9): giống, phân ghi trong nhật ký (đơn vị kg), sản lượng các đợt thu, rơm thu gom;
+// SeasonStats là ThongKeVu (FN-30 B9): giống, phân ghi trong nhật ký (đổi ra kg), sản lượng các đợt thu, rơm thu gom;
 // theo Cán bộ HTX phụ trách (BR-05). Xuất chuồng của kế hoạch vật nuôi tính riêng theo vật nuôi, kèm số con.
 func (s *service) SeasonStats(ctx context.Context, htxID uuid.UUID, f Filter) (api.SeasonStatsReport, error) {
 	sc, err := s.load(ctx, htxID, Filter{SeasonID: f.SeasonID})
@@ -19,12 +19,13 @@ func (s *service) SeasonStats(ctx context.Context, htxID uuid.UUID, f Filter) (a
 		return api.SeasonStatsReport{}, err
 	}
 	out := api.SeasonStatsReport{Season: sc.Season, Harvest: []api.UnitQuantity{}, Livestock: []api.LivestockOutput{}, Seeds: []api.SeedUse{},
-		ByStaff: []api.SeasonStatsStaff{}}
+		Unconverted: []string{}, ByStaff: []api.SeasonStatsStaff{}}
 	ids := sc.planIDs()
-	seed, fert, err := s.kgMaterials(ctx, htxID, ids)
+	use, err := s.kgMaterials(ctx, htxID, ids)
 	if err != nil {
 		return out, err
 	}
+	out.Unconverted = use.Unconverted
 	hv, err := s.harvests(ctx, htxID, ids)
 	if err != nil {
 		return out, err
@@ -90,7 +91,7 @@ GROUP BY m.material_group, dm.material_name, dm.unit ORDER BY sum(dm.qty) DESC, 
 	for _, p := range sc.Plans {
 		plan = add(plan, p.Area)
 		hArea = add(hArea, orZero(harvested[p.ID]))
-		tSeed, tFert = add(tSeed, orZero(seed[p.ID])), add(tFert, orZero(fert[p.ID]))
+		tSeed, tFert = add(tSeed, orZero(use.Seed[p.ID])), add(tFert, orZero(use.Fert[p.ID]))
 		q, ok := hv[p.ID]
 		livestock := p.Kind == api.PlanKindLivestock
 		switch {
@@ -101,7 +102,7 @@ GROUP BY m.material_group, dm.material_name, dm.unit ORDER BY sum(dm.qty) DESC, 
 		}
 		for _, pt := range sc.portions(p.ID) {
 			a := get(staffKey(pt.Staff))
-			a.seed, a.fert = add(a.seed, mul(orZero(seed[p.ID]), pt.Frac)), add(a.fert, mul(orZero(fert[p.ID]), pt.Frac))
+			a.seed, a.fert = add(a.seed, mul(orZero(use.Seed[p.ID]), pt.Frac)), add(a.fert, mul(orZero(use.Fert[p.ID]), pt.Frac))
 			switch {
 			case livestock:
 				a.livestock.add(p, orZero(q), orZero(heads[p.ID]), pt.Frac)

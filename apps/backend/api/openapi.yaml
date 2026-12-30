@@ -139,7 +139,8 @@ paths:
       tags: [auth]
       description: >-
         Đặt mật khẩu mới khi đã đăng nhập, gồm lần đầu dùng mật khẩu tạm (FN-09 B3, FN-10). Mật khẩu ít nhất 8 ký tự, có chữ
-        và số, khác mật khẩu hiện tại. Lần đầu dùng mật khẩu tạm thì không cần gửi mật khẩu hiện tại. Thu hồi mọi phiên của tài khoản (máy khác phải đăng nhập lại) và trả cặp token mới
+        và số, khác mật khẩu hiện tại. Lần đầu dùng mật khẩu tạm thì không cần gửi mật khẩu hiện tại nếu vừa đăng
+        nhập bằng mật khẩu tạm đó (30 phút) và phiên còn hiệu lực; không thì trả VALIDATION_FAILED ở currentPassword. Thu hồi mọi phiên của tài khoản (máy khác phải đăng nhập lại) và trả cặp token mới
         cho máy này. Sai mật khẩu hiện tại tính vào số lần sai như đăng nhập.
       security:
         - bearer: []
@@ -4702,7 +4703,7 @@ paths:
     post:
       operationId: AdminLink_decide
       tags: [admin-links]
-      description: 'Quyền: Admin nền tảng. WebDuyetLienKet "Lưu quyết định" (FN-27 B2-B3): Duyệt (chỉ bớt loại dữ liệu, BR-04; đặt thời hạn, hiệu lực từ hôm nay) hoặc Từ chối (bắt buộc lý do). Hai HTX nhận thông báo; ghi nhật ký.'
+      description: 'Quyền: Admin nền tảng. WebDuyetLienKet, nút gửi quyết định (FN-27 B2-B3): Duyệt (chỉ bớt loại dữ liệu, BR-04; đặt thời hạn, hiệu lực từ hôm nay) hoặc Từ chối (bắt buộc lý do). Hai HTX nhận thông báo; ghi nhật ký.'
       security:
         - bearer: []
       parameters:
@@ -6077,6 +6078,13 @@ components:
           $ref: '#/components/schemas/Money'
         minStock:
           $ref: '#/components/schemas/Quantity'
+        kgPerUnit:
+          $ref: '#/components/schemas/Quantity'
+        clearKgPerUnit:
+          type: boolean
+          description: >-
+            Khi sửa: xóa số kg quy đổi đang lưu. Không gửi kgPerUnit và cũng không bật cờ này thì giữ số cũ, trừ khi đổi
+            đơn vị tính hoặc nhóm (số cũ không còn đúng).
     Material:
       type: object
       required: [id, name, group, unit, hidden, updatedAt]
@@ -6094,6 +6102,8 @@ components:
         referencePrice:
           $ref: '#/components/schemas/Money'
         minStock:
+          $ref: '#/components/schemas/Quantity'
+        kgPerUnit:
           $ref: '#/components/schemas/Quantity'
         hidden:
           type: boolean
@@ -12467,7 +12477,7 @@ components:
           $ref: '#/components/schemas/Quantity'
     YieldReport:
       type: object
-      required: [season, items, totals, history, materials]
+      required: [season, items, totals, history, materials, unconverted]
       additionalProperties: false
       properties:
         season:
@@ -12491,6 +12501,11 @@ components:
           description: Vật tư ghi trong nhật ký (đơn vị kg) trên 1 ha kế hoạch cây trồng (không gồm kế hoạch vật nuôi); dòng không có staff là cả HTX
           items:
             $ref: '#/components/schemas/MaterialPerHa'
+        unconverted:
+          type: array
+          description: Giống, phân đã ghi trong nhật ký mà chưa tính được vào số kg (chưa khai số kg mỗi đơn vị, hoặc ghi theo đơn vị khác danh mục hiện tại), dạng "tên (đơn vị)"
+          items:
+            type: string
     StrawStaff:
       type: object
       required: [staff, expectedTon, actualTon]
@@ -12755,6 +12770,7 @@ components:
           strawTon,
           strawExpectedTon,
           seeds,
+          unconverted,
           byStaff,
         ]
       additionalProperties: false
@@ -12791,6 +12807,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SeedUse'
+        unconverted:
+          type: array
+          description: Giống, phân đã ghi trong nhật ký mà chưa tính được vào số kg (chưa khai số kg mỗi đơn vị, hoặc ghi theo đơn vị khác danh mục hiện tại), dạng "tên (đơn vị)"
+          items:
+            type: string
         byStaff:
           type: array
           items:

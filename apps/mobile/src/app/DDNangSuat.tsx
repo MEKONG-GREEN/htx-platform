@@ -12,7 +12,7 @@ import {
   TableRow,
 } from '@/components/charts';
 import { ReportScreen } from '@/components/ReportScreen';
-import { Empty, LoadError, Loading, fonts } from '@/components/ui';
+import { Empty, LoadError, Loading, Strip, fonts } from '@/components/ui';
 import { useLivestockBreeds, useVarieties } from '@/hooks/useProduction';
 import { useHome } from '@/hooks/usePlatform';
 import { useReportSeasons, useYieldReport } from '@/hooks/useReport';
@@ -23,6 +23,7 @@ import {
   seasonLabel,
   share,
   staffLabel,
+  unconvertedText,
   yieldLine,
 } from '@/logic/report';
 
@@ -54,6 +55,7 @@ export default function DDNangSuat() {
   // Thanh chỉ so các dòng cùng loại (tấn/ha khác tấn/con).
   const maxCrop = maxOf(lines.filter((l) => l.kind === 'crop').map((l) => l.per));
   const maxHerd = maxOf(lines.filter((l) => l.kind === 'livestock').map((l) => l.per));
+  const unconverted = unconvertedText(r.unconverted);
   const histMax = maxOf(r.history.map((h) => h.perHa));
   const sub = vi.report.sub(home.data?.htxName ?? '', seasonLabel(r.season));
   return (
@@ -83,6 +85,7 @@ export default function DDNangSuat() {
             ]),
           ],
         },
+        ...(unconverted ? [{ title: vi.report.unconvertedTitle, rows: [[unconverted]] }] : []),
       ]}
       tabs={
         <>
@@ -138,6 +141,7 @@ export default function DDNangSuat() {
         </View>
       </Panel>
       <Panel title={vi.report.yield.materials} sub={vi.report.yield.cropOnly}>
+        {unconverted ? <Strip text={unconverted} /> : null}
         {r.materials.length === 0 ? <Empty text={vi.report.empty} /> : null}
         {r.materials.length > 0 ? (
           <View>

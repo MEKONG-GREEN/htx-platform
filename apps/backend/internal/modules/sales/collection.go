@@ -338,7 +338,7 @@ func (s *service) Collections(ctx context.Context, htxID uuid.UUID, f ListFilter
 		}
 	}
 	like := httpx.LikePattern(f.Q)
-	const where = ` WHERE t.htx_id = $1 AND ($2::uuid[] IS NULL OR t.plan_id = ANY($2)) AND ($3 = '' OR t.staff_name ILIKE $3 OR t.code ILIKE $3)`
+	const where = ` WHERE t.htx_id = $1 AND ($2::uuid[] IS NULL OR t.plan_id = ANY($2)) AND ($3 = '' OR search_fold(t.staff_name) LIKE search_fold($3) OR search_fold(t.code) LIKE search_fold($3))`
 	if err := s.repo.pool.QueryRow(ctx, `
 SELECT count(*), count(*) FILTER (WHERE t.status = 'waiting_weigh'), count(*) FILTER (WHERE t.status = 'waiting_review'),
        count(*) FILTER (WHERE t.status IN ('done', 'ended'))

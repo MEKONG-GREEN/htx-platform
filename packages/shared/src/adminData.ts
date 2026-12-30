@@ -72,7 +72,8 @@ export function activityTime(at: string, now: Date = new Date()): string {
 /** Câu hoạt động từ mã audit_log ("plan.create" → "HTX A · Lê B tạo kế hoạch"). */
 export function activityText(a: { action: string; htxName?: string; userName?: string }): string {
   const [ent = '', verb = ''] = a.action.split('.');
-  const what = [t.verb[verb] ?? verb, t.entity[ent] ?? ent].filter(Boolean).join(' ');
+  const what =
+    t.activity[a.action] ?? `${t.verb[verb] ?? t.verbOther} ${t.entity[ent] ?? t.entityOther}`;
   const parts = [a.htxName, a.userName].filter(Boolean);
   const who = parts.length ? parts.join(' · ') : t.actorAdmin;
   return `${who} ${what}`;

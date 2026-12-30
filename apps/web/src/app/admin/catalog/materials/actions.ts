@@ -9,18 +9,32 @@ import {
   adminCatalogUpdateMaterial,
 } from '@htx/api-client';
 import type { FarmingStage, MachineDomain, MaterialGroup, WorkUnit } from '@htx/shared';
-import { type FormState, backTo, decimalField, field, moneyField, mutate } from '@/lib/admin';
+import {
+  type FormState,
+  backTo,
+  decimalErrors,
+  decimalField,
+  field,
+  moneyField,
+  mutate,
+} from '@/lib/admin';
 
 const LIST = '/admin/catalog/materials';
 
 export async function saveMaterial(_prev: FormState, form: FormData): Promise<FormState> {
+  const errors = decimalErrors(form, ['kgPerUnit', 'minStock']);
+  if (errors) return { errors };
   const id = field(form, 'id');
+  const kgPerUnit = decimalField(form, 'kgPerUnit');
   const input = {
     name: field(form, 'name') ?? '',
     group: (field(form, 'group') ?? '') as MaterialGroup,
     unit: field(form, 'unit') ?? '',
     referencePrice: moneyField(form, 'referencePrice'),
     minStock: decimalField(form, 'minStock'),
+    kgPerUnit,
+    // Để trống ô là xóa số cũ; form không có ô này thì API giữ số cũ.
+    clearKgPerUnit: id && form.has('kgPerUnit') && !kgPerUnit ? true : undefined,
   };
   return mutate(
     (o) => (id ? adminCatalogUpdateMaterial(id, input, o) : adminCatalogCreateMaterial(input, o)),

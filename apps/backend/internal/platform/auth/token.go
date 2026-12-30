@@ -22,16 +22,20 @@ type Principal struct {
 	IsPlatformAdmin bool
 	// MustChangePassword: đang dùng mật khẩu tạm, chỉ được đổi mật khẩu hoặc đăng xuất.
 	MustChangePassword bool
+	// SessionID là phiên (refresh_session) đã cấp token; uuid.Nil với token cấp trước khi có claim sid.
+	SessionID uuid.UUID
 }
 
 // ErrInvalidToken là access token sai chữ ký, hết hạn hoặc sai dạng.
 var ErrInvalidToken = errors.New("auth: access token không hợp lệ")
 
-// accessClaims: sub là id người dùng, adm là Admin nền tảng (giữ tên claim của bản NestJS), pwc là phải đổi mật khẩu.
+// accessClaims: sub là id người dùng, adm là Admin nền tảng (giữ tên claim của bản NestJS), pwc là phải đổi mật khẩu,
+// sid là phiên đã cấp token.
 type accessClaims struct {
 	jwt.Claims
-	Admin          bool `json:"adm"`
-	PasswordChange bool `json:"pwc,omitempty"`
+	Admin          bool   `json:"adm"`
+	PasswordChange bool   `json:"pwc,omitempty"`
+	SessionID      string `json:"sid,omitempty"`
 }
 
 // Tokens ký, kiểm access token (JWT HS256) và sinh refresh token ngẫu nhiên.
@@ -74,6 +78,9 @@ func (t *Tokens) SignAccess(p Principal) (string, error) {
 		Admin:          p.IsPlatformAdmin,
 		PasswordChange: p.MustChangePassword,
 	}
+	if p.SessionID != uuid.Nil {
+		claims.SessionID = p.SessionID.String()
+	}
 	s, err := jwt.Signed(t.signer).Claims(claims).Serialize()
 	if err != nil {
 		return "", fmt.Errorf("auth: ký access token: %w", err)
@@ -98,7 +105,15 @@ func (t *Tokens) VerifyAccess(token string) (Principal, error) {
 	if err != nil {
 		return Principal{}, ErrInvalidToken
 	}
-	return Principal{UserID: id, IsPlatformAdmin: claims.Admin, MustChangePassword: claims.PasswordChange}, nil
+	sid := uuid.Nil
+	if claims.SessionID != "" {
+		if sid, err = uuid.Parse(claims.SessionID); err != nil {
+			return Principal{}, ErrInvalidToken
+		}
+	}
+	return Principal{
+		UserID: id, IsPlatformAdmin: claims.Admin, MustChangePassword: claims.PasswordChange, SessionID: sid,
+	}, nil
 }
 
 // RefreshToken là refresh token mới: Token trả cho client, Hash lưu DB.

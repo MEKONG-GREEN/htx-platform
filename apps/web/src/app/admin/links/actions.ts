@@ -9,6 +9,7 @@ import {
   adminLinkRevoke,
 } from '@htx/api-client';
 import { ENUMS } from '@htx/shared';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { type FormState, adminAuth, field, formError, href, mutate } from '@/lib/admin';
 
@@ -43,7 +44,7 @@ export async function createLink(_prev: FormState, form: FormData): Promise<Form
   redirect(href(LIST, { tab: 'active', done: 'created', did: id }));
 }
 
-/** WebDuyetLienKet: Duyệt (bớt loại dữ liệu, đặt thời hạn) hoặc Từ chối có lý do (FN-27 B3, BR-04). */
+/** WebDuyetLienKet: duyệt các loại cho xem, đặt thời hạn; không cho loại nào thì từ chối có lý do (FN-27 B3, BR-04). */
 export async function decideLink(_prev: FormState, form: FormData): Promise<FormState> {
   const id = field(form, 'id') ?? '';
   const decision: LinkDecision = field(form, 'decision') === 'reject' ? 'reject' : 'approve';
@@ -53,7 +54,11 @@ export async function decideLink(_prev: FormState, form: FormData): Promise<Form
       ? { decision, dataTypes: types(form), months: months(form) }
       : { decision, ...(reason ? { reason } : {}) };
   return mutate(
-    (o) => adminLinkDecide(id, body, o),
+    async (o) => {
+      await adminLinkDecide(id, body, o);
+      // Menu bên trái nằm trong layout, Next giữ lại khi chuyển trang: tải lại để số chờ duyệt giảm ngay.
+      revalidatePath('/admin', 'layout');
+    },
     href(LIST, {
       tab: decision === 'approve' ? 'active' : 'closed',
       done: decision === 'approve' ? 'approved' : 'rejected',

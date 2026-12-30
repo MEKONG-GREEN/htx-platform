@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,13 +41,16 @@ type materialValues struct {
 	group      api.MaterialGroup
 	price      *int64
 	minStock   *string
+	kgPerUnit  *string
+	clearKg    bool
 }
 
 // checkMaterial kiểm vật tư (FN-03 B2, ngoại lệ): thiếu đơn vị, giá âm hoặc không phải số thì chặn. Không có
 // ngưỡng "giá quá thấp" (BRD v1.4 bỏ các ngưỡng cảnh báo).
 func checkMaterial(in api.MaterialInput) (materialValues, error) {
 	var fe fieldErrors
-	v := materialValues{name: cleanName(in.Name), unit: cleanName(in.Unit), group: in.Group, minStock: in.MinStock}
+	v := materialValues{name: cleanName(in.Name), unit: cleanName(in.Unit), group: in.Group, minStock: in.MinStock,
+		kgPerUnit: in.KgPerUnit, clearKg: in.ClearKgPerUnit != nil && *in.ClearKgPerUnit}
 	if v.name == "" {
 		fe.add("name", "Nhập tên vật tư")
 	}
@@ -62,6 +67,13 @@ func checkMaterial(in api.MaterialInput) (materialValues, error) {
 	v.price = price
 	if _, ok := parseQuantity(in.MinStock); !ok {
 		fe.add("minStock", "Mức nhắc phải là số không âm")
+	}
+	kg, ok := parseQuantity(in.KgPerUnit)
+	switch {
+	case !ok || kg != nil && kg.Sign() <= 0:
+		fe.add("kgPerUnit", "Số kg mỗi đơn vị phải lớn hơn 0")
+	case kg != nil && strings.EqualFold(v.unit, "kg") && kg.Cmp(big.NewRat(1, 1)) != 0:
+		fe.add("kgPerUnit", "Đơn vị tính đã là kg thì để trống ô này")
 	}
 	return v, fe.err()
 }
@@ -252,16 +264,20 @@ func rejectIfUsed(ctx context.Context, tx pgx.Tx, inUseSQL string, id uuid.UUID,
 }
 
 const materialSelect = `
-SELECT id, name, material_group, unit, reference_price::text, min_stock::text, hidden, updated_at FROM material`
+SELECT id, name, material_group, unit, reference_price::text, min_stock::text, kg_per_unit::text, hidden, updated_at FROM material`
 
 var hideMaterial = hideSpec[api.Material]{update: `UPDATE material` + hideUpdate, entity: "material", get: getMaterial}
 
 func scanMaterial(row pgx.Row) (api.Material, error) {
 	var m api.Material
-	err := row.Scan(&m.Id, &m.Name, &m.Group, &m.Unit, &m.ReferencePrice, &m.MinStock, &m.Hidden, &m.UpdatedAt)
+	err := row.Scan(&m.Id, &m.Name, &m.Group, &m.Unit, &m.ReferencePrice, &m.MinStock, &m.KgPerUnit, &m.Hidden, &m.UpdatedAt)
 	if m.MinStock != nil {
 		t := trimZeros(*m.MinStock)
 		m.MinStock = &t
+	}
+	if m.KgPerUnit != nil {
+		t := trimZeros(*m.KgPerUnit)
+		m.KgPerUnit = &t
 	}
 	return m, err
 }
@@ -277,6 +293,30 @@ func getMaterial(ctx context.Context, q pgx.Tx, id uuid.UUID) (api.Material, err
 	return m, nil
 }
 
+// rejectDuplicateMaterial chặn vật tư trùng tên, nhóm và đơn vị tính với vật tư khác, kể cả vật tư đang ẩn; không phân
+// biệt hoa thường và kiểu gõ dấu (dựng sẵn hay tổ hợp). Dữ liệu cũ có thể đã trùng nên không đặt ràng buộc duy nhất trong DB: khóa theo tên để hai lượt lưu
+// cùng lúc không lọt; dòng trùng cũ vẫn sửa được giá, mức nhắc vì chỉ kiểm khi đổi một trong ba ô.
+func rejectDuplicateMaterial(ctx context.Context, tx pgx.Tx, id uuid.UUID, v materialValues) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('catalog.material'), hashtext(lower(normalize($1::text, NFC))))`, v.name); err != nil {
+		return fmt.Errorf("catalog: khóa tên vật tư: %w", err)
+	}
+	var hidden bool
+	err := tx.QueryRow(ctx, `
+SELECT hidden FROM material
+WHERE lower(normalize(name, NFC)) = lower(normalize($1::text, NFC)) AND material_group = $2
+  AND lower(normalize(unit, NFC)) = lower(normalize($3::text, NFC)) AND id <> $4
+ORDER BY hidden LIMIT 1`, v.name, string(v.group), v.unit, id).Scan(&hidden)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("catalog: kiểm vật tư trùng: %w", err)
+	case hidden:
+		return invalidField("name", fmt.Sprintf("Vật tư %s (%s) đã có và đang ẩn, hãy hiện lại vật tư đó", v.name, v.unit))
+	}
+	return invalidField("name", fmt.Sprintf("Vật tư %s (%s) đã có trong nhóm này", v.name, v.unit))
+}
+
 func (r *repository) saveMaterial(ctx context.Context, actor uuid.UUID, id *uuid.UUID, v materialValues, now time.Time) (api.Material, error) {
 	var out api.Material
 	err := r.inTx(ctx, func(tx pgx.Tx) error {
@@ -288,10 +328,13 @@ func (r *repository) saveMaterial(ctx context.Context, actor uuid.UUID, id *uuid
 				return fmt.Errorf("catalog: tạo id: %w", err)
 			}
 			mid = newID
+			if err := rejectDuplicateMaterial(ctx, tx, mid, v); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `
-INSERT INTO material (id, name, material_group, unit, reference_price, min_stock, created_by, created_at, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $7, $8)`,
-				mid, v.name, string(v.group), v.unit, v.price, v.minStock, actor, now); err != nil {
+INSERT INTO material (id, name, material_group, unit, reference_price, min_stock, kg_per_unit, created_by, created_at, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8, $9, $8, $9)`,
+				mid, v.name, string(v.group), v.unit, v.price, v.minStock, v.kgPerUnit, actor, now); err != nil {
 				return fmt.Errorf("catalog: tạo vật tư: %w", err)
 			}
 		} else {
@@ -304,6 +347,15 @@ VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $7, $8)`,
 				return err
 			}
 			before = &b
+			if b.Name != v.name || b.Group != v.group || b.Unit != v.unit {
+				if err := rejectDuplicateMaterial(ctx, tx, mid, v); err != nil {
+					return err
+				}
+			}
+			// Trang Admin mở từ trước khi có ô này không gửi số kg: giữ số đang lưu, không xóa mà người dùng không biết.
+			if v.kgPerUnit == nil && !v.clearKg && b.Unit == v.unit && b.Group == v.group {
+				v.kgPerUnit = b.KgPerUnit
+			}
 			if materialGroupLosesDomain(b.Group, v.group) {
 				if err := rejectIfUsed(ctx, tx, materialInUseSQL, mid, "group", materialInUseMessage); err != nil {
 					return err
@@ -311,8 +363,8 @@ VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $7, $8)`,
 			}
 			if _, err := tx.Exec(ctx, `
 UPDATE material SET name = $2, material_group = $3, unit = $4, reference_price = $5, min_stock = $6::numeric,
-                    updated_by = $7, updated_at = $8
-WHERE id = $1`, mid, v.name, string(v.group), v.unit, v.price, v.minStock, actor, now); err != nil {
+                    kg_per_unit = $7::numeric, updated_by = $8, updated_at = $9
+WHERE id = $1`, mid, v.name, string(v.group), v.unit, v.price, v.minStock, v.kgPerUnit, actor, now); err != nil {
 				return fmt.Errorf("catalog: sửa vật tư: %w", err)
 			}
 		}
@@ -321,11 +373,45 @@ WHERE id = $1`, mid, v.name, string(v.group), v.unit, v.price, v.minStock, actor
 			return err
 		}
 		if before == nil {
+			if err := recordKg(ctx, tx, nil, out, now); err != nil {
+				return err
+			}
 			return audit(ctx, tx, actor, "material.create", "material", mid, nil, out, now)
+		}
+		if err := recordKg(ctx, tx, before, out, now); err != nil {
+			return err
 		}
 		return audit(ctx, tx, actor, "material.update", "material", mid, *before, out, now)
 	})
 	return out, err
+}
+
+// recordKg ghi mốc mới của số kg mỗi đơn vị khi số đó hoặc đơn vị tính đổi, để báo cáo giữ số cũ cho nhật ký đã ghi.
+func recordKg(ctx context.Context, tx pgx.Tx, before *api.Material, after api.Material, now time.Time) error {
+	if before == nil && after.KgPerUnit == nil {
+		return nil
+	}
+	if before != nil && before.Unit == after.Unit && sameKg(before.KgPerUnit, after.KgPerUnit) {
+		return nil
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return fmt.Errorf("catalog: tạo id: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+INSERT INTO material_kg_history (id, material_id, unit, kg_per_unit, effective_from) VALUES ($1, $2, $3, $4::numeric, $5)`,
+		id, after.Id, after.Unit, after.KgPerUnit, now); err != nil {
+		return fmt.Errorf("catalog: lưu lịch sử số kg mỗi đơn vị: %w", err)
+	}
+	return nil
+}
+
+// sameKg so hai số đọc từ cùng một cột nên cùng cách viết.
+func sameKg(a, b *api.Quantity) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func (r *repository) listMaterials(ctx context.Context, f MaterialFilter, pg, size int) (api.MaterialList, error) {
@@ -336,7 +422,7 @@ func (r *repository) listMaterials(ctx context.Context, f MaterialFilter, pg, si
 		group = &g
 	}
 	const where = `
-WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR name ILIKE $2) AND ($3::text IS NULL OR material_group = $3)`
+WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR search_fold(name) LIKE search_fold($2)) AND ($3::text IS NULL OR material_group = $3)`
 	args := []any{f.VisibleOnly, likePattern(f.Q), group}
 	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM material`+where, args...).Scan(&out.Total); err != nil {
 		return out, fmt.Errorf("catalog: đếm vật tư: %w", err)
@@ -460,7 +546,7 @@ func (r *repository) listMachineTypes(ctx context.Context, f MachineTypeFilter, 
 	}
 	// $3, $4 lọc lĩnh vực, nhóm cây; phần đếm theo lĩnh vực chỉ dùng $1, $2 (tab lọc lĩnh vực của Admin).
 	const base = `
-WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR name ILIKE $2)`
+WHERE (NOT $1 OR NOT hidden) AND ($2 = '' OR search_fold(name) LIKE search_fold($2))`
 	const where = base + `
   AND ($3::text IS NULL OR domain = $3)
   AND ($4::text IS NULL OR (domain = 'crop' AND (all_crops OR $4 = ANY (crop_groups))))`

@@ -16,6 +16,7 @@ export interface Material {
   unit: string;
   referencePrice?: Money;
   minStock?: Quantity;
+  kgPerUnit?: Quantity;
   hidden: boolean;
   updatedAt: string;
 }

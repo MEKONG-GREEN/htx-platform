@@ -176,7 +176,7 @@ export default async function MaterialsPage({
                 <Row key={m.id} template={TEMPLATE} highlight={m.id === editId}>
                   <Cell first>{m.name}</Cell>
                   <Cell>{c.materialGroup[m.group]}</Cell>
-                  <Cell>{m.unit}</Cell>
+                  <Cell>{m.kgPerUnit ? t.unitKg(m.unit, formatNumber(m.kgPerUnit)) : m.unit}</Cell>
                   <Cell>
                     {m.referencePrice ? formatVndPer(BigInt(m.referencePrice), m.unit) : undefined}
                   </Cell>

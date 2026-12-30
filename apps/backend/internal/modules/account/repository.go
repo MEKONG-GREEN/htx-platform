@@ -152,7 +152,7 @@ func (r *repository) get(ctx context.Context, q querier, id uuid.UUID) (api.Acco
 const listWhere = `
 WHERE ($1::uuid IS NULL OR m.htx_id = $1)
   AND ($2::text IS NULL OR CASE WHEN u.is_platform_admin THEN 'admin' ELSE m.role::text END = $2)
-  AND ($3 = '' OR u.full_name ILIKE $3 OR u.phone ILIKE $3 OR u.email ILIKE $3)`
+  AND ($3 = '' OR search_fold(u.full_name) LIKE search_fold($3) OR search_fold(u.phone) LIKE search_fold($3) OR search_fold(u.email) LIKE search_fold($3))`
 
 func (r *repository) list(ctx context.Context, f Filter, like string, page, size int) (api.AccountList, error) {
 	out := api.AccountList{Items: []api.Account{}, Page: page, PageSize: size}

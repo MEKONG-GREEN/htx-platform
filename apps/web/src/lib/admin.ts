@@ -2,7 +2,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApiClientError } from '@htx/api-client';
-import { fieldErrors, vi } from '@htx/shared';
+import { fieldErrors, readDecimalInput, vi } from '@htx/shared';
 import { ACCESS_COOKIE, REFRESH_COOKIE, authHeaders } from './api';
 import { NEW_PASSWORD_PATH } from './session';
 
@@ -86,11 +86,15 @@ export function safeAdminPath(raw: string | undefined, fallback: string): string
 }
 
 /** Số nhập kiểu Việt (dấu phẩy thập phân, dấu chấm hàng nghìn) đổi về chuỗi API ("15,5" → "15.5"; không có dấu phẩy thì giữ nguyên). */
+/** Số thập phân trong ô form (xem readDecimalInput); số không rõ cách đọc trả undefined, kiểm bằng decimalErrors. */
 export function decimalField(form: FormData, name: string): string | undefined {
-  const v = field(form, name);
-  if (v === undefined) return undefined;
-  const s = v.replace(/\s/g, '');
-  return s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
+  return readDecimalInput(field(form, name)).value;
+}
+
+/** Lỗi của các ô số thập phân không rõ cách đọc ("12.500"); không có thì undefined. */
+export function decimalErrors(form: FormData, names: string[]): Record<string, string> | undefined {
+  const bad = names.filter((n) => readDecimalInput(field(form, n)).ambiguous);
+  return bad.length ? Object.fromEntries(bad.map((n) => [n, vi.form.ambiguousNumber])) : undefined;
 }
 
 /** Tiền nhập "850.000" đổi về "850000". */

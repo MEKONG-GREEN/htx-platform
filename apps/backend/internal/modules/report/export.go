@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
@@ -165,7 +166,7 @@ func yieldRows(r api.YieldReport, label string) [][]any {
 		}
 		rows = append(rows, []any{name, m.SeedKgPerHa, m.FertilizerKgPerHa})
 	}
-	return rows
+	return append(rows, unconvertedRows(r.Unconverted)...)
 }
 
 // yieldCells là một dòng năng suất: cây trồng ghi diện tích, năng suất/ha; vật nuôi ghi tên, số con, khối lượng mỗi con.
@@ -242,6 +243,14 @@ func livestockText(l []api.LivestockOutput) string {
 	return s
 }
 
+// unconvertedRows ghi rõ giống, phân chưa cộng được vào số kg; không có thì không thêm dòng nào.
+func unconvertedRows(names []string) [][]any {
+	if len(names) == 0 {
+		return nil
+	}
+	return [][]any{{}, {"Chưa tính vào số kg (chưa khai số kg mỗi đơn vị, hoặc nhật ký ghi đơn vị khác danh mục)", strings.Join(names, ", ")}}
+}
+
 func statsRows(r api.SeasonStatsReport, label string) [][]any {
 	rows := [][]any{{"Thống kê vụ · " + label}, {"Giống đã dùng (kg)", r.SeedKg}, {"Phân đã dùng (kg)", r.FertilizerKg},
 		{"Sản lượng", harvestText(r.Harvest)}, {"Đã gặt (ha)", r.HarvestedHa}, {"Diện tích kế hoạch (ha)", r.PlanHa},
@@ -250,7 +259,7 @@ func statsRows(r api.SeasonStatsReport, label string) [][]any {
 	for _, b := range r.ByStaff {
 		rows = append(rows, []any{staffName(b.Staff), b.SeedKg, b.FertilizerKg, harvestText(b.Harvest), b.StrawTon, livestockText(b.Livestock)})
 	}
-	return rows
+	return append(rows, unconvertedRows(r.Unconverted)...)
 }
 
 func mechRows(r api.MechanizationReport, label string) [][]any {

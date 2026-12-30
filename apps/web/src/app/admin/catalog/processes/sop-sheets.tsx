@@ -229,7 +229,7 @@ export function StageSheet({
               bad={!!errors.name}
             />
           </Field>
-          <p className="col-span-2 -mb-1 text-[13px] font-bold">{t.stageWindow}</p>
+          <p className="md:col-span-2 -mb-1 text-[13px] font-bold">{t.stageWindow}</p>
           <Field label={t.from} error={errors.dayFrom} htmlFor="dayFrom">
             <Input
               name="dayFrom"
@@ -246,7 +246,7 @@ export function StageSheet({
               bad={!!errors.dayTo}
             />
           </Field>
-          <p className="col-span-2 -mt-1 text-xs text-text-muted">{t.stageWindowHint}</p>
+          <p className="md:col-span-2 -mt-1 text-xs text-text-muted">{t.stageWindowHint}</p>
         </FormGrid>
         <Footer
           onClose={onClose}

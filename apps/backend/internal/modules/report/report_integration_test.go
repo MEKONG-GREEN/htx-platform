@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -628,6 +629,101 @@ func TestYieldMechanizationStraw(t *testing.T) {
 		!ss.ByStaff[1].Harvested || ss.ByStaff[1].StrawTon != "0" || ss.ByStaff[1].SeedKg != "40" || ss.ByStaff[1].FertilizerKg != "80" {
 		t.Fatalf("thống kê theo thành viên: %+v", ss.ByStaff)
 	}
+}
+
+// Phân ghi theo bao: đổi ra kg theo số kg mỗi đơn vị ở danh mục; đơn vị chưa khai số kg thì nêu tên chứ không cộng thiếu
+// âm thầm.
+func TestMaterialKgPerUnit(t *testing.T) {
+	e := setup(t)
+	e.data()
+	step := e.firstStep(e.plan.Plan.Id)
+	kg, npk, kali := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	e.exec(`INSERT INTO material (id, name, material_group, unit, created_by, updated_by) VALUES
+	        ($1, 'Phân lân thử', 'fertilizer', 'KG', $4, $4), ($2, 'NPK thử', 'fertilizer', 'Bao 20kg', $4, $4),
+	        ($3, 'Kali thử', 'fertilizer', 'Bao 20kg', $4, $4)`, kg, npk, kali, adminID)
+	e.exec(`INSERT INTO diary_material (step_id, htx_id, material_id, material_name, unit, qty) VALUES
+	        ($1, $2, $3, 'Phân lân thử', 'KG', 10), ($1, $2, $4, 'NPK thử', 'Bao 20kg', 12), ($1, $2, $5, 'Kali thử', 'Bao 20kg', 25)`,
+		step, htxA, kg, npk, kali)
+	check := func(wantKg, wantPerHa string, unconverted ...string) {
+		t.Helper()
+		var ss api.SeasonStatsReport
+		e.report("/v1/reports/season-stats", &ss)
+		if ss.FertilizerKg != wantKg || ss.FertilizerKinds != 3 || !slices.Equal(ss.Unconverted, unconverted) {
+			t.Fatalf("thống kê vụ: %s kg, %d loại, chưa đổi %v; cần %s kg, chưa đổi %v", ss.FertilizerKg, ss.FertilizerKinds,
+				ss.Unconverted, wantKg, unconverted)
+		}
+		var yr api.YieldReport
+		e.report("/v1/reports/yield", &yr)
+		if got := yr.Materials[len(yr.Materials)-1].FertilizerKgPerHa; got != wantPerHa || !slices.Equal(yr.Unconverted, unconverted) {
+			t.Fatalf("phân trên 1 ha cả HTX: %s, chưa đổi %v; cần %s, %v", got, yr.Unconverted, wantPerHa, unconverted)
+		}
+	}
+	save := func(id uuid.UUID, name, unit, perUnit string) {
+		t.Helper()
+		e.ok(write(http.MethodPut, "/v1/admin/catalog/materials/"+id.String(), e.admin, htxA, api.MaterialInput{Name: name,
+			Group: api.MaterialGroupFertilizer, Unit: unit, KgPerUnit: &perUnit}), http.StatusOK, nil)
+	}
+	// Kế hoạch 15 ha.
+	check("10", "0.667", "Kali thử (Bao 20kg)", "NPK thử (Bao 20kg)")
+	save(npk, "NPK thử", "Bao 20kg", "20")
+	check("250", "16.667", "Kali thử (Bao 20kg)")
+	save(kali, "Kali thử", "Bao 20kg", "20")
+	check("750", "50")
+	// Danh mục chỉ sửa cách viết đơn vị: vẫn là một quy cách.
+	save(kali, "Kali thử", "bao 20 kg", "20")
+	check("750", "50")
+	// Danh mục đổi sang bao 25 kg: dòng nhật ký cũ ghi "Bao 20kg" vẫn nhân 20.
+	save(kali, "Kali thử", "Bao 25kg", "25")
+	check("750", "50")
+}
+
+// Đổi số kg mỗi đơn vị (bao 50 kg sang 40 kg) không tính lại phần đã ghi: nhật ký giữ số đang áp dụng lúc xác nhận, chỉ
+// phần ghi sau khi đổi mới theo số mới. Khai lần đầu thì tính cho cả nhật ký đã ghi, vì trước đó chưa có số nào.
+func TestMaterialKgKeepsPastRecords(t *testing.T) {
+	e := setup(t)
+	plan2 := e.data()
+	oldStep, newStep := e.firstStep(e.plan.Plan.Id), e.firstStep(plan2.Plan.Id)
+	start := *e.clock
+	record := func(step, material uuid.UUID, unit, qty string, at time.Time) {
+		t.Helper()
+		e.exec(`UPDATE diary_step SET status = 'confirmed', done_on = '2026-12-02', confirmed_at = $2, confirmed_by = $3 WHERE id = $1`,
+			step, at, managerA)
+		e.exec(`INSERT INTO diary_material (step_id, htx_id, material_id, material_name, unit, qty) VALUES ($1, $2, $3, 'NPK thử', $4, $5::numeric)`,
+			step, htxA, material, unit, qty)
+	}
+	in := api.MaterialInput{Name: "NPK thử", Group: api.MaterialGroupFertilizer, Unit: "Bao"}
+	var m api.Material
+	e.ok(write(http.MethodPost, "/v1/admin/catalog/materials", e.admin, htxA, in), http.StatusCreated, &m)
+	setKg := func(after time.Duration, unit, kg string) {
+		t.Helper()
+		*e.clock = start.Add(after)
+		in.Unit, in.KgPerUnit = unit, &kg
+		e.ok(write(http.MethodPut, "/v1/admin/catalog/materials/"+m.Id.String(), e.admin, htxA, in), http.StatusOK, nil)
+	}
+	check := func(when, want string) {
+		t.Helper()
+		var ss api.SeasonStatsReport
+		e.report("/v1/reports/season-stats", &ss)
+		if ss.FertilizerKg != want || len(ss.Unconverted) != 0 {
+			t.Fatalf("%s: %s kg, chưa đổi %v; cần %s kg", when, ss.FertilizerKg, ss.Unconverted, want)
+		}
+	}
+
+	record(oldStep, m.Id, "Bao", "10", start)
+	setKg(time.Hour, "Bao", "50")
+	check("khai lần đầu", "500")
+	setKg(2*time.Hour, "Bao", "40")
+	check("đổi sang 40 kg", "500")
+	record(newStep, m.Id, "Bao", "10", start.Add(3*time.Hour))
+	check("ghi thêm sau khi đổi", "900")
+	setKg(4*time.Hour, "Bao", "30")
+	check("đổi lần nữa", "900")
+	setKg(5*time.Hour, "Bao 25kg", "25")
+	check("đổi cả đơn vị tính", "900")
+	*e.clock = start.Add(6 * time.Hour)
+	in.KgPerUnit, in.ClearKgPerUnit = nil, ptr(true)
+	e.ok(write(http.MethodPut, "/v1/admin/catalog/materials/"+m.Id.String(), e.admin, htxA, in), http.StatusOK, nil)
+	check("xóa số kg", "900")
 }
 
 func (e *env) contract(qty string) api.Contract {

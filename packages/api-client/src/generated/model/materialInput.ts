@@ -20,4 +20,7 @@ export interface MaterialInput {
   unit: string;
   referencePrice?: Money;
   minStock?: Quantity;
+  kgPerUnit?: Quantity;
+  /** Khi sửa: xóa số kg quy đổi đang lưu. Không gửi kgPerUnit và cũng không bật cờ này thì giữ số cũ, trừ khi đổi đơn vị tính hoặc nhóm (số cũ không còn đúng). */
+  clearKgPerUnit?: boolean;
 }
